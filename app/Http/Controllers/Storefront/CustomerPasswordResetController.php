@@ -8,6 +8,7 @@ use App\Services\TurnstileService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -74,29 +75,41 @@ class CustomerPasswordResetController extends Controller
     /**
      * AJAX endpoint: send reset link for migrated customers (called from login modal).
      */
-    public function sendMigrationResetLink(Request $request)
+    public function sendMigrationResetLink(Request $request, TurnstileService $turnstile)
     {
         $request->validate([
-            'email' => 'required|email',
+            'email' => 'required|string|email|max:255',
         ]);
 
-        $storeId = (int) config('app.store_id');
-        $customer = Customer::where('store_id', $storeId)
-            ->where('email', $request->email)
-            ->first();
-
-        if (!$customer || $customer->password !== null) {
-            return response()->json(['success' => false, 'message' => 'No migration reset needed.'], 422);
+        if (!$turnstile->verify($request->input('cf-turnstile-response'), $request->ip())) {
+            throw ValidationException::withMessages([
+                'cf-turnstile-response' => 'Captcha verification failed. Please try again.',
+            ]);
         }
 
-        $status = Password::broker('customers')->sendResetLink(
-            $request->only('email')
-        );
+        // One link per email in a window, whatever address asks and whether
+        // or not the email has an account, so a held-back request reads the
+        // same as a sent one. Keyed on a hash so the cache never holds the
+        // email itself.
+        $email = mb_strtolower(trim((string) $request->input('email')));
+        $minutes = max(1, (int) config('auth.throttle.customer_set_password.per_email_minutes', 15));
 
-        if ($status === Password::RESET_LINK_SENT) {
-            return response()->json(['success' => true, 'message' => 'Password reset link sent to your email.']);
-        }
+        RateLimiter::attempt('customer-set-password:' . hash('sha256', $email), 1, function () use ($request) {
+            $customer = Customer::where('store_id', (int) config('app.store_id'))
+                ->where('email', $request->input('email'))
+                ->whereNull('password')
+                ->first();
 
-        return response()->json(['success' => false, 'message' => __($status)], 422);
+            // Only an account with no password yet is sent a link; every
+            // email gets the same answer, so this cannot find accounts.
+            if ($customer) {
+                Password::broker('customers')->sendResetLink(['email' => $customer->email]);
+            }
+        }, $minutes * 60);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'If that email belongs to an account that needs a new password, a link to set one is on its way.',
+        ]);
     }
 }

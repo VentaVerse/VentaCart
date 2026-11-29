@@ -88,11 +88,12 @@ function migrationReset() {
         method: 'POST',
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ email: box.dataset.email }),
+        // The address typed in the form wins, so a corrected email is the one sent.
+        body: JSON.stringify({ email: ($('#l-email')?.value || box.dataset.email || '').trim() }),
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok && data.success) {
-        message.textContent = 'Check your email: the link to set your new password is on its way.';
+        message.textContent = data.message || 'If that email belongs to an account that needs a new password, a link to set one is on its way.';
         send.hidden = true;
       } else {
         message.textContent = data.message || 'The link could not be sent. Try the password reset page.';

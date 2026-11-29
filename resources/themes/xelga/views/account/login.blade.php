@@ -18,10 +18,10 @@
                         <div class="form-status form-status--error" role="alert"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-alert"></use></svg><span>{{ $errors->first('email') }}</span></div>
                     @endif
                     @if ($errors->has('needs_reset'))
-                        <div class="form-status form-status--info auth__reset" role="alert" data-migration-reset data-url="{{ route('customer.password.migration') }}" data-email="{{ $errors->first('needs_reset') }}">
-                            <p><strong>Set a new password to continue.</strong> Your account was moved to this store, and for your security it needs a new password. We send a reset link to <strong>{{ $errors->first('needs_reset') }}</strong>; check your spam folder if it does not arrive.</p>
+                        <div class="form-status form-status--info auth__reset" role="alert" data-migration-reset data-url="{{ route('customer.password.migration') }}" data-email="{{ is_string(old('email')) ? old('email') : '' }}">
+                            <p><strong>Shopped with us before our store moved?</strong> Accounts brought over from our old store need a new password before they can sign in. If yours is one of them, we can email you a link to set one; check your spam folder if it does not arrive.</p>
                             <p class="auth__reset-acts">
-                                <button type="button" class="btn btn--sm" data-migration-send>Send the reset link</button>
+                                <button type="button" class="btn btn--sm" data-migration-send>Email me a link</button>
                                 <a class="text-btn" href="{{ route('customer.password.request') }}">Use the password reset page</a>
                             </p>
                             <p class="auth__reset-msg" data-migration-msg role="status"></p>
@@ -34,7 +34,7 @@
                         @endif
                         <div class="field">
                             <label class="field__label" for="l-email">Email</label>
-                            <input class="input" id="l-email" name="email" type="email" value="{{ old('email', $errors->first('needs_reset')) }}" autocomplete="email" required autofocus @if ($errors->has('email')) aria-invalid="true" @endif>
+                            <input class="input" id="l-email" name="email" type="email" value="{{ is_string(old('email')) ? old('email') : '' }}" autocomplete="email" required autofocus @if ($errors->has('email')) aria-invalid="true" @endif>
                         </div>
                         <div class="field">
                             <div class="field__row"><label class="field__label" for="l-password">Password</label><a class="text-btn" href="{{ route('customer.password.request') }}">Forgot your password?</a></div>

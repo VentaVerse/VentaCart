@@ -113,7 +113,19 @@ class XelgaFixedPagesTest extends TestCase
         $this->get(route('customer.login'))->assertOk()
             ->assertSee('data-migration-reset', false)
             ->assertSee('data-url="' . route('customer.password.migration') . '"', false)
-            ->assertSee('data-email="juan@example.test"', false);
+            ->assertSee('data-email="juan@example.test"', false)
+            ->assertDontSee('Your account was moved');
+
+        // An email with no account gets the same offer, so the page never
+        // tells anyone which emails have accounts.
+        $this->flushSession();
+        $this->from(route('customer.login'))
+            ->post(route('customer.login.submit'), ['email' => 'nobody@example.test', 'password' => 'anything'])
+            ->assertRedirect(route('customer.login'));
+
+        $this->get(route('customer.login'))->assertOk()
+            ->assertSee('data-migration-reset', false)
+            ->assertSee('data-email="nobody@example.test"', false);
     }
 
     public function test_signing_in_still_goes_back_to_checkout(): void
