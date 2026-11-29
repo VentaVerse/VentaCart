@@ -196,7 +196,7 @@ class AppServiceProvider extends ServiceProvider
         MediaReferences::register(ColumnReference::path('product_images', 'path', 'products', 'product_id'));
         MediaReferences::register(ColumnReference::path('product_variants', 'image', 'products', 'product_id'));
         MediaReferences::register(ColumnReference::path('categories', 'image', 'categories'));
-        MediaReferences::register(ColumnReference::path('manufacturers', 'image', 'brands'));
+        MediaReferences::register(ColumnReference::path('brands', 'image', 'brands'));
         MediaReferences::register(ColumnReference::json('nav_menu_items', 'config', 'menus'));
         // Theme settings of type media and images, and any other setting holding a library path.
         MediaReferences::register(ColumnReference::json('settings', 'value', 'settings'));
