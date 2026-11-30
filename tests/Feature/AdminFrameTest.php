@@ -104,7 +104,7 @@ class AdminFrameTest extends TestCase
             'products' => ['admin.products.index'],
             'new product' => ['admin.products.create'],
             'categories' => ['admin.categories.index'],
-            'media library' => ['admin.media.index'],
+            'media library' => ['media.index'],
             'orders' => ['admin.orders.index'],
             'customers' => ['admin.customers.index'],
             'customer groups' => ['admin.customer-groups.index'],
