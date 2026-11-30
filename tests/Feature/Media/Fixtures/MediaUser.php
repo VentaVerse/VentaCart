@@ -6,7 +6,15 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 
-/** A signed-in person for media tests: a super admin, or an admin holding only the slugs given. */
+/**
+ * Per app: each app writes its own version of this fixture.
+ *
+ *   MediaUser::make(string $name = 'Juan Dela Cruz'): Authenticatable
+ *     an admin who may do everything in the library, with that name (the library records it
+ *     as who added or moved a file)
+ *
+ * with() is the store's own, behind BuildsMediaAccess::mediaUser().
+ */
 class MediaUser
 {
     public static function make(string $name = 'Juan Dela Cruz'): User

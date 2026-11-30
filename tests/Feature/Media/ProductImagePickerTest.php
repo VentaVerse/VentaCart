@@ -28,10 +28,10 @@ class ProductImagePickerTest extends TestCase
     /** @param  list<string>  $keys */
     private function page(array $keys): string
     {
-        $product = Rows::product(['name' => 'Demo Guitar']);
+        $product = Rows::product();
 
         return $this->actingAs($this->userWithKeys(['products.view', 'products.edit', ...$keys]))
-            ->get(route('admin.products.edit', $product->id))
+            ->get(route('admin.products.edit', $product))
             ->assertOk()
             ->getContent();
     }

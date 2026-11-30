@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Media;
 
+use App\Support\AdminPermissions;
+use App\Support\Media\Http\MediaLibraryConfig;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Gate;
 use Tests\Feature\Media\Fixtures\BuildsMediaAccess;
 use Tests\Feature\Media\Fixtures\MediaUser;
@@ -41,5 +44,17 @@ class MediaGatesTest extends TestCase
 
         $this->assertFalse(Gate::forUser($old)->allows('media.upload'));
         $this->assertFalse(Gate::forUser($old)->allows('media.edit'));
+    }
+
+    public function test_the_admin_permission_map_asks_each_route_for_its_ability(): void
+    {
+        $permissions = $this->app->make(AdminPermissions::class);
+
+        foreach (MediaLibraryConfig::ENDPOINTS as $endpoint => [$name, $ability]) {
+            $route = Route::getRoutes()->getByName($name);
+            $this->assertSame($ability, $permissions->requirementFor($name, $route->methods()[0]), $endpoint);
+        }
+        $this->assertSame('media.view', $permissions->requirementFor('media.index', 'GET'));
+        $this->assertContains('admin.session.cap', Route::getRoutes()->getByName('media.import')->gatherMiddleware());
     }
 }
