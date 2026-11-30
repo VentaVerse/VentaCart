@@ -46,9 +46,13 @@ class MediaLibraryServiceProvider extends ServiceProvider
 
         $this->defineLimiters();
 
-        if (config('media.routes.enabled')) {
-            $this->loadRoutesFrom(__DIR__.'/Http/routes.php');
-        }
+        // After every provider has booted, so an app that settles its admin prefix while
+        // booting (from its settings, say) can set routes.prefix first.
+        $this->app->booted(function (): void {
+            if (config('media.routes.enabled')) {
+                $this->loadRoutesFrom(__DIR__.'/Http/routes.php');
+            }
+        });
     }
 
     /**

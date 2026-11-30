@@ -48,8 +48,20 @@ class MediaServiceProvider extends ServiceProvider
         });
     }
 
+    /**
+     * The library's page and endpoints sit under the admin's own prefix, which a store may
+     * change in its settings; AppServiceProvider has read it by the time this boots, and the
+     * library mounts its routes only once every provider has booted.
+     */
+    public function followAdminPrefix(): void
+    {
+        config(['media.routes.prefix' => trim((string) config('admin.prefix', 'admin'), '/') ?: 'admin']);
+    }
+
     public function boot(): void
     {
+        $this->followAdminPrefix();
+
         // A super admin passes every ability before these are asked (AdminPermissionServiceProvider).
         foreach (self::ABILITIES as $ability) {
             Gate::define($ability, fn ($user): bool => $user instanceof User && $user->hasPermission($ability));

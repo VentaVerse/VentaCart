@@ -49,11 +49,26 @@ class AdminFraming
         return $response;
     }
 
+    /**
+     * Under the admin prefix, or on a route that carries the admin session middleware: an
+     * extension, a theme or a shared package may mount admin pages of its own elsewhere, and
+     * each of them must refuse to be framed as the admin does.
+     */
     private function isAdmin(Request $request): bool
     {
         $prefix = trim((string) config('admin.prefix', 'admin'), '/');
 
-        return $prefix !== '' && ($request->is($prefix) || $request->is($prefix . '/*'));
+        if ($prefix !== '' && ($request->is($prefix) || $request->is($prefix . '/*'))) {
+            return true;
+        }
+
+        $route = $request->route();
+        if (! $route instanceof \Illuminate\Routing\Route) {
+            return false;
+        }
+        $middleware = $route->gatherMiddleware();
+
+        return in_array('admin.session.cap', $middleware, true) || in_array(EnforceAdminSessionCap::class, $middleware, true);
     }
 
     /**

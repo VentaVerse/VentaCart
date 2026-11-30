@@ -61,7 +61,8 @@ return [
 
     'routes' => [
         'enabled' => true,
-        // The page is {prefix}/media; the endpoints sit under it.
+        // The page is {prefix}/media; the endpoints sit under it. The store's own provider
+        // replaces this with its admin prefix, which a store may change in its settings.
         'prefix' => 'admin',
         // Every route also carries a rate limiter of its own.
         'middleware' => ['web', 'auth', 'admin.session.cap'],
