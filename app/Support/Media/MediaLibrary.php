@@ -1156,6 +1156,10 @@ class MediaLibrary
                     if (! is_string($bytes)) {
                         throw new RuntimeException("{$name} could not be read.");
                     }
+                    // Every library file is public, so a photo's location and device go first.
+                    if ($type === IMAGETYPE_JPEG) {
+                        $bytes = JpegMetadata::strip($bytes);
+                    }
                     $info = getimagesizefromstring($bytes);
                     $path = $this->write($bytes, $this->cleanName($name), static::TYPES[$type][0], $folder);
                     $written[] = $path;

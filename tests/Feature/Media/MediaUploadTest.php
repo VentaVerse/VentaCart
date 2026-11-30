@@ -542,4 +542,32 @@ class MediaUploadTest extends TestCase
 
         $this->assertSame(['catalog/demo/leaf.webp'], $paths);
     }
+
+    public function test_a_jpeg_loses_its_location_and_device_but_keeps_its_profile_and_orientation(): void
+    {
+        $given = Images::jpegWithMetadata();
+        $this->assertSame('N', exif_read_data('data://image/jpeg;base64,'.base64_encode($given))['GPSLatitudeRef'] ?? null, 'The fixture carries a position.');
+
+        [$path] = $this->library()->upload([Images::upload('phone.jpg', $given)], 'catalog/demo');
+        $stored = Storage::disk('public')->get($path);
+
+        $exif = exif_read_data(Storage::disk('public')->path($path));
+        $this->assertSame(6, $exif['Orientation'] ?? null);
+        $this->assertArrayNotHasKey('GPSLatitudeRef', $exif);
+        $this->assertStringNotContainsString('DemoCam', $stored);
+        $this->assertStringNotContainsString('8BIM', $stored);
+        $this->assertStringContainsString('ICC_PROFILE', $stored);
+        // The picture itself is copied byte for byte: only header segments went.
+        $scan = fn (string $bytes): string => substr($bytes, (int) strpos($bytes, "\xFF\xDA"));
+        $this->assertSame($scan($given), $scan($stored));
+        $this->assertSame([8, 6], array_slice(getimagesize(Storage::disk('public')->path($path)), 0, 2));
+        $this->assertSame(strlen($stored), MediaFile::query()->where('path', $path)->value('bytes'));
+    }
+
+    public function test_an_upright_jpeg_keeps_no_exif_at_all(): void
+    {
+        [$path] = $this->library()->upload([Images::upload('phone.jpg', Images::jpegWithMetadata(orientation: 1))], 'catalog/demo');
+
+        $this->assertStringNotContainsString('Exif', Storage::disk('public')->get($path));
+    }
 }

@@ -41,6 +41,33 @@ class Images
         return static::capture(fn () => imagewebp($image));
     }
 
+    /**
+     * A JPEG carrying what a phone writes into one: EXIF with a turned orientation and a GPS
+     * position, a colour profile, IPTC and a comment naming the device.
+     */
+    public static function jpegWithMetadata(int $w = 8, int $h = 6, int $orientation = 6): string
+    {
+        // Big-endian TIFF: IFD0 at 8 with Orientation and a GPS pointer, the GPS IFD after it.
+        $gpsAt = 8 + 2 + 2 * 12 + 4;
+        $tiff = 'MM'.pack('n', 42).pack('N', 8)
+            .pack('n', 2)
+            .pack('nnN', 0x0112, 3, 1).pack('nn', $orientation, 0)
+            .pack('nnNN', 0x8825, 4, 1, $gpsAt)
+            .pack('N', 0)
+            .pack('n', 1)
+            .pack('nnN', 0x0001, 2, 2).'N'."\0\0\0"
+            .pack('N', 0);
+        $segment = fn (int $marker, string $payload): string => "\xFF".chr($marker).pack('n', 2 + strlen($payload)).$payload;
+
+        $plain = static::jpeg($w, $h);
+        $extra = $segment(0xE1, "Exif\0\0".$tiff)
+            .$segment(0xE2, "ICC_PROFILE\0\x01\x01".'demo-profile')
+            .$segment(0xED, "Photoshop 3.0\0".'8BIM demo caption')
+            .$segment(0xFE, 'DemoCam serial DEMO-001');
+
+        return "\xFF\xD8".$extra.substr($plain, 2);
+    }
+
     public static function upload(string $name, string $bytes): UploadedFile
     {
         return UploadedFile::fake()->createWithContent($name, $bytes);

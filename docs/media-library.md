@@ -243,6 +243,12 @@ from the content keeps a dot (so `shell.php.jpg` is stored as
 already taken in the folder, in any case and with any extension, gets `-2`,
 `-3` and so on. The library never overwrites a file.
 
+Every file in the library is public, so a JPEG loses its EXIF and XMP (where it was
+taken, the device), its IPTC block and its comments when it is stored, by an upload or an
+import. The picture data is copied byte for byte (`JpegMetadata`); the colour profile
+stays, and a photo whose EXIF says it is turned keeps a minimal EXIF block holding only
+that orientation.
+
 A video is streamed to its file, never read whole into memory, and probed again
 after it is stored. The server makes no thumbnail and no transcode; the
 duration is read from the file's header when it can be. The web server serves

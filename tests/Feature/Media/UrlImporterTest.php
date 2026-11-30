@@ -296,6 +296,19 @@ class UrlImporterTest extends TestCase
         $this->assertSame([8, 6, 'image/png'], [$row->width, $row->height, $row->mime]);
     }
 
+    public function test_an_imported_jpeg_loses_its_location_but_keeps_its_orientation(): void
+    {
+        $this->fetcher->answers = [['93.184.216.34']];
+        $this->fetcher->body = Images::jpegWithMetadata();
+
+        $path = $this->importer()->import('https://images.example.com/phone.jpg', 'catalog/demo');
+
+        $exif = exif_read_data(Storage::disk('public')->path($path));
+        $this->assertSame(6, $exif['Orientation'] ?? null);
+        $this->assertArrayNotHasKey('GPSLatitudeRef', $exif);
+        $this->assertStringNotContainsString('DemoCam', Storage::disk('public')->get($path));
+    }
+
     public function test_a_url_without_a_file_name_is_stored_as_image(): void
     {
         $this->fetcher->answers = [['93.184.216.34']];
