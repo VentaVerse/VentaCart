@@ -26,9 +26,5 @@
                 @enderror
             </label>
         </div>
-        @if (session('status') === 'password-updated')
-            <p class="v-cell-quiet v-gap-sm" x-data="{ show: true }" x-show="show" x-transition
-               x-init="setTimeout(() => show = false, 2000)" role="status">Saved.</p>
-        @endif
     </x-admin.panel>
 </x-admin.form>
