@@ -15,12 +15,10 @@ function field(cfg) {
         closest: () => ({ dispatchEvent: () => { formInputs += 1; } }),
     };
     const calls = [];
-    window.VentaCart = {
-        media: {
-            open(options) {
-                calls.push(options);
-                return { close() {} };
-            },
+    window.MediaLibrary = {
+        open(options) {
+            calls.push(options);
+            return { close() {} };
         },
     };
     return { picker, events, calls, inputs: () => formInputs };
@@ -88,14 +86,14 @@ test('one dialog at a time, and a closed dialog can be opened again', () => {
 test('the field waits for the library script when it loads later', () => {
     const picker = createMediaPicker({ mode: 'single', kind: 'blog' });
     picker.$el = { dispatchEvent() {}, closest: () => null };
-    delete window.VentaCart;
+    delete window.MediaLibrary;
 
     picker.show(null);
 
     const calls = [];
     const media = { open: (options) => { calls.push(options); return { close() {} }; } };
-    window.VentaCart = { media };
-    document.dispatchEvent(new CustomEvent('ventacart:media-ready', { detail: media }));
+    window.MediaLibrary = media;
+    document.dispatchEvent(new CustomEvent('media:ready', { detail: media }));
 
     assert.equal(calls.length, 1);
     assert.equal(calls[0].kind, 'blog');

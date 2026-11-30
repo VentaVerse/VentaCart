@@ -1,20 +1,13 @@
 // An admin image field. It shows what the field holds and opens the shared
-// media library (window.VentaCart.media) to change it; browsing, uploading
+// media library (window.MediaLibrary) to change it; browsing, uploading
 // and managing files all happen in the library.
 //
 // Registered once on the admin's Alpine. A page with many fields, or a
 // variant table that aims one field at many rows, opens one library dialog
-// at a time.
+// at a time. Its trigger is marked data-media-pick, so it stays grayed out
+// until the library's script has arrived (fields.js).
 
-/** Runs `use` with the library hook, waiting for its script if it has not loaded yet. */
-function withLibrary(use) {
-    const media = globalThis.window?.VentaCart?.media;
-    if (media) {
-        use(media);
-        return;
-    }
-    document.addEventListener('ventacart:media-ready', (event) => use(event.detail || window.VentaCart.media), { once: true });
-}
+import { withMedia } from '../media-library/fields.js';
 
 const nameOf = (path) => String(path || '').split('/').pop();
 
@@ -57,7 +50,7 @@ export function createMediaPicker(cfg = {}) {
             if (this.opening || this.dialog) return;
             this.opening = true;
 
-            withLibrary((media) => {
+            withMedia((media) => {
                 this.opening = false;
                 const multi = this.mode === 'multi';
                 const held = [...this.chosen];

@@ -95,7 +95,7 @@ class MediaFieldsTest extends TestCase
 
         // The field asks the library for files; it never talks to the server itself.
         $script = file_get_contents(resource_path('js/admin/media-picker.js'));
-        $this->assertStringContainsString('VentaCart', $script);
+        $this->assertStringContainsString('withMedia', $script);
         $this->assertStringNotContainsString('fetch(', $script);
         $this->assertStringNotContainsString('media:uploaded', $script);
 

@@ -1,5 +1,5 @@
 /*
- * Image picker on the store's shared media library (window.VentaCart.media,
+ * Image picker on the store's shared media library (window.MediaLibrary,
  * loaded by <x-media-library /> in the editor shell). The library does the
  * browsing, uploading and permission notes; the field only shows what it
  * holds and stores the chosen file's storage path.
@@ -126,7 +126,7 @@ export function libraryGate() {
  * is waited for; `use` gets null when there is no library to wait for.
  */
 function withLibrary(use) {
-  const media = window.VentaCart?.media;
+  const media = window.MediaLibrary;
   if (media) {
     use(media);
     return;
@@ -140,11 +140,11 @@ function withLibrary(use) {
     if (done) return;
     done = true;
     window.clearTimeout(timer);
-    document.removeEventListener('ventacart:media-ready', ready);
-    use(event?.detail || window.VentaCart?.media || null);
+    document.removeEventListener('media:ready', ready);
+    use(event?.detail || window.MediaLibrary || null);
   };
   const timer = window.setTimeout(() => ready(null), waitMs);
-  document.addEventListener('ventacart:media-ready', ready, { once: true });
+  document.addEventListener('media:ready', ready, { once: true });
 }
 
 /** The section (or theme settings group) and field, as the library's heading names them. */

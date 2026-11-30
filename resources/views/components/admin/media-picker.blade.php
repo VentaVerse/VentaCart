@@ -88,7 +88,7 @@
         </ul>
 
         <span class="v-actrow">
-            <button type="button" class="v-btn v-btn--secondary v-btn--sm" @click="show($el)"
+            <button type="button" class="v-btn v-btn--secondary v-btn--sm" data-media-pick="field" @click="show($el)"
                     x-text="mode === 'single' && chosen.length ? 'Change' : @js($trigger)">{{ $mediaValue !== '' && $mediaValue !== [] && $mode === 'single' ? 'Change' : $trigger }}</button>
         </span>
     @endunless

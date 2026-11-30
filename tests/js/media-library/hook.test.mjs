@@ -10,14 +10,18 @@ function setConfig(can) {
     script.setAttribute('type', 'application/json');
     script.setAttribute('id', 'media-library-config');
     script.textContent = JSON.stringify({
-        endpoints: { browse: '/b', tree: '/t', upload: '/u', importUrl: '/i', folder: '/f', rename: '/r', move: '/m', delete: '/d', usage: '/us' },
+        version: 1,
         token: 'tok',
+        root: 'media',
+        urls: can.view ? { browse: '/b', tree: '/t', usage: '/us', upload: '/u', import: '/i', folder: '/f', rename: '/r', move: '/m', delete: '/d' } : {},
         can,
-        maxBytes: 5242880,
-        maxFiles: 20,
-        perPage: 60,
-        accept: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-        uploadAccept: ['jpg', 'jpeg', 'png', 'webp'],
+        limits: {
+            maxBytes: 5242880,
+            maxFiles: 20,
+            perPage: 60,
+            accept: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+            uploadAccept: ['jpg', 'jpeg', 'png', 'webp'],
+        },
     });
     document.body.append(script);
 }
@@ -25,12 +29,12 @@ function setConfig(can) {
 setConfig({ view: true, upload: true, edit: true, delete: true });
 
 let announced = 0;
-document.addEventListener('ventacart:media-ready', () => { announced += 1; });
+document.addEventListener('media:ready', () => { announced += 1; });
 
 await import('../../../resources/js/media-library/index.js');
 
 test('importing the entry registers open and mount and announces itself', () => {
-    const media = window.VentaCart.media;
+    const media = window.MediaLibrary;
     assert.equal(media.version, 1);
     assert.equal(typeof media.open, 'function');
     assert.equal(typeof media.mount, 'function');
@@ -51,13 +55,13 @@ test('the library explains a missing permission instead of opening empty', () =>
     opener.focus();
 
     let closed = 0;
-    const handle = window.VentaCart.media.open({ opener, onClose: () => { closed += 1; } });
+    const handle = window.MediaLibrary.open({ opener, onClose: () => { closed += 1; } });
 
-    const dialog = document.querySelector('dialog.ml-root');
+    const dialog = document.querySelector('dialog.mlib');
     assert.ok(dialog, 'a dialog is shown');
     assert.ok(dialog.open);
-    assert.match(dialog.textContent, /Ask an admin for the Media view permission\./);
-    assert.equal(dialog.querySelector('.ml-grid'), null, 'no image grid is drawn');
+    assert.match(dialog.textContent, /You need permission to see the media library/);
+    assert.equal(dialog.querySelector('.mlib-grid'), null, 'no image grid is drawn');
     assert.equal(requests, 0);
 
     handle.close();
@@ -76,8 +80,8 @@ test('a dialog closed by the browser still cleans up and reports it', () => {
     opener.focus();
 
     let closed = 0;
-    window.VentaCart.media.open({ opener, onClose: () => { closed += 1; } });
-    const dialog = document.querySelector('dialog.ml-root');
+    window.MediaLibrary.open({ opener, onClose: () => { closed += 1; } });
+    const dialog = document.querySelector('dialog.mlib');
 
     dialog.close();
 

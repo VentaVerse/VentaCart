@@ -1,9 +1,8 @@
 /**
  * What is picked in the library, in the order it was picked. No DOM.
  *
- * In `single` mode one image is held at a time. In `multi` mode picks are
- * numbered, `limit` caps them, and `inUse` paths (images the field already
- * holds) cannot be picked again.
+ * In `single` mode one picture is held at a time. In `multi` mode picks are numbered, `limit`
+ * caps them, and `inUse` paths (pictures the field already shows) cannot be picked again.
  */
 export class Selection {
     constructor({ mode = 'single', limit = 1, value = null, inUse = [] } = {}) {
@@ -93,7 +92,7 @@ export class Selection {
     buttonLabel() {
         if (this.mode === 'single') return 'Choose';
         const n = this.picked.length;
-        if (n === 0) return 'Add images';
-        return n === 1 ? 'Add 1 image' : `Add ${n} images`;
+        if (n === 0) return 'Add pictures';
+        return n === 1 ? 'Add 1 picture' : `Add ${n} pictures`;
     }
 }

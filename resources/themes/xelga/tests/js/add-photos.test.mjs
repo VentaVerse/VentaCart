@@ -134,7 +134,7 @@ test('a section with no block limit has no room count', () => {
 test('Add photos opens the library for several images and adds what is chosen', () => {
   page('slides', { a: slide('media/banners/demo-009.jpg') });
   const opened = [];
-  window.VentaCart = { media: { open: (options) => { opened.push(options); return { close() {} }; } } };
+  window.MediaLibrary = { open: (options) => { opened.push(options); return { close() {} }; } };
   const opener = document.createElement('button');
   document.body.append(opener);
 
@@ -150,5 +150,5 @@ test('Add photos opens the library for several images and adds what is chosen', 
   opened[0].onChoose(PICKED.map((path) => ({ path })));
   assert.deepEqual(paths().slice(1), PICKED);
   assert.equal(S.history.length, 1);
-  delete window.VentaCart;
+  delete window.MediaLibrary;
 });

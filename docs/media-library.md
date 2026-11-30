@@ -1,17 +1,70 @@
 # Media library
 
-The media library is the one place a store's images live. Every image field
-in the admin (product photos, Variant images, category and brand images, the
-mega menu banner, a blog post's featured image, the logo and favicon) and a
-theme's editor choose images from it, and the **Catalog > Media library**
-page manages it: folders, uploads, renaming, moving and deleting.
+The media library is the one place a store's pictures and videos live. Every
+image field in the admin (product photos, Variant images, category and brand
+images, the mega menu banner, a blog post's featured image, the logo and
+favicon) and a theme's editor choose files from it, and the **Media library**
+page (`{admin prefix}/media`) manages it: folders, uploads, imports from a web
+address, renaming, moving and deleting.
 
-Images are files on the `public` disk under `media/`, in folders the
-merchant arranges. A field stores the image's storage path, such as
-`media/products/demo-001.jpg`, and the storefront builds the address from it.
-The library knows which records use each path, so it can refuse to delete an
-image that is in use and can rename or move an image without breaking the
-records that show it.
+Files live on the media disk under one root folder (`media` here), in folders
+the admin arranges. A field stores the file's path, such as
+`media/products/demo-001.jpg`, and every address is built from it with
+`MediaUrl::for()`. The library knows which records use each path, so it
+refuses to delete a file that is in use and renames or moves a file without
+breaking the records that show it.
+
+The library is shared code: everything under `app/Support/Media`, the
+`MediaFile` model, the views `admin/media/index` and `components/media-library`,
+the script in `resources/js/media-library` and the styles in
+`resources/css/media-library`. An app adds its own side in its own provider
+(here `App\Providers\MediaServiceProvider`): the places it stores paths, the
+Gate abilities, and optionally its own sizes and brand names.
+
+## Config keys
+
+Every key lives in `config/media.php`.
+
+| Key | Default here | Meaning |
+|---|---|---|
+| `disk` | `public` | The filesystem disk. It must use the local driver. |
+| `root` | `media` | One folder name on the disk. Every path the library makes starts with it. |
+| `url` | `/storage` | Base address of the disk. Null uses the disk's own `url`. A path keeps every address on the host the page was opened on. |
+| `cache_dir` | `cache` | One folder name beside the root, holding the square copies. |
+| `sizes` | `thumb` 200, `preview` 500 | Copy sizes by kind. A kind may add `max_bytes`, a cap its copy is re-encoded under and never falls back from. |
+| `product_folder` | `products` | Where a product's uploads go: `products`, or `brand` for a folder per brand. |
+| `fixed_folders` | `['products']` | Folders under the root that always show and cannot be renamed, moved or deleted. |
+| `webp_to_jpeg` | false | Store an uploaded WebP picture as a JPEG. |
+| `slug_names` | false | Turn stored names into lower-case slugs. |
+| `limits.max_decode_pixels` | 36,000,000 | A picture with more pixels than this is never decoded for a copy. |
+| `video.max_bytes` | 104,857,600 | The largest video an upload may be (100 MB). |
+| `routes.enabled` | true | Mount the page and its endpoints. |
+| `routes.prefix` | `admin` | The path prefix of the page and endpoints. |
+| `routes.middleware` | `web`, `auth`, `admin.session.cap` | The middleware every library route carries, before its own rate limiter. |
+| `guard` | null (the default guard) | The guard the signed-in admin is read from. |
+| `layout` | `admin.shell` | The component the library page extends. |
+| `unused_folder` | `catalog` | The folder under the root whose unused files the page counts. Null hides that panel. |
+
+Values for the two kinds of app the library serves:
+
+| Key | App with a storefront | App with sales channels |
+|---|---|---|
+| `root` | `media` | `catalog` |
+| `url` | `/storage` | null (absolute addresses) |
+| `sizes` | thumb 200, preview 500 | from its settings, through its own `MediaSizes`; adds a capped size for channel pushes |
+| `product_folder` | `products` | `brand` |
+| `webp_to_jpeg` | false | true |
+
+## Host requirements
+
+- **Database: MySQL 8, or MariaDB 10.2 or later.** `media_files.path` uses a
+  NO PAD binary collation (`utf8mb4_0900_bin` on MySQL 8, `utf8mb4_nopad_bin`
+  on MariaDB), so names that differ by case or by a trailing space are kept
+  apart. The tests run on SQLite, which compares exactly.
+- **A local disk.** `MediaPath::assertConfig()` refuses any other driver at boot.
+- **The root must not be a link.** Every write checks that no segment of its
+  path is a symbolic link and that it stays inside the root, so a root that is
+  a link refuses every write. Point the disk at the real directory instead.
 
 ## Adding the library to a page
 
@@ -19,37 +72,49 @@ records that show it.
 <x-media-library />
 ```
 
-The component prints the library's script and stylesheet, and a JSON block
-(`#media-library-config`) with the addresses it calls, the CSRF token, the
-limits and what the signed-in admin may do. It prints once per page however
-many fields include it, and prints nothing for a guest. Every admin image
-field (`<x-admin.media-picker>`) includes it; a theme editor includes it in
-its own page.
+The component prints the library's script and stylesheet and a JSON block,
+`#media-library-config`, that the script reads each time it opens. It prints
+once per page however many fields include it, and nothing for a guest or while
+`routes.enabled` is off. The script and stylesheet print once they are built
+(`MediaLibraryConfig::ASSETS`); before that the block alone prints, so a page
+still renders. Every admin image field (`<x-admin.media-picker>`) includes it;
+a theme editor includes it in its own page.
 
-The library reads these settings each time it opens, so a page that replaces
-the block is obeyed.
+The block holds:
+
+| Key | Meaning |
+|---|---|
+| `version` | `1`. |
+| `token` | The CSRF token for the write endpoints. |
+| `root` | The library root, such as `media`. |
+| `urls` | An object, `{}` when empty: the endpoints the admin may call, by name. `browse`, `tree` and `usage` need `media.view`; `upload` and `import` need `media.upload`; `folder`, `rename` and `move` need `media.edit`; `delete` needs `media.delete`. An endpoint is listed only when its route is mounted and the admin holds its ability. Without `media.view` none is listed. |
+| `can` | `{ view, upload, edit, delete }`: the abilities the admin holds. The script draws only the tools these allow; the server checks every request anyway. |
+| `limits` | `maxBytes`, `maxSide`, `maxFiles` (per upload), `maxPaths` (per move or delete), `perPage`, `pathMax`, `folderNameMax`, `folderDepthMax`, `fileNameMax`, `searchMax`, `accept` (the listed picture extensions), `uploadAccept` (the picture types an upload or import may be), `videoAccept`, `videoMaxBytes` (the effective video cap) and `videoServerLimited` (true when PHP's upload settings set that cap). |
 
 ## Opening the library from script
 
-The component's script sets `window.VentaCart.media` and then dispatches
-`media:ready` on `document`, with the hook as `event.detail`. Code
-that may run first waits for the event:
+The script sets `window.MediaLibrary` and then dispatches `media:ready` on
+`document`, with the hook as `event.detail`. Code that may run first waits for
+the event:
 
 ```js
 function withMedia(use) {
-    if (window.VentaCart?.media) return use(window.VentaCart.media);
+    if (window.MediaLibrary) return use(window.MediaLibrary);
     document.addEventListener('media:ready', (e) => use(e.detail), { once: true });
 }
 ```
 
-`window.VentaCart.media.version` is `1`.
+`resources/js/media-library/fields.js` gives other scripts `withMedia()` and
+`openMedia()`, and holds every button marked `data-media-pick` (grayed with
+`aria-disabled`) until the script has arrived. `window.MediaLibrary.version` is
+`1`.
 
 ### open(options)
 
 Opens the library in a dialog and returns `{ close() }`.
 
 ```js
-VentaCart.media.open({
+MediaLibrary.open({
     mode: 'multi',
     limit: 4,
     inUse: ['media/banners/summer.jpg'],
@@ -65,62 +130,191 @@ VentaCart.media.open({
 
 | Option | Meaning |
 |---|---|
-| `mode` | `'single'` (the default) picks one image; `'multi'` picks several, numbered in the order they were picked. |
-| `limit` | In `multi` mode, the most images that may be picked; `null` (the default) is no limit. Ignored in `single` mode. |
-| `value` | The path, or array of paths, the field already holds. They start picked, and the library opens in the folder of the first. |
+| `mode` | `'single'` (the default for `open()`) picks one file; `'multi'` picks several, numbered in the order they were picked. |
+| `limit` | In `multi` mode, the most files that may be picked; `null` (the default) is no limit. |
+| `value` | The path, or paths, the field already holds. They start picked, and the library opens in the folder of the first. |
 | `inUse` | In `multi` mode, paths the field already shows. They are marked "Already added" and cannot be picked again. |
-| `kind` | The kind of field, such as `'products'` or `'brands'`. The library remembers the last folder per kind in the browser, so every field of a kind reopens where the last one left off. Defaults to `'default'`. |
-| `folder` | The folder to open in when the field holds nothing and no folder is remembered for its kind, such as `'media/banners'`. A folder that does not exist falls back to `media`. |
-| `accept` | File extensions that may be chosen, such as `['png']`. Other images stay visible but cannot be picked. Defaults to every extension the library lists. |
-| `title` | The dialog's heading. Defaults to "Choose an image" in `single` mode and "Add images" in `multi` mode. |
-| `where` | Strings that say what the image is for, shown under the heading: the first in bold, the rest after it. |
-| `opener` | The element focus returns to when the dialog closes. Defaults to the element that had focus when `open()` was called. |
-| `onChoose` | Called once with an array of chosen images when the merchant presses the choose button. Not called on cancel. |
-| `onClose` | Called every time the dialog closes, after `onChoose` when something was chosen. |
+| `kind` | The kind of field, such as `'products'` or `'brands'`. The last folder is remembered per kind in the browser. Defaults to `'default'`. |
+| `folder` | The folder to open in when the field holds nothing and no folder is remembered for its kind. A folder that does not exist falls back to the root. |
+| `accept` | Extensions that may be chosen. Other files stay visible but cannot be picked. Defaults to `limits.accept`, pictures only. Only an opener that passes video extensions may pick a video, and only then does Upload take videos. |
+| `title` | The dialog's heading. |
+| `where` | Strings that say what the file is for, shown under the heading: the first in bold. |
+| `opener` | The element focus returns to on close. Defaults to the element that had focus when `open()` was called. |
+| `onChoose` | Called once with the chosen files, in the order picked. Not called on cancel. |
+| `onClose` | Called every time the dialog closes, after `onChoose`. |
 
-`open()` throws when the page has no `<x-media-library />` settings. An
-admin without `media.view` gets a small dialog saying they need it, and
-`onClose` still runs when it closes.
+`open()` throws when the page has no settings block. An admin without
+`media.view` gets a small dialog saying they need it, and `onClose` still runs.
 
 ### mount(element, options)
 
-Shows the same library inside `element` instead of a dialog and returns
-`{ go(path), refresh(), destroy() }`. It takes the same options; `mode`
-defaults to `'multi'` and `limit` to `null`, and the choose button appears
-only when `onChoose` is given.
+Shows the library inside `element` and returns `{ go(path), refresh(), destroy() }`.
+It takes the same options; `mode` defaults to `'multi'`, and the choose button
+shows only with `onChoose`. `manage`, set to `true`, adds the management tools (rename,
+move, delete, folder menus and the details panel), drawn only as `can` allows.
+An element marked `data-media-mount` is mounted by the script itself, in manage
+mode with `data-media-manage`, and a button marked `data-media-go="{folder}"`
+opens that folder in it. In both, Upload becomes a menu with "Import from a web
+address" whenever the `import` endpoint is listed.
 
-One option belongs to `mount()` alone: `manage`, set to `true`, adds the management tools of the Media library page
-(rename, move, delete, folder menus, the details panel and import from a web
-address). They come from the page's own script, so the option does nothing on
-another page.
+### The chosen file
 
-### The chosen image
-
-`onChoose` always receives an array, in the order the images were picked.
-Each item is:
+Each item `onChoose` receives is the browse answer's entry:
 
 | Field | Meaning |
 |---|---|
-| `path` | The storage path on the `public` disk. Store this. |
-| `url` | The image's public address, or `null`. |
-| `thumb` | The thumbnail's address, or the image's own address when it has none. |
+| `path` | The library path. Store this. |
+| `url` | The file's address, or `null`. |
+| `thumb` | The square copy's address, or the picture's own when no copy could be made. Always `null` for a video. |
 | `name` | The file name. |
 | `folder` | The folder path. |
-| `width` | Width in pixels, or `null` when not yet known. |
-| `height` | Height in pixels, or `null` when not yet known. |
-| `size` | Size in bytes. |
-| `usedBy` | `{ total, label }`: how many records use the image and, when they are all one kind, that kind (`"products"`); `label` is `null` for a mix. |
+| `width`, `height` | Pixels, or `null` when not known (and always for a video). |
+| `size` | Bytes. |
+| `usedBy` | `{ total, label }`: how many records use the file and, when they are all one kind, that kind (`"products"`); `label` is `null` for a mix. |
+| `type` | `image` or `video`. |
+| `mime` | The stored type, or `null`. |
+| `durationMs` | A video's length in milliseconds, or `null`. |
+| `indexed` | Whether the file has a `media_files` row. A picker never offers a video without one until `php artisan media:index` runs. |
 
-Store `path`, never `url`: the address depends on the disk and the store's
-domain, and a path is what the library can find again when the image moves.
+Store `path`, never `url`: the address depends on the disk and the domain, and
+a path is what the library can find again when the file moves.
+
+## Building addresses
+
+`MediaUrl::for($path)` is the one place a file's address is built: each segment
+is encoded on its own and nothing is decoded first. It returns null for a path
+the guard refuses, so a template prints `MediaUrl::for($path) ?? ''`. No code in
+the library builds a storage address by hand; `NoRawStorageUrlTest` scans for it.
+
+`app(MediaCache::class)->url($path, 'thumb')` gives a square JPEG copy on a white
+ground, `{cache_dir}/{path}-{side}x{side}.jpg`, made with GD the first time it is
+asked for and remade when the original is newer. A page makes at most 12
+uncapped copies per request and shows the original for the rest, so a cold page
+still answers in time. The storefront keeps its own smaller copies for `srcset`
+(`App\Support\ImageRenditions`) and draws originals with `MediaUrl::for()`.
+
+Copies an earlier version of the library wrote beside each original, named
+`{stem}_thumb.{ext}`, are no longer read or listed. `php artisan media:index
+--prune` removes the ones whose original is beside them.
+
+## Uploads, imports and videos
+
+| Rule | Value |
+|---|---|
+| Picture types | JPG, PNG and WebP, decided by the file's content, never its name or the type a client or a remote server claims. The stored extension comes from the content. |
+| Largest picture | 5 MB (`MediaRules::MAX_BYTES`) |
+| Largest picture side | 6,000 pixels (`MediaRules::MAX_SIDE`) |
+| Files per upload | 20 (`MediaRules::MAX_FILES`), at most one of them a video |
+| Files per move or delete | 200 (`MediaRules::MAX_MOVE`) |
+| Files per page when browsing | 60 (`MediaRules::PER_PAGE`) |
+| Longest path | 255 characters (`MediaRules::PATH_MAX`); a write that would make a longer one is refused |
+| Folder names | 1 to 60 characters, starting with a letter or number; at most 8 levels below the root |
+| Video types | MP4, MOV and WebM, sniffed from the bytes (`VideoProbe`), up to the smallest of `video.max_bytes`, `upload_max_filesize` and `post_max_size` |
+
+A stored name keeps the admin's own name, made safe: only the extension taken
+from the content keeps a dot (so `shell.php.jpg` is stored as
+`shell-php.jpg`), characters a path cannot hold become dashes, and a name
+already taken in the folder, in any case and with any extension, gets `-2`,
+`-3` and so on. The library never overwrites a file.
+
+A video is streamed to its file, never read whole into memory, and probed again
+after it is stored. The server makes no thumbnail and no transcode; the
+duration is read from the file's header when it can be. The web server serves
+videos as static files and answers Range requests itself.
+
+**Import from a web address** fetches one public picture for the server
+(`Import\PinnedFetcher`). The host is looked up once, every address it gives
+must be public, and the connection is pinned to the first, so a second lookup
+that answers with an inside address is never made. Redirects are refused, only
+the body is read, and the body stops at the picture cap. The picture is then
+stored exactly as an upload is.
+
+## Permissions
+
+The shared code authorizes only through four Gate abilities. This store defines
+each from the admin permission of the same slug (`MediaServiceProvider`), and a
+super admin passes every one:
+
+| Ability | Allows |
+|---|---|
+| `media.view` | browsing, searching, the folder tree and where a file is used |
+| `media.upload` | uploading and importing from a web address |
+| `media.edit` | making folders, renaming and moving |
+| `media.delete` | deleting files and empty folders |
+
+On **Settings > User Groups** they show as Media: View, Upload, Edit and Delete.
+A migration renamed the earlier `media.create` permission to `media.upload`, so
+every role that could add images can still upload; making a folder now needs
+`media.edit`. The admin permission map (`config/admin-permissions.php`) names
+the same permission for each route, so a request is refused before it reaches
+the library too.
+
+## Routes
+
+The page and its endpoints are named `media.*` and mounted under
+`routes.prefix` with `routes.middleware`:
+
+| Route | Method and path | Ability | Limiter |
+|---|---|---|---|
+| `media.index` | GET `admin/media` | `media.view` | |
+| `media.browse` | GET `admin/media/browse` | `media.view` | `media-reads` |
+| `media.tree` | GET `admin/media/tree` | `media.view` | `media-reads` |
+| `media.usage` | GET `admin/media/usage` | `media.view` | `media-reads` |
+| `media.upload` | POST `admin/media/upload` | `media.upload` | `media-writes` |
+| `media.import` | POST `admin/media/import` | `media.upload` | `media-writes`, `media-imports` |
+| `media.folders` | POST `admin/media/folders` | `media.edit` | `media-writes` |
+| `media.rename` | POST `admin/media/rename` | `media.edit` | `media-writes` |
+| `media.move` | POST `admin/media/move` | `media.edit` | `media-writes` |
+| `media.delete` | DELETE `admin/media/files` | `media.delete` | `media-writes` |
+
+Each controller also reads `routes.enabled` on every request and answers 404
+when it is off, so a cached route list cannot keep an endpoint open. The old
+page address, `admin/catalog/media`, redirects to the page.
+
+Counted per signed-in admin, per minute:
+
+| Limiter | Requests | Covers |
+|---|---|---|
+| `media-reads` | 240 | browse, folder tree, where a file is used |
+| `media-writes` | 60 | upload, import, new folder, rename, move, delete |
+| `media-imports` | 10 | import from a web address, on top of `media-writes` |
+
+Reads are generous because the library searches as the admin types; an import
+makes the server download someone else's file, so it has the tightest limit. A
+refused request answers 429 with a JSON `message` and a `Retry-After` header.
+
+### What the endpoints answer
+
+- `browse` takes `folder`, `page`, `sort` (`name` or `newest`) and `q`, and gives
+  `folders` (each with `count`, the files inside at any depth), `foldersMore`,
+  `files`, `total`, `page` and `lastPage`. A search looks through the whole root
+  and, on its first page, also gives at most 50 folders whose own name matches.
+  A missing folder answers 404; a read never makes a folder or writes a row.
+- `tree` gives the folders as nested `{ path, name, count, fixed, children }`;
+  `fixed` marks the root and the fixed folders.
+- `usage` takes `paths[]` and gives, per path, `total`, `label` and `uses`, each
+  kind with its count (`[{ label: 'products', count: 2 }]`).
+- `upload` (`files[]` and `folder`) and `import` (`url` and `folder`) give the
+  stored paths and their browse entries as `files`; `rename` gives `moved` and
+  `path`, where the file or folder now is.
+- A delete that holds files back answers 422 with `message`, `usage` (each held
+  file with its `uses`) and `deleted`, what the same call did delete. A folder
+  is deleted only when it is empty.
+- Between a deploy and its migration, a write answers 503 with "The media
+  library is being updated." before the disk is touched.
+- Every refusal carries a JSON `message`; a validation refusal also carries `errors`.
+
+The folder tree, the counts and search read one cached listing. Every write
+through the library refreshes it at once; a change made on the disk by other
+means shows within ten minutes (`MediaRules::TREE_TTL`).
 
 ## Telling the library where you store paths
 
-The library protects only the paths it knows about. A package (an extension
-or a theme) that stores library paths in its own tables registers them in
-its service provider's `boot()`, so the library counts those records as
-uses, refuses to delete an image they show, and rewrites them when the image
-is renamed or moved.
+The library protects only the paths it knows about. A package (an extension or
+a theme) that stores library paths in its own tables registers them in its
+service provider's `boot()`, so the library counts those records as uses,
+refuses to delete a file they show, and rewrites them when the file is renamed
+or moved:
 
 ```php
 use App\Support\Media\ColumnReference;
@@ -128,129 +322,99 @@ use App\Support\Media\MediaReferences;
 
 public function boot(): void
 {
+    $references = app(MediaReferences::class);
+
     // A column whose whole value is a path.
-    MediaReferences::register(ColumnReference::path('lookbook_items', 'image', 'lookbook items'));
+    $references->register(ColumnReference::path('lookbook_items', 'image', 'lookbook items'));
 
     // A JSON column; any string inside it may be a path.
-    MediaReferences::register(ColumnReference::json('lookbook_pages', 'content', 'lookbook pages'));
+    $references->register(ColumnReference::json('lookbook_pages', 'content', 'lookbook pages'));
 }
 ```
 
-- `ColumnReference::path($table, $column, $label, $owner = null, $countsAsUse = true)`
-  is for a column that holds one path. `$label` is the kind of record as the
-  admin shows it, plural ("products", "menus"). With `$owner`, the record
-  counted is the value of that column, so two columns that belong to one
-  record count it once: core registers a product's main image (`products.image`
-  by `id`) and its gallery (`product_images.path` by `product_id`) both under
-  "products", and a product that shows an image twice is still one product.
-- `ColumnReference::json($table, $column, $label, $countsAsUse = true)` is for
-  a column holding JSON. Every string in the decoded document is compared, and
-  a value that is not JSON is compared whole. Every row is read on each
-  lookup and move, so use it only for small tables (settings, page designs).
-- A source skips itself while its table does not exist, so registering a
-  table that a disabled package removed is harmless.
-- Anything else implements `App\Support\Media\MediaReferenceSource`: `label()`,
-  `countsAsUse()`, `owners(array $paths)` (who points at each path) and
-  `repointMany(array $moves)` (given `from => to` paths, point every stored
-  copy at its new path in one pass and return how many rows changed). A move
-  of many images calls it once, inside the library's own transaction, so read
-  each table once for the whole map rather than once per path.
+The registry is one shared instance: always reach it through
+`app(MediaReferences::class)`.
 
-Core registers products, product images, Variant images, categories, brands,
-menu items, settings, blog posts' featured images, order lines and the
-library's own `media_files` rows. Settings are registered whole, so a theme
-setting of type `media` or `images` is protected without registering
-anything.
+- `ColumnReference::path($table, $column, $label, $owner = null, $countsAsUse = true, $alsoIn = [])`
+  is a column whose whole value is a path. `$label` is the kind of record as
+  the admin reads it, plural. With `$owner`, uses that share an owner count
+  once: the store registers a product's main image (`products.image` by `id`),
+  its gallery (`product_images.path` by `product_id`) and its Variant images
+  under "products", so a product that shows a picture three times is one
+  product. `$alsoIn` names more path columns of the same table, read and
+  rewritten in the same pass.
+- `ColumnReference::json($table, $column, $label, $countsAsUse = true)` is a
+  column holding JSON; every string inside it is compared. Every row is read on
+  each lookup and move, so use it only for small tables (settings, page
+  designs). A rewrite that would lose an integer too large for PHP is refused.
+- A source on a table or column that does not exist yet skips itself.
+- Anything else implements `App\Support\Media\Contracts\MediaReferenceSource`:
+  `label()`, `countsAsUse()`, `owners(array $paths)` and
+  `repointMany(array $moves)`, which points every stored copy of each `from`
+  at its `to` in one pass and returns how many rows changed.
 
-### What counts as a use
+This store registers products, product images, Variant images, categories,
+brands, menu items, settings, blog posts' featured images and order lines; the
+bundled theme registers its page designs, drafts and saved versions. Settings
+are registered whole, so a theme setting of type `media` or `images` is
+protected without registering anything.
 
-A source registered with `countsAsUse: false` is a record, not a use. Its
-copies are rewritten when an image moves, so the record keeps showing the
-image, but it never stops a merchant deleting the image. Order lines are the
-example: an order keeps a copy of the photo it was sold with, and a store
-must still be able to delete a photo no product shows any more. After such a
-delete, the order shows a blank tile where the photo was. A theme's saved
-earlier versions are another.
+A source registered with `countsAsUse: false` is a record, not a use: its
+copies follow a move, but it never stops a delete. Order lines are the
+example; an order keeps showing the photo it was sold with after a move, and
+shows a blank tile after the photo is deleted.
 
-A folder is moved by moving every path inside it: a stored value matches a
-folder when it equals the folder or starts with the folder followed by `/`.
+Comparison is exact: case-sensitive, and `_` and `%` are ordinary characters.
+SQL only narrows the rows; every candidate is checked in PHP before it counts
+or is written, and every write goes by primary key. A custom source must follow
+the same rule. Every registered path column must hold at least 255 characters.
 
-While a rename or move runs, its planned moves are written to
-`storage/app/private/media-moves/` and removed when it finishes or is fully
-undone. A file left there means a request was killed part way (a server
-time limit, a stopped worker): it lists each `from` and `to` path, so the
-files can be moved back by hand.
+Pictures placed inside rich text (a description, a page's body, a blog post's
+content) are not tracked: they do not count as uses, and a rename or move does
+not rewrite them.
 
-### Paths are matched exactly
+## Events
 
-Comparison is exact: case-sensitive, and `_` and `%` are ordinary
-characters. A store can hold `media/products/Demo` and `media/products/demo`
-side by side, and MySQL's usual collations compare text without regard to
-case, so SQL is used only to narrow the rows (with `=`, or `LIKE ... ESCAPE`
-with `%`, `_` and `\` escaped), and every candidate is checked in PHP with
-`===` or `str_starts_with($value, $folder . '/')` before it counts or is
-written. Every write goes by primary key. JSON is decoded and its strings
-compared; escaped forms such as `\/` never matter. A custom source must follow
-the same rule.
+After the commit, the library fires `App\Support\Media\Events\MediaUploaded`
+(`paths`, `userId`, `userName`, `source`: `upload` or `import`), `MediaMoved`
+(`moves`, `from => to`) and `MediaDeleted` (`paths`). This store listens to
+keep the storefront's smaller copies and its cached settings in step. A
+`MediaMoved` listener must not call `move()` or `rename()`: the event fires
+while the move lock is held.
 
-### Images inside rich text
+## Writes and the caller's own transactions
 
-Images placed inside rich text (a product or category description, a page's
-body, a blog post's content) are not tracked. They do not count as uses, and
-renaming or moving the image does not rewrite them, so such a picture breaks
-when its file is renamed, moved or deleted. Link to a stable image, or edit
-the text after a move.
+The disk cannot roll back with the database. `delete()`, `move()` and
+`rename()` throw a `LogicException` when called inside an open transaction;
+call them after the caller's own transaction commits. `upload()`, `store()` and
+the import are allowed inside one: if it rolls back, the file stays on disk
+without a row and shows as unused.
 
-## Permissions
+## Commands
 
-| Permission | Allows |
-|---|---|
-| `media.view` | browsing, searching, and seeing where an image is used |
-| `media.upload` | uploading and importing from a web address |
-| `media.edit` | making folders, renaming and moving images and folders |
-| `media.delete` | deleting images, and deleting empty folders |
+```bash
+php artisan media:index
+```
 
-On **Settings > User Groups** they show as Media: View, Create, Edit and
-Delete. The component tells the script what the signed-in admin holds, and
-the library draws only the tools they may use; the server checks every
-request anyway. The routes are `admin.media.*`. A theme editor or extension
-opens the library through `window.VentaCart.media` and never calls these
-routes itself, so their addresses and answers can change without breaking it.
+Adds a `media_files` row for every picture and video under the root that has
+none, such as files copied onto the disk. A file whose content is not what its
+extension says is skipped. It can run at any time.
 
-## Limits
+- `--prune` also removes rows whose file is gone, and the `{stem}_thumb.{ext}`
+  copies whose original is beside them. It removes no row while the root is
+  missing, unreadable or empty, and keeps any row whose path it cannot check.
+- `--force` lets `--prune` go ahead when most rows would go, which more often
+  means the disk is unavailable than that the library was emptied.
 
-| Limit | Value |
-|---|---|
-| Upload and import types | JPG, PNG and WebP, decided by the file's content, not its name or the type a remote server claims |
-| Largest upload | 5 MB (`MediaLibrary::MAX_KB`, 5120) |
-| Largest image | 6,000 pixels on either side (`MediaLibrary::MAX_SIDE`) |
-| Images per upload request | 20 (`MediaLibrary::MAX_FILES`) |
-| Images per page when browsing | 60 (`MediaLibrary::PER_PAGE`) |
-| Longest image path | 255 characters (`MediaLibrary::PATH_MAX`), the size of every column that stores one; uploads, imports, new folders, renames and moves that would make a longer path are refused |
-| Listed types | `jpg`, `jpeg`, `png`, `gif` and `webp`; `*_thumb.*` files are thumbnails and never listed |
+```bash
+php artisan media:recover
+```
 
-The largest image is 6000 pixels because making a thumbnail decodes the whole
-image at about 4 bytes per pixel: 6000 x 6000 is about 144 MB, which fits a
-256 MB PHP memory limit, while 8000 x 8000 needs about 256 MB on its own and
-ends the request with a fatal error that no catch block can handle.
-
-The limits live as constants on `App\Support\MediaLibrary` and reach the
-script only through `<x-media-library />`.
-
-### Rate limits
-
-Counted per signed-in admin, per minute:
-
-| Limiter | Requests | Covers |
-|---|---|---|
-| `media-reads` | 240 | browse, folder tree, where an image is used |
-| `media-writes` | 60 | upload, import, new folder, rename, move, delete |
-| `media-imports` | 10 | import from a web address, on top of `media-writes` |
-
-Reads are generous because the library searches as the merchant types.
-Importing makes the server download someone else's file, so it has the
-tightest limit. A refused request answers 429 with a JSON `message` the
-library shows as it is.
+A rename or move writes its plan to `media-moves/` on the local disk before
+the first file moves and removes it after the commit. A plan left behind by a
+killed request or a power loss is reversed by this command, oldest first. It
+refuses while a rename or move is running. Run it after any crash during a
+rename or move.
 
 ## Upgrading
 
@@ -260,42 +424,20 @@ After updating the code, run the migrations:
 php artisan migrate
 ```
 
-This creates `media_files` and adds the `media.edit` permission (rename and
-move), granting it to every role that already has `media.create`. A custom
-role without `media.create` that should rename or move images has to be given
-`media.edit` by hand under Settings > User Groups.
+They add `bytes`, `mime`, `duration_ms`, `created_by` and `created_by_name` to
+`media_files`, let `width` and `height` be empty (a video has none), move
+`path` to a NO PAD binary collation, rename `media.create` to `media.upload`,
+and drop the `store_media` and `media_folders` tables, which nothing wrote. The
+drop refuses while either table holds rows, and the column migration refuses to
+roll back while `media_files` holds rows. No file moves and no stored path
+changes.
 
-Until the migration has run, the library still browses, uploads, deletes,
-renames and moves, but shows no image sizes, and only super admins can rename
-or move, since no role has `media.edit` yet.
+Then `php artisan media:index` fills rows for files that have none, and
+`php artisan media:index --prune` removes the old `_thumb` copies when you are
+ready.
 
-`php artisan media:index` is optional (see below).
+## Boundaries
 
-## Indexing and recovering: media:index, media:recover
-
-The library shows each image's width and height, kept in `media_files` (one
-row per path). Uploads record them, and browsing fills them in the first time
-an older image is shown, so this command never has to run.
-
-```bash
-php artisan media:index
-```
-
-measures every library image that has no row yet, in chunks, so memory stays
-flat. It is optional: it only saves the first browse of a large library from
-measuring. It can be run again at any time.
-
-- `--prune` also removes rows whose file is gone. It changes nothing when the
-  `media` folder is missing, unreadable or empty, since no row can then be
-  shown to be orphaned, and keeps any row whose path it cannot check.
-- `--force` lets `--prune` go ahead when most rows would be removed, which
-  more often means the disk is unavailable than that the library was emptied.
-
-## Tables that are not the library
-
-`store_media` and `media_folders` come from an earlier design. Nothing in
-core reads or writes them, and the library does not use them. The library
-keeps no folder table: folders are directories on the disk, and
-`media_files` holds only sizes.
-
-A rename or move left unfinished (a killed request, a power loss) is reversed with `php artisan media:recover`.
+The library writes only under the root, under the cache folder and under
+`media-moves/` on the local disk. Nothing outside the root (the store's logo,
+payment QR codes, a theme's files) can be listed, changed or deleted through it.

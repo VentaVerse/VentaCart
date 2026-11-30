@@ -1,58 +1,49 @@
 /**
- * The Media library page's tools. The page mounts the shared library with
- * `manage: true`; this file fills its hook points:
+ * The Media library page's tools. The page mounts the library with `manage: true`; this file
+ * fills its hook points:
  *
- * - the selection bar: Rename (one image, in place), Move to... and Delete;
- * - the side panel: the focused image's details and what uses it;
- * - Upload becomes a menu with Import from a web address;
+ * - the selection bar: Details (narrow screens), Rename (one picture, in place), Move to... and Delete;
+ * - the side panel: the focused picture's details and what uses it;
  * - a menu on every folder: New folder, Rename, Move, Delete.
  *
- * A tool is drawn only for someone who may use it; the server refuses the
- * request anyway. The helpers at the top hold the rules the page shares
- * with the server and need no browser, so they are tested on their own.
+ * A tool is drawn only for someone who may use it; the server checks every request anyway. The
+ * helpers at the top hold the rules the page shares with the server and need no browser.
  */
 
-import { h, provideManage, formatSize } from './view.js';
+import { h, provideManage, formatSize, firstMessage, fmt, plural, basename, dirname } from './view.js';
+import { dialog, button } from './dialogs.js';
 import { folderLabel } from './tree.js';
-import { kindCount, usesText } from './files.js';
+import { kindCount, usesText, isVideo, pictureOf } from './files.js';
 import { icon } from './icons.js';
-import { folderNameError, phpTrim } from './names.js';
-
-const ROOT = 'media';
-
-const fmt = (n) => Number(n).toLocaleString('en-US');
-const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
-const basename = (path) => String(path).split('/').pop();
-const dirname = (path) => String(path).split('/').slice(0, -1).join('/');
+import { folderNameError, nameTaken, phpTrim } from './names.js';
 
 /* ------------------------------------------------------------ the rules */
 
 /**
- * Where these paths may be moved to, in tree order. A folder never goes
- * into itself or a folder inside it, and the folder every path already sits
- * in is left out, since nothing would move. Paths are compared exactly:
- * "Demo" and "demo" are two folders, and "Demo-2" is not inside "Demo".
+ * Every folder in tree order, each with whether these paths may move into it and, when not,
+ * why. A folder never goes into itself or a folder inside it, and the folder every path already
+ * sits in is offered as "Already here". Paths are compared exactly: "Demo-2" is not inside "Demo".
  *
- * @param {Map} tree   from buildTree()
- * @param {string[]} paths  images and folders
+ * @param {Map} tree        from buildTree()
+ * @param {string[]} paths  pictures and folders
+ * @return {{ path: string, reason: ?string }[]}
  */
 export function moveTargets(tree, paths) {
     const list = [...new Set(paths.map(String))];
     const folders = list.filter((p) => tree.has(p));
     const homes = new Set(list.map((p) => tree.get(p)?.parent ?? dirname(p)));
 
-    return [...tree.keys()].filter((dest) => {
-        if (folders.some((f) => dest === f || dest.startsWith(`${f}/`))) return false;
-        return !(homes.size === 1 && homes.has(dest));
+    return [...tree.keys()].map((dest) => {
+        if (folders.includes(dest)) return { path: dest, reason: folders.length === 1 && list.length === 1 ? 'The folder being moved' : 'Being moved' };
+        if (folders.some((f) => dest.startsWith(`${f}/`))) return { path: dest, reason: 'Inside a folder being moved' };
+        if (homes.size === 1 && homes.has(dest)) return { path: dest, reason: 'Already here' };
+        return { path: dest, reason: null };
     });
 }
 
 /**
- * Which images a delete would remove and which it keeps because something
- * uses them. `inUse` maps a path to its users, [{ label, count }], as the
- * usage request and a refused delete (409) both give them.
- *
- * @return {{ deletable: string[], blocked: { path: string, uses: object[] }[] }}
+ * Which pictures a delete would remove and which it keeps because something uses them. `inUse`
+ * maps a path to its users, [{ label, count }], as usage and a refused delete both give them.
  */
 export function deleteSummary(files, inUse = {}) {
     const usesOf = (path) => (inUse instanceof Map ? inUse.get(path) : inUse[path]) || [];
@@ -68,102 +59,53 @@ export function deleteSummary(files, inUse = {}) {
     return { deletable, blocked };
 }
 
-/**
- * The message the server would give for this new name, or null. A folder
- * keeps the name as typed, so the folder name rule applies and a sibling
- * with exactly that name (case and all) is taken. An image's name is made
- * web-safe by the server, which also says when the result is taken, so only
- * an empty name is refused here.
- *
- * @param {string} name
- * @param {string[]} siblings  names of the other folders beside it
- */
-export function renameError(name, siblings = [], { folder = true } = {}) {
-    if (String(name ?? '').trim() === '') return 'Give it a name.';
-    if (!folder) return null;
+/** A refused delete's `usage` as path => uses. */
+export function usesFromRefusal(usage = {}) {
+    const map = {};
+    Object.entries(usage || {}).forEach(([path, u]) => {
+        map[path] = Array.isArray(u?.uses) && u.uses.length ? u.uses : u?.total ? [{ label: u.label || 'places', count: u.total }] : [];
+    });
+    return map;
+}
 
-    const problem = folderNameError(name);
+/**
+ * The message the server would give for a new name, or null. A folder keeps the name as typed,
+ * so the folder name rule applies and a sibling with that name in any case is taken. A
+ * picture's name is cleaned by the server, which also says when the result is taken, so only
+ * an empty name is refused here.
+ */
+export function renameError(name, siblings = [], { folder = true, max = 60 } = {}) {
+    if (!folder) return String(name ?? '').trim() === '' ? 'Give the picture a name.' : null;
+
+    const problem = folderNameError(name, max);
     if (problem) return problem;
 
     const typed = phpTrim(name);
-    return siblings.includes(typed) ? `A folder called ${typed} is already here.` : null;
+    return nameTaken(typed, siblings) ? `${typed} already exists in that folder.` : null;
 }
-
-function firstMessage(error) {
-    const fields = Object.values(error?.fields || {});
-    const first = fields.find((list) => Array.isArray(list) && list.length);
-    return first ? first[0] : error?.message || 'Something went wrong. Try again.';
-}
-
-/* ------------------------------------------------------------- dialogs */
-
-/**
- * A small dialog in the library's own look. Returns its parts; `close()`
- * removes it and puts focus back where it was.
- */
-function dialog({ title, labelText = null, refocus = null }) {
-    const opener = document.activeElement;
-    const titleEl = h('h2', { class: 'ml-title', id: `ml-mng-${Date.now()}`, tabindex: '-1', text: title });
-    const close = h('button', { type: 'button', class: 'ml-icon-btn ml-close', 'aria-label': 'Close' }, icon('close'));
-    const body = h('div', { class: 'ml-mng-dialog__body' });
-    const error = h('p', { class: 'ml-mng-error', role: 'alert', hidden: true });
-    const actions = h('footer', { class: 'ml-foot ml-foot--end' });
-    const root = h('dialog', { class: 'ml-root ml-modal ml-modal--small ml-mng-dialog', 'aria-labelledby': titleEl.id },
-        h('div', { class: 'ml-frame' },
-            h('header', { class: 'ml-head' }, h('div', { class: 'ml-heading' }, titleEl,
-                labelText ? h('p', { class: 'ml-where', text: labelText }) : null), close),
-            h('div', { class: 'ml-mng-dialog__main' }, body, error),
-            actions));
-
-    let done = false;
-    const api = {
-        root,
-        body,
-        actions,
-        title: titleEl,
-        setError(text) {
-            error.textContent = text || '';
-            error.hidden = !text;
-        },
-        close() {
-            if (done) return;
-            done = true;
-            if (root.open) root.close();
-            root.remove();
-            if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
-            else refocus?.();
-        },
-    };
-
-    close.addEventListener('click', () => api.close());
-    root.addEventListener('cancel', (e) => {
-        e.preventDefault();
-        api.close();
-    });
-    root.addEventListener('close', () => api.close());
-    document.body.append(root);
-    root.showModal();
-    return api;
-}
-
-const button = (cls, label, onclick, ...kids) => h('button', { type: 'button', class: cls, onclick }, ...kids, label);
 
 /* ------------------------------------------------------------ the tools */
 
 export function createManageHooks(view) {
     const { can, api } = view;
+    const ROOT = view.rootPath;
+    const limits = view.config.limits || {};
+    const maxPaths = limits.maxPaths || 200;
+    const folderMax = limits.folderNameMax || 60;
     const M = {
         renaming: null,
         renameRow: null,
-        panel: h('div', { class: 'ml-mng-panel' }),
+        panel: h('div', { class: 'mlib-details' }),
         shown: undefined,
         usage: new Map(),
     };
 
-    const folderTools = can.upload || can.edit || can.delete;
+    const folderTools = can.folder || can.rename || can.move || can.delete;
     const tree = () => view.state().tree;
+    const tileFocus = (path) => () => view.focusTile(path);
+    const folderFocus = (path) => () => view.focusFolder(path);
 
-    /** Reloads the tree and the images, forgetting what was said about use. */
+    /** Reloads the tree and the pictures, forgetting what was said about use. */
     function reload(path = null) {
         M.usage.clear();
         M.shown = undefined;
@@ -178,47 +120,50 @@ export function createManageHooks(view) {
     /* ---------------------------------------------------- selection bar */
 
     function selectionBar() {
-        if (M.renaming) return renameRow();
+        if (M.renaming) return M.renameRow;
 
         const picked = view.selection().paths();
         const n = picked.length;
 
-        // Shown on a phone only, where the side panel does not fit.
+        // Shown where the side panel does not fit (CSS hides it beside the panel).
         const details = n === 1
-            ? button('ml-btn ml-btn--secondary ml-btn--sm ml-mng-details', 'Details', () => detailsDialog(picked[0]), icon('image', 'ml-icon--sm'))
+            ? button('btn btn--secondary btn--row mlib-details-btn', 'Details', () => detailsDialog(picked[0]), icon('image'))
             : null;
 
-        // Someone who may only look has nothing else to do with a selection.
-        // With one image selected there is nothing to ask for: the side panel
-        // (or Details, on a phone) already shows it.
-        if (n === 1 && !(can.edit || can.delete)) {
+        const mayChange = can.rename || can.move || can.delete;
+
+        // Nothing selected: the bar stays out of the way (the view hides an empty footer).
+        if (!n) return [];
+
+        const clear = button('link mlib-clear', 'Clear', () => {
+            forget(picked);
+            view.redraw();
+        });
+
+        // Someone who may only look can see details and clear; the panel shows one picture.
+        if (!mayChange) {
             return [
-                h('div', { class: 'ml-pick-sum' }, h('span', { class: 'ml-pick-sum__count', text: '1 selected' })),
-                h('div', { class: 'ml-mng-acts' }, details),
-            ];
+                h('div', { class: 'mlib-sum' }, h('span', { class: 'mlib-sum__count', text: `${fmt(n)} selected` })),
+                clear,
+                details ? h('div', { class: 'mlib-acts' }, details) : null,
+            ].filter(Boolean);
         }
 
-        if (!n || !(can.edit || can.delete)) {
-            const hint = can.edit || can.delete
-                ? 'Select images to rename, move or delete them.'
-                : n > 1 ? 'Select one image to see where it is used.' : 'Select an image to see where it is used.';
-            return [h('p', { class: 'ml-pick-none', text: hint })];
-        }
-
+        const tooMany = n > maxPaths;
         const tools = [
             details,
-            can.edit && n === 1 ? button('ml-btn ml-btn--secondary ml-btn--sm', 'Rename', () => startRename(picked[0]), icon('pencil', 'ml-icon--sm')) : null,
-            can.edit ? button('ml-btn ml-btn--secondary ml-btn--sm', 'Move to...', () => moveDialog(picked), icon('move', 'ml-icon--sm')) : null,
-            can.delete ? button('ml-btn ml-btn--danger ml-btn--sm', 'Delete', () => deleteDialog(picked), icon('trash', 'ml-icon--sm')) : null,
+            can.rename && n === 1 ? button('btn btn--secondary btn--row', 'Rename', () => startRename(picked[0]), icon('pencil')) : null,
+            can.move ? button('btn btn--secondary btn--row', 'Move to...', () => moveDialog(picked), icon('move')) : null,
+            can.delete ? button('btn btn--danger btn--row', 'Delete', () => deleteDialog(picked), icon('trash')) : null,
         ].filter(Boolean);
+        if (tooMany) tools.forEach((b) => { if (!b.classList.contains('mlib-details-btn')) b.disabled = true; });
 
         return [
-            h('div', { class: 'ml-pick-sum' }, h('span', { class: 'ml-pick-sum__count', text: `${fmt(n)} selected` })),
-            button('ml-link-btn', 'Clear', () => {
-                forget(picked);
-                view.redraw();
-            }),
-            h('div', { class: 'ml-mng-acts' }, tools),
+            h('div', { class: 'mlib-sum' },
+                h('span', { class: 'mlib-sum__count', text: `${fmt(n)} selected` }),
+                tooMany ? h('span', { class: 'mlib-sum__room is-full', text: `Move or delete at most ${fmt(maxPaths)} at a time` }) : null),
+            clear,
+            h('div', { class: 'mlib-acts' }, tools),
         ];
     }
 
@@ -231,16 +176,22 @@ export function createManageHooks(view) {
         const stem = dot > 0 ? name.slice(0, dot) : name;
         const ext = dot > 0 ? name.slice(dot) : '';
 
-        const input = h('input', { class: 'ml-input ml-mng-rename__input', type: 'text', maxlength: '200', autocomplete: 'off', 'aria-label': `New name for ${name}` });
+        const fieldId = `mlib-rename-${Date.now()}`;
+        const input = h('input', {
+            class: 'input input--row mlib-rename__input', id: fieldId, type: 'text', autocomplete: 'off',
+            maxlength: String(limits.fileNameMax || 120),
+        });
         input.value = stem;
-        const error = h('p', { class: 'ml-mng-error', role: 'alert', hidden: true });
-        const save = button('ml-btn ml-btn--primary ml-btn--sm', 'Save', () => submit());
-        const cancel = button('ml-btn ml-btn--ghost ml-btn--sm', 'Cancel', () => stop());
+        const errorText = h('span');
+        const error = h('p', { class: 'field__error mlib-rename__error', id: `${fieldId}-error`, role: 'alert', hidden: true }, icon('alert'), errorText);
+        const save = button('btn btn--primary btn--row', 'Save', () => submit());
+        const cancel = button('btn btn--ghost btn--row', 'Cancel', () => stop());
 
         const fail = (text) => {
-            error.textContent = text;
+            errorText.textContent = text;
             error.hidden = false;
             input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', error.id);
             input.disabled = false;
             save.disabled = false;
             input.focus();
@@ -258,10 +209,11 @@ export function createManageHooks(view) {
                 const data = await api.rename(path, input.value);
                 const sel = view.selection();
                 sel.remove(path);
-                sel.add([data.path]);
+                sel.add([data.path || path]);
                 stop(false);
-                view.announce(`Renamed to ${basename(data.path)}.`);
+                view.announce(`Renamed to ${basename(data.path || path)}.`);
                 await reload();
+                view.tileFor(data.path || path)?.focus();
             } catch (e) {
                 fail(firstMessage(e));
             }
@@ -271,7 +223,7 @@ export function createManageHooks(view) {
             M.renaming = null;
             M.renameRow = null;
             view.redraw();
-            if (refocus) view.els.grid.querySelector(`[data-path="${CSS.escape(path)}"]`)?.focus();
+            if (refocus) view.tileFor(path)?.focus();
         }
 
         input.addEventListener('keydown', (e) => {
@@ -286,59 +238,53 @@ export function createManageHooks(view) {
         });
 
         M.renaming = path;
-        M.renameRow = h('div', { class: 'ml-mng-rename' },
-            h('label', { class: 'ml-mng-rename__label', text: 'Rename' }),
-            h('div', { class: 'ml-mng-rename__field' }, input, ext ? h('span', { class: 'ml-mng-rename__ext', text: ext }) : null),
-            save, cancel, error);
+        M.renameRow = h('div', { class: 'mlib-rename' },
+            h('label', { class: 'mlib-rename__label', for: fieldId, text: `Rename ${name}` }),
+            h('div', { class: 'mlib-rename__field' }, input, ext ? h('span', { class: 'mlib-rename__ext mono', text: ext }) : null),
+            h('div', { class: 'mlib-rename__acts' }, cancel, save), error);
         view.redraw();
         input.focus();
         input.select?.();
     }
 
-    function renameRow() {
-        return M.renameRow;
-    }
-
     /* ------------------------------------------------------------- move */
 
     function moveDialog(paths, { folder = false } = {}) {
-        const targets = moveTargets(tree(), paths);
-        const offered = new Set(targets);
-        const what = folder ? `folder ${tree().get(paths[0])?.name ?? basename(paths[0])}` : plural(paths.length, 'image');
-        const d = dialog({ title: `Move ${what} to...` });
+        const rows = moveTargets(tree(), paths);
+        const what = folder ? `folder ${tree().get(paths[0])?.name ?? basename(paths[0])}` : plural(paths.length, 'picture');
+        const d = dialog({ title: `Move ${what} to...`, refocus: folder ? folderFocus(paths[0]) : tileFocus(paths[0]) });
         let chosen = null;
 
-        const filter = h('input', { class: 'ml-input', type: 'search', placeholder: 'Filter folders', 'aria-label': 'Filter folders', autocomplete: 'off' });
-        const list = h('div', { class: 'ml-mng-targets', role: 'radiogroup', 'aria-label': 'Folders' });
-        const go = button('ml-btn ml-btn--primary', 'Move here', () => submit());
+        const filter = h('input', { class: 'input', type: 'search', placeholder: 'Filter folders', 'aria-label': 'Filter folders', autocomplete: 'off' });
+        const list = h('div', { class: 'mlib-targets', role: 'radiogroup', 'aria-label': 'Folders' });
+        const go = button('btn btn--primary', 'Move here', () => submit());
         go.disabled = true;
 
         function draw() {
             const term = filter.value.trim().toLowerCase();
-            const rows = targets.filter((p) => !term || folderLabel(p).toLowerCase().includes(term));
-            list.replaceChildren(...rows.map((p) => {
-                const node = tree().get(p);
-                const depth = p.split('/').length - 1;
-                const radio = h('input', { type: 'radio', name: 'ml-move-to', value: p, checked: p === chosen });
+            const shown = rows.filter(({ path }) => !term || folderLabel(path).toLowerCase().includes(term));
+            list.replaceChildren(...shown.map(({ path, reason }) => {
+                const node = tree().get(path);
+                const depth = path.split('/').length - 1;
+                const radio = h('input', { type: 'radio', name: 'mlib-move-to', value: path, checked: path === chosen, disabled: Boolean(reason) });
                 radio.addEventListener('change', () => {
-                    chosen = p;
+                    chosen = path;
                     go.disabled = false;
                 });
-                return h('label', { class: `ml-mng-target${term ? '' : ` ml-tree__row--l${Math.min(depth, 5)}`}`, title: folderLabel(p) },
-                    radio, icon(p === ROOT ? 'image' : 'folder', 'ml-icon--sm'),
-                    h('span', { class: 'ml-mng-target__name' }, h('span', { text: node?.name ?? basename(p) }),
-                        // The indenting says where a folder is only while its parent is
-                        // listed above it: not in a filtered list, and not under a
-                        // folder that cannot be chosen.
-                        p !== ROOT && (term || !offered.has(dirname(p))) ? h('span', { class: 'ml-mng-target__where', text: folderLabel(dirname(p)) }) : null),
-                    h('span', { class: 'ml-tree__count', text: fmt(node?.count ?? 0) }));
+                return h('label', { class: `mlib-target${reason ? ' is-off' : ''}`, style: term ? null : `--level: ${Math.min(depth, 6)}`, title: folderLabel(path) },
+                    radio, icon(path === ROOT ? 'image' : 'folder'),
+                    h('span', { class: 'mlib-target__name' }, h('span', { text: node?.name ?? basename(path) }),
+                        term && path !== ROOT ? h('span', { class: 'mlib-target__where', text: folderLabel(dirname(path)) }) : null),
+                    reason ? h('span', { class: 'mlib-target__why', text: reason }) : h('span', { class: 'mlib-target__count', text: fmt(node?.count ?? 0) }));
             }));
-            if (!rows.length) list.append(h('p', { class: 'ml-pick-none', text: targets.length ? 'No folder matches.' : 'There is no other folder to move to.' }));
+            if (!shown.length) list.append(h('p', { class: 'mlib-none', text: 'No folder matches.' }));
+            else if (!rows.some((r) => !r.reason)) list.prepend(h('p', { class: 'mlib-none', text: 'There is no other folder to move to.' }));
         }
 
         async function submit() {
             if (!chosen) return;
             go.disabled = true;
+            go.setAttribute('aria-busy', 'true');
             d.setError('');
             try {
                 const data = await api.move(paths, chosen);
@@ -348,16 +294,19 @@ export function createManageHooks(view) {
                 const here = view.state().path;
                 const moved = Object.entries(data.moved || {}).find(([from]) => here === from || here.startsWith(`${from}/`));
                 await reload(moved ? moved[1] + here.slice(moved[0].length) : null);
+                if (folder) view.focusFolder((data.moved || {})[paths[0]] || chosen);
+                else view.focusTile(null);
             } catch (e) {
                 d.setError(firstMessage(e));
                 go.disabled = false;
+                go.removeAttribute('aria-busy');
             }
         }
 
         filter.addEventListener('input', draw);
         draw();
-        d.body.append(h('div', { class: 'ml-mng-filter' }, filter), list);
-        d.actions.append(button('ml-btn ml-btn--ghost', 'Cancel', () => d.close()), go);
+        d.body.append(h('div', { class: 'mlib-dialog__filter' }, icon('filter'), filter), list);
+        d.actions.append(button('btn btn--ghost', 'Cancel', () => d.close()), go);
         filter.focus();
     }
 
@@ -365,77 +314,105 @@ export function createManageHooks(view) {
 
     async function deleteDialog(paths) {
         const n = paths.length;
-        const d = dialog({ title: `Delete ${plural(n, 'image')}?` });
-        d.body.append(h('p', { class: 'ml-mng-text', text: 'Checking where they are used...' }));
-        d.actions.append(button('ml-btn ml-btn--ghost', 'Cancel', () => d.close()));
+        const d = dialog({ title: `Delete ${plural(n, 'picture')}?`, refocus: tileFocus(paths[0]) });
+        d.body.append(h('p', { class: 'mlib-text mlib-text--quiet', text: 'Checking where they are used...' }));
+        d.actions.append(button('btn btn--ghost', 'Cancel', () => d.close()));
 
         const inUse = {};
         try {
-            await Promise.all(paths.map(async (path) => {
+            // Only pictures browse marked as used, or not seen yet, are looked up: in one request
+            // per `maxPaths`, not one per picture.
+            const ask = paths.filter((path) => {
                 const known = view.file(path);
-                if (known && !(known.usedBy?.total > 0)) return;
-                inUse[path] = (await usageOf(path)).uses;
-            }));
+                return !known || known.usedBy?.total > 0;
+            });
+            if (ask.length) {
+                const found = await api.usageMany(ask, maxPaths);
+                ask.forEach((path) => { inUse[path] = found[path]?.uses || []; });
+            }
         } catch (e) {
-            d.body.replaceChildren(h('p', { class: 'ml-mng-text', text: 'Where they are used could not be checked, so nothing was deleted.' }));
+            d.body.replaceChildren(h('p', { class: 'mlib-text', text: 'Where they are used could not be checked, so nothing was deleted.' }));
             d.setError(firstMessage(e));
             return;
         }
         drawDelete(d, deleteSummary(paths, inUse));
     }
 
-    function drawDelete(d, { deletable, blocked }, refusedText = '') {
+    /**
+     * The delete dialog's content. Its title always says what will happen (or what did). After
+     * the server held pictures back (`refused`), the dialog says how many were deleted and shows
+     * the server's own message as the held picture's reason, once.
+     */
+    function drawDelete(d, { deletable, blocked }, refused = null) {
         const lines = [];
-        if (deletable.length) {
-            lines.push(h('p', { class: 'ml-mng-text', text: `${plural(deletable.length, 'image')} will be deleted. This cannot be undone.` }));
+        if (refused) {
+            d.title.textContent = `${plural(blocked.length, 'picture')} kept`;
+            lines.push(h('p', { class: 'mlib-text', text: refused.deleted
+                ? `${plural(refused.deleted, 'picture')} ${refused.deleted === 1 ? 'was' : 'were'} deleted.`
+                : 'Nothing was deleted.' }));
+        } else if (deletable.length) {
+            d.title.textContent = `Delete ${plural(deletable.length, 'picture')}?`;
+            lines.push(h('p', { class: 'mlib-text', text: `${plural(deletable.length, 'picture')} will be deleted. This cannot be undone.` }));
+        } else {
+            d.title.textContent = `${plural(blocked.length, 'picture')} in use`;
         }
         if (blocked.length) {
-            lines.push(h('p', { class: 'ml-mng-text ml-mng-text--strong', text: deletable.length
-                ? `${plural(blocked.length, 'image')} ${blocked.length === 1 ? 'is' : 'are'} in use and will be kept:`
-                : `${blocked.length === 1 ? 'This image is' : 'These images are'} in use. Change what uses ${blocked.length === 1 ? 'it' : 'them'} first.` }));
-            lines.push(h('ul', { class: 'ml-mng-blocked' }, blocked.map(({ path, uses }) => h('li', null,
+            if (!refused) {
+                lines.push(h('p', { class: 'mlib-text mlib-text--strong', text: deletable.length
+                    ? `${plural(blocked.length, 'picture')} ${blocked.length === 1 ? 'is' : 'are'} in use and will be kept:`
+                    : `${blocked.length === 1 ? 'This picture is' : 'These pictures are'} in use. Change what uses ${blocked.length === 1 ? 'it' : 'them'} first.` }));
+            }
+            lines.push(h('ul', { class: 'mlib-blocked' }, blocked.map(({ path, uses }) => h('li', null,
                 thumbOf(view.file(path)),
-                h('span', { class: 'ml-mng-blocked__text' },
-                    h('span', { class: 'ml-mng-blocked__name', text: basename(path) }),
-                    h('span', { class: 'ml-mng-blocked__uses', text: `Used by ${usesText(uses)}` }))))));
+                h('span', { class: 'mlib-blocked__text' },
+                    h('span', { class: 'mlib-blocked__name', text: basename(path) }),
+                    h('span', { class: 'mlib-blocked__uses', text: refused && path === refused.first ? refused.message : `Used by ${usesText(uses)}` }))))));
         }
         d.body.replaceChildren(...lines);
-        d.setError(refusedText);
-        d.actions.replaceChildren(button('ml-btn ml-btn--ghost', deletable.length ? 'Cancel' : 'Close', () => d.close()));
+        d.setError('');
+        d.actions.replaceChildren(button('btn btn--ghost', deletable.length ? 'Cancel' : 'Close', () => d.close()));
 
         if (!deletable.length) {
             d.actions.lastChild.focus();
             return;
         }
 
-        const go = button('ml-btn ml-btn--danger', `Delete ${plural(deletable.length, 'image')}`, async () => {
+        const go = button('btn btn--danger-confirm', `Delete ${plural(deletable.length, 'picture')}`, async () => {
             go.disabled = true;
+            go.setAttribute('aria-busy', 'true');
             try {
                 const data = await api.remove(deletable);
                 forget(data.deleted || deletable);
                 d.close();
-                view.announce(`Deleted ${plural((data.deleted || deletable).length, 'image')}.`);
+                view.announce(`Deleted ${plural((data.deleted || deletable).length, 'picture')}.`);
                 await reload();
+                view.focusTile(null);
             } catch (e) {
-                if (e.kind === 'conflict' && e.data?.inUse) {
-                    // Something started using an image after the check: say
-                    // which, keep it, and show that the rest went.
-                    forget(e.data.deleted || []);
+                if (e.kind === 'in-use' && e.data?.usage) {
+                    // Something started using a picture after the check: keep it, give the
+                    // server's words for it, and say the rest went.
+                    const deleted = e.data.deleted || [];
+                    forget(deleted);
                     reload();
-                    drawDelete(d, { deletable: [], blocked: deleteSummary(Object.keys(e.data.inUse), e.data.inUse).blocked }, e.message);
+                    const held = usesFromRefusal(e.data.usage);
+                    const keys = Object.keys(held);
+                    drawDelete(d, { deletable: [], blocked: deleteSummary(keys, held).blocked },
+                        { deleted: deleted.length, first: keys[0], message: e.message });
+                    view.announce(`${e.message}. ${plural(deleted.length, 'picture')} deleted.`);
                     return;
                 }
                 d.setError(firstMessage(e));
                 go.disabled = false;
+                go.removeAttribute('aria-busy');
             }
-        }, icon('trash', 'ml-icon--sm'));
+        }, icon('trash'));
         d.actions.append(go);
         go.focus();
     }
 
     function thumbOf(file) {
-        const src = file?.thumb || file?.url;
-        return src ? h('img', { class: 'ml-mng-thumb', src, alt: '' }) : h('span', { class: 'ml-mng-thumb ml-thumb-blank' }, icon('image', 'ml-icon--sm'));
+        const src = pictureOf(file);
+        return src ? h('img', { class: 'mlib-blocked__thumb', src, alt: '' }) : h('span', { class: 'mlib-blocked__thumb mlib-blank' }, icon(isVideo(file) ? 'video' : 'image'));
     }
 
     /* ------------------------------------------------------------ usage */
@@ -452,11 +429,7 @@ export function createManageHooks(view) {
 
     /* ------------------------------------------------------- side panel */
 
-    /**
-     * The image the side panel describes: the one selected image when there
-     * is exactly one, so the panel never asks for a selection that has been
-     * made, otherwise the focused image.
-     */
+    /** The one selected picture when there is exactly one, else the focused picture. */
     function panelFile() {
         const picked = view.selection().paths();
         return (picked.length === 1 ? view.file(picked[0]) : null) || view.focused();
@@ -470,18 +443,18 @@ export function createManageHooks(view) {
 
         if (!file) {
             M.panel.replaceChildren(
-                h('h3', { class: 'ml-mng-panel__title', text: 'Details' }),
-                h('p', { class: 'ml-mng-text ml-mng-text--quiet', text: 'Select an image to see its details and what uses it.' }));
+                h('h3', { class: 'mlib-details__title', text: 'Details' }),
+                h('p', { class: 'mlib-details__empty', text: 'No picture selected' }));
             return;
         }
 
-        M.panel.replaceChildren(h('h3', { class: 'ml-mng-panel__title', text: 'Details' }), ...details(file, () => M.shown === key));
+        M.panel.replaceChildren(h('h3', { class: 'mlib-details__title', text: 'Details' }), ...details(file, () => M.shown === key));
     }
 
     /**
-     * One image's picture, facts and "Used by" list, for the side panel and
-     * for the phone's Details dialog. `current()` says whether the place
-     * they were drawn into still shows this image when its users arrive.
+     * One picture's preview, facts and "Used by" list, for the side panel and the Details
+     * dialog. `current()` says whether the place they were drawn into still shows this picture
+     * when its users arrive.
      */
     function details(file, current) {
         const facts = [
@@ -490,98 +463,49 @@ export function createManageHooks(view) {
             ['Folder', folderLabel(file.folder || dirname(file.path))],
         ].filter(Boolean);
 
-        const used = h('div', { class: 'ml-mng-used', 'aria-live': 'polite' });
+        const used = h('div', { class: 'mlib-used', 'aria-live': 'polite' });
         const parts = [
-            h('a', { class: 'ml-mng-panel__img', href: file.url, target: '_blank', rel: 'noopener', 'aria-label': `Open ${file.name} full size` },
-                h('img', { src: file.thumb || file.url, alt: '' })),
-            h('p', { class: 'ml-mng-panel__name', text: file.name }),
-            h('dl', { class: 'ml-mng-facts' }, facts.map(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]).flat()),
-            h('a', { class: 'ml-link-btn ml-mng-panel__open', href: file.url, target: '_blank', rel: 'noopener' }, 'Open full size'),
-            h('h3', { class: 'ml-mng-panel__title ml-mng-panel__title--gap', text: 'Used by' }),
+            file.url && !isVideo(file)
+                ? h('a', { class: 'mlib-details__img', href: file.url, target: '_blank', rel: 'noopener', 'aria-label': `Open ${file.name} full size, in a new tab` },
+                    h('img', { src: pictureOf(file), alt: '' }))
+                : h('span', { class: 'mlib-details__img mlib-blank' }, icon(isVideo(file) ? 'video' : 'image')),
+            h('p', { class: 'mlib-details__name', text: file.name }),
+            h('dl', { class: 'mlib-facts' }, facts.map(([term, value]) => h('div', null, h('dt', { text: term }), h('dd', { text: value })))),
+            file.url ? h('a', { class: 'link mlib-details__open', href: file.url, target: '_blank', rel: 'noopener' }, icon('open'), 'Open full size') : null,
+            h('h3', { class: 'mlib-details__title mlib-details__title--gap', text: 'Used by' }),
             used,
-        ];
+        ].filter(Boolean);
 
         if (!(file.usedBy?.total > 0)) {
-            used.append(h('p', { class: 'ml-mng-text ml-mng-text--quiet', text: 'Not used by anything.' }));
+            used.append(h('p', { class: 'mlib-text mlib-text--quiet', text: 'Not used by anything.' }));
             return parts;
         }
 
-        used.append(h('p', { class: 'ml-mng-text ml-mng-text--quiet', text: 'Checking...' }));
+        used.append(h('p', { class: 'mlib-text mlib-text--quiet', text: 'Checking...' }));
         usageOf(file.path).then((data) => {
             if (!current()) return;
             const uses = (data.uses || []).filter((u) => u.count > 0);
             used.replaceChildren(uses.length
-                ? h('ul', { class: 'ml-mng-uses' }, uses.map((u) => h('li', { text: kindCount(u) })))
-                : h('p', { class: 'ml-mng-text ml-mng-text--quiet', text: 'Not used by anything.' }));
+                ? h('ul', { class: 'mlib-uses' }, uses.map((u) => h('li', { text: kindCount(u) })))
+                : h('p', { class: 'mlib-text mlib-text--quiet', text: 'Not used by anything.' }));
         }).catch((e) => {
             if (!current()) return;
-            used.replaceChildren(h('p', { class: 'ml-mng-error', text: firstMessage(e) }));
+            used.replaceChildren(h('p', { class: 'field__error' }, icon('alert'), firstMessage(e)));
         });
         return parts;
     }
 
-    /**
-     * A phone has no room for the side panel, so the same details open in
-     * the library's small dialog from the selection bar.
-     */
+    /** Where the side panel does not fit, the same details open in a small dialog. */
     function detailsDialog(path) {
         const file = view.file(path) || { path, name: basename(path), size: 0, usedBy: { total: 1 } };
         let open = true;
-        const d = dialog({
-            title: 'Details',
-            refocus: () => view.els.grid.querySelector(`[data-path="${CSS.escape(path)}"]`)?.focus(),
-        });
-        d.root.classList.add('ml-mng-dialog--details');
+        const d = dialog({ title: 'Details', refocus: tileFocus(path) });
+        d.root.classList.add('mlib-dialog--details');
         d.body.append(...details(file, () => open));
-        const done = button('ml-btn ml-btn--secondary', 'Close', () => d.close());
+        const done = button('btn btn--secondary', 'Close', () => d.close());
         d.actions.append(done);
         d.root.addEventListener('close', () => { open = false; });
         done.focus();
-    }
-
-    /* ----------------------------------------------- import from a web address */
-
-    function importDialog() {
-        const into = view.state().path;
-        const d = dialog({ title: 'Import from a web address', labelText: `Into ${tree().get(into)?.name ?? basename(into)}` });
-        const input = h('input', { class: 'ml-input', type: 'url', inputmode: 'url', placeholder: 'https://example.com/photo.jpg', autocomplete: 'off', id: 'ml-mng-import-url' });
-        const go = button('ml-btn ml-btn--primary', 'Import', () => submit());
-
-        async function submit() {
-            const url = input.value.trim();
-            if (!url) {
-                d.setError('Paste the address of a JPG, PNG or WebP image.');
-                input.focus();
-                return;
-            }
-            go.disabled = true;
-            input.disabled = true;
-            d.setError('');
-            try {
-                const data = await api.importUrl(url, into);
-                const file = (data.files || [])[0];
-                d.close();
-                if (file) view.selection().add([file.path]);
-                view.announce(file ? `${file.name} imported and selected.` : 'Imported.');
-                await reload();
-            } catch (e) {
-                d.setError(firstMessage(e));
-                go.disabled = false;
-                input.disabled = false;
-                input.focus();
-            }
-        }
-
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                submit();
-            }
-        });
-        d.body.append(h('label', { class: 'ml-mng-label', for: 'ml-mng-import-url', text: 'Image address' }), input,
-            h('p', { class: 'ml-mng-text ml-mng-text--quiet', text: 'A JPG, PNG or WebP image the store can reach on the web.' }));
-        d.actions.append(button('ml-btn ml-btn--ghost', 'Cancel', () => d.close()), go);
-        input.focus();
     }
 
     /* ----------------------------------------------------- folder menu */
@@ -590,17 +514,25 @@ export function createManageHooks(view) {
         const node = tree().get(path);
         if (!node || !folderTools) return;
         const atRoot = path === ROOT;
+        const fixed = node.fixed && !atRoot;
+        const full = node.count > 0 || node.children.length > 0;
         view.menu(anchor, [
-            can.upload ? {
+            can.folder ? {
                 label: 'New folder', icon: 'folder-plus',
                 // In the tree when it is on screen; a phone has no tree to type in.
                 run: () => (view.treeShown() ? view.newFolder(path) : newFolderDialog(path)),
             } : null,
-            can.edit && !atRoot ? { label: 'Rename', icon: 'pencil', run: () => renameFolderDialog(path) } : null,
-            can.edit && !atRoot ? { label: 'Move', icon: 'move', run: () => moveDialog([path], { folder: true }) } : null,
+            can.rename && !atRoot ? {
+                label: 'Rename', icon: 'pencil', disabled: fixed, hint: fixed ? 'A fixed folder keeps its name' : null,
+                run: () => renameFolderDialog(path),
+            } : null,
+            can.move && !atRoot ? {
+                label: 'Move', icon: 'move', disabled: fixed, hint: fixed ? 'A fixed folder stays where it is' : null,
+                run: () => moveDialog([path], { folder: true }),
+            } : null,
             can.delete && !atRoot ? {
-                label: 'Delete', icon: 'trash', disabled: node.count > 0,
-                hint: node.count > 0 ? 'Only an empty folder can be deleted' : null,
+                label: 'Delete', icon: 'trash', danger: !fixed && !full, disabled: fixed || full,
+                hint: fixed ? 'A fixed folder cannot be deleted' : full ? 'Only an empty folder can be deleted' : null,
                 run: () => deleteFolderDialog(path),
             } : null,
         ]);
@@ -608,27 +540,28 @@ export function createManageHooks(view) {
 
     function newFolderDialog(parent) {
         const siblings = (tree().get(parent)?.children || []).map((p) => tree().get(p)?.name);
-        const d = dialog({ title: 'New folder', labelText: `In ${tree().get(parent)?.name ?? basename(parent)}` });
-        const input = h('input', { class: 'ml-input', type: 'text', maxlength: '120', autocomplete: 'off', id: 'ml-mng-new-folder' });
-        const go = button('ml-btn ml-btn--primary', 'Make folder', () => submit());
+        const d = dialog({ title: 'New folder', where: `In ${tree().get(parent)?.name ?? basename(parent)}`, refocus: folderFocus(parent) });
+        const input = h('input', { class: 'input', type: 'text', maxlength: String(folderMax), autocomplete: 'off', id: 'mlib-new-folder' });
+        const go = button('btn btn--primary', 'Make folder', () => submit());
 
         async function submit() {
             const name = phpTrim(input.value);
-            const problem = folderNameError(input.value) || (siblings.includes(name) ? `A folder called ${name} is already here.` : null);
+            const problem = folderNameError(input.value, folderMax) || (nameTaken(name, siblings) ? `A folder named ${name} already exists here.` : null);
             if (problem) {
-                d.setError(problem);
+                d.setError(problem, input);
                 input.focus();
                 return;
             }
             go.disabled = true;
-            d.setError('');
+            d.setError('', input);
             try {
                 const data = await api.makeFolder(parent, name);
                 d.close();
                 view.announce(`Folder ${name} made.`);
                 await reload(data.path || `${parent}/${name}`);
+                view.focusFolder(data.path || `${parent}/${name}`);
             } catch (e) {
-                d.setError(firstMessage(e));
+                d.setError(firstMessage(e), input);
                 go.disabled = false;
                 input.focus();
             }
@@ -640,37 +573,38 @@ export function createManageHooks(view) {
                 submit();
             }
         });
-        d.body.append(h('label', { class: 'ml-mng-label', for: 'ml-mng-new-folder', text: 'Folder name' }), input);
-        d.actions.append(button('ml-btn ml-btn--ghost', 'Cancel', () => d.close()), go);
+        d.body.append(h('div', { class: 'field' }, h('label', { class: 'label', for: 'mlib-new-folder', text: 'Folder name' }), input));
+        d.actions.append(button('btn btn--ghost', 'Cancel', () => d.close()), go);
         input.focus();
     }
 
     function renameFolderDialog(path) {
         const node = tree().get(path);
         const siblings = (tree().get(node.parent)?.children || []).filter((p) => p !== path).map((p) => tree().get(p)?.name);
-        const d = dialog({ title: `Rename folder ${node.name}` });
-        const input = h('input', { class: 'ml-input', type: 'text', maxlength: '120', autocomplete: 'off', id: 'ml-mng-folder-name' });
+        const d = dialog({ title: `Rename folder ${node.name}`, refocus: folderFocus(path) });
+        const input = h('input', { class: 'input', type: 'text', maxlength: String(folderMax), autocomplete: 'off', id: 'mlib-folder-name' });
         input.value = node.name;
-        const go = button('ml-btn ml-btn--primary', 'Rename', () => submit());
+        const go = button('btn btn--primary', 'Rename', () => submit());
 
         async function submit() {
-            const problem = renameError(input.value, siblings, { folder: true });
+            const problem = renameError(input.value, siblings, { folder: true, max: folderMax });
             if (problem) {
-                d.setError(problem);
-                input.setAttribute('aria-invalid', 'true');
+                d.setError(problem, input);
                 input.focus();
                 return;
             }
             go.disabled = true;
-            d.setError('');
+            d.setError('', input);
             try {
                 const data = await api.rename(path, input.value);
                 d.close();
-                view.announce(`Folder renamed to ${basename(data.path)}.`);
+                view.announce(`Folder renamed to ${basename(data.path || path)}.`);
                 const here = view.state().path;
-                await reload(here === path || here.startsWith(`${path}/`) ? data.path + here.slice(path.length) : null);
+                const to = data.path || path;
+                await reload(here === path || here.startsWith(`${path}/`) ? to + here.slice(path.length) : null);
+                view.focusFolder(to);
             } catch (e) {
-                d.setError(firstMessage(e));
+                d.setError(firstMessage(e), input);
                 go.disabled = false;
                 input.focus();
             }
@@ -682,17 +616,17 @@ export function createManageHooks(view) {
                 submit();
             }
         });
-        d.body.append(h('label', { class: 'ml-mng-label', for: 'ml-mng-folder-name', text: 'Folder name' }), input);
-        d.actions.append(button('ml-btn ml-btn--ghost', 'Cancel', () => d.close()), go);
+        d.body.append(h('div', { class: 'field' }, h('label', { class: 'label', for: 'mlib-folder-name', text: 'Folder name' }), input));
+        d.actions.append(button('btn btn--ghost', 'Cancel', () => d.close()), go);
         input.focus();
         input.select?.();
     }
 
     function deleteFolderDialog(path) {
         const node = tree().get(path);
-        const d = dialog({ title: `Delete folder ${node.name}?` });
-        d.body.append(h('p', { class: 'ml-mng-text', text: `${folderLabel(path)} is empty and will be removed.` }));
-        const go = button('ml-btn ml-btn--danger', 'Delete folder', async () => {
+        const d = dialog({ title: `Delete folder ${node.name}?`, refocus: folderFocus(node.parent || ROOT) });
+        d.body.append(h('p', { class: 'mlib-text', text: `${folderLabel(path)} is empty and will be removed.` }));
+        const go = button('btn btn--danger-confirm', 'Delete folder', async () => {
             go.disabled = true;
             try {
                 await api.remove([path]);
@@ -700,12 +634,13 @@ export function createManageHooks(view) {
                 view.announce(`Folder ${node.name} deleted.`);
                 const here = view.state().path;
                 await reload(here === path || here.startsWith(`${path}/`) ? node.parent || ROOT : null);
+                view.focusFolder(node.parent || ROOT);
             } catch (e) {
                 d.setError(firstMessage(e));
                 go.disabled = false;
             }
-        }, icon('trash', 'ml-icon--sm'));
-        d.actions.append(button('ml-btn ml-btn--ghost', 'Cancel', () => d.close()), go);
+        }, icon('trash'));
+        d.actions.append(button('btn btn--ghost', 'Cancel', () => d.close()), go);
         go.focus();
     }
 
@@ -720,39 +655,15 @@ export function createManageHooks(view) {
     if (folderTools) {
         hooks.toolbar = () => {
             const b = h('button', {
-                type: 'button', class: 'ml-btn ml-btn--ghost ml-mng-folder', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
-            }, icon('folder', 'ml-icon--sm'), h('span', { class: 'ml-mng-folder__label', text: 'Folder' }), icon('chevron-down', 'ml-icon--xs'));
+                type: 'button', class: 'btn btn--ghost mlib-folder-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+            }, icon('folder'), h('span', { class: 'mlib-folder-btn__label', text: 'Folder' }), icon('chevron-down', 'mlib-upload__caret'));
             b.addEventListener('click', () => folderMenu({ path: view.state().path, anchor: b }));
             return b;
         };
         hooks.treeMenu = folderMenu;
     }
 
-    if (can.upload) {
-        hooks.uploadMenu = () => [{ label: 'Import from a web address', icon: 'link', run: () => importDialog() }];
-    }
-
     return hooks;
 }
 
-/* ------------------------------------------------------------- the page */
-
-function boot() {
-    const element = document.getElementById('media-library');
-    if (!element || element.dataset.mounted) return;
-    element.dataset.mounted = 'true';
-
-    const library = window.VentaCart.media.mount(element, { manage: true, title: 'Media library' });
-
-    // "Look through them" and the like: buttons on the page that open a folder.
-    document.querySelectorAll('[data-media-go]').forEach((b) => b.addEventListener('click', () => {
-        library.go(b.dataset.mediaGo);
-        element.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-    }));
-}
-
-if (typeof document !== 'undefined') {
-    provideManage(createManageHooks);
-    if (window.VentaCart?.media) boot();
-    else document.addEventListener('ventacart:media-ready', boot, { once: true });
-}
+provideManage(createManageHooks);

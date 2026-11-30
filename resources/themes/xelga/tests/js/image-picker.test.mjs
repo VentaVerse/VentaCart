@@ -19,7 +19,7 @@ const HERO = { kind: 'section', sid: 'hero' };
 /** A stand-in for the library's hook that records how it was opened. */
 function fakeLibrary() {
   const opened = [];
-  window.VentaCart = { media: { open: (options) => { opened.push(options); return { close() {} }; } } };
+  window.MediaLibrary = { open: (options) => { opened.push(options); return { close() {} }; } };
   return opened;
 }
 
@@ -70,7 +70,7 @@ test('the chosen image\'s path is stored', () => {
 
 test('a missing library shows a note instead of failing', () => {
   openPage('home');
-  delete window.VentaCart;
+  delete window.MediaLibrary;
   const { el, changes, button } = field('media/banners/demo-001.jpg');
 
   assert.doesNotThrow(() => click(button()));
@@ -81,17 +81,17 @@ test('a missing library shows a note instead of failing', () => {
 
 /* The library's settings are on the page but its script has not run yet. */
 function loadingLibrary() {
-  delete window.VentaCart;
+  delete window.MediaLibrary;
   const config = document.createElement('script');
   config.setAttribute('id', 'media-library-config');
   document.body.append(config);
   return config;
 }
 
-const readyListeners = () => (document.listeners || []).filter((l) => l.type === 'ventacart:media-ready');
+const readyListeners = () => (document.listeners || []).filter((l) => l.type === 'media:ready');
 
 function fireReady(detail) {
-  readyListeners().forEach((l) => l.fn({ type: 'ventacart:media-ready', detail }));
+  readyListeners().forEach((l) => l.fn({ type: 'media:ready', detail }));
 }
 
 test('while the library is still loading, Change waits for it and opens once', () => {
@@ -108,8 +108,8 @@ test('while the library is still loading, Change waits for it and opens once', (
   assert.equal(opener.getAttribute('aria-busy'), 'true');
 
   const opened = [];
-  window.VentaCart = { media: { open: (options) => { opened.push(options); return { close() {} }; } } };
-  fireReady(window.VentaCart.media);
+  window.MediaLibrary = { open: (options) => { opened.push(options); return { close() {} }; } };
+  fireReady(window.MediaLibrary);
 
   assert.equal(opened.length, 1);
   assert.equal(opened[0].value, 'media/banners/demo-001.jpg');

@@ -11,8 +11,25 @@ test('files are checked for type and size', () => {
     const { ok, refused } = checkFiles([big, gif, fine], { maxBytes: 5 * 1024 * 1024 });
     assert.deepEqual(ok, [fine]);
     assert.deepEqual(refused, [
-        { file: big, reason: 'Larger than 5 MB' },
-        { file: gif, reason: 'Not a JPG, PNG or WebP file' },
+        { file: big, reason: 'big.png is larger than 5 MB.' },
+        { file: gif, reason: 'a.gif is not a JPG, PNG or WebP image.' },
+    ]);
+});
+
+test('a video is taken only where videos are, under its own cap', () => {
+    const clip = file('clip.mp4', 'video/mp4', 20 * 1024 * 1024);
+    const long = file('long.mp4', 'video/mp4', 200 * 1024 * 1024);
+    const fake = file('notes.mov', 'text/plain', 10);
+
+    assert.deepEqual(checkFiles([clip], { maxBytes: 5 * 1024 * 1024 }).refused, [{ file: clip, reason: 'clip.mp4 is not a JPG, PNG or WebP image.' }]);
+
+    const { ok, refused } = checkFiles([clip, long, fake], {
+        maxBytes: 5 * 1024 * 1024, videoMaxBytes: 100 * 1024 * 1024, videoExtensions: ['mp4', 'mov', 'webm'],
+    });
+    assert.deepEqual(ok, [clip]);
+    assert.deepEqual(refused, [
+        { file: long, reason: 'long.mp4 is larger than 100 MB.' },
+        { file: fake, reason: 'notes.mov is not an MP4, MOV or WebM video.' },
     ]);
 });
 
