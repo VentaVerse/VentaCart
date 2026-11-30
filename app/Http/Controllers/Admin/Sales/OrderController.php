@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use App\Services\OrderStatusChanger;
 use App\Services\StockService;
 use App\Support\NotifyChoice;
+use App\Support\Media\MediaCache;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -265,7 +266,7 @@ class OrderController extends Controller
         }
 
         $existingItems = $order->products->map(function ($item) use ($customerGroupId) {
-            $image = $item->image ? thumb_url($item->image) : null;
+            $image = $item->image ? app(MediaCache::class)->url($item->image, 'thumb', true) : null;
 
             // Resolve base price, then price the line as a guest of the
             // customer's group would pay, at the line's own quantity.

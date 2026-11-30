@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApi, MediaApiError } from '../../../resources/js/media-library/api.js';
 
-const config = { token: 'tok', urls: { tree: '/t', browse: '/b', upload: '/u', importUrl: '/i', folder: '/f', rename: '/r', move: '/m', remove: '/d', usage: '/us' } };
+const config = { token: 'tok', urls: { tree: '/t', browse: '/b', upload: '/u', import: '/i', folder: '/f', rename: '/r', move: '/m', delete: '/d', usage: '/us' } };
 const reply = (status, body, headers = {}) => async () => new Response(JSON.stringify(body), { status, headers });
 
 test('browse sends the server sort name and skips empty values', async () => {
@@ -11,8 +11,9 @@ test('browse sends the server sort name and skips empty values', async () => {
         seen = { url, init };
         return new Response('{"ok":true}');
     });
-    await api.browse({ path: 'media/a', q: '', sort: 'newest', page: 2 });
-    assert.equal(seen.url, '/b?path=media%2Fa&sort=modified&page=2');
+    await api.browse({ folder: 'media/a', q: '', sort: 'modified', page: 2 });
+    // Any sort but name is the server's newest.
+    assert.equal(seen.url, '/b?folder=media%2Fa&sort=newest&page=2');
     assert.equal(seen.init.method, 'GET');
 });
 
@@ -35,7 +36,7 @@ test('upload sends the files as form data', async () => {
     });
     await api.upload([new File(['x'], 'a.png', { type: 'image/png' })], 'media');
     assert.equal(body.getAll('files[]').length, 1);
-    assert.equal(body.get('path'), 'media');
+    assert.equal(body.get('folder'), 'media');
 });
 
 test('a 419 is unauthenticated and a 429 carries retryAfter', async () => {
@@ -43,10 +44,23 @@ test('a 419 is unauthenticated and a 429 carries retryAfter', async () => {
     await assert.rejects(createApi(config, reply(429, {}, { 'Retry-After': '30' })).tree(), (e) => e.kind === 'too-many' && e.retryAfter === 30);
 });
 
-test('a 409 carries the in-use list and a 422 its fields', async () => {
-    const inUse = { 'media/a.jpg': [{ label: 'products', count: 1 }] };
-    await assert.rejects(createApi(config, reply(409, { ok: false, message: 'In use', inUse })).remove(['x']), (e) => e.kind === 'conflict' && e.data.inUse['media/a.jpg'][0].count === 1);
+test('a 422 with usage is in use and carries it, and a plain 422 its fields', async () => {
+    const usage = { 'media/a.jpg': { total: 1, label: 'products', uses: [{ label: 'products', count: 1 }] } };
+    await assert.rejects(createApi(config, reply(422, { message: 'a.jpg is used by 1 product', usage, deleted: ['media/b.jpg'] })).remove(['x']),
+        (e) => e.kind === 'in-use' && e.data.usage['media/a.jpg'].uses[0].count === 1 && e.data.deleted[0] === 'media/b.jpg');
     await assert.rejects(createApi(config, reply(422, { message: 'Bad', errors: { name: ['Give it a name.'] } })).rename('a', ''), (e) => e.kind === 'validation' && e.fields.name[0] === 'Give it a name.');
+});
+
+test('a call whose endpoint the admin lacks is refused without a request', async () => {
+    let calls = 0;
+    const api = createApi({ token: 'tok', urls: { browse: '/b' } }, async () => {
+        calls += 1;
+        return new Response('{}');
+    });
+    assert.equal(api.has('browse'), true);
+    assert.equal(api.has('delete'), false);
+    await assert.rejects(api.remove(['p']), (e) => e.kind === 'forbidden');
+    assert.equal(calls, 0);
 });
 
 test('other failures are classified', async () => {
@@ -60,14 +74,14 @@ test('every call uses its own method, URL, body fields and headers', async () =>
     const png = new File(['x'], 'a.png', { type: 'image/png' });
     const cases = [
         { name: 'tree', call: (a) => a.tree(), method: 'GET', url: '/t', fields: null },
-        { name: 'browse', call: (a) => a.browse({ path: 'p', q: 'z', sort: 'name', page: 3 }), method: 'GET', url: '/b?path=p&q=z&sort=name&page=3', fields: null },
-        { name: 'upload', call: (a) => a.upload([png], 'p'), method: 'POST', url: '/u', form: ['files[]', 'path'] },
-        { name: 'importUrl', call: (a) => a.importUrl('https://example.com/a.jpg', 'p'), method: 'POST', url: '/i', fields: ['url', 'path'] },
-        { name: 'makeFolder', call: (a) => a.makeFolder('p', 'New'), method: 'POST', url: '/f', fields: ['path', 'name'] },
+        { name: 'browse', call: (a) => a.browse({ folder: 'p', q: 'z', sort: 'name', page: 3 }), method: 'GET', url: '/b?folder=p&q=z&sort=name&page=3', fields: null },
+        { name: 'upload', call: (a) => a.upload([png], 'p'), method: 'POST', url: '/u', form: ['files[]', 'folder'] },
+        { name: 'importUrl', call: (a) => a.importUrl('https://example.com/a.jpg', 'p'), method: 'POST', url: '/i', fields: ['url', 'folder'] },
+        { name: 'makeFolder', call: (a) => a.makeFolder('p', 'New'), method: 'POST', url: '/f', fields: ['parent', 'name'] },
         { name: 'rename', call: (a) => a.rename('p', 'New'), method: 'POST', url: '/r', fields: ['path', 'name'] },
         { name: 'move', call: (a) => a.move(['p'], 'q'), method: 'POST', url: '/m', fields: ['paths', 'to'] },
-        { name: 'remove', call: (a) => a.remove(['p']), method: 'POST', url: '/d', fields: ['paths'] },
-        { name: 'usage', call: (a) => a.usage('p'), method: 'GET', url: '/us?path=p', fields: null },
+        { name: 'remove', call: (a) => a.remove(['p']), method: 'DELETE', url: '/d', fields: ['paths'] },
+        { name: 'usage', call: (a) => a.usage('p'), method: 'GET', url: '/us?paths%5B%5D=p', fields: null },
     ];
 
     for (const c of cases) {
@@ -157,8 +171,8 @@ test('an upload with onProgress reports how much was sent and sends the same req
     assert.equal(xhr.headers['X-Requested-With'], 'XMLHttpRequest');
     assert.equal('Content-Type' in xhr.headers, false);
     assert.ok(xhr.body instanceof FormData);
-    assert.deepEqual([...new Set(xhr.body.keys())], ['files[]', 'path']);
-    assert.equal(xhr.body.get('path'), 'media/products');
+    assert.deepEqual([...new Set(xhr.body.keys())], ['files[]', 'folder']);
+    assert.equal(xhr.body.get('folder'), 'media/products');
 });
 
 test('an upload with onProgress maps failures the same way as every other call', async () => {
@@ -169,7 +183,7 @@ test('an upload with onProgress maps failures the same way as every other call',
     await assert.rejects(upload(fakeXhr({ status: 429, body: '{}', headers: { 'Retry-After': '30' } }).FakeXhr),
         (e) => e.kind === 'too-many' && e.retryAfter === 30 && e.message === 'Too many requests. Wait a moment and try again.');
     await assert.rejects(upload(fakeXhr({ status: 419, body: 'not json' }).FakeXhr), (e) => e.kind === 'unauthenticated');
-    await assert.rejects(upload(fakeXhr({ status: 200, body: '{"ok":false,"message":"That folder cannot be written to."}' }).FakeXhr),
+    await assert.rejects(upload(fakeXhr({ status: 500, body: '{"message":"That folder cannot be written to."}' }).FakeXhr),
         (e) => e.kind === 'server' && e.message === 'That folder cannot be written to.');
     await assert.rejects(upload(fakeXhr({ fail: true }).FakeXhr), (e) => e.kind === 'network');
 });

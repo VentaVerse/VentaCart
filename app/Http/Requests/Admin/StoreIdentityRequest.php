@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Rules\MediaImage;
+use App\Support\Media\MediaImage;
 use App\Support\IdentityAsset;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;

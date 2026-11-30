@@ -439,7 +439,7 @@ A page type's main section (`"main": true`, found in the page type's shipped def
 
 ### 5.5 Media
 
-Images are files in core's media library (core's `docs/media-library.md`). The editor opens it through `window.VentaCart.media`, which `<x-media-library />` in the editor shell provides, and never calls core's media routes. Documents store the storage path. Xelga keeps no media table.
+Images are files in core's media library (core's `docs/media-library.md`). The editor opens it through `window.MediaLibrary`, which `<x-media-library />` in the editor shell provides, and never calls core's media routes. Documents store the storage path. Xelga keeps no media table.
 
 The theme registers its documents with core's `MediaReferences` (`Documents\ImageReferences`): published content as "theme pages", drafts as "theme drafts", both counting as uses, and the saved versions as "theme history", which follows a move but never keeps an image from being deleted. So an image a page or a draft shows cannot be deleted from the library, and a rename or move rewrites every document. A move that rewrites a draft or published document raises its `draft_version`, so an editor left open with the old path gets a conflict on its next save and reloads instead of writing the old path back.
 
@@ -605,7 +605,7 @@ Rendering the real page means product, category and cart sections get the exact 
 
 | setting type | picker | backed by |
 |---|---|---|
-| `image` | core's media library in a dialog (Choose image, Change, Remove) | `window.VentaCart.media.open()` |
+| `image` | core's media library in a dialog (Choose image, Change, Remove) | `window.MediaLibrary.open()` |
 | `product-picker` | search with thumbnails, multi-select with drag order | `admin.xelga.pick` kind `products` |
 | `category-picker` | tree with search | kind `categories` |
 | `brand-picker` | search | kind `brands` |

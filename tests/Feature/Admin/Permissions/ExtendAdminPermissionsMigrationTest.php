@@ -31,7 +31,10 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
     ];
 
     /** Slugs in the catalog that a later migration adds, not this one. */
-    private const LATER = ['media.edit'];
+    private const LATER = ['media.edit', 'media.upload'];
+
+    /** Slugs this migration adds that a later migration renames: media.create became media.upload. */
+    private const RENAMED = ['media.create'];
 
     private function migrate(): void
     {
@@ -75,11 +78,11 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
         // The migration keeps the catalog as it was then, Layout's two
         // permissions included; a later migration takes those away.
         // Slugs from later migrations are not here yet.
-        $this->assertEqualsCanonicalizing([...array_diff(AdminPermissions::slugs(), self::LATER), 'layout.view', 'layout.edit'], Permission::pluck('slug')->all());
+        $this->assertEqualsCanonicalizing([...array_diff(AdminPermissions::slugs(), self::LATER), ...self::RENAMED, 'layout.view', 'layout.edit'], Permission::pluck('slug')->all());
         $this->assertSame(Permission::count(), Role::where('slug', 'super-admin')->first()->permissions()->count());
 
         $manager = $this->slugsOf('store-manager');
-        $this->assertEqualsCanonicalizing(array_values(array_diff(AdminPermissions::defaultsFor('store-manager'), self::LATER)), $manager);
+        $this->assertEqualsCanonicalizing([...array_values(array_diff(AdminPermissions::defaultsFor('store-manager'), self::LATER)), ...self::RENAMED], $manager);
 
         $this->assertEqualsCanonicalizing(AdminPermissions::defaultsFor('staff'), $this->slugsOf('staff'));
     }

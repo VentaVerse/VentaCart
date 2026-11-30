@@ -8,7 +8,7 @@ use App\Models\Brand;
 use App\Models\NavMenu;
 use App\Models\NavMenuItem;
 use App\Models\Page;
-use App\Rules\MediaImage;
+use App\Support\Media\MediaImage;
 use App\Services\ThemeService;
 use App\Support\AdminPermissions;
 use App\Support\NavTree;

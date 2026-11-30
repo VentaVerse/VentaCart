@@ -520,7 +520,7 @@
                     {{-- One photo field for the whole table, aimed at a row when
                          its photo button is pressed, so a large table opens one
                          library dialog rather than one per row. --}}
-                    <x-admin.media-picker name="__variant_image" root="products" kind="products"
+                    <x-media-picker name="__variant_image" root="products" kind="products"
                                           mode="single" bare
                                           @media:picked="assignVariantImage($event.detail.paths[0] ?? '')" />
                 </div>

@@ -61,7 +61,7 @@
         </x-admin.panel>
 
         <x-admin.panel title="Featured image">
-            <x-admin.media-picker name="featured_image"
+            <x-media-picker name="featured_image"
                                   :value="old('featured_image', $post?->featured_image)"
                                   root="blog" kind="blog" label="Featured image" />
         </x-admin.panel>

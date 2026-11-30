@@ -7,15 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductImage extends Model
 {
-    protected $fillable = ['product_id', 'store_media_id', 'path', 'sort_order'];
+    protected $fillable = ['product_id', 'path', 'sort_order'];
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
-    }
-
-    public function storeMedia(): BelongsTo
-    {
-        return $this->belongsTo(StoreMedia::class);
     }
 }

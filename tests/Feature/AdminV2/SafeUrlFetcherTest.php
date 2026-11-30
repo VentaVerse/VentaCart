@@ -165,36 +165,34 @@ class SafeUrlFetcherTest extends TestCase
     public function test_import_endpoint_rejects_loopback_url_with_422_and_never_calls_http(): void
     {
         Http::fake();
-        // The endpoint makes the folder it would write to before it fetches.
         Storage::fake('public');
 
         Store::create(['id' => 1, 'name' => 'Test Store', 'code' => 'test']);
         $this->actingAs(User::factory()->create());
 
-        $response = $this->postJson(route('admin.media.import-url'), [
+        $response = $this->postJson(route('media.import'), [
             'url' => 'http://127.0.0.1/x',
+            'folder' => 'media/products',
         ]);
 
-        $response->assertStatus(422);
-        $response->assertJson(['ok' => false]);
+        $response->assertStatus(422)->assertJsonValidationErrors('url');
         Http::assertNothingSent();
     }
 
     public function test_import_endpoint_rejects_metadata_url_with_422_and_never_calls_http(): void
     {
         Http::fake();
-        // The endpoint makes the folder it would write to before it fetches.
         Storage::fake('public');
 
         Store::create(['id' => 1, 'name' => 'Test Store', 'code' => 'test']);
         $this->actingAs(User::factory()->create());
 
-        $response = $this->postJson(route('admin.media.import-url'), [
+        $response = $this->postJson(route('media.import'), [
             'url' => 'http://169.254.169.254/latest/meta-data/',
+            'folder' => 'media/products',
         ]);
 
-        $response->assertStatus(422);
-        $response->assertJson(['ok' => false]);
+        $response->assertStatus(422)->assertJsonValidationErrors('url');
         Http::assertNothingSent();
     }
 }

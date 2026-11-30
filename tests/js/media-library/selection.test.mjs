@@ -48,11 +48,13 @@ test('uploads join the selection up to the limit', () => {
 
 test('the button names how many will be added', () => {
     const s = new Selection({ mode: 'multi', limit: 5 });
+    assert.equal(s.buttonLabel(), 'Add pictures');
     s.toggle('a');
-    assert.equal(s.buttonLabel(), 'Add 1 image');
+    assert.equal(s.buttonLabel(), 'Add 1 picture');
     s.toggle('b');
     s.toggle('c');
-    assert.equal(s.buttonLabel(), 'Add 3 images');
+    assert.equal(s.buttonLabel(), 'Add 3 pictures');
+    assert.equal(new Selection({ mode: 'single' }).buttonLabel(), 'Choose');
 });
 
 test('shift picks a run backwards, from the last pick outward', () => {

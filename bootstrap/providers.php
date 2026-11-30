@@ -3,6 +3,9 @@
 return [
     App\Providers\AppServiceProvider::class,
     App\Providers\AdminPermissionServiceProvider::class,
+    // The media library, then the store's side of it (where paths are kept, the abilities).
+    App\Support\Media\MediaLibraryServiceProvider::class,
+    App\Providers\MediaServiceProvider::class,
     App\Providers\ThemeServiceProvider::class,
 
     // Extension kernel: boots every installed+enabled extension's own

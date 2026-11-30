@@ -72,7 +72,7 @@
                                 @endphp
                                 <li class="line">
                                     @if ($itemImage)
-                                        <img src="{{ thumb_url($itemImage) }}" alt="" width="72" height="90" loading="lazy" decoding="async">
+                                        <img src="{{ \App\Support\Media\MediaUrl::for($itemImage) }}" alt="" width="72" height="90" loading="lazy" decoding="async">
                                     @else
                                         <span class="line__ph" aria-hidden="true"></span>
                                     @endif

@@ -2,245 +2,330 @@
 
 namespace Tests\Feature\Media;
 
-use App\Models\Order;
-use App\Models\OrderStatus;
-use App\Models\Store;
-use App\Models\User;
+use App\Support\Media\Events\MediaDeleted;
+use App\Support\Media\MediaCache;
+use App\Support\Media\MediaInUse;
+use App\Support\Media\MediaLibrary;
+use App\Support\Media\MediaPath;
+use App\Support\Media\MediaReferences;
+use App\Models\MediaFile;
+use Database\Factories\MediaFileFactory;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Tests\Feature\Media\Fixtures\Images;
+use Tests\Feature\Media\Fixtures\InteractsWithMedia;
+use Tests\Feature\Media\Fixtures\MediaUser;
+use Tests\Feature\Media\Fixtures\Videos;
+use Tests\Feature\Media\Fixtures\Rows;
 use Tests\TestCase;
 
-/**
- * An image something uses is never deleted from under it: the answer names
- * every kind of user so the merchant can change them first. Past order
- * lines are a record, not a use, so they never stop a delete; an order
- * whose photo is gone shows the blank tile. A folder goes only once it
- * holds no images at any depth.
- */
 class MediaDeleteTest extends TestCase
 {
+    use InteractsWithMedia;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Store::firstOrCreate(['code' => 'test'], ['name' => 'Demo Store']);
-        Storage::fake('public');
-        Cache::flush();
-        $this->actingAs(User::factory()->create());
+        $this->setUpMedia();
     }
 
-    private function putImage(string $path): void
+    private function library(): MediaLibrary
     {
-        Storage::disk('public')->put($path, 'bytes');
+        return app(MediaLibrary::class);
     }
 
-    private function product(string $slug, ?string $image): int
+    private function picture(string $path): void
     {
-        return DB::table('products')->insertGetId([
-            'store_id' => 1, 'name' => 'Demo ' . $slug, 'slug' => $slug,
-            'price' => 1, 'quantity' => 1, 'image' => $image,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $this->putFile($path, Images::png(4, 4));
+        MediaFileFactory::new()->create(['path' => $path]);
     }
 
-    private function category(string $slug, string $image): void
+    private function use(string $path): void
     {
-        DB::table('categories')->insert([
-            'store_id' => 1, 'name' => 'Demo ' . $slug, 'slug' => $slug, 'image' => $image,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+        Rows::variant(['product_id' => Rows::product()->id, 'image' => $path]);
     }
 
-    private function order(string $image): Order
+    /** @return array<string, list<string>> */
+    private function refusal(array $paths): array
     {
-        $status = OrderStatus::firstOrCreate(['store_id' => 1, 'name' => 'Pending'], ['is_default' => true, 'sort_order' => 1]);
-        $order = Order::create([
-            'store_id' => 1, 'order_status_id' => $status->id,
-            'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'email' => 'juan@example.com', 'phone' => '1',
-            'shipping_first_name' => 'Juan', 'shipping_last_name' => 'Dela Cruz', 'shipping_address_1' => 'Demo Street',
-            'shipping_city' => 'Demo City', 'shipping_postcode' => '1000', 'subtotal' => 1, 'total' => 1,
-        ]);
-        $order->products()->create(['name' => 'Demo', 'sku' => 'DEMO-001', 'image' => $image, 'price' => 1, 'quantity' => 1, 'total' => 1]);
-
-        return $order;
-    }
-
-    public function test_an_image_in_use_is_not_deleted_and_its_users_are_listed(): void
-    {
-        $path = 'media/products/demo-001.jpg';
-        $this->putImage($path);
-        $id = $this->product('demo-001', $path);
-        $this->category('demo', $path);
-        DB::table('product_images')->insert(['product_id' => $id, 'path' => $path, 'sort_order' => 0]);
-
-        $response = $this->postJson(route('admin.media.delete'), ['paths' => [$path]])
-            ->assertStatus(409)
-            ->assertJsonPath('ok', false)
-            ->assertJsonPath('message', '1 image is in use and was not deleted.')
-            ->assertJsonPath('deleted', []);
-
-        // Read the array, not a dotted path: the key is a path with dots in it.
-        $this->assertSame(
-            [['label' => 'products', 'count' => 1], ['label' => 'categories', 'count' => 1]],
-            $response->json('inUse')[$path],
-        );
-
-        Storage::disk('public')->assertExists($path);
-        $this->assertSame($path, DB::table('products')->where('id', $id)->value('image'));
-        $this->assertSame(1, DB::table('product_images')->where('product_id', $id)->count());
-    }
-
-    public function test_unused_images_in_the_same_request_are_still_deleted(): void
-    {
-        foreach (['demo-001', 'demo-002', 'demo-003', 'Demo-003'] as $name) {
-            $this->putImage('media/products/' . $name . '.jpg');
+        try {
+            $this->library()->delete($paths);
+        } catch (ValidationException $e) {
+            return $e->errors();
         }
-        Storage::disk('public')->put('media/products/demo-003_thumb.jpg', 'thumb');
-        $this->product('one', 'media/products/demo-001.jpg');
-        $this->product('two', 'media/products/demo-002.jpg');
-        // Its case twin is in use; this one is not.
-        $this->product('three', 'media/products/Demo-003.jpg');
-
-        $response = $this->postJson(route('admin.media.delete'), [
-            'paths' => ['media/products/demo-001.jpg', 'media/products/demo-002.jpg', 'media/products/demo-003.jpg'],
-        ])->assertStatus(409)
-            ->assertJsonPath('message', '2 images are in use and were not deleted.')
-            ->assertJsonPath('deleted', ['media/products/demo-003.jpg']);
-
-        $this->assertSame(['media/products/demo-001.jpg', 'media/products/demo-002.jpg'], array_keys($response->json('inUse')));
-
-        $disk = Storage::disk('public');
-        $disk->assertMissing(['media/products/demo-003.jpg', 'media/products/demo-003_thumb.jpg']);
-        $disk->assertExists(['media/products/demo-001.jpg', 'media/products/demo-002.jpg', 'media/products/Demo-003.jpg']);
-
-        // When nothing is in use the answer is a plain success.
-        $this->postJson(route('admin.media.delete'), ['paths' => ['media/products/Demo-003.jpg']])->assertStatus(409);
-        DB::table('products')->where('slug', 'three')->update(['image' => null]);
-        $this->postJson(route('admin.media.delete'), ['paths' => ['media/products/Demo-003.jpg']])
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'deleted' => ['media/products/Demo-003.jpg']]);
+        $this->fail('Expected the delete to be refused.');
     }
 
-    public function test_only_an_empty_folder_can_be_deleted(): void
+    public function test_an_unused_picture_is_deleted_with_its_row_and_copies(): void
     {
-        $this->putImage('media/products/Demo/inner/demo-001.jpg');
-        Storage::disk('public')->makeDirectory('media/products/demo/inner');
+        $this->picture('catalog/demo/a.jpg');
+        $this->picture('catalog/demo/ab.jpg');
+        $copy = MediaCache::target('catalog/demo/a.jpg', 200);
+        $other = MediaCache::target('catalog/demo/ab.jpg', 200);
+        $this->putFile($copy, 'x');
+        $this->putFile($other, 'x');
+        Cache::put(MediaLibrary::TREE_KEY, ['stale']);
 
-        $this->postJson(route('admin.media.delete'), ['paths' => ['media/products/demo', 'media/products/Demo']])
-            ->assertStatus(422)
-            ->assertExactJson(['ok' => false, 'message' => 'Empty the folder first.']);
+        $this->library()->delete(['catalog/demo/a.jpg']);
 
-        // Nothing in a refused request is deleted.
-        Storage::disk('public')->assertExists(['media/products/demo/inner', 'media/products/Demo/inner/demo-001.jpg']);
-
-        $this->postJson(route('admin.media.delete'), ['paths' => ['media/products/demo']])
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'deleted' => ['media/products/demo']]);
-
-        Storage::disk('public')->assertMissing('media/products/demo');
-        Storage::disk('public')->assertExists('media/products/Demo/inner/demo-001.jpg');
-
-        // The library itself is never deleted, and nothing outside it is.
-        Storage::disk('public')->put('bank-qr/payment.png', 'bytes');
-        $this->postJson(route('admin.media.delete'), ['paths' => ['media', 'bank-qr/payment.png']])->assertOk()->assertJsonPath('deleted', []);
-        Storage::disk('public')->assertExists(['media/products', 'bank-qr/payment.png']);
+        $disk = Storage::disk('public');
+        $this->assertFalse($disk->exists('catalog/demo/a.jpg'));
+        $this->assertFalse($disk->exists($copy));
+        $this->assertTrue($disk->exists($other));
+        $this->assertSame(['catalog/demo/ab.jpg'], MediaFile::query()->pluck('path')->all());
+        $this->assertNull(Cache::get(MediaLibrary::TREE_KEY));
     }
 
-    /**
-     * A library with no images left in it passes the "empty the folder"
-     * check, so the only thing between a request and an empty library is
-     * that no spelling of the library is taken for one folder inside it.
-     */
-    public function test_no_spelling_of_the_library_deletes_it(): void
+    public function test_a_used_picture_is_kept_and_reported(): void
     {
-        $disk = Storage::disk('public');
-        $disk->makeDirectory('media/products/x');
-        $disk->makeDirectory('media/banners');
-        $disk->put('media/notes.txt', 'kept');
-        $before = [$disk->allDirectories('media'), $disk->allFiles('media')];
+        $this->picture('catalog/a.jpg');
+        $this->use('catalog/a.jpg');
 
-        $spellings = ['media', 'media/', 'media//', '/media/', 'media/.', 'media/./', 'media/./x', 'media//x',
-            'media/..', 'media/../media', 'media/products/..', 'media/products/../..', './media', 'media\\.'];
-
-        foreach ($spellings as $spelling) {
-            $this->postJson(route('admin.media.delete'), ['paths' => [$spelling]])
-                ->assertOk()
-                ->assertExactJson(['ok' => true, 'deleted' => []]);
+        try {
+            $this->library()->delete(['catalog/a.jpg']);
+            $this->fail('Expected MediaInUse.');
+        } catch (MediaInUse $e) {
+            $this->assertSame('a.jpg is used by 1 product', $e->getMessage());
+            $this->assertSame(['catalog/a.jpg' => ['total' => 1, 'label' => 'products', 'uses' => [['label' => 'products', 'count' => 1]]]], $e->usage);
+            $this->assertSame([], $e->deleted);
+            $response = $e->render();
+            $this->assertSame(422, $response->getStatusCode());
+            $this->assertSame('a.jpg is used by 1 product', $response->getData(true)['message']);
         }
 
-        $this->assertTrue($disk->directoryExists('media'));
-        $this->assertSame($before, [$disk->allDirectories('media'), $disk->allFiles('media')]);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/a.jpg'));
+        $this->assertSame(1, MediaFile::query()->count());
     }
 
-    /** A folder that leads back to the library on disk is the library, whatever its name. */
-    public function test_a_link_back_to_the_library_is_not_deleted_as_a_folder(): void
+    public function test_unused_pictures_in_the_same_call_are_still_deleted(): void
     {
-        $disk = Storage::disk('public');
-        $disk->makeDirectory('media/products');
-        $disk->put('media/notes.txt', 'kept');
-        symlink($disk->path('media'), $disk->path('media/products/loop'));
+        $this->picture('catalog/a.jpg');
+        $this->picture('catalog/b.jpg');
+        $this->use('catalog/a.jpg');
+        $seen = [];
+        Event::listen(MediaDeleted::class, function (MediaDeleted $event) use (&$seen) {
+            $seen[] = $event->paths;
+        });
 
-        $this->postJson(route('admin.media.delete'), ['paths' => ['media/products/loop']])
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'deleted' => []]);
+        try {
+            $this->library()->delete(['catalog/a.jpg', 'catalog/b.jpg']);
+            $this->fail('Expected MediaInUse.');
+        } catch (MediaInUse $e) {
+            $this->assertSame(['catalog/a.jpg'], array_keys($e->usage));
+            $this->assertSame(['catalog/b.jpg'], $e->deleted);
+            $this->assertSame(['catalog/b.jpg'], $e->render()->getData(true)['deleted']);
+        }
 
-        $disk->assertExists(['media/notes.txt', 'media/products']);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/a.jpg'));
+        $this->assertFalse(Storage::disk('public')->exists('catalog/b.jpg'));
+        $this->assertSame(['catalog/a.jpg'], MediaFile::query()->pluck('path')->all());
+        $this->assertSame([['catalog/b.jpg']], $seen);
     }
 
-    public function test_usage_lists_each_kind_of_user(): void
+    public function test_only_an_empty_folder_is_deleted(): void
     {
-        $path = 'media/banners/demo-001.jpg';
-        $this->putImage($path);
-        $this->product('one', $path);
-        $this->product('two', $path);
-        $this->category('demo', $path);
-        DB::table('nav_menu_items')->insert(['label' => 'Demo', 'type' => 'banner', 'config' => '{"banner":"media/banners/demo-001.jpg"}']);
-        DB::table('settings')->insert(['group' => 'theme', 'key' => 'hero', 'value' => $path]);
-        // A past order keeps its copy but is not a use.
-        $this->order($path);
+        $this->putFile('catalog/full/manual.pdf', 'pdf');
+        Storage::disk('public')->makeDirectory('catalog/empty');
+        $this->putFile(MediaCache::target('catalog/empty/x.jpg', 200), 'x');
 
-        $this->getJson(route('admin.media.usage', ['path' => $path]))
-            ->assertOk()
-            ->assertExactJson([
-                'ok' => true,
-                'path' => $path,
-                'uses' => [
-                    ['label' => 'products', 'count' => 2],
-                    ['label' => 'categories', 'count' => 1],
-                    ['label' => 'menus', 'count' => 1],
-                    ['label' => 'settings', 'count' => 1],
-                ],
-                'total' => 5,
-            ]);
+        $this->assertSame(['paths.0' => ['full is not empty.']], $this->refusal(['catalog/full']));
+        $this->assertTrue(Storage::disk('public')->exists('catalog/full/manual.pdf'));
 
-        $this->getJson(route('admin.media.usage', ['path' => 'media/banners/Demo-001.jpg']))
-            ->assertOk()
-            ->assertJsonPath('uses', [])
-            ->assertJsonPath('total', 0);
+        $this->library()->delete(['catalog/empty']);
 
-        $this->getJson(route('admin.media.usage', ['path' => 'bank-qr/payment.png']))->assertStatus(422);
+        $this->assertFalse(Storage::disk('public')->directoryExists('catalog/empty'));
+        $this->assertFalse(Storage::disk('public')->directoryExists('cache/catalog/empty'));
     }
 
-    public function test_an_order_line_whose_image_was_deleted_shows_the_placeholder(): void
+    public function test_sale_2026_never_touches_salex2026(): void
     {
-        $path = 'media/products/demo-001.jpg';
-        $this->putImage($path);
-        $order = $this->order($path);
+        $this->picture('catalog/Sale_2026/a.jpg');
+        $this->picture('catalog/SaleX2026/a.jpg');
 
-        $this->get(route('admin.orders.show', $order))->assertOk()->assertSee(storage_url($path), false);
+        $this->library()->delete(['catalog/Sale_2026/a.jpg']);
 
-        $this->postJson(route('admin.media.delete'), ['paths' => [$path]])
-            ->assertOk()
-            ->assertJsonPath('deleted', [$path]);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/SaleX2026/a.jpg'));
+        $this->assertSame(['catalog/SaleX2026/a.jpg'], MediaFile::query()->pluck('path')->all());
+    }
 
-        // The line keeps its record of what was sold; the page shows the blank tile.
-        $this->assertSame($path, $order->products()->value('image'));
-        $this->get(route('admin.orders.show', $order))
-            ->assertOk()
-            ->assertSee('v-thumb--blank', false)
-            ->assertDontSee(storage_url($path), false);
+    public function test_the_root_and_fixed_folders_are_never_deleted(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/products');
+
+        $this->assertSame(['paths.0' => ['catalog cannot be deleted.']], $this->refusal(['catalog']));
+        $this->assertSame(['paths.0' => ['products cannot be deleted.']], $this->refusal(['catalog/products']));
+        $this->assertTrue(Storage::disk('public')->directoryExists('catalog/products'));
+    }
+
+    public function test_a_non_picture_file_is_refused(): void
+    {
+        $this->picture('catalog/a.jpg');
+        $this->putFile('catalog/manual.pdf', 'pdf');
+
+        $errors = $this->refusal(['catalog/a.jpg', 'catalog/manual.pdf', 'catalog/gone.jpg', '../x']);
+
+        $this->assertSame(['paths.1', 'paths.2', 'paths.3'], array_keys($errors));
+        $this->assertSame(['manual.pdf is not a JPG, PNG or WebP image.'], $errors['paths.1']);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/a.jpg'));
+        $this->assertTrue(Storage::disk('public')->exists('catalog/manual.pdf'));
+    }
+
+    public function test_a_link_is_never_followed(): void
+    {
+        if (! function_exists('symlink')) {
+            $this->markTestSkipped('symlink is not available.');
+        }
+        $outside = sys_get_temp_dir().'/media-outside-'.bin2hex(random_bytes(4));
+        mkdir($outside);
+        file_put_contents($outside.'/secret.png', Images::png(2, 2));
+        $this->putFile('catalog/real/a.png', Images::png(2, 2));
+        $root = Storage::disk('public')->path('catalog');
+        symlink($outside, $root.'/linked');
+        symlink($outside.'/secret.png', $root.'/secret-link.png');
+
+        try {
+            $errors = $this->refusal(['catalog/secret-link.png', 'catalog/linked/secret.png', 'catalog/linked']);
+
+            $this->assertSame(['paths.0', 'paths.1', 'paths.2'], array_keys($errors));
+            $this->assertFileExists($outside.'/secret.png');
+            $this->assertTrue(is_link($root.'/secret-link.png'));
+            $this->assertTrue(is_link($root.'/linked'));
+        } finally {
+            @unlink($root.'/secret-link.png');
+            @unlink($root.'/linked');
+            @unlink($outside.'/secret.png');
+            @rmdir($outside);
+        }
+    }
+
+    public function test_a_file_in_tmp_survives(): void
+    {
+        $this->picture('catalog/a.jpg');
+        Storage::disk('public')->put('tmp/keep.txt', 'keep');
+        Storage::disk('public')->put('catalog/tmp/keep.txt', 'keep');
+
+        $this->library()->delete(['catalog/a.jpg']);
+        $this->refusal(['tmp/keep.txt']);
+
+        $this->assertTrue(Storage::disk('public')->exists('tmp/keep.txt'));
+        $this->assertTrue(Storage::disk('public')->exists('catalog/tmp/keep.txt'));
+    }
+
+    public function test_media_deleted_fires_after_commit_with_only_deleted_paths(): void
+    {
+        $this->picture('catalog/a.jpg');
+        $this->picture('catalog/b.jpg');
+        Storage::disk('public')->makeDirectory('catalog/empty');
+        $user = MediaUser::make();
+        $seen = [];
+        Event::listen(MediaDeleted::class, function (MediaDeleted $event) use (&$seen) {
+            $seen[] = [$event->paths, $event->userId, $event->userName];
+        });
+
+        $this->library()->delete(['catalog/a.jpg', 'catalog/empty'], $user);
+        $this->assertSame([[['catalog/a.jpg', 'catalog/empty'], $user->id, 'Juan Dela Cruz']], $seen);
+        $this->assertInstanceOf(ShouldDispatchAfterCommit::class, new MediaDeleted([], null, null));
+
+        $this->use('catalog/b.jpg');
+        try {
+            $this->library()->delete(['catalog/b.jpg']);
+        } catch (MediaInUse) {
+        }
+        $this->assertCount(1, $seen);
+
+        $this->refusal(['catalog/gone.jpg']);
+        $this->assertCount(1, $seen);
+    }
+
+    public function test_duplicate_paths_are_deleted_once(): void
+    {
+        $this->picture('catalog/a.jpg');
+        $seen = [];
+        Event::listen(MediaDeleted::class, function (MediaDeleted $event) use (&$seen) {
+            $seen[] = $event->paths;
+        });
+
+        $this->library()->delete(['catalog/a.jpg', 'catalog/a.jpg']);
+
+        $this->assertSame([['catalog/a.jpg']], $seen);
+        $this->assertSame(0, MediaFile::query()->count());
+    }
+
+    public function test_a_path_inside_another_named_path_is_refused_before_anything_is_deleted(): void
+    {
+        $this->picture('catalog/x/a.jpg');
+        $this->picture('catalog/b.jpg');
+
+        $errors = $this->refusal(['catalog/b.jpg', 'catalog/x', 'catalog/x/a.jpg']);
+
+        $this->assertSame(['paths.1', 'paths.2'], array_keys($errors));
+        $this->assertSame(['x is not empty.'], $errors['paths.1']);
+        $this->assertSame(['a.jpg is inside another folder in this delete.'], $errors['paths.2']);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/b.jpg'));
+        $this->assertTrue(Storage::disk('public')->exists('catalog/x/a.jpg'));
+        $this->assertSame(2, MediaFile::query()->count());
+    }
+
+    public function test_a_folder_that_gains_a_file_after_the_check_is_kept_with_its_file(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/racy');
+        $library = new class(app(MediaReferences::class), app(MediaCache::class)) extends MediaLibrary
+        {
+            protected function removeFolder(string $path): bool
+            {
+                file_put_contents(MediaPath::disk()->path($path).'/late.png', 'late');
+
+                return parent::removeFolder($path);
+            }
+        };
+        $seen = [];
+        Event::listen(MediaDeleted::class, function (MediaDeleted $event) use (&$seen) {
+            $seen[] = $event->paths;
+        });
+
+        try {
+            $library->delete(['catalog/racy']);
+            $this->fail('Expected a refusal.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['paths.0' => ['racy is not empty.']], $e->errors());
+        }
+
+        $this->assertTrue(Storage::disk('public')->exists('catalog/racy/late.png'));
+        $this->assertSame([], $seen);
+    }
+
+    public function test_a_rolled_back_delete_leaves_the_files_and_rows(): void
+    {
+        $this->picture('catalog/a.jpg');
+        $copy = MediaCache::target('catalog/a.jpg', 200);
+        $this->putFile($copy, 'x');
+        $seen = [];
+        Event::listen(MediaDeleted::class, function (MediaDeleted $event) use (&$seen) {
+            $seen[] = $event->paths;
+        });
+        DB::listen(function ($query) {
+            if (str_starts_with(strtolower($query->sql), 'delete')) {
+                throw new RuntimeException('row delete failed');
+            }
+        });
+
+        try {
+            $this->library()->delete(['catalog/a.jpg']);
+            $this->fail('Expected the failure.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('row delete failed', $e->getMessage());
+        }
+
+        $this->assertTrue(Storage::disk('public')->exists('catalog/a.jpg'));
+        $this->assertTrue(Storage::disk('public')->exists($copy));
+        $this->assertSame(1, MediaFile::query()->count());
+        $this->assertSame([], $seen);
     }
 }

@@ -39,25 +39,42 @@ const display = (rule) => /display:\s*([a-z-]+)/.exec(rule.body)?.[1] ?? null;
 const classes = (selector) => (selector.match(/\.[\w-]+/g) || []).length;
 
 test('a folder\'s own folders show above its images on a wide screen', () => {
-    const wide = rules(read('media-library.css')).filter((r) => r.media === '' && r.selectors.includes('.ml-folders.is-rows'));
+    const wide = rules(read('media-library.css')).filter((r) => r.media === '' && r.selectors.includes('.mlib-folders.is-rows'));
 
     assert.ok(wide.length, 'the folders in view have a wide-screen rule');
     assert.ok(wide.every((r) => display(r) !== 'none'), 'and it does not hide them');
     assert.ok(wide.some((r) => display(r)), 'and it shows them');
 });
 
-test('the phone Details button is hidden on a wide screen, whatever sheet loads last', () => {
-    const btn = rules(read('media-library.css')).find((r) => r.media === '' && r.selectors.includes('.ml-btn'));
-    assert.equal(display(btn), 'inline-flex', 'a library button shows itself');
+test('the Details button shows only on a narrow screen, where the details panel does not fit', () => {
+    const all = rules(read('media-library.css'));
+    const wide = all.filter((r) => r.media === '' && r.selectors.includes('.mlib-details-btn'));
+    assert.ok(wide.length && wide.every((r) => display(r) === 'none'), 'hidden beside the panel');
 
-    const manage = rules(read('manage.css'));
-    const hide = manage.filter((r) => r.media === '' && display(r) === 'none' && r.selectors.some((s) => s.endsWith('.ml-mng-details')));
-    assert.ok(hide.length, 'Details has a wide-screen rule that hides it');
-    // The two sheets load in either order, so the hiding rule must outrank
-    // the button's own rule rather than come after it.
-    assert.ok(hide.every((r) => r.selectors.filter((s) => s.endsWith('.ml-mng-details')).every((s) => classes(s) > 1)));
+    const narrow = all.filter((r) => /max-width/.test(r.media) && r.selectors.some((s) => s.endsWith('.mlib-details-btn')) && display(r));
+    assert.ok(narrow.length && narrow.every((r) => display(r) !== 'none'), 'shown on a narrow screen');
+});
 
-    const show = manage.filter((r) => /max-width:\s*719px/.test(r.media) && display(r) && r.selectors.some((s) => s.endsWith('.ml-mng-details')));
-    assert.ok(show.length, 'Details shows under 720 px');
-    assert.ok(show.every((r) => r.selectors.filter((s) => s.endsWith('.ml-mng-details')).every((s) => classes(s) > 1)));
+test('every value the styles read is an --ml- property defined in tokens.css', () => {
+    const defined = new Set([...read('tokens.css').matchAll(/^\s*(--ml-[\w-]+)\s*:/gm)].map((m) => m[1]));
+
+    for (const sheet of ['media-library.css', 'controls.css']) {
+        const css = read(sheet).replace(/\/\*[\s\S]*?\*\//g, '');
+        const used = [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
+        assert.ok(used.length > 20, `${sheet} reads its values from properties`);
+        for (const name of used) {
+            // --mlib- properties are the layout's own sizes, set on .mlib; --level is set per tree row.
+            if (name.startsWith('--mlib-') || name === '--level') continue;
+            assert.ok(name.startsWith('--ml-'), `${sheet} reads ${name}, which is not one of the library's own`);
+            assert.ok(defined.has(name), `${sheet} reads ${name}, which tokens.css does not define`);
+        }
+    }
+});
+
+test('the shared controls only style inside the library', () => {
+    for (const rule of rules(read('controls.css'))) {
+        for (const selector of rule.selectors) {
+            assert.ok(selector.startsWith(':where(.mlib) '), `${selector} would reach outside the library, or outweigh the layout's own rules`);
+        }
+    }
 });

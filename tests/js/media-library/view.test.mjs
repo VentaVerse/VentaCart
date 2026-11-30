@@ -6,31 +6,46 @@ installDom();
 
 const { createView, folderRowShows } = await import('../../../resources/js/media-library/view.js');
 
-const folders = [
-    { path: 'media', name: 'Media', parent: null, count: 2 },
-    { path: 'media/products', name: 'products', parent: 'media', count: 2 },
-    { path: 'media/products/Demo', name: 'Demo', parent: 'media/products', count: 1 },
-    { path: 'media/products/demo', name: 'demo', parent: 'media/products', count: 1 },
-    { path: 'media/banners', name: 'banners', parent: 'media', count: 0 },
-];
+// The tree as its endpoint nests it.
+const nodes = [{
+    path: 'media', name: 'media', count: 2, fixed: true, children: [
+        { path: 'media/banners', name: 'banners', count: 0, children: [] },
+        { path: 'media/products', name: 'products', count: 2, fixed: true, children: [
+            { path: 'media/products/Demo', name: 'Demo', count: 1, children: [] },
+            { path: 'media/products/demo', name: 'demo', count: 1, children: [] },
+        ] },
+    ],
+}];
 
-const image = { path: 'media/products/demo-001.jpg', name: 'demo-001.jpg', folder: 'media/products', url: '/s/1.jpg', thumb: '/s/1_thumb.jpg', size: 2048, width: 800, height: 600, usedBy: { total: 0, label: null } };
+/** The folders directly inside a path, as browse lists them. */
+function foldersIn(path, list = nodes) {
+    for (const node of list) {
+        if (node.path === path) return node.children.map(({ path: p, name, count }) => ({ path: p, name, count }));
+        const found = foldersIn(path, node.children);
+        if (found) return found;
+    }
+    return null;
+}
+
+const image = { path: 'media/products/demo-001.jpg', name: 'demo-001.jpg', folder: 'media/products', url: '/s/1.jpg', thumb: '/s/cache/1-200x200.jpg', size: 2048, width: 800, height: 600, usedBy: { total: 0, label: null } };
 
 /** A library whose every folder holds the given images and its own folders. */
 async function libraryAt(path, files) {
     const view = createView({
         api: {
-            tree: async () => ({ folders }),
-            browse: async ({ path: at }) => ({
+            has: () => true,
+            tree: async () => nodes,
+            browse: async ({ folder }) => ({
                 files,
-                folders: folders.filter((f) => f.parent === at),
+                folders: foldersIn(folder) || [],
+                foldersMore: false,
                 page: 1,
                 lastPage: 1,
                 total: files.length,
             }),
-            usage: async () => ({ uses: [], total: 0 }),
+            usage: async () => ({ total: 0, label: null, uses: [] }),
         },
-        config: { can: { view: true, upload: true }, uploadAccept: ['jpg'] },
+        config: { root: 'media', can: { view: true, upload: true }, urls: { browse: '/b', tree: '/t', upload: '/u' }, limits: { uploadAccept: ['jpg'] } },
         options: { mode: 'single', limit: null, folder: path },
         modal: false,
     });
@@ -39,37 +54,37 @@ async function libraryAt(path, files) {
     return view;
 }
 
-const chips = (view) => view.root.querySelectorAll('.ml-folders .ml-fchip').map((b) => b.textContent.trim());
+const chips = (view) => view.root.querySelectorAll('.mlib-folders .mlib-fchip').map((b) => b.textContent.trim());
 
 test('a folder holding only folders shows them and is not called empty', async () => {
     const view = await libraryAt('media/products', []);
 
     assert.match(view.els.folders.className, /\bis-rows\b/, 'the folders are drawn above the images');
     assert.deepEqual(chips(view), ['Demo1', 'demo1']);
-    assert.equal(view.els.state.hidden, true, 'no "No images" message while it has folders');
+    assert.equal(view.els.state.hidden, true, 'no "No pictures" message while it has folders');
     view.destroy();
 });
 
-test('on a wide screen a folder with images leaves its folders to the tree', async () => {
+test('on a wide screen a folder with pictures leaves its folders to the tree', async () => {
     const view = await libraryAt('media/products', [image]);
 
     assert.deepEqual(chips(view), [], 'no folder row: the tree lists them');
     assert.doesNotMatch(view.els.folders.className, /\bis-rows\b/);
-    assert.equal(view.els.count.textContent, '1 image', 'and the count leaves out the folders too');
-    assert.equal(view.els.grid.querySelectorAll('.ml-tile').length, 1);
+    assert.equal(view.els.count.textContent, '1 picture', 'and the count leaves out the folders too');
+    assert.equal(view.els.grid.querySelectorAll('.mlib-tile').length, 1);
     assert.equal(view.els.state.hidden, true);
     view.destroy();
 });
 
-test('on a phone a folder with images shows its folders above them', async () => {
+test('on a phone a folder with pictures shows its folders above them', async () => {
     const wide = globalThis.matchMedia;
     globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     try {
         const view = await libraryAt('media/products', [image]);
 
         assert.deepEqual(chips(view), ['Demo1', 'demo1']);
-        assert.equal(view.els.count.textContent, '1 image, 2 folders');
-        assert.equal(view.els.grid.querySelectorAll('.ml-tile').length, 1);
+        assert.equal(view.els.count.textContent, '1 picture, 2 folders');
+        assert.equal(view.els.grid.querySelectorAll('.mlib-tile').length, 1);
         view.destroy();
     } finally {
         globalThis.matchMedia = wide;
@@ -88,11 +103,11 @@ test('the folder row shows in search results, on a phone, or in place of an empt
     assert.equal(folderRowShows({ folders: 2, images: 5, phone: true }), true);
 });
 
-test('a folder with no folders and no images says it has no images', async () => {
+test('a folder with no folders and no pictures says it has no pictures', async () => {
     const view = await libraryAt('media/banners', []);
 
     assert.deepEqual(chips(view), []);
     assert.equal(view.els.state.hidden, false);
-    assert.match(view.els.state.textContent, /No images in banners/);
+    assert.match(view.els.state.textContent, /No pictures in banners/);
     view.destroy();
 });

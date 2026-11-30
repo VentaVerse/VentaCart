@@ -1,15 +1,26 @@
-/** The folder tree: built from the flat list the server sends. No DOM. */
+/** The folder tree: the server's nested folders, flattened into a Map by path. No DOM. */
 
-export function buildTree(folders) {
+/**
+ * @param {Array} nodes  [{ path, name, count, fixed, children }], as the tree endpoint gives them
+ * @return {Map<string, {path, name, parent, count, fixed, children: string[]}>}
+ */
+export function buildTree(nodes) {
     const tree = new Map();
-
-    folders.forEach((f) => {
-        tree.set(f.path, { path: f.path, name: f.name, parent: f.parent ?? null, count: f.count ?? 0, children: [] });
-    });
-    tree.forEach((node) => {
-        if (node.parent !== null && tree.has(node.parent)) tree.get(node.parent).children.push(node.path);
-    });
-
+    const walk = (list, parent) => {
+        (list || []).forEach((n) => {
+            if (!n || typeof n.path !== 'string') return;
+            tree.set(n.path, {
+                path: n.path,
+                name: parent === null ? 'Media' : n.name,
+                parent,
+                count: Number(n.count) || 0,
+                fixed: Boolean(n.fixed),
+                children: (n.children || []).map((c) => c.path),
+            });
+            walk(n.children, n.path);
+        });
+    };
+    walk(nodes, null);
     return tree;
 }
 
@@ -37,9 +48,9 @@ export function ancestors(path) {
     return parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'));
 }
 
-/** "media/products/Demo" reads "Media / products / Demo"; names keep their case. */
+/** "media/products/Demo" reads "Media / products / Demo": the root is always "Media", as the tree names it; other names keep their case. */
 export function folderLabel(path) {
     const parts = String(path).split('/');
-    if (parts[0]) parts[0] = parts[0][0].toUpperCase() + parts[0].slice(1);
+    if (parts[0]) parts[0] = 'Media';
     return parts.join(' / ');
 }

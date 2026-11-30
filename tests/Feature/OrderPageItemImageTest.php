@@ -36,9 +36,9 @@ class OrderPageItemImageTest extends TestCase
 
         $html = $this->actingAs($customer, 'customer')->get(route('account.orders.show', $order))->assertOk()->getContent();
 
-        $this->assertStringContainsString(thumb_url('catalog/cable-red.jpg'), $html, 'The variant photo the line captured.');
-        $this->assertStringContainsString(thumb_url('catalog/cable-main.jpg'), $html, 'A line without its own photo shows the product\'s main image.');
-        $this->assertStringContainsString(thumb_url('catalog/strap.jpg'), $html);
+        $this->assertStringContainsString(\App\Support\Media\MediaUrl::for('catalog/cable-red.jpg'), $html, 'The variant photo the line captured.');
+        $this->assertStringContainsString(\App\Support\Media\MediaUrl::for('catalog/cable-main.jpg'), $html, 'A line without its own photo shows the product\'s main image.');
+        $this->assertStringContainsString(\App\Support\Media\MediaUrl::for('catalog/strap.jpg'), $html);
         $this->assertStringContainsString('href="' . route('product.show', 'cable') . '"', $html);
         $this->assertStringNotContainsString(route('product.show', 'old-strap'), $html, 'A product no longer on sale is not a link.');
     }

@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\Media;
 
-use App\Support\MediaLibrary;
+use App\Support\Media\MediaRules;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
  * The developer page on the media library is what a theme or extension
- * author reads before calling window.VentaCart.media. Every option the
+ * author reads before calling window.MediaLibrary. Every option the
  * library reads, and every field it hands back, must be described there,
  * so an option added to the code without a line in the docs fails here.
  */
@@ -79,11 +79,11 @@ class MediaDocsTest extends TestCase
     {
         $doc = $this->doc();
 
-        $this->assertStringContainsString((string) (MediaLibrary::MAX_KB / 1024) . ' MB', $doc);
-        $this->assertStringContainsString((string) MediaLibrary::MAX_SIDE, $doc);
-        $this->assertStringContainsString((string) MediaLibrary::PER_PAGE, $doc);
+        $this->assertStringContainsString(MediaRules::megabytes(MediaRules::MAX_BYTES) . ' MB', $doc);
+        $this->assertStringContainsString(number_format(MediaRules::MAX_SIDE), $doc);
+        $this->assertStringContainsString((string) MediaRules::PER_PAGE, $doc);
 
-        foreach (['media.view', 'media.create', 'media.edit', 'media.delete', 'media-reads', 'media-writes', 'media-imports', 'ventacart:media-ready', 'media:dimensions'] as $term) {
+        foreach (['media.view', 'media.upload', 'media.edit', 'media.delete', 'media-reads', 'media-writes', 'media-imports', 'media:ready', 'media:index', 'media:recover', '--prune'] as $term) {
             $this->assertStringContainsString($term, $doc);
         }
     }

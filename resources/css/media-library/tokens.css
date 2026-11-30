@@ -1,0 +1,85 @@
+/* Every value the media library's styles read, as --ml- properties, in this one file. The
+   library's rules never name a host page's own properties, so switching it to a shared set of
+   interface tokens is a change to this file alone: each line below becomes
+   `--ml-name: var(--that-token);`. */
+
+:root {
+  /* Grounds and lines */
+  --ml-surface: #FFFFFF;
+  --ml-sunken: #F4F7FB;
+  --ml-hover: #EFF3F9;
+  --ml-line: #E4E9F1;
+  --ml-line-2: #CDD6E3;
+  --ml-edge: #75839C;
+  --ml-scrim: rgba(10, 16, 24, .5);
+
+  /* Text */
+  --ml-ink: #16202E;
+  --ml-ink-2: #46536B;
+  --ml-ink-3: #5A6781;
+  --ml-tip-bg: #16202E;
+  --ml-tip-ink: #F2F5FA;
+
+  /* The accent: the store admin's blue */
+  --ml-brand-fill: #2563EB;
+  --ml-brand-fill-hover: #1D4FD2;
+  --ml-brand-on: #FFFFFF;
+  --ml-brand-mark: #2563EB;
+  --ml-brand-text: #1D4FD2;
+  --ml-brand-text-hover: #1A45B8;
+  --ml-brand-wash: #EAF0FD;
+
+  /* States */
+  --ml-warn: #8F5B0D;
+  --ml-warn-fill: #C77A0A;
+  --ml-bad: #B4232C;
+  --ml-bad-confirm-on: #FFFFFF;
+  --ml-bad-wash: color-mix(in srgb, #B4232C 10%, transparent);
+  --ml-focus: #2E6FBF;
+  --ml-focus-width: 2px;
+  --ml-focus-offset: 2px;
+  --ml-focus-offset-inset: -2px;
+
+  /* Depth */
+  --ml-shadow-rest: 0 1px 2px rgba(22, 32, 46, .05), 0 4px 14px rgba(22, 32, 46, .05);
+  --ml-shadow-float: 0 2px 6px rgba(22, 32, 46, .09), 0 12px 32px rgba(22, 32, 46, .13);
+  --ml-z-popover: 40;
+
+  /* Type */
+  --ml-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --ml-text-caption: 12px;
+  --ml-text-small: 12.5px;
+  --ml-text-body: 13.5px;
+  --ml-text-mono: 13px;
+  --ml-text-title-m: 15px;
+  --ml-w-text: 400;
+  --ml-w-label: 580;
+  --ml-w-title: 640;
+  --ml-label-gap: 6px;
+  --ml-label-leading: 1.45;
+
+  /* Space, shape and size */
+  --ml-space-2: 8px;
+  --ml-space-3: 12px;
+  --ml-space-4: 16px;
+  --ml-space-6: 24px;
+  --ml-radius-tick: 4px;
+  --ml-radius-mark: 6px;
+  --ml-radius-control: 10px;
+  --ml-radius-sheet: 14px;
+  --ml-radius-round: 999px;
+  --ml-control-h: 36px;
+  --ml-control-h-row: 32px;
+  --ml-hit-touch: 44px;
+  --ml-icon: 16px;
+
+  /* The host page around the library page */
+  --ml-header-h: 52px;
+  --ml-content-pad-top: 24px;
+  --ml-content-pad-bottom: 48px;
+
+  /* Motion */
+  --ml-ease: cubic-bezier(.2, .7, .3, 1);
+  --ml-motion-fast: 130ms;
+  --ml-motion-base: 230ms;
+}

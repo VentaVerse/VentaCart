@@ -74,7 +74,8 @@ class AdminPermissions
         'brands' => self::CRUD,
         'tags' => self::CRUD,
         'attributes' => self::CRUD,
-        'media' => self::CRUD,
+        // Adding files is upload; folders, renames and moves are edit.
+        'media' => ['view', 'upload', 'edit', 'delete'],
         'customers' => ['view', 'create', 'edit', 'delete', 'impersonate'],
         'customer-groups' => self::CRUD,
         'marketing' => self::CRUD,
@@ -125,8 +126,6 @@ class AdminPermissions
         'quick-create' => 'create',
         'duplicate' => 'create',
         'upload' => 'create',
-        'import-url' => 'create',
-        'folder' => 'create',
         'destroy' => 'delete',
         'delete' => 'delete',
         'destroy-all' => 'delete',

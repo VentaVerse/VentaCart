@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Product;
+use App\Support\Media\MediaCache;
 use App\Support\NameSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -252,6 +253,6 @@ final class RecordSearch
 
     private static function thumb(mixed $path): ?string
     {
-        return is_string($path) && $path !== '' ? thumb_url($path) : null;
+        return is_string($path) && $path !== '' ? app(MediaCache::class)->url($path, 'thumb', true) : null;
     }
 }

@@ -2,7 +2,7 @@
 
 namespace Themes\Xelga\Tests\Feature;
 
-use App\Support\Media\MediaMover;
+use App\Support\Media\MediaLibrary;
 use App\Support\Media\MediaReferences;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -60,6 +60,20 @@ class XelgaMediaReferencesTest extends TestCase
         $this->saveDraft($this->admin(), 'home', $content, $version)->assertOk();
     }
 
+    /** Each kind of record that uses the path, with how many: label => count. */
+    private function kinds(string $path): array
+    {
+        $uses = app(MediaReferences::class)->details([$path])[$path]['uses'];
+
+        return array_column($uses, 'count', 'label');
+    }
+
+    /** Moves through the library, as the Media library page does. */
+    private function move(string $path, string $folder): array
+    {
+        return app(MediaLibrary::class)->move([$path], $folder);
+    }
+
     /** Every string anywhere in a decoded document. */
     private function strings(mixed $value): array
     {
@@ -72,12 +86,12 @@ class XelgaMediaReferencesTest extends TestCase
 
     public function test_an_image_on_a_published_theme_page_counts_as_used(): void
     {
-        $this->assertSame([], MediaReferences::usage([self::PHOTO])[self::PHOTO]);
+        $this->assertSame([], $this->kinds(self::PHOTO));
 
         $this->publishHome($this->homeWithPhoto(self::PHOTO));
 
-        $this->assertSame(['theme pages' => 1], MediaReferences::usage([self::PHOTO])[self::PHOTO]);
-        $this->assertSame(1, MediaReferences::inUse([self::PHOTO])[self::PHOTO]);
+        $this->assertSame(['theme pages' => 1], $this->kinds(self::PHOTO));
+        $this->assertSame(1, app(MediaReferences::class)->usage([self::PHOTO])[self::PHOTO]['total']);
     }
 
     public function test_an_image_in_theme_settings_counts_as_used(): void
@@ -89,14 +103,14 @@ class XelgaMediaReferencesTest extends TestCase
         $document->published = $settings;
         $document->save();
 
-        $this->assertSame(['theme pages' => 1], MediaReferences::usage([self::PHOTO])[self::PHOTO]);
+        $this->assertSame(['theme pages' => 1], $this->kinds(self::PHOTO));
     }
 
     public function test_an_image_only_in_a_draft_counts_as_used_by_theme_drafts(): void
     {
         $this->homeDraft($this->homeWithPhoto(self::PHOTO));
 
-        $this->assertSame(['theme drafts' => 1], MediaReferences::usage([self::PHOTO])[self::PHOTO]);
+        $this->assertSame(['theme drafts' => 1], $this->kinds(self::PHOTO));
     }
 
     public function test_an_image_only_in_theme_history_does_not_count_as_used(): void
@@ -105,7 +119,7 @@ class XelgaMediaReferencesTest extends TestCase
         $this->publishHome($this->homeWithPhoto(''));
 
         $this->assertTrue(Revision::query()->get()->contains(fn (Revision $r) => in_array(self::PHOTO, $this->strings($r->content), true)));
-        $this->assertSame([], MediaReferences::usage([self::PHOTO])[self::PHOTO]);
+        $this->assertSame([], $this->kinds(self::PHOTO));
     }
 
     public function test_moving_an_image_repoints_theme_pages_drafts_and_history(): void
@@ -114,12 +128,7 @@ class XelgaMediaReferencesTest extends TestCase
         $this->publishHome($this->homeWithPhoto(self::PHOTO));
         $this->homeDraft($this->homeWithPhoto(self::PHOTO, 'Draft heading'));
 
-        $result = MediaMover::move([self::PHOTO], 'media/banners/sale');
-
-        $this->assertSame([self::PHOTO => $moved], $result['moved']);
-        $this->assertSame(1, $result['updated']['theme pages']);
-        $this->assertSame(1, $result['updated']['theme drafts']);
-        $this->assertGreaterThanOrEqual(1, $result['updated']['theme history']);
+        $this->assertSame([self::PHOTO => $moved], $this->move(self::PHOTO, 'media/banners/sale'));
 
         $home = Document::where('handle', 'home')->firstOrFail();
         $this->assertSame($moved, $home->published['sections']['hero-1']['blocks']['hero-1-b1']['settings']['image']);
@@ -128,7 +137,7 @@ class XelgaMediaReferencesTest extends TestCase
             $this->assertNotContains(self::PHOTO, $this->strings($revision->content));
         }
         $this->assertTrue(Revision::query()->get()->contains(fn (Revision $r) => in_array($moved, $this->strings($r->content), true)));
-        $this->assertSame(['theme pages' => 1, 'theme drafts' => 1], MediaReferences::usage([$moved])[$moved]);
+        $this->assertSame(['theme pages' => 1, 'theme drafts' => 1], $this->kinds($moved));
     }
 
     public function test_a_move_raises_the_draft_version_of_changed_theme_pages_only(): void
@@ -140,7 +149,7 @@ class XelgaMediaReferencesTest extends TestCase
         $this->assertArrayHasKey('footer', $before);
         $revisions = Revision::query()->orderBy('id')->get(['id', 'version'])->toArray();
 
-        MediaMover::move([self::PHOTO], 'media/banners/sale');
+        $this->move(self::PHOTO, 'media/banners/sale');
 
         $after = Document::query()->pluck('draft_version', 'handle')->all();
         $this->assertGreaterThan($before['home'], $after['home']);
@@ -156,7 +165,7 @@ class XelgaMediaReferencesTest extends TestCase
         $home = Document::where('handle', 'home')->firstOrFail();
         $this->assertNull($home->draft);
 
-        MediaMover::move([self::PHOTO], 'media/banners/sale');
+        $this->move(self::PHOTO, 'media/banners/sale');
 
         $this->assertGreaterThan($home->draft_version, Document::where('handle', 'home')->value('draft_version'));
     }
@@ -167,7 +176,7 @@ class XelgaMediaReferencesTest extends TestCase
         $this->homeDraft($this->homeWithPhoto(self::PHOTO, 'Draft heading'));
         $open = (int) Document::where('handle', 'home')->value('draft_version');
 
-        MediaMover::move([self::PHOTO], 'media/banners/sale');
+        $this->move(self::PHOTO, 'media/banners/sale');
 
         // The open editor still holds the old path and the version it loaded.
         $this->saveDraft($this->admin(), 'home', $this->homeWithPhoto(self::PHOTO, 'Edited heading'), $open)
@@ -189,7 +198,7 @@ class XelgaMediaReferencesTest extends TestCase
 
         $this->get('/')->assertOk()->assertSee('/storage/' . self::PHOTO, false);
 
-        MediaMover::rename(self::PHOTO, 'summer-sale');
+        app(MediaLibrary::class)->rename(self::PHOTO, 'summer-sale');
 
         // A page drawn in the same process after the move (a queued job, a
         // long-running worker) reads the moved path, not the document the

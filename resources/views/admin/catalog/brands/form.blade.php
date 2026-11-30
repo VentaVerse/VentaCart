@@ -19,7 +19,7 @@
                 <input type="text" name="name" required class="v-control" value="{{ old('name', $brand?->name) }}">
             </x-admin.field>
             <div class="v-gap">
-                <x-admin.media-picker name="image" :value="$brand?->image"
+                <x-media-picker name="image" :value="$brand?->image"
                                       root="brands" kind="brands" label="Logo / image"
                                       help="Recommended: transparent PNG, square or horizontal." />
                 @error('image') <span class="v-field__error">{{ $message }}</span> @enderror

@@ -4,7 +4,7 @@ namespace Themes\Xelga\Documents;
 
 use App\Support\Media\ColumnReference;
 use App\Support\Media\MediaReferences;
-use App\Support\Media\MediaReferenceSource;
+use App\Support\Media\Contracts\MediaReferenceSource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Themes\Xelga\Rendering\Storefront;
@@ -49,9 +49,9 @@ final class ImageReferences implements MediaReferenceSource
 
     public static function register(): void
     {
-        MediaReferences::register(new self(ColumnReference::json(self::DOCUMENTS, 'published', 'theme pages'), 'published'));
-        MediaReferences::register(new self(ColumnReference::json(self::DOCUMENTS, 'draft', 'theme drafts'), 'draft'));
-        MediaReferences::register(new self(ColumnReference::json('xelga_revisions', 'content', 'theme history', countsAsUse: false)));
+        app(MediaReferences::class)->register(new self(ColumnReference::json(self::DOCUMENTS, 'published', 'theme pages'), 'published'));
+        app(MediaReferences::class)->register(new self(ColumnReference::json(self::DOCUMENTS, 'draft', 'theme drafts'), 'draft'));
+        app(MediaReferences::class)->register(new self(ColumnReference::json('xelga_revisions', 'content', 'theme history', countsAsUse: false)));
     }
 
     public function label(): string

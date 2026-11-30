@@ -5,7 +5,7 @@ namespace Tests\Feature\Media;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
-use App\Support\MediaLibrary;
+use App\Support\Media\MediaRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -55,21 +55,19 @@ class MediaLibraryComponentTest extends TestCase
 
         $config = $this->configIn($html);
 
-        $this->assertSame(
-            ['browse', 'tree', 'upload', 'importUrl', 'folder', 'rename', 'move', 'delete', 'usage'],
-            array_keys($config['endpoints']),
-        );
-        $this->assertSame(route('admin.media.browse'), $config['endpoints']['browse']);
-        $this->assertSame(route('admin.media.import-url'), $config['endpoints']['importUrl']);
-        $this->assertSame(route('admin.media.delete'), $config['endpoints']['delete']);
+        // Only the endpoints a viewer may call are listed, so the script offers no other tool.
+        $this->assertSame(['browse', 'tree', 'usage'], array_keys($config['urls']));
+        $this->assertSame(route('media.browse'), $config['urls']['browse']);
         $this->assertIsString($config['token']);
         $this->assertNotSame('', $config['token']);
+        $this->assertSame('media', $config['root']);
         $this->assertSame(['view' => true, 'upload' => false, 'edit' => false, 'delete' => false], $config['can']);
-        $this->assertSame(MediaLibrary::MAX_KB * 1024, $config['maxBytes']);
-        $this->assertSame(MediaLibrary::MAX_FILES, $config['maxFiles']);
-        $this->assertSame(MediaLibrary::PER_PAGE, $config['perPage']);
-        $this->assertSame(['jpg', 'jpeg', 'png', 'gif', 'webp'], $config['accept']);
-        $this->assertSame(['jpg', 'jpeg', 'png', 'webp'], $config['uploadAccept']);
+        $this->assertSame(MediaRules::MAX_BYTES, $config['limits']['maxBytes']);
+        $this->assertSame(MediaRules::MAX_FILES, $config['limits']['maxFiles']);
+        $this->assertSame(MediaRules::PER_PAGE, $config['limits']['perPage']);
+        $this->assertSame(['jpg', 'jpeg', 'png', 'gif', 'webp'], $config['limits']['accept']);
+        $this->assertSame(['jpg', 'jpeg', 'png', 'webp'], $config['limits']['uploadAccept']);
+        $this->assertSame(['mp4', 'mov', 'webm'], $config['limits']['videoAccept']);
     }
 
     public function test_the_component_gives_every_permission_to_a_super_admin(): void
@@ -81,6 +79,9 @@ class MediaLibraryComponentTest extends TestCase
         $config = $this->configIn((string) $this->blade('<x-media-library />'));
 
         $this->assertSame(['view' => true, 'upload' => true, 'edit' => true, 'delete' => true], $config['can']);
+        $this->assertSame(['browse', 'tree', 'usage', 'upload', 'import', 'folder', 'rename', 'move', 'delete'], array_keys($config['urls']));
+        $this->assertSame(route('media.import'), $config['urls']['import']);
+        $this->assertSame(route('media.delete'), $config['urls']['delete']);
     }
 
     public function test_the_component_prints_nothing_for_a_guest(): void
