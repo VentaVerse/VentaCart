@@ -3,13 +3,15 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Route;
 
 /**
  * The app's own parts for the admin UI kit's layout (<x-layouts::admin>):
  * the sidebar entries this user may open, the brand, the account links and
  * the theme defaults. The kit is shared and knows nothing about the store;
- * everything specific to it is decided here.
+ * everything specific to it is decided here. A view composer hands these to
+ * the layout for every prop a page did not pass itself.
  */
 class AdminShell
 {
@@ -32,30 +34,37 @@ class AdminShell
     ];
 
     /**
+     * What a nav count is a count of, read out after the number ("12 to
+     * pack"), by the entry's route. An entry not listed reads "waiting".
+     */
+    private const BADGE_LABELS = [
+        'admin.fulfillment.index' => 'to pack',
+        'admin.reviews.index' => 'pending',
+    ];
+
+    /**
      * Shares the browser's theme choice with the rest of the admin, so a
-     * merchant who picked dark keeps it moving between old and new pages.
+     * merchant who picked dark keeps it moving between pages.
      */
     private const THEME_KEY = 'vTheme';
 
     /**
-     * @return array{nav: list<array<string, mixed>>, home: string, brand: string, user: ?User,
-     *     accountUrl: ?string, passwordUrl: ?string, logoutUrl: ?string, theme: string,
-     *     themeKey: string, styles: list<string>}
+     * @return array{nav: list<array<string, mixed>>, home: string, brand: string, logo: ?string,
+     *     user: ?Authenticatable, accountUrl: ?string, passwordUrl: ?string, logoutUrl: ?string,
+     *     theme: string, themeKey: string, styles: list<string>}
      */
-    public static function props(?User $user): array
+    public static function props(?Authenticatable $user): array
     {
         return [
-            'nav' => $user === null ? [] : self::nav(AdminNav::groups($user)),
+            'nav' => $user instanceof User ? self::nav(AdminNav::groups($user), NavBadges::counts()) : [],
             'home' => Route::has('admin.dashboard') ? route('admin.dashboard') : url('/'),
-            'brand' => 'VentaCart',
+            // The person signed in runs a store; the store's own name and
+            // logo (the ones set under General) are what the admin wears.
+            'brand' => StoreIdentity::name(),
+            'logo' => StoreIdentity::logoUrl(),
             'user' => $user,
             'accountUrl' => Route::has('admin.profile.edit') ? route('admin.profile.edit') : null,
-            // The kit's change-password dialog reads its errors from the
-            // default error bag; the password controller answers in its own
-            // bag, so the dialog would close on a mistake without saying
-            // why. Password changes stay on the profile page until the two
-            // agree.
-            'passwordUrl' => null,
+            'passwordUrl' => Route::has('password.update') ? route('password.update') : null,
             'logoutUrl' => Route::has('logout') ? route('logout') : null,
             'theme' => 'light',
             'themeKey' => self::THEME_KEY,
@@ -69,33 +78,50 @@ class AdminShell
      * own at the top level; a labeled group becomes a parent that opens its
      * items.
      *
+     * The kit lights the entry whose route is the current one, so only the
+     * current entry (see current()) carries a route.
+     *
      * @param  list<array<string, mixed>>  $groups
+     * @param  array<string, int>  $badges  counts by route name
      * @return list<array<string, mixed>>
      */
-    private static function nav(array $groups): array
+    private static function nav(array $groups, array $badges): array
     {
+        $routeName = request()->route()?->getName();
+        $current = self::current($groups, $routeName);
         $out = [];
 
         foreach ($groups as $group) {
-            $items = array_map(fn (array $item) => self::entry($item, 'nav.' . $item['key']), $group['items']);
+            $label = $group['label'] ?? null;
+            $inGroup = $current !== null && $current['group'] === $label;
 
-            if (($group['label'] ?? null) === null) {
-                array_push($out, ...$items);
+            if ($label === null) {
+                foreach ($group['items'] as $item) {
+                    $out[] = self::entry($item, 'nav.' . $item['key'], $inGroup && $current['item'] === $item['key'], $routeName, $badges);
+                }
 
                 continue;
             }
 
-            $groupKey = 'nav.' . ($group['segment'] ?? $group['label']);
+            $groupKey = 'nav.' . ($group['segment'] ?? $label);
+            $children = array_map(
+                fn (array $item) => self::entry($item, $groupKey . '.' . $item['key'], $inGroup && $current['item'] === $item['key'], $routeName, $badges),
+                $group['items'],
+            );
+            // A page in the group that is none of its entries still opens
+            // the group, so the sidebar shows where the merchant is.
+            $groupOnly = $inGroup && $current['item'] === null;
 
             $out[] = [
                 'key' => $groupKey,
-                'label' => (string) $group['label'],
+                'label' => (string) $label,
                 'url' => null,
                 'icon' => self::ICONS[$group['icon'] ?? ''] ?? null,
-                'route' => null,
+                'route' => $groupOnly ? $routeName : null,
                 'params' => [],
                 'families' => [],
-                'children' => array_map(fn (array $item) => self::entry($item, $groupKey . '.' . $item['key']), $group['items']),
+                'active' => $groupOnly,
+                'children' => $children,
             ];
         }
 
@@ -103,19 +129,73 @@ class AdminShell
     }
 
     /**
+     * The menu entry this page belongs to, as the group label and item key.
+     *
+     * First the admin menu's own answer for this address
+     * (AdminNav::activeItemKey), the one the breadcrumbs use: an extension's
+     * page lights the entry it put in a work group, and every settings page
+     * lights Settings. An address that names no entry (a page an extension
+     * serves under its own folder, such as Fulfillment) falls back to the
+     * entry whose route is this page's, or whose route family it belongs to
+     * ("admin.fulfillment.settings" is in the family of
+     * "admin.fulfillment.index"), the longest family winning. Failing both,
+     * the address's group alone, or nothing.
+     *
+     * @param  list<array<string, mixed>>  $groups
+     * @return array{group: ?string, item: ?string}|null
+     */
+    private static function current(array $groups, ?string $routeName): ?array
+    {
+        $byPath = AdminNav::activeItemKey(request()->path());
+
+        if (($byPath['item'] ?? null) !== null || $routeName === null || $routeName === '') {
+            return $byPath;
+        }
+
+        $best = null;
+        $bestWeight = -1;
+
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $item) {
+                $route = (string) $item['route'];
+                $family = (string) preg_replace('/\.index$/', '', $route);
+                $weight = match (true) {
+                    $route === $routeName => PHP_INT_MAX,
+                    str_starts_with($routeName, $family . '.') => strlen($family),
+                    default => -1,
+                };
+
+                if ($weight > $bestWeight) {
+                    $best = ['group' => $group['label'] ?? null, 'item' => (string) $item['key']];
+                    $bestWeight = $weight;
+                }
+            }
+        }
+
+        return $best ?? $byPath;
+    }
+
+    /**
      * @param  array<string, mixed>  $item
+     * @param  array<string, int>  $badges
      * @return array<string, mixed>
      */
-    private static function entry(array $item, string $key): array
+    private static function entry(array $item, string $key, bool $active, ?string $routeName, array $badges): array
     {
+        $route = (string) $item['route'];
+        $count = (int) ($badges[$route] ?? 0);
+
         return [
             'key' => $key,
             'label' => (string) $item['label'],
-            'url' => route($item['route']),
+            'url' => $item['url'] ?? route($route),
             'icon' => self::ICONS[$item['icon'] ?? ''] ?? null,
-            'route' => $item['route'],
+            'route' => $active ? $routeName : null,
             'params' => [],
             'families' => [],
+            'active' => $active,
+            'badge' => $count > 0 ? $count : null,
+            'badgeLabel' => self::BADGE_LABELS[$route] ?? null,
             'children' => [],
         ];
     }

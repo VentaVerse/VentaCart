@@ -120,14 +120,28 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        // The sidebar's work-waiting counts (Fulfillment to ship, Reviews
-        // pending). Bound here so the shell never learns which entries
-        // are special; it just looks its items up (see NavBadges).
-        // Composed onto chrome: the component that actually renders the
-        // nav (the v3->v rename split the old shell into shell + chrome,
-        // and component views do not inherit a parent view's variables).
-        View::composer('components.admin.chrome', function ($view) {
-            $view->with('navBadges', \App\Support\NavBadges::counts());
+        // The admin layout's app props (menu, brand, account links, theme),
+        // from AdminShell, for every prop the page did not pass itself. The
+        // layout is an anonymous component, which renders under its path's
+        // hashed namespace rather than its dotted name, so both are named.
+        // The user is the admin guard's, never a signed-in shopper's.
+        View::composer(
+            ['layouts.admin', hash('xxh128', 'layouts') . '::admin'],
+            function (\Illuminate\View\View $view) {
+                $given = $view->getData();
+                foreach (\App\Support\AdminShell::props(\Illuminate\Support\Facades\Auth::guard('web')->user()) as $prop => $value) {
+                    if (! array_key_exists($prop, $given)) {
+                        $view->with($prop, $value);
+                    }
+                }
+            },
+        );
+        // The kit's specimen hands the layout its props from one $shell, so
+        // it shows badges on the real menu.
+        View::composer('ui.specimen', function (\Illuminate\View\View $view) {
+            if (! array_key_exists('shell', $view->getData())) {
+                $view->with('shell', \App\Support\AdminShell::props(\Illuminate\Support\Facades\Auth::guard('web')->user()));
+            }
         });
 
         // Core's own morphable types. An extension's model is added only when
