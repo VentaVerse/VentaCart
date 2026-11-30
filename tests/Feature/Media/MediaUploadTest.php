@@ -533,4 +533,13 @@ class MediaUploadTest extends TestCase
         $this->assertSame([], $this->files());
         $this->assertSame(0, MediaFile::query()->count());
     }
+
+    public function test_a_webp_with_no_room_to_convert_is_stored_as_it_came(): void
+    {
+        config(['media.webp_to_jpeg' => true, 'media.limits.max_decode_memory' => 1]);
+
+        $paths = $this->library()->upload([Images::upload('leaf.webp', Images::webp(6, 4))], 'catalog/demo');
+
+        $this->assertSame(['catalog/demo/leaf.webp'], $paths);
+    }
 }

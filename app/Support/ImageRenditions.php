@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Jobs\MakeImageRenditions;
+use App\Support\Media\DecodeMemory;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -169,7 +170,7 @@ final class ImageRenditions
         }
 
         [$w, $h] = [(int) $meta[0], (int) $meta[1]];
-        if ($w < 1 || $h < 1 || $w * $h > self::MAX_PIXELS || ! self::reserveMemory($w, $h)) {
+        if ($w < 1 || $h < 1 || $w * $h > self::MAX_PIXELS || ! DecodeMemory::reserve($w, $h, 1920 * 1920 * 4)) {
             Log::notice('Image copies skipped: the photo is too large to resize here.', ['path' => $path, 'width' => $w, 'height' => $h]);
             self::writeManifest($disk, $path, $mtime, $w, []);
 
@@ -384,39 +385,5 @@ final class ImageRenditions
         imagedestroy($image);
 
         return $rotated;
-    }
-
-    /**
-     * Make room for decoding: GD holds four bytes a pixel, twice over while
-     * a sideways photo is turned. False when the limit cannot be raised.
-     */
-    private static function reserveMemory(int $width, int $height): bool
-    {
-        $limit = self::bytes((string) ini_get('memory_limit'));
-        if ($limit < 0) {
-            return true;
-        }
-        $need = memory_get_usage() + $width * $height * 8 + 1920 * 1920 * 4 + 32 * 1024 * 1024;
-        if ($need <= $limit) {
-            return true;
-        }
-
-        return @ini_set('memory_limit', (string) $need) !== false && self::bytes((string) ini_get('memory_limit')) >= $need;
-    }
-
-    private static function bytes(string $value): int
-    {
-        $value = trim($value);
-        if ($value === '' || $value === '-1') {
-            return -1;
-        }
-        $number = (int) $value;
-
-        return match (strtolower(substr($value, -1))) {
-            'g' => $number * 1024 ** 3,
-            'm' => $number * 1024 ** 2,
-            'k' => $number * 1024,
-            default => $number,
-        };
     }
 }

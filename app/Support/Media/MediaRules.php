@@ -33,6 +33,9 @@ class MediaRules
 
     public const COPIES_PER_REQUEST = 12;
 
+    /** Seconds of copy making one request may spend before it shows originals instead. */
+    public const COPY_SECONDS = 3.0;
+
     /** The extensions the library lists and a person may pick, in any case. */
     public const LISTED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 

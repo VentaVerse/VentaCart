@@ -51,6 +51,11 @@ return [
         // The most pixels a copy is made from: decoding takes about four
         // bytes a pixel, and a larger picture would exhaust PHP's memory.
         'max_decode_pixels' => env('MEDIA_MAX_DECODE_PIXELS', 36000000),
+        // How far decoding a picture may raise PHP's memory_limit, in bytes; null is as far
+        // as PHP allows. A picture that needs more is shown as its original, uncopied.
+        'max_decode_memory' => env('MEDIA_MAX_DECODE_MEMORY'),
+        // Seconds of copy making one request may spend before it shows originals instead.
+        'copy_seconds_per_request' => 3.0,
     ],
 
     'video' => [

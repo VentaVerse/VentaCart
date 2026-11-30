@@ -23,6 +23,9 @@ class MediaCache
     /** Uncapped copies made in this request. The binding is scoped, so it resets per request. */
     protected int $made = 0;
 
+    /** Seconds this request has spent making uncapped copies. */
+    protected float $spent = 0.0;
+
     public function __construct(protected MediaSizes $sizes) {}
 
     /**
@@ -66,16 +69,25 @@ class MediaCache
             return null;
         }
 
-        // A cold page of pictures must still return in time, so uncapped sizes fall back
-        // to the original after a few. A capped size never falls back, so it is not counted.
+        // A cold page of pictures must still return in time, so uncapped sizes fall back to
+        // the original after a few, or after a few seconds of work, whichever comes first. A
+        // capped size never falls back, so it is not counted.
+        $budget = (float) config('media.limits.copy_seconds_per_request', MediaRules::COPY_SECONDS);
         if ($maxBytes === null) {
-            if ($this->made >= MediaRules::COPIES_PER_REQUEST) {
+            if ($this->made >= MediaRules::COPIES_PER_REQUEST || $this->spent >= $budget) {
                 return null;
             }
             $this->made++;
         }
 
-        $bytes = $this->squareJpeg($absolute, $side, $maxBytes, $cover);
+        $started = microtime(true);
+        try {
+            $bytes = $this->squareJpeg($absolute, $side, $maxBytes, $cover);
+        } finally {
+            if ($maxBytes === null) {
+                $this->spent += microtime(true) - $started;
+            }
+        }
 
         return $bytes !== null && $this->write($target, $bytes) ? $target : null;
     }
@@ -182,6 +194,12 @@ class MediaCache
 
     protected function squareJpeg(string $absolute, int $side, ?int $maxBytes, bool $cover = false): ?string
     {
+        $info = $this->header($absolute);
+        // No room to decode it: the page shows the original instead.
+        if ($info === null || ! DecodeMemory::reserve((int) $info[0], (int) $info[1], $side * $side * 4)) {
+            return null;
+        }
+
         $image = $this->open($absolute);
         if ($image === null) {
             return null;

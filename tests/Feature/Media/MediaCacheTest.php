@@ -364,4 +364,23 @@ class MediaCacheTest extends TestCase
         Storage::disk('public')->assertMissing('cache/catalog/x/wide-200x200c.jpg');
         Storage::disk('public')->assertMissing('cache/catalog/x/wide-200x200.jpg');
     }
+
+    public function test_without_room_to_decode_no_copy_is_made_and_the_original_shows(): void
+    {
+        $this->putFile('catalog/x/a.png', Images::png(40, 20));
+        config(['media.limits.max_decode_memory' => 1]);
+
+        $this->assertNull($this->cache()->path('catalog/x/a.png'));
+        $this->assertSame(MediaUrl::for('catalog/x/a.png'), $this->cache()->url('catalog/x/a.png'));
+        $this->assertSame(['catalog/x/a.png'], $this->files());
+    }
+
+    public function test_copies_stop_once_the_request_has_spent_its_seconds(): void
+    {
+        $this->putFile('catalog/x/a.png', Images::png(40, 20));
+        config(['media.limits.copy_seconds_per_request' => 0]);
+
+        $this->assertSame(MediaUrl::for('catalog/x/a.png'), $this->cache()->url('catalog/x/a.png'));
+        $this->assertSame(['catalog/x/a.png'], $this->files());
+    }
 }

@@ -1022,8 +1022,11 @@ class MediaLibrary
     protected function write(string $bytes, string $stem, string $ext, string $folder): string
     {
         if ($ext === 'webp' && config('media.webp_to_jpeg')) {
-            $bytes = $this->webpToJpeg($bytes);
-            $ext = 'jpg';
+            // Without room to decode it, the WebP is stored as it came.
+            $jpeg = $this->webpToJpeg($bytes);
+            if ($jpeg !== null) {
+                [$bytes, $ext] = [$jpeg, 'jpg'];
+            }
         }
 
         [$path, $absolute, $handle] = $this->claim($stem, $ext, $folder);
@@ -1269,8 +1272,13 @@ class MediaLibrary
     }
 
     /** A WebP as a JPEG at quality 90, on white so a transparent area does not turn black. */
-    protected function webpToJpeg(string $bytes): string
+    protected function webpToJpeg(string $bytes): ?string
     {
+        $info = @getimagesizefromstring($bytes);
+        if ($info === false || ! DecodeMemory::reserve((int) $info[0], (int) $info[1], (int) $info[0] * (int) $info[1] * 4)) {
+            return null;
+        }
+
         $image = @imagecreatefromstring($bytes);
         if ($image === false) {
             throw new RuntimeException('The WebP picture could not be read.');
