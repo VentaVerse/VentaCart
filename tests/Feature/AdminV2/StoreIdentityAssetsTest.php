@@ -253,9 +253,11 @@ class StoreIdentityAssetsTest extends TestCase
 
         $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
 
-        // The kit's brand draws the logo in place of its letter mark.
-        $this->assertStringContainsString('<img class="nav__logo" src="' . asset('storage/identity/logo-x.png') . '" alt="Demo Store">', $html);
+        // The kit's brand draws the logo alone on its plate; the store's
+        // name is the image's text.
+        $this->assertStringContainsString('<span class="nav__plate"><img class="nav__logo" src="' . asset('storage/identity/logo-x.png') . '" alt="Demo Store"></span>', $html);
         $this->assertStringNotContainsString('class="nav__mark"', $html);
+        $this->assertStringNotContainsString('class="nav__name"', $html);
     }
 
     public function test_the_sidebar_falls_back_to_the_mark_when_no_logo_is_set(): void

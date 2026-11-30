@@ -99,6 +99,23 @@ class UiKitTest extends TestCase
         $this->assertSame([], array_values(array_diff($entries->all, self::KIT_ENTRIES)));
     }
 
+    public function test_the_brand_draws_the_logo_when_given_and_the_letter_mark_otherwise(): void
+    {
+        $withLogo = Blade::render('<x-layouts::admin.nav :items="[]" home="/home" :brand="$brand" :logo="$logo" />', ['brand' => 'Shop "One"', 'logo' => '/images/logo.png?v=1&x=2']);
+
+        $this->assertStringContainsString('<img class="nav__logo" src="/images/logo.png?v=1&amp;x=2" alt="Shop &quot;One&quot;">', $withLogo);
+        $this->assertStringContainsString('<span class="nav__plate"><img class="nav__logo"', $withLogo);
+        $this->assertStringNotContainsString('nav__name', $withLogo);
+        $this->assertStringNotContainsString('nav__mark', $withLogo);
+
+        foreach (['', null] as $logo) {
+            $plain = Blade::render('<x-layouts::admin.nav :items="[]" home="/home" brand="shop" :logo="$logo" />', ['logo' => $logo]);
+            $this->assertStringContainsString('<span class="nav__mark" aria-hidden="true">S</span>', $plain);
+            $this->assertStringContainsString('<span class="nav__name">shop</span>', $plain);
+            $this->assertStringNotContainsString('<img', $plain);
+        }
+    }
+
     public function test_the_header_search_dispatches_ui_search_and_stays_on_a_phone(): void
     {
         $user = User::factory()->create();
