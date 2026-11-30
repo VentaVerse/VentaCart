@@ -51,7 +51,7 @@ class AdminShell
     /**
      * @return array{nav: list<array<string, mixed>>, home: string, brand: string, logo: ?string,
      *     user: ?Authenticatable, accountUrl: ?string, passwordUrl: ?string, logoutUrl: ?string,
-     *     theme: string, themeKey: string, styles: list<string>}
+     *     theme: string, themeKey: string, search: ?array{label: string, hint: string}, styles: list<string>}
      */
     public static function props(?Authenticatable $user): array
     {
@@ -68,6 +68,9 @@ class AdminShell
             'logoutUrl' => Route::has('logout') ? route('logout') : null,
             'theme' => 'light',
             'themeKey' => self::THEME_KEY,
+            // The header's search button opens the command palette (it
+            // listens for ui:search), which also answers Ctrl or Cmd+K.
+            'search' => $user instanceof User ? ['label' => 'Search products, orders, customers', 'hint' => 'Ctrl K'] : null,
             'styles' => [],
         ];
     }

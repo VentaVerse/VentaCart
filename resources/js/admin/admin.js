@@ -352,6 +352,8 @@ document.addEventListener('alpine:init', () => {
         controller: null,
         init() {
             window.addEventListener('open-palette', () => this.show());
+            // The admin header's search button.
+            document.addEventListener('ui:search', () => this.show());
             window.addEventListener('keydown', (e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
                     e.preventDefault();
