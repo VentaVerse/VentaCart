@@ -1,22 +1,18 @@
 <x-admin.auth-shell title="Sign in">
-    <form method="POST" action="{{ route('login') }}" data-v-form class="v-authform">
+    <form method="POST" action="{{ route('login') }}" class="auth__form">
         @csrf
 
-        <x-admin.field name="username" label="Username" required>
-            <input type="text" name="username" class="v-control" value="{{ old('username') }}" required autofocus autocomplete="username" />
-        </x-admin.field>
+        <x-ui.input name="username" label="Username" required autofocus autocomplete="username" />
 
-        <x-admin.field name="password" label="Password" required>
-            <input type="password" name="password" class="v-control" required autocomplete="current-password" />
-        </x-admin.field>
+        <x-ui.input name="password" type="password" label="Password" required autocomplete="current-password" />
 
-        <div class="v-between">
-            <label class="v-check"><input type="checkbox" name="remember" value="1"><span>Remember me</span></label>
+        <div class="auth-check">
+            <x-ui.checkbox name="remember" label="Remember me" />
             @if (Route::has('password.request'))
-                <a href="{{ route('password.request') }}" class="text-[13px] text-v-secondary hover:text-v-text">Forgot password?</a>
+                <a class="link" href="{{ route('password.request') }}">Forgot password?</a>
             @endif
         </div>
 
-        <button type="submit" class="v-btn v-btn--primary v-block-btn">Sign in</button>
+        <x-ui.button type="submit" variant="primary" class="auth__submit">Sign in</x-ui.button>
     </form>
 </x-admin.auth-shell>

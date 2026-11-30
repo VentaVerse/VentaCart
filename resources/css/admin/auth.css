@@ -1,0 +1,51 @@
+/* The admin sign-in pages: the kit's auth pattern (pages.css, .auth),
+   with the store's logo, or its mark and name, above the panel. Layout
+   only; every color and size is one of the kit's tokens. */
+
+.auth-column {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.auth-store {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    align-self: flex-start;
+    min-width: 0;
+    color: var(--ink);
+    font-size: var(--text-title-m);
+    font-weight: var(--w-title);
+    border-radius: var(--radius-mark);
+}
+
+.auth-store__mark {
+    width: var(--mark-size);
+    height: var(--mark-size);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-mark);
+    background: var(--brand-fill);
+    color: var(--brand-on);
+    font-size: var(--text-caption);
+    font-weight: var(--w-title);
+}
+
+.auth-store__logo {
+    height: calc(var(--mark-size) + 10px);
+    width: auto;
+    max-width: 200px;
+    object-fit: contain;
+}
+
+.auth-store__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The panel is the column's own width, not the page's. */
+.auth-column > .auth__panel { max-width: none; }
+
+.auth-check { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }

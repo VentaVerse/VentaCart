@@ -1,15 +1,11 @@
 <x-admin.auth-shell title="Forgot password" subtitle="Enter your email address and we'll send you a link to reset your password.">
-    <form method="POST" action="{{ route('password.email') }}" data-v-form class="v-authform">
+    <form method="POST" action="{{ route('password.email') }}" class="auth__form">
         @csrf
 
-        <x-admin.field name="email" label="Email" required>
-            <input type="email" name="email" class="v-control" value="{{ old('email') }}" required autofocus autocomplete="username" />
-        </x-admin.field>
+        <x-ui.input name="email" type="email" label="Email" required autofocus autocomplete="username" />
 
-        <button type="submit" class="v-btn v-btn--primary v-block-btn">Email password reset link</button>
+        <x-ui.button type="submit" variant="primary" class="auth__submit">Email password reset link</x-ui.button>
     </form>
 
-    <p class="mt-6 text-center text-[13px] text-v-secondary">
-        <a href="{{ route('login') }}" class="hover:text-v-text">Back to sign in</a>
-    </p>
+    <p class="auth__links"><a class="link" href="{{ route('login') }}">Back to sign in</a></p>
 </x-admin.auth-shell>

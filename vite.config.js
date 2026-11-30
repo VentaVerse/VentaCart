@@ -75,6 +75,8 @@ export default defineConfig({
                 // The admin pages' Tailwind, scoped to their content so it
                 // never restyles the UI kit's frame (see postcss.config.js).
                 'resources/css/admin/tailwind.css',
+                // The admin sign-in pages' layout, beside the kit's stylesheet.
+                'resources/css/admin/auth.css',
                 'resources/css/storefront/no-theme.css',
                 'resources/js/admin/admin.js',
                 // The media library, printed by <x-media-library /> on any

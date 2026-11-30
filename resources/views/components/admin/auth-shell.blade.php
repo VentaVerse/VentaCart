@@ -1,65 +1,51 @@
 @props(['title' => 'Sign in', 'subtitle' => null])
+{{-- The admin sign-in pages (sign in, forgot and reset password, confirm
+     password, first account): the UI kit's auth pattern, one panel on the
+     canvas with the theme switch above it. Whoever reaches these pages is
+     signing in to a store, so the store's logo, or its mark and name, sits
+     above the panel. It shows no menu and no user data. --}}
 @php
-    // Same identity the slab wears, resolved the same way: whoever reaches
-    // this page is signing in to a store, not to the platform.
-    $vStoreName = \App\Support\StoreIdentity::name();
-    $vLogo = \App\Support\StoreIdentity::logoUrl();
+    $vShell = \App\Support\AdminShell::props(null);
+    $vStoreName = (string) $vShell['brand'];
+    $vLogo = $vShell['logo'];
     $vFavicon = \App\Support\StoreIdentity::faviconUrl();
+    $vStatus = session('status');
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ $vShell['theme'] === 'dark' ? 'dark' : 'light' }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <x-layouts::admin.head :title="$title . ': ' . $vStoreName" :theme="$vShell['theme']" :theme-key="$vShell['themeKey']" :styles="['resources/css/admin/auth.css']" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title }}: {{ $vStoreName }}</title>
     @if ($vFavicon)
         <link rel="icon" href="{{ $vFavicon }}">
     @endif
-    <x-admin.theme-boot />
-    @vite(['resources/css/app.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="v-admin min-h-screen flex items-center justify-center px-6 py-12">
-    <div class="w-full max-w-[400px]">
-        <div class="mb-5 flex items-center justify-between gap-4">
-            <a href="{{ route('login') }}" class="flex min-w-0 items-center gap-2.5 no-underline">
-                @if ($vLogo)
-                    {{-- Same plate as the slab: the sign-in page follows the
-                         theme, so a dark-ink logo needs its own ground here too. --}}
-                    <span class="v-logo-plate">
-                        <img src="{{ $vLogo }}" alt="{{ $vStoreName }}" class="h-7 w-auto max-w-[150px] object-contain">
-                    </span>
-                @else
-                    <span class="grid h-7 w-7 place-items-center rounded-v-sm bg-v-mark text-[13px] font-bold text-v-mark-ink">{{ \App\Support\StoreIdentity::initial() }}</span>
-                    <span class="truncate text-[15px] font-semibold tracking-tight text-v-text">{{ $vStoreName }}</span>
-                @endif
-            </a>
-            <x-admin.theme-toggle />
-        </div>
-
-        {{-- Signing in wears the same page head as everything behind it:
-             the title on the paper, the sheet under it holding the form.
-             The trail is suppressed because there is nothing above a
-             sign-in page to walk back up to. --}}
-        <header class="v-day__head">
-            <div class="v-day__headtext">
-                <h1 class="v-day__title">{{ $title }}</h1>
-                @if ($subtitle)<p class="v-day__standing">{{ $subtitle }}</p>@endif
-            </div>
-        </header>
-        <div class="v-sheet p-7">
-            @if (session('status'))
-                <div class="v-flash"><span class="v-flash__text">{{ session('status') }}</span></div>
+<body class="auth">
+<div class="auth__theme"><x-layouts::admin.theme-switch :theme="$vShell['theme']" /></div>
+<main class="auth__main" id="content">
+    <div class="auth-column">
+        <a class="auth-store" href="{{ route('login') }}">
+            @if (filled($vLogo))
+                <img class="auth-store__logo" src="{{ $vLogo }}" alt="{{ $vStoreName }}">
+            @else
+                <span class="auth-store__mark" aria-hidden="true">{{ mb_strtoupper(mb_substr($vStoreName, 0, 1)) }}</span>
+                <span class="auth-store__name">{{ $vStoreName }}</span>
+            @endif
+        </a>
+        <div class="auth__panel">
+            <h1 class="auth__title">{{ $title }}</h1>
+            @if ($subtitle)
+                <p class="auth__line">{{ $subtitle }}</p>
+            @endif
+            @if (is_string($vStatus) && $vStatus !== '')
+                <x-ui.banner state="good" class="auth__status">{{ $vStatus }}</x-ui.banner>
             @endif
 
             {{ $slot }}
         </div>
-
-        <p class="mt-6 text-center text-xs text-v-muted">
-            <a href="/" class="hover:text-v-secondary">{{ $vStoreName }}</a> &middot; &copy; {{ date('Y') }}
-        </p>
     </div>
-    @stack('scripts')
+</main>
+@stack('scripts')
 </body>
 </html>
