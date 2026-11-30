@@ -218,6 +218,9 @@ class XelgaMediaReferencesTest extends TestCase
         $this->assertStringContainsString('id="media-library-config"', $html);
         $head = substr($html, 0, (int) strpos($html, '</head>'));
         $this->assertStringContainsString('id="media-library-config"', $head);
+        // The editor does not load the admin UI kit, so the library brings its own controls.
+        $config = json_decode((string) preg_replace('#^.*<script type="application/json" id="media-library-config">(.*?)</script>.*$#s', '$1', $html), true);
+        $this->assertTrue($config['standalone']);
 
         $boot = json_decode(html_entity_decode((string) preg_replace('#^.*<script type="application/json" id="xelga-boot">(.*?)</script>.*$#s', '$1', $html)), true);
         $this->assertIsArray($boot);

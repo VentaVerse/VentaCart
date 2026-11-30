@@ -5,9 +5,10 @@
 // An app registers it once on its own Alpine with registerMediaPicker(). A
 // page with many fields, or a table that aims one field at many rows, opens
 // one library dialog at a time. Its trigger is marked data-media-pick, so it
-// stays grayed out until the library's script has arrived (fields.js).
+// stays grayed out until the library's script has arrived (the UI kit's
+// media-fields.js, which every admin page loads once).
 
-import { withMedia } from './fields.js';
+import { withMedia } from '../ui/media-fields.js';
 
 const nameOf = (path) => String(path || '').split('/').pop();
 

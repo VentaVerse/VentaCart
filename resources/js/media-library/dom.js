@@ -15,3 +15,17 @@ export function h(tag, attrs = {}, ...kids) {
     });
     return el;
 }
+
+/**
+ * ' mlib--standalone' on a page that does not load the admin UI kit, as its settings say
+ * (<x-media-library standalone />), else ''. Such a page gets the library's own copy of the
+ * controls; every other page draws them with the kit.
+ */
+export function hostClass() {
+    try {
+        const node = document.getElementById('media-library-config');
+        return node && JSON.parse(node.textContent || '{}').standalone === true ? ' mlib--standalone' : '';
+    } catch {
+        return '';
+    }
+}

@@ -74,12 +74,12 @@
         @if ($label)
             <span class="{{ $mediaClass('label', 'media-field__label') }}">
                 {{ $label }}
-                @if ($required)<span class="{{ $mediaClass('required', 'media-field__required') }}">Required</span>@endif
+                @if ($required)<span class="{{ $mediaClass('required', 'media-field__required') }}" aria-hidden="true">*</span>@endif
                 @if ($help)
                     @if (! empty($mediaLook['help_component']))
                         <x-dynamic-component :component="$mediaLook['help_component']" :text="$help" />
                     @else
-                        <span class="media-field__help">{{ $help }}</span>
+                        <button type="button" class="{{ $mediaClass('help', 'media-field__help') }}" data-tip="{{ $help }}" aria-label="About {{ $label }}: {{ $help }}">?</button>
                     @endif
                 @endif
             </span>

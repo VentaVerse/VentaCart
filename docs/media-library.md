@@ -46,7 +46,7 @@ Every key lives in `config/media.php`.
 | `routes.middleware` | `web`, `auth`, `admin.session.cap` | The middleware every library route carries, before its own rate limiter. |
 | `guard` | null (the default guard) | The guard the signed-in admin is read from. |
 | `layout` | `admin.shell` | The component the library page extends. |
-| `picker` | the admin's `v-*` classes, `admin.help` | The classes the image field's label, required mark, button row, buttons and help take, and the component its help renders with. A key left out gives the field's own plain look. |
+| `picker` | the UI kit's `label`, `req`, `help`, `btns`, `btn` classes | The classes the image field's label, required mark, help mark, button row and buttons take; `help_component` names a component that draws the help instead. A key left out gives the field's own plain look. |
 | `unused_folder` | `catalog` | The folder under the root whose unused files the page counts. Null hides that panel. |
 
 Values for the two kinds of app the library serves:
@@ -84,6 +84,14 @@ once per page however many fields include it, and nothing for a guest or while
 still renders. Every admin image field (`<x-media-picker>`) includes it;
 a theme editor includes it in its own page.
 
+The library draws its controls with the admin UI kit's classes (`.btn`, `.input`, `.select`,
+`.seg`, `.menu` and the rest) and reads every value through `--ml-*` properties mapped onto
+the kit's tokens (`resources/css/media-library/tokens.css`), so it follows the kit's look and
+dark mode. A page that does not load the kit prints `<x-media-library standalone />` (the theme
+editor does): the library then adds `mlib--standalone` and uses its own copy of those control
+rules (`controls.css`) and values for the kit tokens that page does not define. Only the first
+include on a page prints, so that page passes `standalone` there.
+
 The block holds:
 
 | Key | Meaning |
@@ -113,7 +121,7 @@ at the field, with the control that asked as `detail.from`. A choice dispatches
 
 Its behavior is the Alpine component `mediaPicker`, in
 `resources/js/media-library/picker.js`; an app registers it once on its own Alpine with
-`registerMediaPicker(Alpine)`. Its look comes from `field.css` and the `picker` config.
+`registerMediaPicker(Alpine)`. Its look comes from the `picker` config (the UI kit's classes) and `field.css`.
 A form validates a field's value with `App\Support\Media\MediaImage`: a picture inside
 the library that exists, never a video; values the record already held pass unchanged.
 
@@ -130,9 +138,10 @@ function withMedia(use) {
 }
 ```
 
-`resources/js/media-library/fields.js` gives other scripts `withMedia()` and
+The admin UI kit's `resources/js/ui/media-fields.js` gives other scripts `withMedia()` and
 `openMedia()`, and holds every button marked `data-media-pick` (grayed with
-`aria-disabled`) until the script has arrived. `window.MediaLibrary.version` is
+`aria-disabled`) until the script has arrived. Every admin page loads it once, and the
+library's own scripts use the same copy. `window.MediaLibrary.version` is
 `1`.
 
 ### open(options)

@@ -3,14 +3,19 @@
      The library's script draws everything inside the host from the settings that
      <x-media-library /> prints; the server checks every request anyway. Without the built
      script, or without JavaScript, the host says so instead of a loading line that never ends.
-     The layout it sits in is config('media.layout'). --}}
+     The layout it sits in is config('media.layout'), asked to draw no page header: the page
+     draws its own with the admin UI kit's classes, so the title shows once in either app. --}}
 @php
     $mediaBuilt = \App\Support\Media\Http\MediaLibraryConfig::assets() !== [];
 @endphp
-<x-dynamic-component :component="config('media.layout')" title="Media library">
+<x-dynamic-component :component="config('media.layout')" title="Media library" :header="false">
     <x-media-library />
     <div class="media-page">
-        <h1 class="media-page__title">Media library</h1>
+        <div class="phead">
+            <div class="phead__body">
+                <h1 class="phead__title">Media library</h1>
+            </div>
+        </div>
 
         <div class="media-host" id="media-library" data-media-mount data-media-manage>
             @if ($mediaBuilt)
@@ -30,7 +35,7 @@
                     {{ $unused['total'] === 1 ? 'file' : 'files' }} in <span class="media-unused__path">{{ $unused['path'] }}</span>
                     {{ $unused['count'] === 1 ? 'is' : 'are' }} not used by anything in the store.
                 </p>
-                <button type="button" class="media-unused__go" data-media-go="{{ $unused['path'] }}">Look through them</button>
+                <button type="button" class="btn btn--secondary" data-media-go="{{ $unused['path'] }}">Look through them</button>
             </section>
         @endif
     </div>

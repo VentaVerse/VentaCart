@@ -20,7 +20,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Customize {{ $boot['store']['name'] }} - Xelga</title>
     {{-- The store's media library, which image settings open to choose a photo. --}}
-    <x-media-library />
+    <x-media-library standalone />
     @if ($hasPanelCss)
         @vite($panelCss)
     @endif

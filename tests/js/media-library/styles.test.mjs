@@ -58,10 +58,10 @@ test('the Details button shows only on a narrow screen, where the details panel 
 test('every value the styles read is an --ml- property defined in tokens.css', () => {
     const defined = new Set([...read('tokens.css').matchAll(/^\s*(--ml-[\w-]+)\s*:/gm)].map((m) => m[1]));
 
-    for (const sheet of ['media-library.css', 'controls.css']) {
+    for (const sheet of ['media-library.css', 'controls.css', 'field.css']) {
         const css = read(sheet).replace(/\/\*[\s\S]*?\*\//g, '');
         const used = [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
-        assert.ok(used.length > 20, `${sheet} reads its values from properties`);
+        assert.ok(used.length > 10, `${sheet} reads its values from properties`);
         for (const name of used) {
             // --mlib- properties are the layout's own sizes, set on .mlib; --level is set per tree row.
             if (name.startsWith('--mlib-') || name === '--level') continue;
@@ -71,10 +71,23 @@ test('every value the styles read is an --ml- property defined in tokens.css', (
     }
 });
 
-test('the shared controls only style inside the library', () => {
+test('the shared controls style only a library on a page without the admin UI kit', () => {
     for (const rule of rules(read('controls.css'))) {
         for (const selector of rule.selectors) {
-            assert.ok(selector.startsWith(':where(.mlib) '), `${selector} would reach outside the library, or outweigh the layout's own rules`);
+            assert.ok(selector.startsWith(':where(.mlib--standalone) '), `${selector} would style the library on a kit page too, or reach outside it`);
         }
     }
+});
+
+test('every --ml- property is the admin UI kit token of the same name', () => {
+    const tokens = read('tokens.css');
+    const map = [...tokens.matchAll(/^\s*--ml-([\w-]+)\s*:\s*([^;]+);/gm)];
+
+    assert.ok(map.length > 50);
+    for (const [, name, value] of map) {
+        assert.equal(value.trim(), `var(--${name})`, `--ml-${name}`);
+    }
+    // The values a page without the kit uses are set on the library's own root, never on :root.
+    assert.doesNotMatch(tokens, /:root/);
+    assert.match(tokens, /:where\(\.mlib--standalone\) \{/);
 });

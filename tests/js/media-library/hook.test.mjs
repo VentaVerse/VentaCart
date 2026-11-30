@@ -4,7 +4,7 @@ import { installDom } from '../support/mini-dom.mjs';
 
 const { document } = installDom();
 
-function setConfig(can) {
+function setConfig(can, standalone = false) {
     document.getElementById('media-library-config')?.remove();
     const script = document.createElement('script');
     script.setAttribute('type', 'application/json');
@@ -15,6 +15,7 @@ function setConfig(can) {
         root: 'media',
         urls: can.view ? { browse: '/b', tree: '/t', usage: '/us', upload: '/u', import: '/i', folder: '/f', rename: '/r', move: '/m', delete: '/d' } : {},
         can,
+        standalone,
         limits: {
             maxBytes: 5242880,
             maxFiles: 20,
@@ -88,4 +89,15 @@ test('a dialog closed by the browser still cleans up and reports it', () => {
     assert.equal(dialog.isConnected, false);
     assert.equal(document.activeElement, opener);
     assert.equal(closed, 1);
+});
+
+test('a page without the admin UI kit gets the library\'s own controls, any other page the kit\'s', () => {
+    for (const standalone of [false, true]) {
+        setConfig({ view: false, upload: false, edit: false, delete: false }, standalone);
+        const handle = window.MediaLibrary.open({});
+        const dialog = document.querySelector('dialog.mlib');
+
+        assert.equal(dialog.className.includes('mlib--standalone'), standalone);
+        handle.close();
+    }
 });

@@ -43,6 +43,8 @@ class ProductImagePickerTest extends TestCase
         $this->assertArrayNotHasKey('import', $config['urls']);
         $this->assertArrayNotHasKey('upload', $config['urls']);
         $this->assertFalse($config['can']['upload']);
+        // An admin page loads the UI kit: the library uses the kit's controls.
+        $this->assertFalse($config['standalone']);
     }
 
     public function test_an_uploader_gets_upload_and_import(): void

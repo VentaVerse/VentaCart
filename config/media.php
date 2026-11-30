@@ -79,16 +79,16 @@ return [
     // The guard the signed-in admin is read from; null is the default guard.
     'guard' => null,
 
-    // The image field <x-media-picker> wears the host admin's own classes for its label,
-    // buttons and the row they sit in, and its help component. Leave a key out for the
-    // field's own plain look.
+    // The image field <x-media-picker> wears the admin UI kit's classes for its label, required
+    // mark, help mark, buttons and the row they sit in. Leave a key out for the field's own
+    // plain look; help_component names a component that draws the help instead.
     'picker' => [
-        'label' => 'v-field__label',
-        'required' => 'v-req',
-        'row' => 'v-actrow',
-        'button' => 'v-btn v-btn--secondary v-btn--sm',
-        'remove' => 'v-btn v-btn--ghost v-btn--sm',
-        'help_component' => 'admin.help',
+        'label' => 'label',
+        'required' => 'req',
+        'help' => 'help',
+        'row' => 'btns',
+        'button' => 'btn btn--secondary btn--row',
+        'remove' => 'btn btn--ghost btn--row',
     ],
 
     // The component the library page extends.

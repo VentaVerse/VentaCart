@@ -75,6 +75,13 @@ class MediaPageTest extends TestCase
         $this->assertStringNotContainsString('data-library', $html);
         $this->assertStringNotContainsString('mediaPage()', $html);
         $this->assertStringNotContainsString('v-mediaroot', $html);
+
+        // An admin page loads the UI kit, so the library draws its controls with the kit's classes.
+        $this->assertFalse($this->configIn($html)['standalone']);
+        $this->assertStringNotContainsString('mlib--standalone', $html);
+        // The page draws its one title with the kit's page header.
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertStringContainsString('<h1 class="phead__title">Media library</h1>', $html);
     }
 
     public function test_the_media_page_hides_tools_the_user_cannot_use(): void

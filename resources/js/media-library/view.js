@@ -15,7 +15,7 @@ import { lastFolder, rememberFolder, thumbSize, rememberThumbSize } from './memo
 import { usedByText, checkFiles, typesFor, isVideo, pictureOf, megabytes, formatDuration, unindexed, selectable } from './files.js';
 import { icon } from './icons.js';
 import { folderNameError, nameTaken, phpTrim } from './names.js';
-import { h } from './dom.js';
+import { h, hostClass } from './dom.js';
 import { dialog, button } from './dialogs.js';
 
 export { h };
@@ -138,7 +138,7 @@ export function createRefusal({ modal, onClose }) {
     const title = h('h2', { class: 'mlib-title', id: `${id}-title`, tabindex: '-1', text: 'Media library' });
     const done = h('button', { type: 'button', class: 'btn btn--primary', text: 'Close' });
     const root = h(modal ? 'dialog' : 'div', {
-        class: `mlib ${modal ? 'mlib--modal mlib--small' : 'mlib--page mlib--refused'}`,
+        class: `mlib ${modal ? 'mlib--modal mlib--small' : 'mlib--page mlib--refused'}${hostClass()}`,
         'aria-labelledby': `${id}-title`,
     },
     h('div', { class: 'mlib-frame' },
@@ -279,7 +279,7 @@ export function createView({ api, config, options, modal, onDone }) {
         h('header', { class: 'mlib-head' }, h('div', { class: 'mlib-heading' }, els.title, els.where), els.close),
         els.body, els.foot, els.live);
     const root = h(modal ? 'dialog' : 'div', {
-        class: `mlib ${modal ? 'mlib--modal' : 'mlib--page'}`, 'aria-labelledby': `${id}-title`,
+        class: `mlib ${modal ? 'mlib--modal' : 'mlib--page'}${config.standalone === true ? ' mlib--standalone' : ''}`, 'aria-labelledby': `${id}-title`,
         'data-mode': mode, 'data-size': S.size,
     }, els.frame);
 

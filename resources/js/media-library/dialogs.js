@@ -3,7 +3,7 @@
  * the library's look, with its error line, and focus put back where it was on close.
  */
 
-import { h } from './dom.js';
+import { h, hostClass } from './dom.js';
 import { icon } from './icons.js';
 
 let dialogs = 0;
@@ -20,7 +20,7 @@ export function dialog({ title, where = null, refocus = null, opener = document.
     const errorText = h('span');
     const error = h('p', { class: 'field__error mlib-dialog__error', id: `mlib-dialog-${n}-error`, role: 'alert', hidden: true }, icon('alert'), errorText);
     const actions = h('footer', { class: 'mlib-foot mlib-foot--end' });
-    const root = h('dialog', { class: 'mlib mlib--modal mlib--small mlib-dialog', 'aria-labelledby': titleEl.id },
+    const root = h('dialog', { class: `mlib mlib--modal mlib--small mlib-dialog${hostClass()}`, 'aria-labelledby': titleEl.id },
         h('div', { class: 'mlib-frame' },
             h('header', { class: 'mlib-head' }, h('div', { class: 'mlib-heading' }, titleEl,
                 where ? h('p', { class: 'mlib-where', text: where }) : null), close),

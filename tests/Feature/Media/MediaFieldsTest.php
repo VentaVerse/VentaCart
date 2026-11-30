@@ -108,16 +108,18 @@ class MediaFieldsTest extends TestCase
     public function test_the_field_wears_the_configured_classes_or_its_own(): void
     {
         $html = (string) $this->blade('<x-media-picker name="logo" label="Logo" help="A square picture" required />');
-        $this->assertStringContainsString('class="v-btn v-btn--secondary v-btn--sm" data-media-pick="field"', $html);
-        $this->assertStringContainsString('class="v-field__label"', $html);
+        $this->assertStringContainsString('class="btn btn--secondary btn--row" data-media-pick="field"', $html);
+        $this->assertStringContainsString('class="label"', $html);
+        $this->assertStringContainsString('<span class="req" aria-hidden="true">*</span>', $html);
+        $this->assertStringContainsString('class="help" data-tip="A square picture"', $html);
         $this->assertStringContainsString('x-data="mediaPicker(', $html);
 
-        // An app with no classes of its own gets the field's plain look, and its help as text.
+        // An app with no classes of its own gets the field's plain look.
         config(['media.picker' => []]);
         $html = (string) $this->blade('<x-media-picker name="logo" label="Logo" help="A square picture" required />');
         $this->assertStringContainsString('class="media-field__button" data-media-pick="field"', $html);
-        $this->assertStringContainsString('<span class="media-field__help">A square picture</span>', $html);
-        $this->assertStringContainsString('<span class="media-field__required">Required</span>', $html);
+        $this->assertStringContainsString('class="media-field__help" data-tip="A square picture"', $html);
+        $this->assertStringContainsString('<span class="media-field__required" aria-hidden="true">*</span>', $html);
         $this->assertStringContainsString('name="logo"', $html);
     }
 }

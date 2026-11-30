@@ -84,6 +84,15 @@ class MediaLibraryComponentTest extends TestCase
         $this->assertSame(route('media.delete'), $config['urls']['delete']);
     }
 
+    public function test_only_a_page_that_says_so_is_standalone(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->adminWith(['media.view']));
+
+        $this->assertFalse($this->configIn((string) $this->blade('<x-media-library />'))['standalone']);
+        $this->assertTrue($this->configIn((string) $this->blade('<x-media-library standalone />'))['standalone']);
+    }
+
     public function test_the_component_prints_nothing_for_a_guest(): void
     {
         $this->withoutVite();
