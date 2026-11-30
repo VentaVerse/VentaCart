@@ -33,6 +33,9 @@ class MediaRules
 
     public const COPIES_PER_REQUEST = 12;
 
+    /** The free space a store keeps on the media disk when config gives none: 1 GB. */
+    public const MIN_FREE_BYTES = 1073741824;
+
     /** Seconds of copy making one request may spend before it shows originals instead. */
     public const COPY_SECONDS = 3.0;
 

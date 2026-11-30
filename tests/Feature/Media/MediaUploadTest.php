@@ -570,4 +570,21 @@ class MediaUploadTest extends TestCase
 
         $this->assertStringNotContainsString('Exif', Storage::disk('public')->get($path));
     }
+
+    public function test_an_upload_that_would_fill_the_disk_is_refused_and_leaves_nothing(): void
+    {
+        config(['media.limits.min_free_bytes' => PHP_INT_MAX]);
+
+        $errors = $this->refusal(fn () => $this->library()->upload([
+            Images::upload('a.png', Images::png(4, 4)),
+            Images::upload('clip.mp4', Videos::mp4()),
+        ], 'catalog/demo'));
+
+        $this->assertStringContainsString('almost out of space', $errors['files'][0]);
+        $this->assertSame([], $this->files());
+        $this->assertSame(0, MediaFile::query()->count());
+
+        config(['media.limits.min_free_bytes' => 0]);
+        $this->assertCount(1, $this->library()->upload([Images::upload('a.png', Images::png(4, 4))], 'catalog/demo'));
+    }
 }

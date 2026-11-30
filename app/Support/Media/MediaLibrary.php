@@ -1029,7 +1029,7 @@ class MediaLibrary
             }
         }
 
-        [$path, $absolute, $handle] = $this->claim($stem, $ext, $folder);
+        [$path, $absolute, $handle] = $this->claim($stem, $ext, $folder, strlen($bytes));
 
         $written = fwrite($handle, $bytes);
         fclose($handle);
@@ -1049,9 +1049,10 @@ class MediaLibrary
      *
      * @throws ValidationException
      */
-    protected function claim(string $stem, string $ext, string $folder): array
+    protected function claim(string $stem, string $ext, string $folder, int $bytes = 0): array
     {
         $disk = MediaPath::disk();
+        $this->assertRoomFor($bytes);
         if (! $disk->directoryExists($folder)) {
             $disk->makeDirectory($folder);
         }
@@ -1086,6 +1087,24 @@ class MediaLibrary
             }
 
             return [$path, $absolute, $handle];
+        }
+    }
+
+    /**
+     * Refuses a file that would leave the media disk with less free space than
+     * media.limits.min_free_bytes, so uploads never fill the disk the store runs from. A disk
+     * whose free space cannot be read is not refused.
+     *
+     * @throws ValidationException
+     */
+    protected function assertRoomFor(int $bytes): void
+    {
+        $floor = (int) config('media.limits.min_free_bytes', MediaRules::MIN_FREE_BYTES);
+        $free = $floor > 0 ? @disk_free_space(MediaPath::disk()->path('')) : false;
+        if ($free !== false && $free - $bytes < $floor) {
+            throw ValidationException::withMessages([
+                'files' => 'The server is almost out of space for files, so nothing more can be stored. Ask an admin to free some space, then try again.',
+            ]);
         }
     }
 
@@ -1207,7 +1226,7 @@ class MediaLibrary
         }
 
         try {
-            [$path, $absolute, $out] = $this->claim($this->cleanName($name), $video['extension'], $folder);
+            [$path, $absolute, $out] = $this->claim($this->cleanName($name), $video['extension'], $folder, (int) $video['bytes']);
             $written[] = $path;
             try {
                 $copied = stream_copy_to_stream($in, $out);

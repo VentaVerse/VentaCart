@@ -54,6 +54,9 @@ return [
         // How far decoding a picture may raise PHP's memory_limit, in bytes; null is as far
         // as PHP allows. A picture that needs more is shown as its original, uncopied.
         'max_decode_memory' => env('MEDIA_MAX_DECODE_MEMORY'),
+        // An upload or import is refused when it would leave the media disk with less free
+        // space than this, in bytes, so the library never fills the disk the store runs on.
+        'min_free_bytes' => (int) env('MEDIA_MIN_FREE_BYTES', 1073741824),
         // Seconds of copy making one request may spend before it shows originals instead.
         'copy_seconds_per_request' => 3.0,
     ],

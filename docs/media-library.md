@@ -37,6 +37,9 @@ Every key lives in `config/media.php`.
 | `webp_to_jpeg` | false | Store an uploaded WebP picture as a JPEG. |
 | `slug_names` | false | Turn stored names into lower-case slugs. |
 | `limits.max_decode_pixels` | 36,000,000 | A picture with more pixels than this is never decoded for a copy. |
+| `limits.max_decode_memory` | null | How far decoding a picture may raise PHP's `memory_limit`, in bytes; null is as far as PHP allows. A picture that needs more gets no copy, and its original shows (`DecodeMemory`). |
+| `limits.copy_seconds_per_request` | 3 | Seconds of copy making one request may spend, besides the 12-copy cap, before it shows originals instead. |
+| `limits.min_free_bytes` | 1,073,741,824 | An upload or import that would leave the media disk with less free space than this (1 GB) is refused. |
 | `video.max_bytes` | 104,857,600 | The largest video an upload may be (100 MB). |
 | `routes.enabled` | true | Mount the page and its endpoints. |
 | `routes.prefix` | `admin` | The path prefix of the page and endpoints. |
@@ -275,6 +278,9 @@ super admin passes every one:
 | `media.delete` | deleting files and empty folders |
 
 On **Settings > User Groups** they show as Media: View, Upload, Edit and Delete.
+Making a folder needs `media.edit`, not `media.upload`, on purpose: a folder arranges the
+library and uploads nothing, so a role that may only add files cannot reshape where
+everyone's files live.
 A migration renamed the earlier `media.create` permission to `media.upload`, so
 every role that could add images can still upload; making a folder now needs
 `media.edit`. The admin permission map (`config/admin-permissions.php`) names
