@@ -1864,50 +1864,6 @@ svg.v-dlb-ic { width: 14px; height: 14px; }
 .v-pagerow .v-pager { flex: 1 1 auto; }
 .v-perpage { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 
-/* --- Image field ----------------------------------------------
-   What an image field holds: a thumbnail and the file name, with a way
-   to drop it. Choosing happens in the media library dialog. */
-
-.v-mpick { display: flex; flex-direction: column; gap: 8px; }
-.v-mpick--bare { display: contents; }
-
-.v-mpick__chosen {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.v-mpick__one {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.v-mpick__thumb {
-    flex: none;
-    width: 64px;
-    height: 64px;
-    object-fit: cover;
-    border-radius: var(--v-r-sm);
-    border: 1px solid var(--v-line-2);
-    background: var(--v-canvas);
-    display: block;
-}
-
-.v-mpick__name {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px;
-    color: var(--v-ink-2);
-}
-
 /* A destructive button that cannot fire should not look like it can.
    .55 opacity on a filled red still reads as armed. */
 .v-btn--danger-fill:disabled { opacity: .38; box-shadow: none; }

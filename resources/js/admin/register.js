@@ -4,7 +4,7 @@
 // Alpine that app.js boots. No page loads a second Alpine.
 import { registerCombobox } from './combobox.js';
 import { registerCategoryList } from './category-list.js';
-import { registerMediaPicker } from './media-picker.js';
+import { registerMediaPicker } from '../media-library/picker.js';
 import { registerMenuTree } from './menu-tree.js';
 import { registerSecret } from './secret.js';
 

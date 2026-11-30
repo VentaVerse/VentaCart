@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { installDom } from '../support/mini-dom.mjs';
 
 const { document } = installDom();
-const { createMediaPicker } = await import('../../../resources/js/admin/media-picker.js');
+const { createMediaPicker } = await import('../../../resources/js/media-library/picker.js');
 
 /** A field wired to a stand-in library that records what it was asked. */
 function field(cfg) {

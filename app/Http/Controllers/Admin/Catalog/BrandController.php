@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin\Catalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Models\Brand;
-use App\Rules\MediaImage;
+use App\Support\Media\MediaImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

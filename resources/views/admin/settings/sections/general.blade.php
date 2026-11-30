@@ -51,7 +51,7 @@
                                         x-text="arm ? 'Really remove?' : 'Remove {{ strtolower($mark['label']) }}'">Remove {{ strtolower($mark['label']) }}</button>
                             </template>
                         </div>
-                        <x-admin.media-picker :name="$mark['key'].'_media'" :kind="$mark['key']" root="media" :accept="$mark['pick']" trigger="Choose from library" />
+                        <x-media-picker :name="$mark['key'].'_media'" :kind="$mark['key']" root="media" :accept="$mark['pick']" trigger="Choose from library" />
                         @isset($mark['upload'])
                             <span class="v-field__hint">Or upload an ICO or SVG file</span>
                             <input type="file" name="{{ $mark['key'] }}" accept="{{ $mark['upload'] }}" class="v-file" aria-label="Upload an ICO or SVG {{ strtolower($mark['label']) }}">

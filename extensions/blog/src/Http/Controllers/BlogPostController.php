@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Extensions\Blog\Models\BlogCategory;
 use Extensions\Blog\Models\BlogPost;
 use App\Models\Tag;
-use App\Rules\MediaImage;
+use App\Support\Media\MediaImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;

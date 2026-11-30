@@ -43,6 +43,7 @@ Every key lives in `config/media.php`.
 | `routes.middleware` | `web`, `auth`, `admin.session.cap` | The middleware every library route carries, before its own rate limiter. |
 | `guard` | null (the default guard) | The guard the signed-in admin is read from. |
 | `layout` | `admin.shell` | The component the library page extends. |
+| `picker` | the admin's `v-*` classes, `admin.help` | The classes the image field's label, required mark, button row, buttons and help take, and the component its help renders with. A key left out gives the field's own plain look. |
 | `unused_folder` | `catalog` | The folder under the root whose unused files the page counts. Null hides that panel. |
 
 Values for the two kinds of app the library serves:
@@ -77,7 +78,7 @@ The component prints the library's script and stylesheet and a JSON block,
 once per page however many fields include it, and nothing for a guest or while
 `routes.enabled` is off. The script and stylesheet print once they are built
 (`MediaLibraryConfig::ASSETS`); before that the block alone prints, so a page
-still renders. Every admin image field (`<x-admin.media-picker>`) includes it;
+still renders. Every admin image field (`<x-media-picker>`) includes it;
 a theme editor includes it in its own page.
 
 The block holds:
@@ -90,6 +91,28 @@ The block holds:
 | `urls` | An object, `{}` when empty: the endpoints the admin may call, by name. `browse`, `tree` and `usage` need `media.view`; `upload` and `import` need `media.upload`; `folder`, `rename` and `move` need `media.edit`; `delete` needs `media.delete`. An endpoint is listed only when its route is mounted and the admin holds its ability. Without `media.view` none is listed. |
 | `can` | `{ view, upload, edit, delete }`: the abilities the admin holds. The script draws only the tools these allow; the server checks every request anyway. |
 | `limits` | `maxBytes`, `maxSide`, `maxFiles` (per upload), `maxPaths` (per move or delete), `perPage`, `pathMax`, `folderNameMax`, `folderDepthMax`, `fileNameMax`, `searchMax`, `accept` (the listed picture extensions), `uploadAccept` (the picture types an upload or import may be), `videoAccept`, `videoMaxBytes` (the effective video cap) and `videoServerLimited` (true when PHP's upload settings set that cap). |
+
+## The image field
+
+```blade
+<x-media-picker name="image" :value="$brand?->image" root="brands" kind="brands" label="Image" />
+```
+
+`<x-media-picker>` is a form field that stores library paths: it prints the library
+(`<x-media-library />`), a hidden input named `name`, a preview of what it holds with
+Remove, and a button that opens the library. Its props are `name`, `value`, `root` (the
+folder it opens in when nothing is remembered, `products` or `media/products` alike),
+`kind`, `mode` (`single`, or `multi` for a JSON array of paths), `limit`, `label`,
+`trigger` (the button's words), `help`, `required`, `accept` (extensions it may choose)
+and `bare`, which draws nothing and opens the library on a `media:open` event dispatched
+at the field, with the control that asked as `detail.from`. A choice dispatches
+`media:picked` (`{ paths, files }`) and an `input` event on the form.
+
+Its behavior is the Alpine component `mediaPicker`, in
+`resources/js/media-library/picker.js`; an app registers it once on its own Alpine with
+`registerMediaPicker(Alpine)`. Its look comes from `field.css` and the `picker` config.
+A form validates a field's value with `App\Support\Media\MediaImage`: a picture inside
+the library that exists, never a video; values the record already held pass unchanged.
 
 ## Opening the library from script
 

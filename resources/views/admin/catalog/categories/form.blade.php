@@ -34,7 +34,7 @@
                 </x-admin.field>
             </div>
             <div class="v-gap">
-                <x-admin.media-picker name="image" :value="$category?->image"
+                <x-media-picker name="image" :value="$category?->image"
                                       root="categories" kind="categories" label="Image" />
                 @error('image') <span class="v-field__error">{{ $message }}</span> @enderror
             </div>

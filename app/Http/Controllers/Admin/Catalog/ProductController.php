@@ -12,7 +12,7 @@ use App\Models\ProductVariant;
 use App\Models\Tag;
 use App\Models\VariantType;
 use App\Models\VariantTypeValue;
-use App\Rules\MediaImage;
+use App\Support\Media\MediaImage;
 use App\Support\DateWindow;
 use App\Support\LowStock;
 use Illuminate\Http\Request;

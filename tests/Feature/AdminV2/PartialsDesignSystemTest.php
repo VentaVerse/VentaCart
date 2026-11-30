@@ -10,7 +10,7 @@ use Tests\TestCase;
  * availability editor. Between them they held every raw Tailwind palette
  * utility and every non-token radius in the admin tree.
  *
- * Every admin image field is x-admin.media-picker, which opens the shared
+ * Every admin image field is x-media-picker, which opens the shared
  * media library, so the rules guard the field and its script.
  *
  * These are file-content assertions rather than rendered-page assertions
@@ -30,8 +30,8 @@ class PartialsDesignSystemTest extends TestCase
             // The catalog v wave replaced the v2 image partials wholesale;
             // the same design-system rules now guard their v successors.
             'image_manager' => $base . '/catalog/products/partials/image_manager.blade.php',
-            'media-picker' => resource_path('views/components/admin/media-picker.blade.php'),
-            'media-picker-script' => resource_path('js/admin/media-picker.js'),
+            'media-picker' => resource_path('views/components/media-picker.blade.php'),
+            'media-picker-script' => resource_path('js/media-library/picker.js'),
             // The Media library page is a thin view; its tools are drawn by
             // a script, so the script is held to the same rules.
             'media-page' => $base . '/media/index.blade.php',

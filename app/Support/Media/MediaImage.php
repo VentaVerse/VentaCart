@@ -1,10 +1,7 @@
 <?php
 
-namespace App\Rules;
+namespace App\Support\Media;
 
-use App\Support\Media\MediaLibrary;
-use App\Support\Media\MediaPath;
-use App\Support\Media\MediaRules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 

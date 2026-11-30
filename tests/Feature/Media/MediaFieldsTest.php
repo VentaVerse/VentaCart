@@ -87,14 +87,14 @@ class MediaFieldsTest extends TestCase
         $this->assertStringNotContainsString('v-mpick__grid', $html);
         $this->assertStringNotContainsString('Choose an image from', $html);
 
-        $component = file_get_contents(resource_path('views/components/admin/media-picker.blade.php'));
+        $component = file_get_contents(resource_path('views/components/media-picker.blade.php'));
         $this->assertStringContainsString('<x-media-library />', $component);
         $this->assertStringNotContainsString('role="dialog"', $component);
         $this->assertStringNotContainsString("'commit'", $component);
         $this->assertStringNotContainsString("'can'", $component);
 
         // The field asks the library for files; it never talks to the server itself.
-        $script = file_get_contents(resource_path('js/admin/media-picker.js'));
+        $script = file_get_contents(resource_path('js/media-library/picker.js'));
         $this->assertStringContainsString('withMedia', $script);
         $this->assertStringNotContainsString('fetch(', $script);
         $this->assertStringNotContainsString('media:uploaded', $script);
@@ -103,5 +103,21 @@ class MediaFieldsTest extends TestCase
         $this->assertStringNotContainsString('.v-modal--media', $css);
         $this->assertStringNotContainsString('.v-mpick__grid', $css);
         $this->assertStringNotContainsString('.v-mediatile', $css);
+    }
+
+    public function test_the_field_wears_the_configured_classes_or_its_own(): void
+    {
+        $html = (string) $this->blade('<x-media-picker name="logo" label="Logo" help="A square picture" required />');
+        $this->assertStringContainsString('class="v-btn v-btn--secondary v-btn--sm" data-media-pick="field"', $html);
+        $this->assertStringContainsString('class="v-field__label"', $html);
+        $this->assertStringContainsString('x-data="mediaPicker(', $html);
+
+        // An app with no classes of its own gets the field's plain look, and its help as text.
+        config(['media.picker' => []]);
+        $html = (string) $this->blade('<x-media-picker name="logo" label="Logo" help="A square picture" required />');
+        $this->assertStringContainsString('class="media-field__button" data-media-pick="field"', $html);
+        $this->assertStringContainsString('<span class="media-field__help">A square picture</span>', $html);
+        $this->assertStringContainsString('<span class="media-field__required">Required</span>', $html);
+        $this->assertStringContainsString('name="logo"', $html);
     }
 }

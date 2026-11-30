@@ -1,10 +1,12 @@
 /* The media library: the dialog that picks pictures for a field and the Media library page.
    Self-contained: every color, size and timing is an --ml- property from tokens.css, so the
    library looks the same wherever it opens and a host page's styles do not leak in. The shared
-   controls it draws with are in controls.css. */
+   controls it draws with are in controls.css, and the image field (<x-media-picker>) in
+   field.css. */
 
 @import './tokens.css';
 @import './controls.css';
+@import './field.css';
 
 .mlib {
   --mlib-side-w: 248px;

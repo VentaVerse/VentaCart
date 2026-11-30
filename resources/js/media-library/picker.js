@@ -1,18 +1,18 @@
-// An admin image field. It shows what the field holds and opens the shared
-// media library (window.MediaLibrary) to change it; browsing, uploading
-// and managing files all happen in the library.
+// The image field <x-media-picker> draws. It shows what the field holds and
+// opens the media library (window.MediaLibrary) to change it; browsing,
+// uploading and managing files all happen in the library.
 //
-// Registered once on the admin's Alpine. A page with many fields, or a
-// variant table that aims one field at many rows, opens one library dialog
-// at a time. Its trigger is marked data-media-pick, so it stays grayed out
-// until the library's script has arrived (fields.js).
+// An app registers it once on its own Alpine with registerMediaPicker(). A
+// page with many fields, or a table that aims one field at many rows, opens
+// one library dialog at a time. Its trigger is marked data-media-pick, so it
+// stays grayed out until the library's script has arrived (fields.js).
 
-import { withMedia } from '../media-library/fields.js';
+import { withMedia } from './fields.js';
 
 const nameOf = (path) => String(path || '').split('/').pop();
 
 export function registerMediaPicker(Alpine) {
-    Alpine.data('vMediaPicker', (cfg = {}) => createMediaPicker(cfg));
+    Alpine.data('mediaPicker', (cfg = {}) => createMediaPicker(cfg));
 }
 
 /** The field's state and behavior, apart from Alpine so it can be tested alone. */

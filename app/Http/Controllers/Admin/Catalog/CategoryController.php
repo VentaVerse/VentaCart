@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin\Catalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Models\Category;
-use App\Rules\MediaImage;
+use App\Support\Media\MediaImage;
 use App\Support\CategoryTree;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

@@ -7,7 +7,7 @@
 
     {{-- Adding stages the images, and this page's Save writes them. The
          field dispatches the form's input event itself. --}}
-    <x-admin.media-picker name="__product_images" root="products" kind="products" mode="multi" bare
+    <x-media-picker name="__product_images" root="products" kind="products" mode="multi" bare
                           @media:picked="addPaths($event.detail.paths, $event.detail.files)" />
 
     <div class="v-filterbar v-gap-sm">
