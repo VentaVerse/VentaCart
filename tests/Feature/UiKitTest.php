@@ -1,0 +1,267 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\ExtensionManager;
+use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\StoreSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Vite;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\ViewErrorBag;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * The shared admin UI kit: its parts render in this app, its specimen page
+ * is open to signed-in admins only, and none of its files name an app (the
+ * kit is carried byte for byte by more than one, and only accent.css is
+ * each app's own).
+ */
+class UiKitTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const KIT_FILES = [
+        'resources/css/ui',
+        'resources/js/ui',
+        'resources/views/components/ui',
+        'resources/views/layouts/admin',
+        'resources/views/layouts/admin.blade.php',
+        'resources/views/ui',
+    ];
+
+    /** The kit's own Vite entries: the only ones its pages may load. */
+    private const KIT_ENTRIES = ['resources/css/ui/admin.css', 'resources/js/ui/admin.js'];
+
+    public function test_a_guest_is_sent_to_sign_in(): void
+    {
+        $this->get('/admin/ui')->assertRedirect(route('login'));
+    }
+
+    public function test_a_signed_in_shopper_is_sent_to_sign_in(): void
+    {
+        $customer = Customer::create([
+            'store_id' => 1,
+            'first_name' => 'Juan',
+            'last_name' => 'Dela Cruz',
+            'email' => 'juan@example.com',
+            'password' => bcrypt('secret-password'),
+        ]);
+
+        $this->actingAs($customer, 'customer');
+        // actingAs() also makes the shopper guard the default; a real
+        // request reaches the admin's own guard, which has no one signed in.
+        $this->app['auth']->shouldUse('web');
+
+        $this->get('/admin/ui')->assertRedirect(route('login'));
+    }
+
+    public function test_any_signed_in_admin_may_open_it(): void
+    {
+        // An admin with no role holds no permission at all.
+        $this->actingAs(User::factory()->withoutRole()->create());
+
+        $this->get(route('ui.specimen'))->assertOk();
+    }
+
+    public function test_the_specimen_page_renders_every_part_for_a_signed_in_admin(): void
+    {
+        $entries = $this->recordViteEntries();
+        $user = User::factory()->role(Role::SUPER_ADMIN)->create(['name' => 'Maria <b>Santos</b>']);
+
+        $response = $this->actingAs($user)->get(route('ui.specimen'));
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString('<h1 class="phead__title">UI kit</h1>', $html);
+        $this->assertStringContainsString('class="skip" href="#content"', $html);
+        $this->assertStringContainsString('data-theme-set="dark"', $html);
+        $this->assertStringContainsString('<section class="specimens__pane" data-theme="dark"', $html);
+        $this->assertStringContainsString('data-chart', $html);
+        $this->assertStringContainsString('data-sortable-list', $html);
+        $this->assertStringContainsString('Page 1 of 10', $html);
+        $this->assertStringContainsString('<span class="nav__name">VentaCart</span>', $html);
+        $this->assertStringContainsString('<form method="POST" action="' . route('logout') . '">', $html);
+        $this->assertStringContainsString('href="' . route('admin.profile.edit') . '"', $html);
+        $this->assertStringContainsString('Maria &lt;b&gt;Santos&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('<x-', $html);
+        $this->assertStringNotContainsString("\u{2014}", $html);
+
+        // Only the kit's own stylesheet and script: the older admin bundles
+        // handle the same data attributes and would act twice.
+        $this->assertSame([], array_values(array_diff($entries->all, self::KIT_ENTRIES)));
+    }
+
+    public function test_the_nav_is_the_admin_menu_in_its_order(): void
+    {
+        $manager = app(ExtensionManager::class);
+        foreach ($manager->discovered()->keys() as $name) {
+            if ($manager->state($name) === 'not_installed') {
+                $manager->install($name);
+            }
+        }
+        $manager->bootEnabled();
+
+        $this->actingAs(User::factory()->role(Role::SUPER_ADMIN)->create());
+        $html = $this->get(route('ui.specimen'))->assertOk()->getContent();
+
+        preg_match_all('~<li class="nav__item">\s*<(?:a|button)[^>]*>.*?<span class="nav__label">([^<]+)</span>~s', $this->topLevelNav($html), $m);
+
+        $this->assertSame(
+            ['Dashboard', 'Fulfillment', 'Sales', 'Catalog', 'Customers', 'Content', 'Themes', 'Marketing', 'Extensions', 'Settings'],
+            $m[1],
+        );
+        $this->assertStringContainsString('href="' . route('admin.orders.index') . '"', $html);
+        $this->assertStringContainsString('href="' . route('admin.products.index') . '"', $html);
+    }
+
+    public function test_the_nav_shows_only_what_the_admin_may_open(): void
+    {
+        $this->seed([StoreSeeder::class, RolePermissionSeeder::class]);
+        $this->actingAs(User::factory()->role('staff')->create());
+
+        $html = $this->get(route('ui.specimen'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('href="' . route('admin.orders.index') . '"', $html);
+        $this->assertStringNotContainsString('href="' . route('admin.settings.index') . '"', $html);
+        $this->assertStringNotContainsString('href="' . route('admin.extensions.index') . '"', $html);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function parts(): array
+    {
+        return [
+            'badge' => ['<x-ui.badge>Draft</x-ui.badge>'],
+            'banner' => ['<x-ui.banner>Saved.</x-ui.banner>'],
+            'bulk-bar' => ['<x-ui.bulk-bar />'],
+            'button' => ['<x-ui.button>Save</x-ui.button>'],
+            'chart' => ['<x-ui.chart caption="Sales" :labels="[\'Mon\']" :series="[[\'label\' => \'Sales\', \'values\' => [3]]]" />'],
+            'chart, empty' => ['<x-ui.chart caption="Sales" />'],
+            'checkbox' => ['<x-ui.checkbox label="Pick" />'],
+            'confirm' => ['<x-ui.confirm />'],
+            'drawer' => ['<x-ui.drawer id="d" title="Order">Body</x-ui.drawer>'],
+            'empty' => ['<x-ui.empty title="Nothing yet" />'],
+            'field' => ['<x-ui.field for="f">Control</x-ui.field>'],
+            'flash' => ['<x-ui.flash />'],
+            'form' => ['<x-ui.form id="f">Fields</x-ui.form>'],
+            'icon' => ['<x-ui.icon name="check" />'],
+            'image-field' => ['<x-ui.image-field name="image" label="Image" />'],
+            'image-shown' => ['<x-ui.image-shown />'],
+            'input' => ['<x-ui.input name="name" />'],
+            'menu-item' => ['<x-ui.menu-item>Edit</x-ui.menu-item>'],
+            'modal' => ['<x-ui.modal id="m" title="Title">Body</x-ui.modal>'],
+            'page-size-kept' => ['<x-ui.page-size-kept :default="20" />'],
+            'row-menu' => ['<x-ui.row-menu label="Actions" />'],
+            'save-actions' => ['<x-ui.save-actions form="f" />'],
+            'savebar' => ['<x-ui.savebar form="f" />'],
+            'select' => ['<x-ui.select name="s" />'],
+            'sortable' => ['<x-ui.sortable label="Items"><x-ui.sortable-item id="1" name="One">One</x-ui.sortable-item></x-ui.sortable>'],
+            'stat-tile' => ['<x-ui.stat-tile label="Sales" />'],
+            'switch' => ['<x-ui.switch name="on" label="On" />'],
+            'table' => ['<x-ui.table caption="Rows"><x-slot:head><tr><th>A</th></tr></x-slot:head></x-ui.table>'],
+            'toast' => ['<x-ui.toast>Done.</x-ui.toast>'],
+        ];
+    }
+
+    #[DataProvider('parts')]
+    public function test_every_kit_part_renders_with_minimal_props(string $tag): void
+    {
+        view()->share('errors', new ViewErrorBag);
+
+        $html = Blade::render($tag);
+
+        if (! str_contains($tag, 'page-size-kept')) {
+            $this->assertNotSame('', trim($html));
+        }
+        $this->assertStringNotContainsString('<x-', $html);
+    }
+
+    public function test_the_pager_renders_from_a_paginator(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+        $html = Blade::render('<x-ui.pager :paginator="$p" />', ['p' => new LengthAwarePaginator([1, 2], 45, 20, 1, ['path' => '/items'])]);
+
+        $this->assertStringContainsString('Page 1 of 3', $html);
+        $this->assertStringContainsString('name="per_page"', $html);
+    }
+
+    public function test_every_kit_part_has_a_test(): void
+    {
+        $tested = array_merge(array_keys(self::parts()), ['pager', 'sortable-item']);
+        foreach (File::files(resource_path('views/components/ui')) as $file) {
+            $this->assertContains($file->getBasename('.blade.php'), $tested, $file->getFilename() . ' has no render test');
+        }
+    }
+
+    public function test_no_kit_file_names_an_app_or_its_parts(): void
+    {
+        $found = [];
+        foreach (self::KIT_FILES as $path) {
+            $files = is_dir(base_path($path)) ? File::allFiles(base_path($path)) : [new \SplFileInfo(base_path($path))];
+            $this->assertNotEmpty($files, $path);
+            foreach ($files as $file) {
+                $name = $file->getPathname();
+                // The accent is the one kit file each app writes for itself.
+                if (preg_match('~/accent(-[a-z]+)?\.css$~', $name) === 1) {
+                    continue;
+                }
+                $source = file_get_contents($name);
+                foreach (['/ventasync/i', '/ventacart/i', '/inventory/i', '/(?<![>\w])route\(/', '/config\(\'(?!app\.name)/', '/App\\\\(?!Support\\\\Media)/', '/\x{2014}/u'] as $pattern) {
+                    if (preg_match($pattern, $source) === 1) {
+                        $found[] = str_replace(base_path() . '/', '', $name) . ' matches ' . $pattern;
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $found);
+    }
+
+    /** The nav's top level only: its own list, before any open group's list. */
+    private function topLevelNav(string $html): string
+    {
+        preg_match('~<ul class="nav__list">(.*)</ul>\s*</nav>~s', $html, $m);
+        $list = $m[1] ?? '';
+
+        // Drop every nested list, innermost first, so only top-level items remain.
+        do {
+            $list = preg_replace('~<ul class="nav__sub"[^>]*>(?:(?!<ul ).)*?</ul>~s', '', $list, -1, $count);
+        } while ($count > 0);
+
+        return $list;
+    }
+
+    /**
+     * Records the entries every @vite call asks for, and prints nothing, so
+     * the test sees what a page loads whether or not a build exists.
+     */
+    private function recordViteEntries(): object
+    {
+        $record = new class
+        {
+            /** @var list<string> */
+            public array $all = [];
+        };
+
+        $this->swap(Vite::class, new class($record) extends Vite
+        {
+            public function __construct(private object $record) {}
+
+            public function __invoke($entrypoints, $buildDirectory = null)
+            {
+                array_push($this->record->all, ...(array) $entrypoints);
+
+                return new HtmlString('');
+            }
+        });
+
+        return $record;
+    }
+}

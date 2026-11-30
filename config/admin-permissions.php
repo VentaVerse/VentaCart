@@ -31,6 +31,8 @@ return [
         'admin.palette.search' => $any,
         'admin.impersonate.stop' => $any,
         'admin.address.*' => $any,
+        // The UI kit's specimen page: it shows the look and saves nothing.
+        'ui.specimen' => $any,
 
         'admin.dashboard' => 'dashboard.view',
         'admin.dashboard.*' => 'dashboard.view',

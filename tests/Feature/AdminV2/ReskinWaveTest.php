@@ -1107,8 +1107,13 @@ class ReskinWaveTest extends TestCase
 
     public function test_old_admin_layout_is_gone(): void
     {
-        $this->assertFileDoesNotExist(base_path('resources/views/layouts/admin.blade.php'));
+        // The path now holds the UI kit's layout (<x-layouts::admin>); the
+        // retired layout was the class component <x-admin-layout>.
         $this->assertFileDoesNotExist(base_path('app/View/Components/AdminLayout.php'));
+        $this->assertStringContainsString(
+            '<x-layouts::admin.head',
+            (string) file_get_contents(base_path('resources/views/layouts/admin.blade.php')),
+        );
     }
 
     public function test_admin_login_page_renders_in_new_shell(): void

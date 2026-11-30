@@ -47,6 +47,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The admin UI kit's layouts, used as <x-layouts::admin>. A prefixed
+        // path, so it cannot collide with the class components (app-layout,
+        // guest-layout, store-layout) or with the views a theme registers.
+        \Illuminate\Support\Facades\Blade::anonymousComponentPath(resource_path('views/layouts'), 'layouts');
+
         // A migration can create or drop a table SchemaState remembers; a
         // queue worker runs for days, so each job starts from what is true now.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\MigrationsEnded::class, fn () => \App\Support\SchemaState::forget());
