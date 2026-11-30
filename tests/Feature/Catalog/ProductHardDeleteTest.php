@@ -329,9 +329,12 @@ class ProductHardDeleteTest extends TestCase
             ->assertSee('Tube Screamer TS-808')
             ->assertSee('HIST-1')
             ->assertSee('Green')
-            // The line's OWN snapshot image, served as its thumbnail: the
-            // product is gone, so this path is all that is left of the picture.
-            ->assertSee('catalog/hist_thumb.jpg');
+            // The line's OWN snapshot image: the product is gone, so this path
+            // is all that is left of the picture. These bytes are no picture,
+            // so no small copy can be made and the original's address shows.
+            // The _thumb file beside it is no longer read.
+            ->assertSee('/storage/catalog/hist.jpg', false)
+            ->assertDontSee('hist_thumb.jpg');
     }
 
     // ------------------------------------------------------------ the cascade

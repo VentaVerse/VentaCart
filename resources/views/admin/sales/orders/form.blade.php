@@ -585,7 +585,7 @@
             $formItems = $oldRows->map(function ($i) use ($productPhotos, $variantPhotos) {
                 $photo = ($variantPhotos[$i['product_variant_id'] ?? null] ?? null)
                     ?: ($productPhotos[$i['product_id'] ?? null] ?? null);
-                $image = $photo ? thumb_url($photo) : null;
+                $image = $photo ? app(\App\Support\Media\MediaCache::class)->url($photo) : null;
                 $productId = $i['product_id'] ?? null;
                 return [
                     'product_id' => $productId ?? '',

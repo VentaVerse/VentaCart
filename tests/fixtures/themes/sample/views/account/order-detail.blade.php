@@ -119,7 +119,7 @@
                                 <div class="account-item__thumb">
                                     @if ($itemImage)
                                         @if ($itemUrl)<a href="{{ $itemUrl }}" tabindex="-1" aria-hidden="true">@endif
-                                        <img src="{{ thumb_url($itemImage) }}" alt="" loading="lazy" decoding="async" width="48" height="48">
+                                        <img src="{{ \App\Support\Media\MediaUrl::for($itemImage) }}" alt="" loading="lazy" decoding="async" width="48" height="48">
                                         @if ($itemUrl)</a>@endif
                                     @endif
                                 </div>
