@@ -9,6 +9,18 @@
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",
         "@tailwindcss/vite": "^4.0.0",
+        "@tiptap/core": "2.27.3",
+        "@tiptap/extension-heading": "2.27.3",
+        "@tiptap/extension-image": "2.27.3",
+        "@tiptap/extension-link": "2.27.3",
+        "@tiptap/extension-ordered-list": "2.27.3",
+        "@tiptap/extension-table": "2.27.3",
+        "@tiptap/extension-table-cell": "2.27.3",
+        "@tiptap/extension-table-header": "2.27.3",
+        "@tiptap/extension-table-row": "2.27.3",
+        "@tiptap/extension-underline": "2.27.3",
+        "@tiptap/pm": "2.27.3",
+        "@tiptap/starter-kit": "2.27.3",
         "alpinejs": "^3.4.2",
         "autoprefixer": "^10.4.2",
         "concurrently": "^9.0.1",
@@ -18,6 +30,7 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
-        "tinymce": "^8.3.2"
+        "tinymce": "^8.3.2",
+        "uplot": "1.6.32"
     }
 }

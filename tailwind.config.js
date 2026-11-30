@@ -9,6 +9,12 @@ export default {
         './resources/views/**/*.blade.php',
         './resources/themes/**/*.blade.php',
         './extensions/**/*.blade.php',
+        // The admin UI kit styles its own markup in plain CSS; its class
+        // names must not add utilities to the Tailwind builds.
+        '!./resources/views/components/ui/**',
+        '!./resources/views/layouts/admin.blade.php',
+        '!./resources/views/layouts/admin/**',
+        '!./resources/views/ui/**',
     ],
 
     theme: {

@@ -85,6 +85,12 @@ export default defineConfig({
                 // Vite::asset(), which throws on a manifest miss.
                 'resources/fonts/Archivo-latin.woff2',
                 'resources/fonts/JetBrainsMono.woff2',
+                // The admin UI kit: its stylesheet (plain CSS, which
+                // postcss.config.js keeps out of the Tailwind pass) and its
+                // script. Only the kit's admin layout loads them, so they
+                // never reach the storefront.
+                'resources/css/ui/admin.css',
+                'resources/js/ui/admin.js',
                 ...getThemeEntries(),
                 ...getExtensionEntries(),
             ],
