@@ -587,4 +587,68 @@ class MediaUploadTest extends TestCase
         config(['media.limits.min_free_bytes' => 0]);
         $this->assertCount(1, $this->library()->upload([Images::upload('a.png', Images::png(4, 4))], 'catalog/demo'));
     }
+
+    /** What a cleaned JPEG must no longer say: no position, no device. */
+    private function assertNoLocationOrDevice(string $bytes): void
+    {
+        $exif = @exif_read_data('data://image/jpeg;base64,'.base64_encode($bytes)) ?: [];
+        foreach (array_keys($exif) as $key) {
+            $this->assertStringStartsNotWith('GPS', (string) $key);
+        }
+        $this->assertArrayNotHasKey('Make', $exif);
+        $this->assertArrayNotHasKey('Model', $exif);
+        foreach (['DemoPhone', 'SecondPhone', 'DemoCam', 'DEMO-001'] as $text) {
+            $this->assertStringNotContainsString($text, $bytes);
+        }
+    }
+
+    public function test_a_second_picture_after_the_first_is_cut_with_its_index(): void
+    {
+        $given = Images::jpegWithSecondPicture();
+        $this->assertStringContainsString('SecondPhone', $given);
+
+        [$path] = $this->library()->upload([Images::upload('phone.jpg', $given)], 'catalog/demo');
+        $stored = Storage::disk('public')->get($path);
+
+        $this->assertNoLocationOrDevice($stored);
+        $this->assertStringNotContainsString("MPF\0", $stored);
+        $this->assertStringEndsWith("\xFF\xD9", $stored);
+        $this->assertLessThan(strlen($given), strlen($stored));
+        $this->assertSame([8, 6], array_slice(getimagesize(Storage::disk('public')->path($path)), 0, 2));
+    }
+
+    public function test_exif_between_the_scans_of_a_progressive_jpeg_is_dropped(): void
+    {
+        $given = Images::progressiveWithExifBetweenScans();
+        $this->assertStringContainsString('DemoPhone', $given);
+
+        [$path] = $this->library()->upload([Images::upload('phone.jpg', $given)], 'catalog/demo');
+        $stored = Storage::disk('public')->get($path);
+
+        $this->assertNoLocationOrDevice($stored);
+        $this->assertGreaterThan(1, substr_count($stored, "\xFF\xDA"), 'Still progressive: every scan is kept.');
+        $this->assertNotFalse(imagecreatefromstring($stored));
+    }
+
+    public function test_a_jpeg_whose_segments_cannot_be_read_is_drawn_again_upright_without_metadata(): void
+    {
+        [$path] = $this->library()->upload([Images::upload('phone.jpg', Images::jpegWithBadSegment())], 'catalog/demo');
+        $stored = Storage::disk('public')->get($path);
+
+        $this->assertNoLocationOrDevice($stored);
+        $this->assertStringNotContainsString('Exif', $stored);
+        // Its EXIF said turned a quarter: the new copy stands upright.
+        $this->assertSame([6, 8], array_slice(getimagesize(Storage::disk('public')->path($path)), 0, 2));
+    }
+
+    public function test_a_jpeg_that_cannot_be_read_or_drawn_is_refused(): void
+    {
+        $errors = $this->refusal(fn () => $this->library()->upload([
+            Images::upload('broken.jpg', Images::jpegThatCannotBeDrawn()),
+            Images::upload('fine.png', Images::png(4, 4)),
+        ], 'catalog/demo'));
+
+        $this->assertSame(['broken.jpg is not a JPG, PNG or WebP image.'], $errors['files.0']);
+        $this->assertSame([], $this->files());
+    }
 }

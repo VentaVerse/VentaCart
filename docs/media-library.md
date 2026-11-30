@@ -246,11 +246,14 @@ from the content keeps a dot (so `shell.php.jpg` is stored as
 already taken in the folder, in any case and with any extension, gets `-2`,
 `-3` and so on. The library never overwrites a file.
 
-Every file in the library is public, so a JPEG loses its EXIF and XMP (where it was
-taken, the device), its IPTC block and its comments when it is stored, by an upload or an
-import. The picture data is copied byte for byte (`JpegMetadata`); the colour profile
-stays, and a photo whose EXIF says it is turned keeps a minimal EXIF block holding only
-that orientation.
+Every file in the library is public, so a JPEG loses its metadata when it is stored, by an
+upload or an import (`JpegMetadata`). The primary picture is copied byte for byte keeping
+only a JFIF header, the colour profile (APP2 ICC_PROFILE) and the Adobe marker (APP14):
+EXIF, XMP, IPTC, the multi-picture index and comments go, between scans too, and the file
+ends at the primary picture's end, so the secondary pictures a phone appends (each with its
+own EXIF) go as well. A photo whose EXIF says it is turned keeps a minimal EXIF block
+holding only that orientation. A JPEG whose structure cannot be read is drawn again with GD,
+turned upright, which writes no metadata; one GD cannot draw either is refused.
 
 A video is streamed to its file, never read whole into memory, and probed again
 after it is stored. The server makes no thumbnail and no transcode; the

@@ -261,7 +261,7 @@ class MediaLibrary
             if ($info === false && $this->meantAsVideo($file, $name)) {
                 throw ValidationException::withMessages([$field => "{$name} is not an MP4, MOV or WebM video."]);
             }
-            $checked[] = [$absolute, $name, $this->checkPicture($info, $size === false ? null : $size, $name, $field)];
+            $checked[] = [$absolute, $name, $this->checkPicture($info, $size === false ? null : $size, $name, $field), $field];
         }
 
         return $checked === [] ? [] : $this->persist($checked, $folder, $by, 'upload');
@@ -296,7 +296,7 @@ class MediaLibrary
 
         $type = $this->checkPicture(@getimagesizefromstring($bytes), strlen($bytes), $name, 'bytes');
 
-        return $this->persist([[$bytes, $name, $type]], $folder, $by, $source, true)[0];
+        return $this->persist([[$bytes, $name, $type, 'bytes']], $folder, $by, $source, true)[0];
     }
 
     /**
@@ -1147,8 +1147,9 @@ class MediaLibrary
     /**
      * Writes each checked file and its row in one transaction. A throw removes the files
      * written so far, so a refused batch leaves nothing behind. A picture's third value is
-     * its image type; a video's is what VideoProbe found, and its fourth is the field a
-     * refusal of the stored copy is keyed by.
+     * its image type and a video's is what VideoProbe found; the fourth is the field a
+     * refusal of the stored copy is keyed by (a JPEG that cannot be cleaned, a video that
+     * changed).
      *
      * @param  list<array{0: string|false, 1: string, 2: int|array{extension: string, mime: string, bytes: int, duration_ms: ?int}, 3?: string}>  $pictures  [file path or bytes, name, type, field]
      * @return list<string>
@@ -1177,7 +1178,8 @@ class MediaLibrary
                     }
                     // Every library file is public, so a photo's location and device go first.
                     if ($type === IMAGETYPE_JPEG) {
-                        $bytes = JpegMetadata::strip($bytes);
+                        $bytes = JpegMetadata::strip($bytes)
+                            ?? throw ValidationException::withMessages([$entry[3] ?? 'files' => "{$name} is not a JPG, PNG or WebP image."]);
                     }
                     $info = getimagesizefromstring($bytes);
                     $path = $this->write($bytes, $this->cleanName($name), static::TYPES[$type][0], $folder);
