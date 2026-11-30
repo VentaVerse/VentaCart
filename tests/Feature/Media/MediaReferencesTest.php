@@ -241,4 +241,25 @@ class MediaReferencesTest extends TestCase
         $this->assertSame(1, $listings);
         $this->assertSame(['catalog/b.jpg', 'catalog/b.jpg'], array_values((array) DB::table('product_images')->first(['path', 'poster_path'])));
     }
+
+    public function test_a_table_with_its_own_key_column_is_counted_and_repointed(): void
+    {
+        Schema::create('demo_things', function (Blueprint $table): void {
+            $table->id('thing_id');
+            $table->string('image')->nullable();
+            $table->text('data')->nullable();
+        });
+        $a = DB::table('demo_things')->insertGetId(['image' => 'catalog/a.jpg', 'data' => '["catalog/a.jpg"]']);
+        DB::table('demo_things')->insertGetId(['image' => 'catalog/b.jpg', 'data' => '["catalog/b.jpg"]']);
+        $path = ColumnReference::path('demo_things', 'image', 'things', key: 'thing_id');
+        $json = ColumnReference::json('demo_things', 'data', 'thing lists', key: 'thing_id');
+
+        $this->assertSame(['catalog/a.jpg' => ['demo_things:'.$a]], $path->owners(['catalog/a.jpg']));
+        $this->assertSame(['catalog/a.jpg' => ['demo_things:'.$a]], $json->owners(['catalog/a.jpg']));
+
+        $this->assertSame(1, $path->repointMany(['catalog/a.jpg' => 'catalog/c.jpg']));
+        $this->assertSame(1, $json->repointMany(['catalog/a.jpg' => 'catalog/c.jpg']));
+        $this->assertSame(['catalog/c.jpg', 'catalog/b.jpg'], DB::table('demo_things')->orderBy('thing_id')->pluck('image')->all());
+        $this->assertSame('["catalog/c.jpg"]', DB::table('demo_things')->where('thing_id', $a)->value('data'));
+    }
 }
