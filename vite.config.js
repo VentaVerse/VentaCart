@@ -72,6 +72,9 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/css/admin/admin.css',
+                // The admin pages' Tailwind, scoped to their content so it
+                // never restyles the UI kit's frame (see postcss.config.js).
+                'resources/css/admin/tailwind.css',
                 'resources/css/storefront/no-theme.css',
                 'resources/js/admin/admin.js',
                 // The media library, printed by <x-media-library /> on any
