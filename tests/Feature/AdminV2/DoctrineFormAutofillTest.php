@@ -31,11 +31,11 @@ class DoctrineFormAutofillTest extends TestCase
     {
         $customer = $this->customer();
 
-        $html = $this->actingAs(User::factory()->create())
+        $html = $this->pageContent($this->actingAs(User::factory()->create())
             ->get(route('admin.customers.edit', $customer))
             ->assertOk()
-            ->assertSee('Change password')
-            ->getContent();
+            ->getContent());
+        $this->assertStringContainsString('Change password', $html);
 
         // The field lives inside a template Alpine only stamps on request,
         // so a parser sees no live password input.
@@ -70,8 +70,21 @@ class DoctrineFormAutofillTest extends TestCase
         $admin = User::factory()->create();
         $other = User::factory()->create();
 
-        $html = $this->actingAs($admin)->get(route('admin.users.edit', $other))->assertOk()->assertSee('Change password')->getContent();
+        $html = $this->pageContent($this->actingAs($admin)->get(route('admin.users.edit', $other))->assertOk()->getContent());
+        $this->assertStringContainsString('Change password', $html);
 
         $this->assertDoesNotMatchRegularExpression('/<input[^>]*type="password"/', preg_replace('/<template x-if="changing">.*?<\/template>/s', '', $html));
+    }
+
+    /**
+     * The page's own content, without the admin frame around it: the frame's
+     * account menu carries its own Change password dialog, which is not the
+     * page's form.
+     */
+    private function pageContent(string $html): string
+    {
+        $this->assertStringContainsString('<div class="v-admin" x-data>', $html);
+
+        return \Illuminate\Support\Str::after($html, '<div class="v-admin" x-data>');
     }
 }

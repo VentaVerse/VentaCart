@@ -50,7 +50,7 @@ class PaymentsPageTest extends TestCase
             $page->assertSee(route('admin.extensions.disable', $name), false);
             $page->assertSee(route('admin.extensions.uninstall', $name), false);
         }
-        $page->assertDontSee('v-toggle', false);
+        $page->assertDontSee('class="v-toggle', false);
         $page->assertDontSee('Manage');
         $page->assertDontSee('Restricted');
 

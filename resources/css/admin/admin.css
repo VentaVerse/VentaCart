@@ -9,8 +9,8 @@
 @import "./components/chrome-extras.css";
 @import "./components/palette.css";
 @import "./components/tinymce.css";
-@import "./layout/shell.css";
 @import "./layout/embed.css";
+@import "./layout/kit-frame.css";
 @import "./components/ui.css";
 @import "./components/secret.css";
 @import "./components/day.css";

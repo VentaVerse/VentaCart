@@ -73,7 +73,7 @@ class AdminFramingTest extends TestCase
         $this->withHeader('Sec-Fetch-Dest', 'iframe')
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('v-framed', false);
+            ->assertSee('<body class="is-framed">', false);
     }
 
     /**

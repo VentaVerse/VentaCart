@@ -853,9 +853,13 @@ class ReskinWaveTest extends TestCase
         ]);
         \Illuminate\Support\Facades\Cache::forget('admin.nav-badges');
 
-        $this->get(route('admin.dashboard'))
-            ->assertOk()
-            ->assertSee('v-nav__badge', false);
+        $html = $this->get(route('admin.dashboard'))->assertOk()->getContent();
+
+        // The count sits on the Reviews entry, and says what it counts.
+        $this->assertMatchesRegularExpression(
+            '~href="' . preg_quote(route('admin.reviews.index'), '~') . '".*?nav__count.*?<span class="sr-only">1 pending</span>~s',
+            $html,
+        );
     }
 
     public function test_user_group_crud_round_trip_owns_its_permission_config(): void
@@ -1123,7 +1127,8 @@ class ReskinWaveTest extends TestCase
 
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('v-admin', false)
+            ->assertSee('<body class="auth">', false)
+            ->assertSee('class="auth__panel"', false)
             ->assertSee('Sign in');
     }
 

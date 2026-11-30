@@ -320,85 +320,26 @@ document.addEventListener('alpine:init', () => {
         });
     });
 
-    // The admin shell's own state. The off-canvas slab is a drawer below
-    // lg and permanent navigation above it, so whether it is a dialog at
-    // all depends on the viewport: `lgUp` is what x-dialog and :inert
-    // both read, and it is a media query rather than a resize listener.
-    window.Alpine.data('vShell', () => ({
-        mobileNav: false,
-        lgUp: true,
-        init() {
-            const mq = window.matchMedia('(min-width: 1024px)');
-            this.lgUp = mq.matches;
-            mq.addEventListener('change', (e) => {
-                this.lgUp = e.matches;
-                if (e.matches) this.mobileNav = false;
-            });
-        },
-        // Closed and off-screen below lg: 27 controls that must not be
-        // tab stops. Above lg the slab is the page's navigation and is
-        // always live.
-        get navClosed() {
-            return !this.lgUp && !this.mobileNav;
-        },
-        closeNav() {
-            this.mobileNav = false;
-        },
-    }));
-
-    // The nav remembers the last thing YOU did to it (OpenCart parity,
-    // owner ruling): expansion and highlight follow your last nav click,
-    // never the page the system took you to. The server's URL-derived
-    // state only seeds a session that has no memory yet. The pre-paint
-    // sync lives inline in the shell so the slab never flashes; this
-    // component keeps Alpine's reactive state agreeing with it and owns
-    // the click recording.
-    window.Alpine.data('vNav', (serverGroup) => ({
-        group: (() => {
-            try {
-                const m = JSON.parse(sessionStorage.getItem('v-nav') || 'null');
-                return m ? m.group : serverGroup;
-            } catch { return serverGroup; }
-        })(),
-        rememberGroup() {
-            this.persist(this.group, this.memory().path);
-        },
-        rememberLink(groupKey, el) {
-            this.persist(groupKey, new URL(el.href, window.location).pathname);
-        },
-        memory() {
-            try { return JSON.parse(sessionStorage.getItem('v-nav') || 'null') || {}; } catch { return {}; }
-        },
-        persist(group, path) {
-            try { sessionStorage.setItem('v-nav', JSON.stringify({ group: group ?? null, path: path ?? null })); } catch {}
-        },
-    }));
-
+    // The page's toasts are the kit's: a message pushed here goes to the
+    // kit's toast region through its ui:toast event. A topic names the
+    // action a message is about, and a new message on the same topic
+    // replaces the old one, so a retry that works clears the error the
+    // first try left: a refused photo, then the right photo, ends with
+    // "Uploaded", not with the stale refusal still up. The kit keeps an
+    // error up until it is dismissed and lets anything else fade.
+    const toastByTopic = new Map();
     window.Alpine.store('toasts', {
-        items: [],
-        counter: 0,
-        // A topic names the action a message is about. A new message on the
-        // same topic replaces the old one, so a retry that works clears the
-        // error the first try left: a refused photo, then the right photo,
-        // ends with "Uploaded", not with the stale refusal still up.
         push(message, tone = 'success', topic = null) {
-            // The migrated v pages speak good/bad; one store, one map.
-            tone = { good: 'success', bad: 'danger' }[tone] ?? tone;
-            if (topic) this.items = this.items.filter((t) => t.topic !== topic);
-            const id = ++this.counter;
-            this.items.push({ id, message, tone, topic });
-            // A success may fade: the page already shows the result, and the
-            // toast only confirms it. A failure may not. Everything after a
-            // failed action is unchanged, so a message that removes itself
-            // after four seconds is indistinguishable from no message at all,
-            // which is exactly how a refused courier cancel read as silence.
-            // Errors stay until the operator dismisses them.
-            if (tone !== 'danger') {
-                setTimeout(() => this.dismiss(id), 4500);
+            const state = { success: 'good', good: 'good', danger: 'bad', bad: 'bad', warning: 'warn', warn: 'warn', info: 'info' }[tone] ?? 'good';
+            const region = document.getElementById('admin-toasts');
+            if (topic) {
+                const earlier = toastByTopic.get(topic);
+                if (earlier?.isConnected) earlier.querySelector('[data-dismiss]')?.click();
             }
-        },
-        dismiss(id) {
-            this.items = this.items.filter((t) => t.id !== id);
+            const before = region ? region.lastElementChild : null;
+            document.dispatchEvent(new CustomEvent('ui:toast', { detail: { state, text: String(message ?? '') } }));
+            const made = region ? region.lastElementChild : null;
+            if (topic && made && made !== before) toastByTopic.set(topic, made);
         },
     });
 
@@ -502,6 +443,36 @@ document.addEventListener('click', (e) => {
         window.location.assign(row.dataset.href);
     }
 });
+
+// A page flashes 'success' when a save lands (x-admin.chrome prints it as
+// [data-flash-toast]); it shows as one of the kit's toasts. The kit's script
+// loads first, so its ui:toast listener is already in place.
+document.querySelectorAll('[data-flash-toast]').forEach((el) => {
+    document.dispatchEvent(new CustomEvent('ui:toast', {
+        detail: { state: el.getAttribute('data-flash-toast'), text: el.textContent.trim() },
+    }));
+    el.remove();
+});
+
+// The kit places its toasts under its own page header, clear of the page's
+// buttons. A page written before the kit draws its own head inside the
+// content, so its toasts move below that head instead; otherwise an error,
+// which stays until dismissed, would sit over the page's Save. Run after the
+// kit has placed each new toast (an observer fires after the append).
+(function () {
+    const region = document.getElementById('admin-toasts');
+    if (!region) return;
+    const place = () => {
+        if (window.innerWidth < 720 || document.body.classList.contains('is-framed')) return;
+        const head = document.querySelector('.v-admin .v-head');
+        if (!head) return;
+        const bar = document.querySelector('.header');
+        const floor = (bar ? bar.getBoundingClientRect().bottom : 0) + 16;
+        region.style.top = Math.max(Math.round(head.getBoundingClientRect().bottom) + 8, floor) + 'px';
+    };
+    new MutationObserver(place).observe(region, { childList: true });
+    place();
+})();
 
 // Keyboard navigation: Enter on focused row with data-href navigates it.
 document.addEventListener('keydown', (e) => {

@@ -16,11 +16,15 @@ class ShellTest extends TestCase
 
         $html = (string) $this->blade('<x-admin.shell title="Test">Hello content</x-admin.shell>');
 
-        $this->assertStringContainsString('v-admin', $html);
+        // The page sits in the UI kit's frame, its content in the wrapper
+        // its own stylesheets are scoped to.
+        $this->assertStringContainsString('<div class="shell" data-shell>', $html);
+        $this->assertStringContainsString('<div class="v-admin" x-data>', $html);
         $this->assertStringContainsString('Hello content', $html);
-        $this->assertStringContainsString('Catalog', $html);   // nav group
-        $this->assertStringContainsString('vTheme', $html);     // theme boot
-        $this->assertStringContainsString('$store.toasts', $html);
+        $this->assertStringContainsString('<span class="nav__label">Catalog</span>', $html); // nav group
+        $this->assertStringContainsString('var key = "vTheme"', $html);                       // theme boot
+        $this->assertStringContainsString('id="admin-toasts"', $html);                        // toasts
+        $this->assertStringContainsString('<title>Test: ', $html);
     }
 
     // The x-admin.page primitive retired with the v2 layer; the v

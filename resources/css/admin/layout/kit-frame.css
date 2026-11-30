@@ -1,0 +1,21 @@
+/* ============================================================
+   Pages that predate the UI kit, inside the kit's frame.
+
+   x-admin.chrome renders the kit's admin layout and puts the page
+   inside a .v-admin wrapper, where this stylesheet's tokens and
+   components apply. Such a page draws its own page head (title,
+   trail, actions), so the kit's page header, which still names the
+   document, is not shown; the region keeps the gutter the content
+   was written for.
+   ============================================================ */
+
+.content:has(> .v-admin) > .phead { display: none; }
+
+.content > .v-admin {
+    background: transparent;
+    min-width: 0;
+    --bl-gutter: 0px;
+    --bl-pad: 0px;
+    --bl-pad-l: 0px;
+    --bl-pad-r: 0px;
+}

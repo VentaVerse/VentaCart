@@ -245,44 +245,40 @@ class StoreIdentityAssetsTest extends TestCase
 
     // ----------------------------------------------------------------- chrome
 
-    public function test_the_slab_renders_the_uploaded_logo(): void
+    public function test_the_sidebar_shows_the_uploaded_logo(): void
     {
         Storage::disk('public')->put('identity/logo-x.png', 'binary');
         $this->putSetting('logo', 'identity/logo-x.png');
-        $this->putSetting('site_name', 'New Gear Day');
+        $this->putSetting('site_name', 'Demo Store');
 
         $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
 
-        $this->assertStringContainsString('storage/identity/logo-x.png', $html);
-        $this->assertStringNotContainsString('v-slab__mark', $html);
-
-        // A storefront logo is usually dark ink; the slab is azure. The
-        // plate is what lets one upload serve both surfaces.
-        $this->assertStringContainsString('v-logo-plate', $html);
+        // The kit's brand draws the logo in place of its letter mark.
+        $this->assertStringContainsString('<img class="nav__logo" src="' . asset('storage/identity/logo-x.png') . '" alt="Demo Store">', $html);
+        $this->assertStringNotContainsString('class="nav__mark"', $html);
     }
 
-    public function test_the_slab_falls_back_to_the_mark_when_no_logo_is_set(): void
+    public function test_the_sidebar_falls_back_to_the_mark_when_no_logo_is_set(): void
     {
         $this->putSetting('logo', null);
-        $this->putSetting('site_name', 'New Gear Day');
+        $this->putSetting('site_name', 'Demo Store');
 
         $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
 
-        $this->assertStringContainsString('v-slab__mark', $html);
-        $this->assertStringContainsString('New Gear Day', $html);
-
-        // The generated mark carries its own brass and must not be plated.
-        $this->assertStringNotContainsString('v-logo-plate', $html);
+        // No logo: the letter mark, then the store's name.
+        $this->assertStringContainsString('<span class="nav__mark" aria-hidden="true">D</span>', $html);
+        $this->assertStringContainsString('<span class="nav__name">Demo Store</span>', $html);
+        $this->assertStringNotContainsString('class="nav__logo"', $html);
     }
 
-    public function test_the_slab_falls_back_when_the_file_is_missing_from_disk(): void
+    public function test_the_sidebar_falls_back_when_the_file_is_missing_from_disk(): void
     {
         $this->putSetting('logo', 'identity/gone.png');
-        $this->putSetting('site_name', 'New Gear Day');
+        $this->putSetting('site_name', 'Demo Store');
 
         $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
 
-        $this->assertStringContainsString('v-slab__mark', $html);
+        $this->assertStringContainsString('class="nav__mark"', $html);
         $this->assertStringNotContainsString('identity/gone.png', $html);
     }
 

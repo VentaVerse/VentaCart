@@ -160,7 +160,7 @@ class ShippingPageTest extends TestCase
             $page->assertSee(route('admin.extensions.disable', $name), false);
             $page->assertSee(route('admin.extensions.uninstall', $name), false);
         }
-        $page->assertDontSee('v-toggle', false);
+        $page->assertDontSee('class="v-toggle', false);
 
         // Lands back on the page the click came from (session previous).
         $this->post(route('admin.extensions.disable', 'shipping-flat-rate'))
