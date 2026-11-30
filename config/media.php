@@ -67,6 +67,9 @@ return [
         'middleware' => ['web', 'auth', 'admin.session.cap'],
     ],
 
+    // The guard the signed-in admin is read from; null is the default guard.
+    'guard' => null,
+
     // The component the library page extends.
     'layout' => 'admin.shell',
 

@@ -74,7 +74,7 @@ test('every value the styles read is an --ml- property defined in tokens.css', (
 test('the shared controls only style inside the library', () => {
     for (const rule of rules(read('controls.css'))) {
         for (const selector of rule.selectors) {
-            assert.ok(selector.startsWith('.mlib'), `${selector} would reach outside the library`);
+            assert.ok(selector.startsWith(':where(.mlib) '), `${selector} would reach outside the library, or outweigh the layout's own rules`);
         }
     }
 });

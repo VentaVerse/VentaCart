@@ -119,8 +119,9 @@ function mount(element, options = {}) {
 }
 
 /**
- * A page host: an element with data-media-mount, in manage mode with data-media-manage. A button
- * with data-media-go="folder" elsewhere on the page opens that folder in the first host.
+ * A page host: an element with data-media-mount, in manage mode with data-media-manage, where
+ * videos may be uploaded too. A button with data-media-go="folder" elsewhere on the page opens
+ * that folder in the first host.
  */
 function boot() {
     let first = null;
@@ -128,7 +129,12 @@ function boot() {
         if (element.dataset.mediaMounted) return;
         element.dataset.mediaMounted = 'true';
         element.querySelector('[data-media-status]')?.remove();
-        const library = window.MediaLibrary.mount(element, { manage: element.hasAttribute('data-media-manage'), title: 'Media library' });
+        const manage = element.hasAttribute('data-media-manage');
+        // The page that manages the library takes videos as well as pictures; a picker takes
+        // only what its own field asks for.
+        const limits = readConfig().limits || {};
+        const accept = manage ? [...(limits.accept || []), ...(limits.videoAccept || [])] : undefined;
+        const library = window.MediaLibrary.mount(element, { manage, title: 'Media library', ...(accept ? { accept } : {}) });
         first ??= { element, library };
     });
     if (!first) return;

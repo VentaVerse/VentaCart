@@ -33,6 +33,7 @@
   --ml-warn: #8F5B0D;
   --ml-warn-fill: #C77A0A;
   --ml-bad: #B4232C;
+  --ml-bad-confirm-on: #FFFFFF;
   --ml-bad-wash: color-mix(in srgb, #B4232C 10%, transparent);
   --ml-focus: #2E6FBF;
   --ml-focus-width: 2px;

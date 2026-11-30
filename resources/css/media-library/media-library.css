@@ -158,7 +158,7 @@ dialog.mlib--small {
   padding: 12px var(--mlib-pad) 8px;
   flex: none;
 }
-.mlib-search { position: relative; flex: 1 1 280px; min-width: 180px; max-width: 420px; }
+.mlib-search { position: relative; flex: 1 1 280px; min-width: 120px; max-width: 420px; }
 .mlib-search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ml-ink-3); pointer-events: none; }
 .mlib-search .input { padding-left: 36px; }
 .mlib-sort { width: auto; flex: none; margin-left: auto; }

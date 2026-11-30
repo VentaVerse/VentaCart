@@ -153,8 +153,8 @@ It takes the same options; `mode` defaults to `'multi'`, and the choose button
 shows only with `onChoose`. `manage`, set to `true`, adds the management tools (rename,
 move, delete, folder menus and the details panel), drawn only as `can` allows.
 An element marked `data-media-mount` is mounted by the script itself, in manage
-mode with `data-media-manage`, and a button marked `data-media-go="{folder}"`
-opens that folder in it. In both, Upload becomes a menu with "Import from a web
+mode with `data-media-manage`, where videos may be uploaded too, and a button
+marked `data-media-go="{folder}"` opens that folder in it. In both, Upload becomes a menu with "Import from a web
 address" whenever the `import` endpoint is listed.
 
 ### The chosen file

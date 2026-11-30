@@ -126,8 +126,6 @@ class AdminPermissions
         'quick-create' => 'create',
         'duplicate' => 'create',
         'upload' => 'create',
-        'import-url' => 'create',
-        'folder' => 'create',
         'destroy' => 'delete',
         'delete' => 'delete',
         'destroy-all' => 'delete',
