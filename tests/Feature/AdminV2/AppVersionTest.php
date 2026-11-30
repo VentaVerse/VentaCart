@@ -27,14 +27,14 @@ class AppVersionTest extends TestCase
 
     public function test_the_admin_navigation_shows_the_version(): void
     {
-        $this->markTestSkipped('The admin layout has no place under its navigation for the version yet.');
-
         $this->actingAs(User::factory()->create());
 
-        $this->get(route('admin.dashboard'))
-            ->assertOk()
-            ->assertSee('v-slab__version', false)
-            ->assertSee('VentaCart v' . config('app.version'));
+        $html = $this->get(route('admin.dashboard'))->assertOk()->getContent();
+
+        // In the sidebar's foot, under the menu, beside the link to the store.
+        $this->assertSame(1, preg_match('~<div class="nav__foot">(.*?)</div>~s', $html, $foot));
+        $this->assertStringContainsString('<p>VentaCart v' . config('app.version') . '</p>', $foot[1]);
+        $this->assertStringContainsString('<a href="' . route('home') . '" target="_blank" rel="noopener">View store</a>', $foot[1]);
     }
 
     /** A theme is released on its own, the bundled one included, so it carries its own number. */

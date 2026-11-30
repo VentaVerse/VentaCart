@@ -83,8 +83,8 @@ class DoctrineFormAutofillTest extends TestCase
      */
     private function pageContent(string $html): string
     {
-        $this->assertStringContainsString('<div class="v-admin" x-data>', $html);
+        $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
 
-        return \Illuminate\Support\Str::after($html, '<div class="v-admin" x-data>');
+        return \Illuminate\Support\Str::after($html, '<div class="v-admin" x-data data-confirm-own>');
     }
 }

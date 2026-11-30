@@ -138,9 +138,11 @@ class AdminFrameTest extends TestCase
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
         $this->assertStringContainsString('<aside class="nav" id="admin-nav"', $html);
         $this->assertStringContainsString('data-nav-open', $html);
-        $this->assertStringContainsString('<div class="v-admin" x-data>', $html);
+        $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
         $this->assertStringContainsString('<meta name="csrf-token"', $html);
         $this->assertStringContainsString('<title>Products: ', $html);
+        // The page draws its own head, so the layout draws none.
+        $this->assertStringNotContainsString('class="phead', $html);
         // Exactly one confirm dialog and one toast region: the kit's.
         $this->assertSame(1, substr_count($html, 'id="admin-confirm"'));
         $this->assertSame(1, substr_count($html, 'id="admin-toasts"'));
@@ -161,6 +163,28 @@ class AdminFrameTest extends TestCase
         $this->assertStringContainsString('data-open="account-password"', $html);
         $this->assertStringContainsString('action="' . route('password.update') . '"', $html);
         $this->assertStringContainsString('<form method="POST" action="' . route('logout') . '">', $html);
+    }
+
+    public function test_the_header_search_opens_the_command_palette(): void
+    {
+        $this->actingAs($this->admin());
+
+        $html = $this->get(route('admin.orders.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<button type="button" class="header__search" aria-label="Search products, orders, customers" data-search>', $html);
+        $this->assertStringContainsString('<kbd class="header__search-hint">Ctrl K</kbd>', $html);
+        $this->assertStringContainsString('x-data="vPalette(', $html);
+        $this->assertStringContainsString(
+            "document.addEventListener('ui:search', () => this.show());",
+            (string) file_get_contents(resource_path('js/admin/admin.js')),
+        );
+    }
+
+    public function test_the_sign_in_page_has_no_search(): void
+    {
+        User::factory()->create();
+
+        $this->get(route('login'))->assertOk()->assertDontSee('header__search', false);
     }
 
     public function test_a_success_flash_reaches_the_kit_toasts(): void
@@ -362,8 +386,8 @@ class AdminFrameTest extends TestCase
 
         $html = $this->get(route('login'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('<span class="auth-store__mark" aria-hidden="true">D</span>', $html);
-        $this->assertStringContainsString('<span class="auth-store__name">Demo Store</span>', $html);
+        $this->assertMatchesRegularExpression('~<div class="auth__brand">\s*<span class="auth__name">Demo Store</span>\s*</div>~', $html);
+        $this->assertStringNotContainsString('auth__logo', $html);
         $this->assertStringContainsString('<h1 class="auth__title">Sign in</h1>', $html);
         $this->assertStringContainsString('<title>Sign in: Demo Store</title>', $html);
         $this->assertStringNotContainsString('class="nav"', $html);
@@ -384,8 +408,8 @@ class AdminFrameTest extends TestCase
 
         $html = $this->get(route('login'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('<img class="auth-store__logo" src="' . asset('storage/identity/logo.png') . '" alt="Demo Store">', $html);
-        $this->assertStringNotContainsString('auth-store__mark', $html);
+        $this->assertStringContainsString('<img class="auth__logo" src="' . asset('storage/identity/logo.png') . '" alt="Demo Store">', $html);
+        $this->assertStringContainsString('<span class="auth__name">Demo Store</span>', $html);
     }
 
     public function test_a_failed_sign_in_shows_its_error_on_the_field(): void

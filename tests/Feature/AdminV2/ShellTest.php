@@ -19,7 +19,7 @@ class ShellTest extends TestCase
         // The page sits in the UI kit's frame, its content in the wrapper
         // its own stylesheets are scoped to.
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
-        $this->assertStringContainsString('<div class="v-admin" x-data>', $html);
+        $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
         $this->assertStringContainsString('Hello content', $html);
         $this->assertStringContainsString('<span class="nav__label">Catalog</span>', $html); // nav group
         $this->assertStringContainsString('var key = "vTheme"', $html);                       // theme boot
