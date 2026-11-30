@@ -4,7 +4,7 @@
             <h1 class="v-head__title">Products</h1>
         </div>
         <div class="v-head__actions">
-            <button type="button" class="v-btn v-btn--primary" @click="$dispatch('open-product-modal')">Add product</button>
+            <a href="{{ route('admin.products.create') }}" class="v-btn v-btn--primary">Add product</a>
         </div>
     </div>
 
@@ -232,7 +232,7 @@
                                         <p class="v-empty__title">No products found</p>
                                         <p class="v-empty__line">{{ (request('search') || request('category_id') || request('status') || request('stock')) ? 'Try adjusting the filters.' : 'The catalog starts here.' }}</p>
                                         @unless (request('search') || request('category_id') || request('status') || request('stock'))
-                                            <button type="button" class="v-btn v-btn--primary v-btn--sm" @click="$dispatch('open-product-modal')">Create your first product</button>
+                                            <a href="{{ route('admin.products.create') }}" class="v-btn v-btn--primary v-btn--sm">Create your first product</a>
                                         @endunless
                                     </div>
                                 </td>
@@ -275,65 +275,5 @@
                 message="This permanently removes the product, its images, variants, and pricing. This cannot be undone."
                 confirm="Delete" :action="route('admin.products.destroy', $product)" method="DELETE" />
         @endforeach
-
-        {{-- Quick create: brand + name, then straight into the edit page. --}}
-        <div class="v-passthru" x-data="{
-                open: false, name: '', brandId: '', brandSearch: '', brandResults: [], saving: false, error: '',
-                async searchBrands() {
-                    if (this.brandSearch.length < 1) { this.brandResults = []; return; }
-                    const res = await fetch('{{ route('admin.brands.search') }}?store_id={{ config('app.store_id', 1) }}&q=' + encodeURIComponent(this.brandSearch));
-                    this.brandResults = await res.json();
-                },
-                selectBrand(brand) {
-                    this.brandId = brand.id;
-                    this.brandSearch = brand.name;
-                    this.brandResults = [];
-                }
-             }"
-             @open-product-modal.window="open = true; name = ''; brandId = ''; brandSearch = ''; error = ''"
-             @keydown.escape.window="open = false">
-            <template x-if="open">
-                <div class="v-overlay" @click.self="open = false">
-                    <div class="v-modal" role="dialog" aria-modal="true" aria-label="New product">
-                        <h2 class="v-modal__title">New product</h2>
-                        <label class="v-field v-gap-sm">
-                            <span class="v-field__label">Brand</span>
-                            <span class="v-combo">
-                                <input type="text" x-model="brandSearch" @input.debounce.300ms="searchBrands()" @keydown.enter.prevent
-                                       class="v-control" aria-label="Search brand">
-                                <span x-show="brandResults.length > 0" x-cloak class="v-combo__menu">
-                                    <template x-for="brand in brandResults" :key="brand.id">
-                                        <button type="button" class="v-combo__opt" @click="selectBrand(brand)" x-text="brand.name"></button>
-                                    </template>
-                                </span>
-                            </span>
-                        </label>
-                        <label class="v-field v-gap-sm">
-                            <span class="v-field__label">Product name</span>
-                            <input type="text" x-model="name" class="v-control">
-                        </label>
-                        <p x-show="error" x-cloak x-text="error" class="v-field__error"></p>
-                        <div class="v-modal__acts">
-                            <button type="button" class="v-btn v-btn--ghost" @click="open = false">Cancel</button>
-                            <button type="button" class="v-btn v-btn--primary"
-                                :disabled="saving || !name.trim() || !brandId"
-                                @click="
-                                    saving = true; error = '';
-                                    fetch('{{ route('admin.products.quick-create') }}', {
-                                        method: 'POST',
-                                        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                                        body: JSON.stringify({ name: name.trim(), brand_id: brandId })
-                                    }).then(function(r) { return r.json(); }).then(function(d) {
-                                        if (d.success) { window.location.href = d.redirect; }
-                                        else { error = d.message || 'Failed to create product.'; saving = false; }
-                                    }).catch(function() { error = 'Network error.'; saving = false; });
-                                ">
-                                <span x-text="saving ? 'Creating…' : 'Create and edit'"></span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </template>
-        </div>
     </div>
 </x-admin.shell>
