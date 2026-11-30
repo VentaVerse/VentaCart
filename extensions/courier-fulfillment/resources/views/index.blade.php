@@ -662,7 +662,7 @@
                                                      queue is not fifty full size catalog images; the zoom
                                                      asks for the full one, because looking closer is the
                                                      whole point of it at a packing desk. --}}
-                                                <img src="{{ app(\App\Support\Media\MediaCache::class)->url($itemImage) }}" data-full="{{ \App\Support\Media\MediaUrl::for($itemImage) }}"
+                                                <img src="{{ app(\App\Support\Media\MediaCache::class)->url($itemImage, 'thumb', true) }}" data-full="{{ \App\Support\Media\MediaUrl::for($itemImage) }}"
                                                      alt="" class="v-thumb v-zoomable" loading="lazy" decoding="async" width="40" height="40"
                                                      @mouseenter="showZoom($event.currentTarget)"
                                                      @mouseleave="hideZoom()">

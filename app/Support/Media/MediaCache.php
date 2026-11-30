@@ -7,8 +7,9 @@ use GdImage;
 use Illuminate\Support\Str;
 
 /**
- * Square JPEG copies on a white background, the picture centered and never cropped,
- * made with GD when a page asks for one. A copy is fresh while it is no older than its
+ * Square JPEG copies made with GD when a page asks for one: on a white background with the
+ * picture centered and never cropped, or, for a small tile that must be filled edge to edge,
+ * cropped to the center square (`$cover`). A copy is fresh while it is no older than its
  * original. Channel pushes and existing copies depend on these exact names and bytes.
  */
 class MediaCache
@@ -29,7 +30,7 @@ class MediaCache
      * source cannot be read safely, is not a picture, is too large to decode, or the
      * request has already made its share of uncapped copies.
      */
-    public function path(string $source, string $kind = 'thumb'): ?string
+    public function path(string $source, string $kind = 'thumb', bool $cover = false): ?string
     {
         if (MediaPath::readable($source) === null) {
             return null;
@@ -45,7 +46,7 @@ class MediaCache
             return null;
         }
 
-        $target = static::target($source, $side);
+        $target = static::target($source, $side, '', $cover);
         if ($this->fresh($target, $source, $maxBytes)) {
             return $target;
         }
@@ -74,7 +75,7 @@ class MediaCache
             $this->made++;
         }
 
-        $bytes = $this->squareJpeg($absolute, $side, $maxBytes);
+        $bytes = $this->squareJpeg($absolute, $side, $maxBytes, $cover);
 
         return $bytes !== null && $this->write($target, $bytes) ? $target : null;
     }
@@ -84,13 +85,13 @@ class MediaCache
      * capped size gives null, so its caller reports the picture rather than sending
      * a file over the cap.
      */
-    public function url(?string $source, string $kind = 'thumb'): ?string
+    public function url(?string $source, string $kind = 'thumb', bool $cover = false): ?string
     {
         if (MediaPath::readable($source) === null) {
             return null;
         }
 
-        $copy = $this->path($source, $kind);
+        $copy = $this->path($source, $kind, $cover);
         if ($copy !== null) {
             return MediaUrl::for($copy);
         }
@@ -99,7 +100,7 @@ class MediaCache
     }
 
     /** The URL of a fresh copy, or null. It never makes one. */
-    public function existing(string $source, string $kind = 'thumb'): ?string
+    public function existing(string $source, string $kind = 'thumb', bool $cover = false): ?string
     {
         if (MediaPath::readable($source) === null) {
             return null;
@@ -111,7 +112,7 @@ class MediaCache
             return null;
         }
 
-        $target = static::target($source, $this->sizes->side($kind));
+        $target = static::target($source, $this->sizes->side($kind), '', $cover);
 
         return $this->fresh($target, $source, $this->sizes->maxBytes($kind)) ? MediaUrl::for($target) : null;
     }
@@ -131,19 +132,20 @@ class MediaCache
         return $image instanceof GdImage ? $this->encode($image, $maxBytes) : null;
     }
 
-    public static function target(string $source, int $side, string $mark = ''): string
+    /** A cropped copy carries a `c` after its size, so it never takes a whole copy's name. */
+    public static function target(string $source, int $side, string $mark = '', bool $cover = false): string
     {
         $info = pathinfo($source);
         $dir = ($info['dirname'] ?? '.') === '.' ? '' : $info['dirname'].'/';
         $stamp = $mark === '' ? '' : '-w'.$mark;
 
-        return MediaPath::cacheDir().'/'.$dir.$info['filename'].'-'.$side.'x'.$side.$stamp.'.jpg';
+        return MediaPath::cacheDir().'/'.$dir.$info['filename'].'-'.$side.'x'.$side.($cover ? 'c' : '').$stamp.'.jpg';
     }
 
     /** Matches every copy of one file name, marked or not, and no other stem's. */
     public static function copyPattern(string $filename): string
     {
-        return '/^'.preg_quote($filename, '/').'-\d+x\d+(-w[0-9a-f]+)?\.jpg$/';
+        return '/^'.preg_quote($filename, '/').'-\d+x\d+c?(-w[0-9a-f]+)?\.jpg$/';
     }
 
     /** Removes the copies of a file, or the whole cache folder of a folder. */
@@ -178,7 +180,7 @@ class MediaCache
         }
     }
 
-    protected function squareJpeg(string $absolute, int $side, ?int $maxBytes): ?string
+    protected function squareJpeg(string $absolute, int $side, ?int $maxBytes, bool $cover = false): ?string
     {
         $image = $this->open($absolute);
         if ($image === null) {
@@ -188,13 +190,18 @@ class MediaCache
         $width = imagesx($image);
         $height = imagesy($image);
         for ($s = $side; $s >= min($side, static::MIN_CAPPED_SIDE); $s = (int) floor($s * 0.85)) {
-            $scale = $s / max($width, $height);
-            $w = max(1, (int) round($width * $scale));
-            $h = max(1, (int) round($height * $scale));
-
             $canvas = imagecreatetruecolor($s, $s);
             imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
-            imagecopyresampled($canvas, $image, intdiv($s - $w, 2), intdiv($s - $h, 2), 0, 0, $w, $h, $width, $height);
+            if ($cover) {
+                // The center square of the picture, filling the copy.
+                $crop = min($width, $height);
+                imagecopyresampled($canvas, $image, 0, 0, intdiv($width - $crop, 2), intdiv($height - $crop, 2), $s, $s, $crop, $crop);
+            } else {
+                $scale = $s / max($width, $height);
+                $w = max(1, (int) round($width * $scale));
+                $h = max(1, (int) round($height * $scale));
+                imagecopyresampled($canvas, $image, intdiv($s - $w, 2), intdiv($s - $h, 2), 0, 0, $w, $h, $width, $height);
+            }
 
             $out = $this->encode($canvas, $maxBytes);
             if ($out !== null || $maxBytes === null) {

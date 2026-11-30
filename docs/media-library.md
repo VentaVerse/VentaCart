@@ -188,7 +188,10 @@ the library builds a storage address by hand; `NoRawStorageUrlTest` scans for it
 
 `app(MediaCache::class)->url($path, 'thumb')` gives a square JPEG copy on a white
 ground, `{cache_dir}/{path}-{side}x{side}.jpg`, made with GD the first time it is
-asked for and remade when the original is newer. A page makes at most 12
+asked for and remade when the original is newer. `url($path, 'thumb', true)` gives
+the center square of the picture instead, filling the copy edge to edge
+(`{side}x{side}c.jpg`); the admin's small list tiles use it, so a picture that is
+not square is never shown with white bands. A page makes at most 12
 uncapped copies per request and shows the original for the rest, so a cold page
 still answers in time. The storefront keeps its own smaller copies for `srcset`
 (`App\Support\ImageRenditions`) and draws originals with `MediaUrl::for()`.

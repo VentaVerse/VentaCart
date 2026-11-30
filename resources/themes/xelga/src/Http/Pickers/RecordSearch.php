@@ -253,6 +253,6 @@ final class RecordSearch
 
     private static function thumb(mixed $path): ?string
     {
-        return is_string($path) && $path !== '' ? app(MediaCache::class)->url($path) : null;
+        return is_string($path) && $path !== '' ? app(MediaCache::class)->url($path, 'thumb', true) : null;
     }
 }

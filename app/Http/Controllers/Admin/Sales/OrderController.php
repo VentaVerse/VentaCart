@@ -266,7 +266,7 @@ class OrderController extends Controller
         }
 
         $existingItems = $order->products->map(function ($item) use ($customerGroupId) {
-            $image = $item->image ? app(MediaCache::class)->url($item->image) : null;
+            $image = $item->image ? app(MediaCache::class)->url($item->image, 'thumb', true) : null;
 
             // Resolve base price, then price the line as a guest of the
             // customer's group would pay, at the line's own quantity.

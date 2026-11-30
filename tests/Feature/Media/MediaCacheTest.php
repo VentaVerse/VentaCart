@@ -3,6 +3,7 @@
 namespace Tests\Feature\Media;
 
 use App\Support\Media\MediaCache;
+use App\Support\Media\MediaUrl;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Media\Fixtures\Images;
 use Tests\Feature\Media\Fixtures\InteractsWithMedia;
@@ -333,5 +334,34 @@ class MediaCacheTest extends TestCase
         $this->assertNull($this->cache()->url('catalog/x/big.jpg', 'push'));
         $this->assertNull($this->cache()->existing('catalog/x/big.jpg', 'push'));
         $this->assertEqualsCanonicalizing(['catalog/x/big.jpg', 'cache/catalog/x/big-1000x1000.jpg'], $this->files());
+    }
+
+    public function test_a_cover_copy_fills_the_square_with_the_center_of_the_picture(): void
+    {
+        // A wide picture: red on the left and right quarters, blue in the middle half.
+        $image = imagecreatetruecolor(400, 200);
+        imagefill($image, 0, 0, imagecolorallocate($image, 200, 30, 30));
+        imagefilledrectangle($image, 100, 0, 299, 199, imagecolorallocate($image, 30, 30, 200));
+        ob_start();
+        imagepng($image);
+        $this->putFile('catalog/x/wide.png', (string) ob_get_clean());
+
+        $copy = $this->cache()->path('catalog/x/wide.png', 'thumb', true);
+
+        $this->assertSame('cache/catalog/x/wide-200x200c.jpg', $copy);
+        $tile = imagecreatefromjpeg(Storage::disk('public')->path($copy));
+        $this->assertSame([200, 200], [imagesx($tile), imagesy($tile)]);
+        foreach ([[2, 2], [197, 2], [2, 197], [197, 197], [100, 100]] as [$x, $y]) {
+            $rgb = imagecolorsforindex($tile, imagecolorat($tile, $x, $y));
+            $this->assertGreaterThan(150, $rgb['blue'], "({$x}, {$y}) is the picture's center, not white or its sides");
+            $this->assertLessThan(80, $rgb['red'], "({$x}, {$y}) is the picture's center, not white or its sides");
+        }
+
+        // The whole copy keeps its own name beside it, and forgetting the picture takes both.
+        $this->assertSame('cache/catalog/x/wide-200x200.jpg', $this->cache()->path('catalog/x/wide.png'));
+        $this->assertSame(MediaUrl::for('cache/catalog/x/wide-200x200c.jpg'), $this->cache()->url('catalog/x/wide.png', 'thumb', true));
+        $this->cache()->forget('catalog/x/wide.png');
+        Storage::disk('public')->assertMissing('cache/catalog/x/wide-200x200c.jpg');
+        Storage::disk('public')->assertMissing('cache/catalog/x/wide-200x200.jpg');
     }
 }

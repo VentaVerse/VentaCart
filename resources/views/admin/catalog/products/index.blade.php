@@ -118,7 +118,7 @@
                                 <td>
                                     <span class="v-actrow">
                                         @if ($product->image)
-                                            <img class="v-thumb" src="{{ app(\App\Support\Media\MediaCache::class)->url($product->image) }}" alt="" loading="lazy" decoding="async" width="40" height="40">
+                                            <img class="v-thumb" src="{{ app(\App\Support\Media\MediaCache::class)->url($product->image, 'thumb', true) }}" alt="" loading="lazy" decoding="async" width="40" height="40">
                                         @else
                                             <span class="v-thumb v-thumb--blank"><x-admin.icon name="image" /></span>
                                         @endif
@@ -200,7 +200,7 @@
                                         <td>
                                             <span class="v-actrow">
                                                 @if ($vRow->image)
-                                                    <img class="v-thumb v-thumb--sm" src="{{ app(\App\Support\Media\MediaCache::class)->url($vRow->image) }}" alt="" loading="lazy" decoding="async" width="28" height="28">
+                                                    <img class="v-thumb v-thumb--sm" src="{{ app(\App\Support\Media\MediaCache::class)->url($vRow->image, 'thumb', true) }}" alt="" loading="lazy" decoding="async" width="28" height="28">
                                                 @else
                                                     <span class="v-thumb v-thumb--sm v-thumb--blank"><x-admin.icon name="image" /></span>
                                                 @endif
