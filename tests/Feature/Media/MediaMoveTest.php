@@ -2,237 +2,163 @@
 
 namespace Tests\Feature\Media;
 
-use App\Models\MediaFile;
-use App\Models\Order;
-use App\Models\OrderStatus;
-use App\Models\Store;
-use App\Models\User;
-use App\Support\Media\MediaReferenceSource;
+use App\Support\Media\Contracts\MediaReferenceSource;
+use App\Support\Media\Events\MediaMoved;
+use App\Support\Media\MediaCache;
+use App\Support\Media\MediaLibrary;
+use App\Support\Media\MediaMover;
 use App\Support\Media\MediaReferences;
-use App\Support\MediaLibrary;
-use App\Support\NavTree;
+use App\Support\Media\MediaRules;
+use Database\Factories\MediaFileFactory;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
+use Tests\Feature\Media\Fixtures\Images;
+use Tests\Feature\Media\Fixtures\InteractsWithMedia;
+use Tests\Feature\Media\Fixtures\MediaUser;
+use Tests\Feature\Media\Fixtures\ThrowingSource;
+use Tests\Feature\Media\Fixtures\Rows;
 use Tests\TestCase;
 
-/**
- * Renaming or moving an image or a folder changes every stored copy of its
- * path in the same transaction, past order lines included, so nothing is
- * left pointing at a file that is no longer there. When the database step
- * fails the files go back where they were, so disk and database never
- * disagree.
- */
 class MediaMoveTest extends TestCase
 {
+    use InteractsWithMedia;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Store::firstOrCreate(['code' => 'test'], ['name' => 'Demo Store']);
-        Storage::fake('public');
-        Storage::fake('local');
-        Storage::disk('public')->makeDirectory('media/banners');
-        Cache::flush();
-        $this->actingAs(User::factory()->create());
+        $this->setUpMedia();
     }
 
-    private function putImage(string $path, bool $thumb = true): void
+    private function library(): MediaLibrary
     {
-        Storage::disk('public')->put($path, 'bytes');
+        return app(MediaLibrary::class);
+    }
 
-        if ($thumb) {
-            $info = pathinfo($path);
-            Storage::disk('public')->put($info['dirname'] . '/' . $info['filename'] . '_thumb.' . $info['extension'], 'thumb');
+    private function picture(string $path): void
+    {
+        $this->putFile($path, Images::png(2, 2));
+        MediaFileFactory::new()->create(['path' => $path]);
+    }
+
+    /** @return array<string, list<string>> */
+    private function refusal(array $paths, string $folder): array
+    {
+        try {
+            $this->library()->move($paths, $folder);
+        } catch (ValidationException $e) {
+            return $e->errors();
+        }
+        $this->fail('Expected the move to be refused.');
+    }
+
+    /** @return list<string> */
+    private function refusalOfRename(string $path, string $name): array
+    {
+        try {
+            $this->library()->rename($path, $name);
+        } catch (ValidationException $e) {
+            return $e->errors()['name'] ?? $e->errors()['path'];
+        }
+        $this->fail('Expected the rename to be refused.');
+    }
+
+    /** Every file on the public disk, so a refusal can be shown to have moved nothing. */
+    private function files(): array
+    {
+        $files = Storage::disk('public')->allFiles();
+        sort($files);
+
+        return $files;
+    }
+
+    /** @return array<string, int> the five core columns, each holding the path once */
+    private function useEverywhere(string $path): array
+    {
+        $product = Rows::product(['image' => $path]);
+        $gallery = DB::table('product_images')->insertGetId(['product_id' => $product->id, 'path' => $path, 'sort_order' => 0]);
+        $variation = Rows::variant(['product_id' => $product->id, 'image' => $path]);
+        $category = Rows::category(['image' => $path]);
+        $brand = Rows::brand(['image' => $path]);
+
+        return [
+            'products' => $product->id,
+            'product_images' => $gallery,
+            'product_variants' => $variation->id,
+            'categories' => $category->id,
+            'brands' => $brand->id,
+        ];
+    }
+
+    /** @param array<string, int> $ids */
+    private function assertEverywhere(string $expected, array $ids): void
+    {
+        foreach ($ids as $table => $id) {
+            $column = $table === 'product_images' ? 'path' : 'image';
+            $this->assertSame($expected, DB::table($table)->where('id', $id)->value($column), $table);
         }
     }
 
-    private function product(string $slug, ?string $image): int
+    public function test_moving_a_wildcard_folder_repoints_every_source_and_only_exact_prefixes(): void
     {
-        return DB::table('products')->insertGetId([
-            'store_id' => 1, 'name' => 'Demo ' . $slug, 'slug' => $slug,
-            'price' => 1, 'quantity' => 1, 'image' => $image,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-    }
+        Storage::disk('public')->makeDirectory('catalog/archive');
+        $this->picture('catalog/50%_off/a.jpg');
+        $this->picture('catalog/50X_off/a.jpg');
+        $this->picture('catalog/Sale_2026/a.jpg');
+        $this->picture('catalog/SaleX2026/a.jpg');
+        $hit = $this->useEverywhere('catalog/50%_off/a.jpg');
+        $decoy = $this->useEverywhere('catalog/50X_off/a.jpg');
+        $sale = $this->useEverywhere('catalog/Sale_2026/a.jpg');
+        $saleDecoy = $this->useEverywhere('catalog/SaleX2026/a.jpg');
 
-    private function orderLine(string $image): int
-    {
-        $status = OrderStatus::firstOrCreate(['store_id' => 1, 'name' => 'Pending'], ['is_default' => true, 'sort_order' => 1]);
-        $order = Order::create([
-            'store_id' => 1, 'order_status_id' => $status->id,
-            'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'email' => 'juan@example.com', 'phone' => '1',
-            'shipping_first_name' => 'Juan', 'shipping_last_name' => 'Dela Cruz', 'shipping_address_1' => 'Demo Street',
-            'shipping_city' => 'Demo City', 'shipping_postcode' => '1000', 'subtotal' => 1, 'total' => 1,
-        ]);
+        $moves = $this->library()->move(['catalog/50%_off', 'catalog/Sale_2026'], 'catalog/archive');
 
-        return DB::table('order_products')->insertGetId([
-            'order_id' => $order->id, 'name' => 'Demo', 'sku' => 'DEMO-001', 'image' => $image,
-            'price' => 1, 'quantity' => 1, 'total' => 1,
-        ]);
-    }
+        $this->assertSame([
+            'catalog/50%_off' => 'catalog/archive/50%_off',
+            'catalog/Sale_2026' => 'catalog/archive/Sale_2026',
+        ], $moves);
+        $this->assertEverywhere('catalog/archive/50%_off/a.jpg', $hit);
+        $this->assertEverywhere('catalog/archive/Sale_2026/a.jpg', $sale);
+        $this->assertEverywhere('catalog/50X_off/a.jpg', $decoy);
+        $this->assertEverywhere('catalog/SaleX2026/a.jpg', $saleDecoy);
 
-    private function productImage(int $id): ?string
-    {
-        return DB::table('products')->where('id', $id)->value('image');
-    }
-
-    public function test_renaming_an_image_keeps_its_extension_and_repoints_products(): void
-    {
-        $this->putImage('media/products/demo-001.jpg');
-        $id = $this->product('demo-001', 'media/products/demo-001.jpg');
-
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/demo-001.jpg', 'name' => 'Blue Shirt'])
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'path' => 'media/products/blue-shirt.jpg', 'updated' => ['products' => 1]]);
-
+        $rows = DB::table('media_files')->orderBy('path')->pluck('path')->all();
+        $this->assertSame([
+            'catalog/50X_off/a.jpg',
+            'catalog/SaleX2026/a.jpg',
+            'catalog/archive/50%_off/a.jpg',
+            'catalog/archive/Sale_2026/a.jpg',
+        ], $rows);
         $disk = Storage::disk('public');
-        $disk->assertExists(['media/products/blue-shirt.jpg', 'media/products/blue-shirt_thumb.jpg']);
-        $disk->assertMissing(['media/products/demo-001.jpg', 'media/products/demo-001_thumb.jpg']);
-        $this->assertSame('media/products/blue-shirt.jpg', $this->productImage($id));
-
-        // Typing the extension does not double it.
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/blue-shirt.jpg', 'name' => 'Red Shirt.JPG'])
-            ->assertOk()
-            ->assertJsonPath('path', 'media/products/red-shirt.jpg');
+        $this->assertTrue($disk->exists('catalog/archive/50%_off/a.jpg'));
+        $this->assertTrue($disk->exists('catalog/50X_off/a.jpg'));
+        $this->assertFalse($disk->exists('catalog/50%_off'));
+        $this->assertSame([], app(MediaMover::class)->plans());
     }
 
-    public function test_moving_a_folder_repoints_plain_and_json_references_and_order_lines(): void
+    public function test_two_hundred_paths_repoint_with_one_call_per_source(): void
     {
-        $this->putImage('media/products/Demo/demo-001.jpg');
-        $this->putImage('media/products/Demo/inner/demo-002.jpg');
-        $path = 'media/products/Demo/demo-001.jpg';
-
-        $product = $this->product('demo-001', $path);
-        $menu = DB::table('nav_menu_items')->insertGetId([
-            'label' => 'Demo', 'type' => 'banner', 'config' => '{"banner":"media\/products\/Demo\/demo-001.jpg","title":"Demo"}',
-        ]);
-        DB::table('settings')->insert(['group' => 'theme', 'key' => 'gallery', 'value' => '["media/products/Demo/inner/demo-002.jpg"]']);
-        $line = $this->orderLine($path);
-        // Stored dimensions follow the file, and a row left at the target by
-        // a file removed outside the library does not block the move.
-        MediaFile::query()->insert([
-            ['path' => $path, 'width' => 10, 'height' => 20, 'created_at' => now(), 'updated_at' => now()],
-            ['path' => 'media/banners/Demo/demo-001.jpg', 'width' => 1, 'height' => 1, 'created_at' => now(), 'updated_at' => now()],
-        ]);
-
-        Cache::put(MediaLibrary::TREE_CACHE_KEY, ['stale'], 600);
-        Cache::put(NavTree::CACHE_PREFIX . 'main', ['stale']);
-
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/Demo'], 'to' => 'media/banners'])
-            ->assertOk()
-            ->assertExactJson([
-                'ok' => true,
-                'moved' => ['media/products/Demo' => 'media/banners/Demo'],
-                'updated' => ['products' => 1, 'menus' => 1, 'settings' => 1, 'past orders' => 1, 'library' => 1],
-            ]);
-
-        $disk = Storage::disk('public');
-        $disk->assertExists(['media/banners/Demo/demo-001.jpg', 'media/banners/Demo/demo-001_thumb.jpg', 'media/banners/Demo/inner/demo-002.jpg']);
-        $disk->assertMissing('media/products/Demo');
-
-        $this->assertSame('media/banners/Demo/demo-001.jpg', $this->productImage($product));
-        $this->assertSame(
-            ['banner' => 'media/banners/Demo/demo-001.jpg', 'title' => 'Demo'],
-            json_decode(DB::table('nav_menu_items')->where('id', $menu)->value('config'), true),
-        );
-        $this->assertSame('["media/banners/Demo/inner/demo-002.jpg"]', DB::table('settings')->where('key', 'gallery')->value('value'));
-        $this->assertSame('media/banners/Demo/demo-001.jpg', DB::table('order_products')->where('id', $line)->value('image'));
-        $this->assertSame(
-            [['path' => 'media/banners/Demo/demo-001.jpg', 'width' => 10]],
-            MediaFile::query()->get(['path', 'width'])->toArray(),
-        );
-
-        // The folder tree and the storefront's cached menus are read again.
-        $this->assertFalse(Cache::has(MediaLibrary::TREE_CACHE_KEY));
-        $this->assertFalse(Cache::has(NavTree::CACHE_PREFIX . 'main'));
-    }
-
-    public function test_a_failed_repoint_puts_the_files_back(): void
-    {
-        $this->putImage('media/products/demo-001.jpg');
-        $this->putImage('media/products/demo-002.jpg');
-        $first = $this->product('demo-001', 'media/products/demo-001.jpg');
-        $second = $this->product('demo-002', 'media/products/demo-002.jpg');
-        $line = $this->orderLine('media/products/demo-001.jpg');
-
-        // A source that fails once the second image is in the plan, so a
-        // move of two fails after both have moved on disk and the first has
-        // been repointed in the database.
-        MediaReferences::register(new class implements MediaReferenceSource {
-            public function label(): string
-            {
-                return 'failing';
-            }
-
-            public function countsAsUse(): bool
-            {
-                return false;
-            }
-
-            public function owners(array $paths): array
-            {
-                return [];
-            }
-
-            public function repointMany(array $moves): int
-            {
-                if (array_keys($moves) !== ['media/products/demo-001.jpg']) {
-                    throw new \RuntimeException('The database went away.');
-                }
-
-                return 0;
-            }
-        });
-
-        $this->postJson(route('admin.media.move'), [
-            'paths' => ['media/products/demo-001.jpg', 'media/products/demo-002.jpg'],
-            'to' => 'media/banners',
-        ])->assertStatus(500)->assertExactJson(['ok' => false, 'message' => 'Nothing was moved. Try again.']);
-
-        $disk = Storage::disk('public');
-        $disk->assertExists([
-            'media/products/demo-001.jpg', 'media/products/demo-001_thumb.jpg',
-            'media/products/demo-002.jpg', 'media/products/demo-002_thumb.jpg',
-        ]);
-        $disk->assertMissing(['media/banners/demo-001.jpg', 'media/banners/demo-001_thumb.jpg', 'media/banners/demo-002.jpg']);
-        // Everything went back, so no record of the move is left.
-        $this->assertSame([], Storage::disk('local')->files('media-moves'));
-
-        $this->assertSame('media/products/demo-001.jpg', $this->productImage($first));
-        $this->assertSame('media/products/demo-002.jpg', $this->productImage($second));
-        $this->assertSame('media/products/demo-001.jpg', DB::table('order_products')->where('id', $line)->value('image'));
-
-        // A rename that fails the same way leaves the folder as it was.
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products', 'name' => 'Catalog'])
-            ->assertStatus(500);
-        $disk->assertExists('media/products/demo-002.jpg');
-        $disk->assertMissing('media/Catalog');
-        $this->assertSame('media/products/demo-002.jpg', $this->productImage($second));
-    }
-
-    public function test_a_move_of_many_images_reads_each_source_once(): void
-    {
+        Storage::disk('public')->makeDirectory('catalog/target');
         $paths = [];
-
-        for ($i = 1; $i <= 5; $i++) {
-            $paths[] = $path = sprintf('media/products/demo-%03d.jpg', $i);
-            $this->putImage($path);
-            $this->product('demo-' . $i, $path);
+        for ($i = 1; $i <= MediaRules::MAX_MOVE; $i++) {
+            $paths[] = $path = sprintf('catalog/source/p%03d.png', $i);
+            $this->putFile($path, Images::png(1, 1));
         }
-
-        $spy = new class implements MediaReferenceSource {
-            /** @var array<int, array<string, string>> */
+        $product = Rows::product(['image' => 'catalog/source/p001.png']);
+        $spy = new class implements MediaReferenceSource
+        {
             public array $calls = [];
 
-            /** @var array<int, string> */
-            public array $journals = [];
-
             public function label(): string
             {
-                return 'counted';
+                return 'spies';
             }
 
             public function countsAsUse(): bool
@@ -248,249 +174,391 @@ class MediaMoveTest extends TestCase
             public function repointMany(array $moves): int
             {
                 $this->calls[] = $moves;
-                $this->journals = Storage::disk('local')->files('media-moves');
 
                 return 0;
             }
         };
-        MediaReferences::register($spy);
+        app(MediaReferences::class)->register($spy);
 
-        $this->postJson(route('admin.media.move'), ['paths' => $paths, 'to' => 'media/banners'])
-            ->assertOk()
-            ->assertJsonPath('updated', ['products' => 5]);
-
-        $this->assertCount(1, $spy->calls);
-        $this->assertSame(array_combine($paths, array_map(fn ($p) => 'media/banners/' . basename($p), $paths)), $spy->calls[0]);
-        $this->assertSame('media/banners/demo-003.jpg', DB::table('products')->where('slug', 'demo-3')->value('image'));
-
-        // The record of the move was on disk while it ran, and is gone now.
-        $this->assertCount(1, $spy->journals);
-        $this->assertSame([], Storage::disk('local')->files('media-moves'));
-    }
-
-    public function test_a_move_that_cannot_put_a_file_back_leaves_its_record(): void
-    {
-        $this->putImage('media/products/demo-001.jpg', false);
-        $this->product('demo-001', 'media/products/demo-001.jpg');
-
-        // The source fails, and before the mover can undo the rename the
-        // moved file vanishes, so it cannot be put back.
-        MediaReferences::register(new class implements MediaReferenceSource {
-            public function label(): string
-            {
-                return 'failing';
-            }
-
-            public function countsAsUse(): bool
-            {
-                return false;
-            }
-
-            public function owners(array $paths): array
-            {
-                return [];
-            }
-
-            public function repointMany(array $moves): int
-            {
-                Storage::disk('public')->delete('media/banners/demo-001.jpg');
-
-                throw new \RuntimeException('The database went away.');
+        $selects = ['products' => 0, 'product_images' => 0, 'product_variants' => 0, 'categories' => 0, 'brands' => 0];
+        DB::listen(function (QueryExecuted $query) use (&$selects) {
+            foreach (array_keys($selects) as $table) {
+                if (preg_match('/^select .* from [`"]'.$table.'[`"]/i', $query->sql) === 1) {
+                    $selects[$table]++;
+                }
             }
         });
 
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/demo-001.jpg'], 'to' => 'media/banners'])
-            ->assertStatus(500);
+        $moves = $this->library()->move($paths, 'catalog/target');
 
-        $records = Storage::disk('local')->files('media-moves');
-        $this->assertCount(1, $records);
-        $this->assertSame(
-            ['media/products/demo-001.jpg' => 'media/banners/demo-001.jpg'],
-            json_decode(Storage::disk('local')->get($records[0]), true)['moves'],
-        );
+        $this->assertCount(MediaRules::MAX_MOVE, $moves);
+        $limit = (int) ceil(MediaRules::MAX_MOVE / 100);
+        foreach ($selects as $table => $count) {
+            $this->assertGreaterThan(0, $count, $table);
+            $this->assertLessThanOrEqual($limit, $count, $table);
+        }
+        $this->assertCount(1, $spy->calls);
+        $this->assertSame($moves, $spy->calls[0]);
+        $this->assertSame('catalog/target/p001.png', DB::table('products')->where('id', $product->id)->value('image'));
+        $this->assertCount(MediaRules::MAX_MOVE, Storage::disk('public')->files('catalog/target'));
     }
 
-    public function test_moving_a_folder_leaves_its_case_twin_alone(): void
+    public function test_a_201st_path_is_refused(): void
     {
-        $this->putImage('media/products/Demo/demo-001.jpg');
-        $this->putImage('media/products/demo/demo-001.jpg');
-        $upper = $this->product('upper', 'media/products/Demo/demo-001.jpg');
-        $lower = $this->product('lower', 'media/products/demo/demo-001.jpg');
-        $line = $this->orderLine('media/products/demo/demo-001.jpg');
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $paths = [];
+        for ($i = 1; $i <= MediaRules::MAX_MOVE + 1; $i++) {
+            $paths[] = $path = "catalog/source/p{$i}.png";
+            $this->putFile($path, Images::png(1, 1));
+        }
+        $before = $this->files();
 
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/Demo'], 'to' => 'media/banners'])
-            ->assertOk()
-            ->assertJsonPath('updated', ['products' => 1]);
+        $errors = $this->refusal($paths, 'catalog/target');
 
-        Storage::disk('public')->assertExists(['media/products/demo/demo-001.jpg', 'media/products/demo/demo-001_thumb.jpg']);
-        Storage::disk('public')->assertExists('media/banners/Demo/demo-001.jpg');
-        $this->assertSame('media/banners/Demo/demo-001.jpg', $this->productImage($upper));
-        $this->assertSame('media/products/demo/demo-001.jpg', $this->productImage($lower));
-        $this->assertSame('media/products/demo/demo-001.jpg', DB::table('order_products')->where('id', $line)->value('image'));
+        $this->assertSame(['Move at most 200 pictures or folders at a time.'], $errors['paths']);
+        $this->assertSame($before, $this->files());
     }
 
-    public function test_moving_a_folder_leaves_a_folder_whose_name_only_starts_the_same_alone(): void
+    public function test_a_throw_part_way_moves_files_back_and_repoints_nothing(): void
     {
-        $this->putImage('media/products/demo/demo-001.jpg');
-        $this->putImage('media/products/demo-sale/demo-001.jpg');
-        $this->putImage('media/products/demo_x/demo-001.jpg');
-        $moved = $this->product('moved', 'media/products/demo/demo-001.jpg');
-        $kept = $this->product('kept', 'media/products/demo-sale/demo-001.jpg');
-        $wild = $this->product('wild', 'media/products/demo_x/demo-001.jpg');
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/a.jpg');
+        $this->picture('catalog/demo/b.jpg');
+        $a = $this->useEverywhere('catalog/demo/a.jpg');
+        app(MediaReferences::class)->register(new ThrowingSource);
+        Event::fake([MediaMoved::class]);
 
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/demo', 'name' => 'Archive'])
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'path' => 'media/products/Archive', 'updated' => ['products' => 1]]);
-
-        $this->assertSame('media/products/Archive/demo-001.jpg', $this->productImage($moved));
-        $this->assertSame('media/products/demo-sale/demo-001.jpg', $this->productImage($kept));
-        $this->assertSame('media/products/demo_x/demo-001.jpg', $this->productImage($wild));
-        Storage::disk('public')->assertExists(['media/products/demo-sale/demo-001.jpg', 'media/products/demo_x/demo-001.jpg']);
-    }
-
-    public function test_a_folder_cannot_move_into_itself(): void
-    {
-        $this->putImage('media/products/Demo/demo-001.jpg');
-
-        foreach (['media/products', 'media/products/Demo'] as $into) {
-            $this->postJson(route('admin.media.move'), ['paths' => ['media/products'], 'to' => $into])
-                ->assertStatus(422)
-                ->assertExactJson(['ok' => false, 'message' => 'A folder cannot move into itself or a folder inside it.']);
+        try {
+            $this->library()->move(['catalog/demo/a.jpg', 'catalog/demo/b.jpg'], 'catalog/target');
+            $this->fail('Expected the move to throw.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('repoint failed', $e->getMessage());
         }
 
-        Storage::disk('public')->assertExists('media/products/Demo/demo-001.jpg');
-    }
-
-    public function test_a_name_that_is_taken_is_refused(): void
-    {
-        $this->putImage('media/products/demo-001.jpg');
-        $this->putImage('media/products/demo-002.jpg');
-        $this->putImage('media/banners/demo-001.jpg');
-        Storage::disk('public')->makeDirectory('media/products/demo');
-        Storage::disk('public')->makeDirectory('media/products/archive');
-
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/demo-001.jpg', 'name' => 'demo-002'])
-            ->assertStatus(422)
-            ->assertExactJson(['ok' => false, 'message' => 'A file called demo-002.jpg is already in products.']);
-
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/demo-002.jpg', 'media/products/demo-001.jpg'], 'to' => 'media/banners'])
-            ->assertStatus(422)
-            ->assertExactJson(['ok' => false, 'message' => 'A file called demo-001.jpg is already in banners.']);
-
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/archive', 'name' => 'demo'])
-            ->assertStatus(422)
-            ->assertExactJson(['ok' => false, 'message' => 'A folder called demo is already here.']);
-
-        // A refused request moves nothing, not even the items before the refused one.
-        Storage::disk('public')->assertExists(['media/products/demo-001.jpg', 'media/products/demo-002.jpg', 'media/products/archive']);
-        Storage::disk('public')->assertMissing('media/banners/demo-002.jpg');
-
-        // The comparison is exact: Demo beside demo is a different name.
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/archive', 'name' => 'Demo'])
-            ->assertOk()
-            ->assertJsonPath('path', 'media/products/Demo');
-        Storage::disk('public')->assertExists(['media/products/demo', 'media/products/Demo']);
-    }
-
-    public function test_the_library_root_cannot_be_renamed_or_moved(): void
-    {
-        $this->putImage('media/products/demo-001.jpg');
-        Storage::disk('public')->put('bank-qr/payment.png', 'bytes');
-
-        foreach (['media', '', '/'] as $root) {
-            $this->postJson(route('admin.media.rename'), ['path' => $root === '' ? 'media/' : $root, 'name' => 'Pictures'])
-                ->assertStatus(422)
-                ->assertJsonPath('ok', false);
-        }
-
-        $this->postJson(route('admin.media.move'), ['paths' => ['media'], 'to' => 'media/products'])->assertStatus(422);
-
-        // Nothing outside the library can be renamed, moved, or moved into.
-        $this->postJson(route('admin.media.rename'), ['path' => 'bank-qr/payment.png', 'name' => 'demo'])->assertStatus(422);
-        $this->postJson(route('admin.media.move'), ['paths' => ['bank-qr/payment.png'], 'to' => 'media'])->assertStatus(422);
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/demo-001.jpg'], 'to' => 'bank-qr'])->assertStatus(422);
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/demo-001.jpg'], 'to' => 'media/../bank-qr'])->assertStatus(422);
-
-        Storage::disk('public')->assertExists(['media/products/demo-001.jpg', 'bank-qr/payment.png']);
-    }
-
-    public function test_a_folder_rename_keeps_the_name_as_typed(): void
-    {
-        $this->putImage('media/products/demo-001.jpg');
-        $id = $this->product('demo-001', 'media/products/demo-001.jpg');
-
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products', 'name' => '  Summer Sale_2026 '])
-            ->assertOk()
-            ->assertExactJson(['ok' => true, 'path' => 'media/Summer Sale_2026', 'updated' => ['products' => 1]]);
-
-        Storage::disk('public')->assertExists('media/Summer Sale_2026/demo-001.jpg');
-        $this->assertSame('media/Summer Sale_2026/demo-001.jpg', $this->productImage($id));
-
-        // The folder-name rule applies, as it does when a folder is made.
-        foreach (['..', 'a/b', 'demo.', ''] as $bad) {
-            $this->postJson(route('admin.media.rename'), ['path' => 'media/Summer Sale_2026', 'name' => $bad])->assertStatus(422);
-        }
-
-        Storage::disk('public')->assertExists('media/Summer Sale_2026/demo-001.jpg');
-    }
-
-    /**
-     * Other spellings of the library itself, or of a path outside it, are
-     * refused by every write, so no request can rename, move or delete the
-     * whole library while looking like a request for one folder in it.
-     */
-    public function test_other_spellings_of_the_library_are_refused_everywhere(): void
-    {
-        $this->putImage('media/products/demo-001.jpg');
         $disk = Storage::disk('public');
-        $before = $disk->allFiles('media');
+        $this->assertTrue($disk->exists('catalog/demo/a.jpg'));
+        $this->assertTrue($disk->exists('catalog/demo/b.jpg'));
+        $this->assertSame([], $disk->files('catalog/target'));
+        $this->assertEverywhere('catalog/demo/a.jpg', $a);
+        $this->assertSame(['catalog/demo/a.jpg', 'catalog/demo/b.jpg'], DB::table('media_files')->orderBy('path')->pluck('path')->all());
+        $this->assertSame([], app(MediaMover::class)->plans());
+        Event::assertNotDispatched(MediaMoved::class);
+    }
 
-        $roots = ['media', 'media/', 'media//', '/media/'];
-        $others = ['media/.', 'media/./', 'media/./x', 'media//x', 'media/..', 'media/a/..', 'media/products/..',
-            './media', 'media//products', 'media/products/.'];
-
-        foreach ([...$roots, ...$others] as $spelling) {
-            $this->postJson(route('admin.media.delete'), ['paths' => [$spelling]])
-                ->assertOk()
-                ->assertJsonPath('deleted', []);
-            $this->postJson(route('admin.media.rename'), ['path' => $spelling, 'name' => 'Pictures'])
-                ->assertStatus(422)
-                ->assertJsonPath('ok', false);
-            $this->postJson(route('admin.media.move'), ['paths' => [$spelling], 'to' => 'media/banners'])
-                ->assertStatus(422)
-                ->assertJsonPath('ok', false);
-
-            // The library with a trailing slash is a real place to move
-            // into; every other spelling is no folder at all.
-            if (! in_array($spelling, $roots, true)) {
-                $this->postJson(route('admin.media.move'), ['paths' => ['media/products/demo-001.jpg'], 'to' => $spelling])
-                    ->assertStatus(422)
-                    ->assertJsonPath('ok', false);
+    public function test_a_throw_after_the_index_is_repointed_rolls_back_every_source_and_row(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/a.jpg');
+        $a = $this->useEverywhere('catalog/demo/a.jpg');
+        $thrown = false;
+        DB::listen(function (QueryExecuted $query) use (&$thrown) {
+            if (! $thrown && preg_match('/^update [`"]media_files[`"]/i', $query->sql) === 1) {
+                $thrown = true;
+                throw new RuntimeException('index update failed');
             }
+        });
+
+        try {
+            $this->library()->move(['catalog/demo/a.jpg'], 'catalog/target');
+            $this->fail('Expected the move to throw.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('index update failed', $e->getMessage());
         }
 
-        $this->assertTrue($disk->directoryExists('media'));
-        $this->assertSame($before, $disk->allFiles('media'));
-        $disk->assertExists(['media/products/demo-001.jpg', 'media/banners']);
-        $disk->assertMissing('media/Pictures');
+        $this->assertTrue(Storage::disk('public')->exists('catalog/demo/a.jpg'));
+        $this->assertFalse(Storage::disk('public')->exists('catalog/target/a.jpg'));
+        $this->assertEverywhere('catalog/demo/a.jpg', $a);
+        $this->assertSame(['catalog/demo/a.jpg'], DB::table('media_files')->pluck('path')->all());
+        $this->assertSame([], app(MediaMover::class)->plans());
     }
 
-    /** A folder that leads back to the library on disk is the library, whatever its name. */
-    public function test_a_link_back_to_the_library_cannot_be_renamed_or_moved(): void
+    public function test_a_failed_move_back_keeps_the_plan_for_the_recover_command(): void
     {
-        $this->putImage('media/products/demo-001.jpg');
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/a.jpg');
+        app(MediaReferences::class)->register(new ThrowingSource);
+        // Something takes the old name before the move back, so the file cannot return.
+        DB::listen(function (QueryExecuted $query) {
+            if (! Storage::disk('public')->exists('catalog/demo/a.jpg')) {
+                Storage::disk('public')->put('catalog/demo/a.jpg/x', 'x');
+            }
+        });
+
+        try {
+            $this->library()->move(['catalog/demo/a.jpg'], 'catalog/target');
+            $this->fail('Expected the move to throw.');
+        } catch (RuntimeException) {
+        }
+
+        $this->assertTrue(Storage::disk('public')->exists('catalog/target/a.jpg'));
+        $this->assertCount(1, app(MediaMover::class)->plans());
+    }
+
+    public function test_media_moved_fires_once_after_commit_with_the_whole_map(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        Storage::disk('public')->makeDirectory('catalog/demo/inner');
+        $this->picture('catalog/demo/a.jpg');
+        $user = MediaUser::make('Maria Santos');
+        Event::fake([MediaMoved::class]);
+
+        $this->library()->move(['catalog/demo/a.jpg', 'catalog/demo/inner'], 'catalog/target', $user);
+
+        $this->assertContains(ShouldDispatchAfterCommit::class, class_implements(MediaMoved::class));
+        Event::assertDispatchedTimes(MediaMoved::class, 1);
+        Event::assertDispatched(MediaMoved::class, fn (MediaMoved $event): bool => $event->moves === [
+            'catalog/demo/a.jpg' => 'catalog/target/a.jpg',
+            'catalog/demo/inner' => 'catalog/target/inner',
+        ] && $event->userId === $user->id && $event->userName === 'Maria Santos');
+    }
+
+    public function test_a_taken_name_in_the_target_is_refused_ignoring_case(): void
+    {
+        $this->picture('catalog/demo/Photo.jpg');
+        $this->picture('catalog/target/photo.png');
+        Storage::disk('public')->makeDirectory('catalog/demo/Brand A');
+        Storage::disk('public')->makeDirectory('catalog/target/brand a');
+        $this->picture('catalog/other/photo.jpg');
+        $before = $this->files();
+
+        $errors = $this->refusal(['catalog/demo/Photo.jpg', 'catalog/demo/Brand A'], 'catalog/target');
+
+        $this->assertSame(['Photo.jpg already exists in that folder.'], $errors['paths.0']);
+        $this->assertSame(['Brand A already exists in that folder.'], $errors['paths.1']);
+
+        // Two pictures in one call that would land on the same stem are refused too.
+        $errors = $this->refusal(['catalog/demo/Photo.jpg', 'catalog/other/photo.jpg'], 'catalog/demo/Brand A');
+        $this->assertSame(['photo.jpg already exists in that folder.'], $errors['paths.1']);
+        $this->assertSame($before, $this->files());
+    }
+
+    public function test_a_move_past_path_max_or_depth_is_refused_before_anything_moves(): void
+    {
+        $deep = 'catalog/'.implode('/', array_fill(0, MediaRules::FOLDER_DEPTH_MAX, 'd'));
+        Storage::disk('public')->makeDirectory($deep);
+        Storage::disk('public')->makeDirectory('catalog/x/y');
+        $this->picture('catalog/x/y/a.jpg');
+
+        $errors = $this->refusal(['catalog/x'], 'catalog/d/d/d/d/d/d/d');
+        $this->assertSame(['Folders go at most 8 levels deep.'], $errors['paths.0']);
+
+        // The moved folder fits, but a picture inside it would overflow.
+        $long = 'catalog/'.str_repeat('L', 60).'/'.str_repeat('M', 60).'/'.str_repeat('N', 60);
+        Storage::disk('public')->makeDirectory($long);
+        $name = str_repeat('p', 80).'.jpg';
+        $this->picture('catalog/x/'.$name);
+        $before = $this->files();
+
+        $errors = $this->refusal(['catalog/x/y', 'catalog/x/'.$name], $long);
+        $this->assertSame([$name.' would make a path longer than 255 characters.'], $errors['paths.1']);
+        $this->assertArrayNotHasKey('paths.0', $errors);
+
+        $short = 'catalog/'.str_repeat('L', 60).'/'.str_repeat('M', 60).'/'.str_repeat('Q', 50);
+        Storage::disk('public')->makeDirectory($short);
+        $before = $this->files();
+
+        $errors = $this->refusal(['catalog/x'], $short);
+        $this->assertSame(['x would make a path longer than 255 characters.'], $errors['paths.0']);
+        $this->assertSame($before, $this->files());
+        $this->assertTrue(Storage::disk('public')->exists('catalog/x/y/a.jpg'));
+        $this->assertSame([], app(MediaMover::class)->plans());
+    }
+
+    public function test_cached_copies_of_moved_pictures_are_removed(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/a.jpg');
+        $this->picture('catalog/demo/ab.jpg');
+        $this->picture('catalog/folder/c.jpg');
+        $copy = MediaCache::target('catalog/demo/a.jpg', 200);
+        $kept = MediaCache::target('catalog/demo/ab.jpg', 200);
+        $inside = MediaCache::target('catalog/folder/c.jpg', 200);
+        foreach ([$copy, $kept, $inside] as $path) {
+            $this->putFile($path, 'x');
+        }
+
+        $this->library()->move(['catalog/demo/a.jpg', 'catalog/folder'], 'catalog/target');
+
         $disk = Storage::disk('public');
-        symlink($disk->path('media'), $disk->path('media/products/loop'));
+        $this->assertFalse($disk->exists($copy));
+        $this->assertFalse($disk->exists($inside));
+        $this->assertTrue($disk->exists($kept));
+    }
 
-        $this->postJson(route('admin.media.rename'), ['path' => 'media/products/loop', 'name' => 'Pictures'])
-            ->assertStatus(422)
-            ->assertJsonPath('ok', false);
-        $this->postJson(route('admin.media.move'), ['paths' => ['media/products/loop'], 'to' => 'media/banners'])
-            ->assertStatus(422)
-            ->assertJsonPath('ok', false);
+    public function test_overlapping_paths_in_one_call_are_refused_before_anything_moves(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        Storage::disk('public')->makeDirectory('catalog/demo/child');
+        $this->picture('catalog/demo/a.jpg');
+        $before = $this->files();
 
-        $this->assertTrue(is_link($disk->path('media/products/loop')));
-        $disk->assertExists(['media/products/demo-001.jpg', 'media/banners']);
-        $disk->assertMissing(['media/products/Pictures', 'media/banners/loop']);
+        $errors = $this->refusal(['catalog/demo', 'catalog/demo/a.jpg', 'catalog/demo'], 'catalog/target');
+        $this->assertSame(['a.jpg is inside another folder in this move.'], $errors['paths.1']);
+        $this->assertCount(1, $errors);
+
+        $errors = $this->refusal(['catalog/demo'], 'catalog/demo');
+        $this->assertSame(['demo cannot be moved into itself.'], $errors['paths.0']);
+
+        $errors = $this->refusal(['catalog/demo'], 'catalog/demo/child');
+        $this->assertSame(['demo cannot be moved into itself.'], $errors['paths.0']);
+
+        $this->assertSame($before, $this->files());
+        $this->assertSame([], app(MediaMover::class)->plans());
+
+        // The same path twice folds into one move.
+        Event::fake([MediaMoved::class]);
+        $moves = $this->library()->move(['catalog/demo/a.jpg', 'catalog/demo/a.jpg'], 'catalog/target');
+        $this->assertSame(['catalog/demo/a.jpg' => 'catalog/target/a.jpg'], $moves);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/target/a.jpg'));
+    }
+
+    public function test_the_root_a_fixed_folder_or_a_path_outside_the_root_cannot_be_moved(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        Storage::disk('public')->makeDirectory('catalog/products');
+        $this->putFile('brand/logo.png', Images::png(1, 1));
+        $before = $this->files();
+
+        $errors = $this->refusal(['catalog', 'catalog/products', 'brand/logo.png', 'catalog/../brand/logo.png'], 'catalog/target');
+
+        $this->assertSame(['catalog cannot be moved.'], $errors['paths.0']);
+        $this->assertSame(['products cannot be moved.'], $errors['paths.1']);
+        $this->assertSame(['logo.png cannot be moved.'], $errors['paths.2']);
+        $this->assertSame(['logo.png cannot be moved.'], $errors['paths.3']);
+        $this->assertSame($before, $this->files());
+    }
+
+    public function test_a_missing_or_outside_target_is_refused(): void
+    {
+        $this->picture('catalog/demo/a.jpg');
+
+        $this->assertSame([MediaLibrary::FOLDER_GONE], $this->refusal(['catalog/demo/a.jpg'], 'catalog/nowhere')['to']);
+        $this->assertSame([MediaLibrary::FOLDER_GONE], $this->refusal(['catalog/demo/a.jpg'], 'brand')['to']);
+        $this->assertTrue(Storage::disk('public')->exists('catalog/demo/a.jpg'));
+    }
+
+    public function test_moving_into_the_root_is_allowed_but_a_plan_onto_the_root_is_refused(): void
+    {
+        $this->picture('catalog/demo/a.jpg');
+
+        $this->assertSame(['catalog/demo/a.jpg' => 'catalog/a.jpg'], $this->library()->move(['catalog/demo/a.jpg'], 'catalog'));
+
+        $mover = new class(app(MediaReferences::class), app(MediaCache::class)) extends MediaMover
+        {
+            public function applyPlan(array $plan): array
+            {
+                return $this->apply($plan, null);
+            }
+        };
+        Storage::disk('public')->makeDirectory('catalog/demo/inner');
+
+        $this->expectException(InvalidArgumentException::class);
+        try {
+            $mover->applyPlan(['catalog/demo/inner' => 'catalog']);
+        } finally {
+            $this->assertTrue(Storage::disk('public')->directoryExists('catalog/demo/inner'));
+            $this->assertSame([], app(MediaMover::class)->plans());
+        }
+    }
+
+    public function test_a_folder_cannot_take_a_fixed_folders_name(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/demo/Products');
+        Storage::disk('public')->makeDirectory('catalog/demo/products');
+        $before = $this->files();
+
+        $this->assertSame(['Products is the name of a fixed folder.'], $this->refusal(['catalog/demo/Products'], 'catalog')['paths.0']);
+        $this->assertSame(['Products is the name of a fixed folder.'], $this->refusalOfRename('catalog/demo', 'Products'));
+
+        $mover = new class(app(MediaReferences::class), app(MediaCache::class)) extends MediaMover
+        {
+            public function applyPlan(array $plan): array
+            {
+                return $this->apply($plan, null);
+            }
+        };
+        try {
+            $mover->applyPlan(['catalog/demo/products' => 'catalog/products']);
+            $this->fail('Expected the plan to be refused.');
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->assertSame($before, $this->files());
+        $this->assertTrue(Storage::disk('public')->directoryExists('catalog/demo/products'));
+        $this->assertFalse(Storage::disk('public')->directoryExists('catalog/products'));
+    }
+
+    public function test_a_file_appearing_at_the_target_after_the_check_is_not_overwritten(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/a.jpg');
+        $product = Rows::product(['image' => 'catalog/demo/a.jpg'])->id;
+        $mover = new class(app(MediaReferences::class), app(MediaCache::class)) extends MediaMover
+        {
+            protected function place(string $source, string $target): bool
+            {
+                file_put_contents($target, 'someone else');
+
+                return parent::place($source, $target);
+            }
+        };
+
+        try {
+            $mover->move(['catalog/demo/a.jpg'], 'catalog/target');
+            $this->fail('Expected the move to fail.');
+        } catch (RuntimeException) {
+        }
+
+        $disk = Storage::disk('public');
+        $this->assertSame('someone else', $disk->get('catalog/target/a.jpg'));
+        $this->assertSame(Images::png(2, 2), $disk->get('catalog/demo/a.jpg'));
+        $this->assertSame('catalog/demo/a.jpg', DB::table('products')->where('id', $product)->value('image'));
+        $this->assertSame(['catalog/demo/a.jpg'], DB::table('media_files')->pluck('path')->all());
+        $this->assertSame([], app(MediaMover::class)->plans());
+    }
+
+    public function test_a_move_holds_the_library_lock_until_its_plan_is_gone(): void
+    {
+        Storage::disk('public')->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/a.jpg');
+        $held = null;
+        DB::listen(function (QueryExecuted $query) use (&$held) {
+            if ($held === null && preg_match('/^update [`"]media_files[`"]/i', $query->sql) === 1) {
+                $handle = fopen(Storage::disk('local')->path(MediaMover::LOCK_FILE), 'c');
+                $held = ! flock($handle, LOCK_EX | LOCK_NB);
+                fclose($handle);
+            }
+        });
+
+        $this->library()->move(['catalog/demo/a.jpg'], 'catalog/target');
+
+        $this->assertTrue($held);
+        $handle = fopen(Storage::disk('local')->path(MediaMover::LOCK_FILE), 'c');
+        $this->assertTrue(flock($handle, LOCK_EX | LOCK_NB));
+        fclose($handle);
+    }
+
+    public function test_a_source_or_target_through_a_link_is_refused(): void
+    {
+        $outside = sys_get_temp_dir().'/media-move-'.uniqid();
+        mkdir($outside);
+        file_put_contents($outside.'/a.png', Images::png(1, 1));
+        $disk = Storage::disk('public');
+        $disk->makeDirectory('catalog/target');
+        $this->picture('catalog/demo/b.jpg');
+        symlink($outside, $disk->path('catalog/linked'));
+
+        try {
+            $this->assertSame(['a.png cannot be moved.'], $this->refusal(['catalog/linked/a.png'], 'catalog/target')['paths.0']);
+            $this->assertSame(['linked cannot be moved.'], $this->refusal(['catalog/linked'], 'catalog/target')['paths.0']);
+            $this->assertSame([MediaLibrary::FOLDER_GONE], $this->refusal(['catalog/demo/b.jpg'], 'catalog/linked')['to']);
+            $this->assertTrue(file_exists($outside.'/a.png'));
+            $this->assertFalse(file_exists($outside.'/b.jpg'));
+            $this->assertTrue($disk->exists('catalog/demo/b.jpg'));
+        } finally {
+            unlink($disk->path('catalog/linked'));
+            @unlink($outside.'/a.png');
+            rmdir($outside);
+        }
     }
 }

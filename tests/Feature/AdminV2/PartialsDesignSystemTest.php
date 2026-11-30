@@ -34,7 +34,7 @@ class PartialsDesignSystemTest extends TestCase
             'media-picker-script' => resource_path('js/admin/media-picker.js'),
             // The Media library page is a thin view; its tools are drawn by
             // a script, so the script is held to the same rules.
-            'media-page' => $base . '/catalog/media/index.blade.php',
+            'media-page' => $base . '/media/index.blade.php',
             'media-page-tools' => resource_path('js/media-library/manage.js'),
             'dual-listbox' => $base . '/partials/dual-listbox.blade.php',
             'availability' => $base . '/settings/payments/partials/availability.blade.php',

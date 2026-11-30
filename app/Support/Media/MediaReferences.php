@@ -2,140 +2,140 @@
 
 namespace App\Support\Media;
 
-/**
- * Every place that stores a library image path, and what each one says
- * about a set of paths.
- *
- * Core registers its own columns at boot; a theme or extension registers the
- * places it keeps paths in its own service provider. Asking "who uses this
- * image" and moving an image then reach every one of them, so a file is
- * never deleted from under a menu banner or moved away from a theme setting
- * that nobody remembered to update.
- *
- * The sources live on the application container, so each application (and
- * each test) starts with exactly the registrations its providers made.
- */
-final class MediaReferences
+use App\Support\Media\Contracts\MediaReferenceSource;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/** Every place that stores a library path. A container singleton: an app registers its own sources. */
+class MediaReferences
 {
-    /** @var array<int, MediaReferenceSource> */
+    /** @var list<MediaReferenceSource> */
     private array $sources = [];
 
-    public static function register(MediaReferenceSource $source): void
+    public function register(MediaReferenceSource $source): void
     {
-        self::instance()->sources[] = $source;
+        $this->sources[] = $source;
     }
 
-    /** Forget every source. For tests that need a registry of their own. */
-    public static function flush(): void
+    /** @return list<MediaReferenceSource> */
+    public function sources(): array
     {
-        self::instance()->sources = [];
+        return $this->sources;
     }
 
     /**
-     * How many of each kind of user point at each path. Only sources that
-     * count as a use are asked; a kind with no users is left out.
+     * Use by counting sources only. A thing that holds a path through several columns
+     * counts once; `label` is set only when one kind of thing is involved.
      *
      * @param  array<int, string>  $paths
-     * @return array<string, array<string, int>> path => [label => users]
+     * @return array<string, array{total: int, label: ?string}>
      */
-    public static function usage(array $paths): array
+    public function usage(array $paths): array
     {
-        $keys = [];
+        return array_map(
+            fn (array $detail): array => ['total' => $detail['total'], 'label' => $detail['label']],
+            $this->details($paths),
+        );
+    }
 
-        foreach (self::instance()->sources as $source) {
+    /**
+     * Use as usage() gives it, plus `uses`: each kind of thing that uses the path and how many
+     * of that kind, in the order the sources were registered. Kinds with no use are left out.
+     *
+     * @param  array<int, string>  $paths
+     * @return array<string, array{total: int, label: ?string, uses: list<array{label: string, count: int}>}>
+     */
+    public function details(array $paths): array
+    {
+        $paths = array_values(array_unique(array_filter($paths, 'is_string')));
+        $keys = [];
+        $byLabel = [];
+
+        foreach ($this->sources as $source) {
             if (! $source->countsAsUse()) {
                 continue;
             }
-
             foreach ($source->owners($paths) as $path => $owners) {
                 foreach ($owners as $owner) {
-                    $keys[$path][$source->label()][$owner] = true;
+                    $keys[$path][$owner] = true;
+                    $byLabel[$path][$source->label()][$owner] = true;
                 }
             }
         }
 
         $out = [];
-
         foreach ($paths as $path) {
-            $out[$path] = array_map('count', $keys[$path] ?? []);
+            $labels = $byLabel[$path] ?? [];
+            $uses = [];
+            foreach ($labels as $label => $owners) {
+                $uses[] = ['label' => (string) $label, 'count' => count($owners)];
+            }
+
+            $out[$path] = [
+                'total' => count($keys[$path] ?? []),
+                'label' => count($labels) === 1 ? (string) array_key_first($labels) : null,
+                'uses' => $uses,
+            ];
         }
 
         return $out;
     }
 
     /**
-     * The total users of each path and, when they are all one kind, that
-     * kind, so the admin can say "used by 3 products" rather than "used by 3".
-     *
-     * @param  array<int, string>  $paths
-     * @return array<string, array{total: int, label: ?string}>
-     */
-    public static function summary(array $paths): array
-    {
-        return array_map(fn (array $kinds) => [
-            'total' => array_sum($kinds),
-            'label' => count($kinds) === 1 ? (string) array_key_first($kinds) : null,
-        ], self::usage($paths));
-    }
-
-    /**
-     * @param  array<int, string>  $paths
-     * @return array<string, int> path => users
-     */
-    public static function inUse(array $paths): array
-    {
-        return array_map(fn (array $kinds) => array_sum($kinds), self::usage($paths));
-    }
-
-    /**
-     * Point every stored copy of $from at $to. See repointMany().
-     *
-     * @return array<string, int> label => rows changed, kinds with none left out
-     */
-    public static function repoint(string $from, string $to): array
-    {
-        return self::repointMany([$from => $to]);
-    }
-
-    /**
-     * Point every stored copy of each planned path at its new path, in every
-     * source, including those that do not count as a use (an order line
-     * still shows its photo). Each source is read once for the whole plan,
-     * so a move of many images costs one pass per table, not one per image.
-     * The caller owns the transaction.
+     * Follow a move in every source, counting rows by label. The caller owns the transaction.
      *
      * @param  array<string, string>  $moves  from => to
-     * @return array<string, int> label => rows changed, kinds with none left out
+     * @return array<string, int>
      */
-    public static function repointMany(array $moves): array
+    public function repointMany(array $moves): array
     {
-        $moves = array_filter($moves, fn ($to, $from) => $from !== '' && $from !== $to, ARRAY_FILTER_USE_BOTH);
+        $moves = static::assertSafe($moves);
+        $rows = [];
 
-        if ($moves === []) {
-            return [];
+        foreach ($this->sources as $source) {
+            $rows[$source->label()] = ($rows[$source->label()] ?? 0) + $source->repointMany($moves);
         }
 
-        $out = [];
-
-        foreach (self::instance()->sources as $source) {
-            $changed = $source->repointMany($moves);
-
-            if ($changed > 0) {
-                $out[$source->label()] = ($out[$source->label()] ?? 0) + $changed;
-            }
-        }
-
-        return $out;
+        return $rows;
     }
 
-    private static function instance(): self
+    /**
+     * Refuses the whole map unless every from is readable and every to is writable.
+     *
+     * @param  array<int|string, string>  $moves
+     * @return array<string, string>
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function assertSafe(array $moves): array
     {
-        $app = app();
+        $safe = [];
 
-        if (! $app->bound(self::class)) {
-            $app->instance(self::class, new self());
+        foreach ($moves as $from => $to) {
+            $from = (string) $from;
+
+            if (! is_string($to) || MediaPath::readable($from) === null || MediaPath::writable($to, false) === null) {
+                throw new InvalidArgumentException('Unsafe media move refused.');
+            }
+
+            $safe[$from] = $to;
         }
 
-        return $app->make(self::class);
+        return $safe;
+    }
+
+    /** @param  array{total: int, label: ?string}  $usage */
+    public static function message(string $path, array $usage): string
+    {
+        $name = basename($path);
+        $total = $usage['total'];
+
+        if ($usage['label'] === null) {
+            return "{$name} is used in {$total} places";
+        }
+
+        $label = $total === 1 ? Str::singular($usage['label']) : $usage['label'];
+
+        return "{$name} is used by {$total} {$label}";
     }
 }

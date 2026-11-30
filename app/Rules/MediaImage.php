@@ -2,10 +2,11 @@
 
 namespace App\Rules;
 
-use App\Support\MediaLibrary;
+use App\Support\Media\MediaLibrary;
+use App\Support\Media\MediaPath;
+use App\Support\Media\MediaRules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * An image value an admin form may store: a picture from the media library.
@@ -13,8 +14,8 @@ use Illuminate\Support\Facades\Storage;
  * Only a value that is being changed is checked. Whatever the record already
  * held ($unchanged) passes as it is, so a record that points at art from
  * before the library existed can still be saved with other edits. Anything
- * new must be an existing image inside the library, so no form can point a
- * record at a file elsewhere on the public disk.
+ * new must be an existing picture inside the library, never a video, so no
+ * form can point a record at a file elsewhere on the public disk.
  */
 final class MediaImage implements ValidationRule
 {
@@ -39,19 +40,20 @@ final class MediaImage implements ValidationRule
             return;
         }
 
-        $path = MediaLibrary::safePath($value);
+        $library = app(MediaLibrary::class);
 
-        if ($path === false
-            || $path !== $value
-            || MediaLibrary::isRoot($path)
-            || ! in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), MediaLibrary::EXTENSIONS, true)
+        if (MediaPath::writable($value) === null
+            || MediaPath::isRoot($value)
+            || ! in_array(strtolower(pathinfo($value, PATHINFO_EXTENSION)), MediaRules::LISTED_EXTENSIONS, true)
+            || ! $library->isListed($value)
+            || MediaRules::isVideo($library->mimes([$value])[$value] ?? null, $value)
         ) {
             $fail('Choose an image from the media library.');
 
             return;
         }
 
-        if (! Storage::disk('public')->exists($path)) {
+        if (! MediaPath::disk()->fileExists($value)) {
             $fail('That image was moved or deleted. Choose it again.');
         }
     }

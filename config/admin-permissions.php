@@ -57,7 +57,18 @@ return [
         'admin.brands.*' => 'brands',
         'admin.tags.*' => 'tags',
         'admin.attributes.*' => 'attributes',
-        'admin.media.*' => 'media',
+        // The media library's page and endpoints (App\Support\Media), named media.* and
+        // mounted under the admin prefix with the admin middleware.
+        'media.index' => 'media.view',
+        'media.browse' => 'media.view',
+        'media.tree' => 'media.view',
+        'media.usage' => 'media.view',
+        'media.upload' => 'media.upload',
+        'media.import' => 'media.upload',
+        'media.folders' => 'media.edit',
+        'media.rename' => 'media.edit',
+        'media.move' => 'media.edit',
+        'media.delete' => 'media.delete',
 
         // Customers
         'admin.customers.*' => 'customers',

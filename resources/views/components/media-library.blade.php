@@ -1,39 +1,18 @@
-{{--
-    The media library for this page: its script, its styles and the settings
-    it reads. Every image field includes it, so it prints once per page.
-    A guest gets nothing, since every library request would be refused.
---}}
-@auth
+{{-- The media library for this page: its script, its stylesheet and the settings it reads, as
+     the #media-library-config JSON block. Every page that opens the library includes it; it
+     prints once per page however often it is included, and nothing for a guest or while the
+     library's routes are off. The settings list only the endpoints and abilities the admin
+     holds (App\Support\Media\Http\MediaLibraryConfig). The script and stylesheet print once
+     they are built; until then the block alone prints, so a page still renders. --}}
+@php
+    $mediaConfig = \App\Support\Media\Http\MediaLibraryConfig::for(\App\Support\Media\Http\MediaLibraryConfig::user());
+    $mediaAssets = $mediaConfig === null ? [] : \App\Support\Media\Http\MediaLibraryConfig::assets();
+@endphp
+@if ($mediaConfig !== null)
     @once
-        @php
-            $mediaUser = auth()->user();
-            $mediaConfig = [
-                'endpoints' => [
-                    'browse' => route('admin.media.browse'),
-                    'tree' => route('admin.media.tree'),
-                    'upload' => route('admin.media.upload'),
-                    'importUrl' => route('admin.media.import-url'),
-                    'folder' => route('admin.media.folder'),
-                    'rename' => route('admin.media.rename'),
-                    'move' => route('admin.media.move'),
-                    'delete' => route('admin.media.delete'),
-                    'usage' => route('admin.media.usage'),
-                ],
-                'token' => csrf_token(),
-                'can' => [
-                    'view' => $mediaUser->hasPermission('media.view'),
-                    'upload' => $mediaUser->hasPermission('media.create'),
-                    'edit' => $mediaUser->hasPermission('media.edit'),
-                    'delete' => $mediaUser->hasPermission('media.delete'),
-                ],
-                'maxBytes' => \App\Support\MediaLibrary::MAX_KB * 1024,
-                'maxFiles' => \App\Support\MediaLibrary::MAX_FILES,
-                'perPage' => \App\Support\MediaLibrary::PER_PAGE,
-                'accept' => \App\Support\MediaLibrary::EXTENSIONS,
-                'uploadAccept' => ['jpg', 'jpeg', 'png', 'webp'],
-            ];
-        @endphp
-        @vite(['resources/css/media-library/media-library.css', 'resources/js/media-library/index.js'])
+        @if ($mediaAssets !== [])
+            @vite($mediaAssets)
+        @endif
         <script type="application/json" id="media-library-config">@json($mediaConfig)</script>
     @endonce
-@endauth
+@endif

@@ -32,13 +32,13 @@ the block is obeyed.
 ## Opening the library from script
 
 The component's script sets `window.VentaCart.media` and then dispatches
-`ventacart:media-ready` on `document`, with the hook as `event.detail`. Code
+`media:ready` on `document`, with the hook as `event.detail`. Code
 that may run first waits for the event:
 
 ```js
 function withMedia(use) {
     if (window.VentaCart?.media) return use(window.VentaCart.media);
-    document.addEventListener('ventacart:media-ready', (e) => use(e.detail), { once: true });
+    document.addEventListener('media:ready', (e) => use(e.detail), { once: true });
 }
 ```
 
@@ -206,8 +206,8 @@ the text after a move.
 | Permission | Allows |
 |---|---|
 | `media.view` | browsing, searching, and seeing where an image is used |
-| `media.create` | uploading, importing from a web address, and making folders |
-| `media.edit` | renaming and moving images and folders |
+| `media.upload` | uploading and importing from a web address |
+| `media.edit` | making folders, renaming and moving images and folders |
 | `media.delete` | deleting images, and deleting empty folders |
 
 On **Settings > User Groups** they show as Media: View, Create, Edit and
@@ -223,7 +223,7 @@ routes itself, so their addresses and answers can change without breaking it.
 |---|---|
 | Upload and import types | JPG, PNG and WebP, decided by the file's content, not its name or the type a remote server claims |
 | Largest upload | 5 MB (`MediaLibrary::MAX_KB`, 5120) |
-| Largest image | 6000 pixels on either side (`MediaLibrary::MAX_SIDE`) |
+| Largest image | 6,000 pixels on either side (`MediaLibrary::MAX_SIDE`) |
 | Images per upload request | 20 (`MediaLibrary::MAX_FILES`) |
 | Images per page when browsing | 60 (`MediaLibrary::PER_PAGE`) |
 | Longest image path | 255 characters (`MediaLibrary::PATH_MAX`), the size of every column that stores one; uploads, imports, new folders, renames and moves that would make a longer path are refused |
@@ -269,16 +269,16 @@ Until the migration has run, the library still browses, uploads, deletes,
 renames and moves, but shows no image sizes, and only super admins can rename
 or move, since no role has `media.edit` yet.
 
-`php artisan media:dimensions` is optional (see below).
+`php artisan media:index` is optional (see below).
 
-## Image sizes: media:dimensions
+## Indexing and recovering: media:index, media:recover
 
 The library shows each image's width and height, kept in `media_files` (one
 row per path). Uploads record them, and browsing fills them in the first time
 an older image is shown, so this command never has to run.
 
 ```bash
-php artisan media:dimensions
+php artisan media:index
 ```
 
 measures every library image that has no row yet, in chunks, so memory stays
@@ -297,3 +297,5 @@ measuring. It can be run again at any time.
 core reads or writes them, and the library does not use them. The library
 keeps no folder table: folders are directories on the disk, and
 `media_files` holds only sizes.
+
+A rename or move left unfinished (a killed request, a power loss) is reversed with `php artisan media:recover`.

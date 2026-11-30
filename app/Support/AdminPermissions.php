@@ -74,7 +74,8 @@ class AdminPermissions
         'brands' => self::CRUD,
         'tags' => self::CRUD,
         'attributes' => self::CRUD,
-        'media' => self::CRUD,
+        // Adding files is upload; folders, renames and moves are edit.
+        'media' => ['view', 'upload', 'edit', 'delete'],
         'customers' => ['view', 'create', 'edit', 'delete', 'impersonate'],
         'customer-groups' => self::CRUD,
         'marketing' => self::CRUD,

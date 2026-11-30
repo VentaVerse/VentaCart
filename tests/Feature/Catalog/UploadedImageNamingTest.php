@@ -5,8 +5,6 @@ namespace Tests\Feature\Catalog;
 use App\Models\Setting;
 use App\Models\Store;
 use App\Models\User;
-use App\Services\ImageUploadService;
-use App\Support\MediaLibrary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -77,138 +75,42 @@ class UploadedImageNamingTest extends TestCase
 
     // ------------------------------------------------------------ media library
 
-    public function test_media_library_names_a_jpeg_called_shell_php_as_jpg(): void
+    public function test_media_library_names_an_image_by_its_content_whatever_it_was_called(): void
     {
-        $path = MediaLibrary::store($this->upload('shell.php', $this->jpeg()), MediaLibrary::ROOT);
+        foreach (['shell.php', 'shell.html', 'shell.pht', 'shell.php.jpg'] as $name) {
+            $path = $this->post(route('media.upload'), [
+                'files' => [$this->upload($name, $this->jpeg())],
+                'folder' => 'media/products',
+            ], ['Accept' => 'application/json'])->assertOk()->json('files.0.path');
 
-        $this->assertNamedAsImage($path, 'jpg');
-        $this->assertNothingStoredEndingIn('php');
-    }
-
-    public function test_media_library_endpoint_names_a_jpeg_called_shell_html_as_jpg(): void
-    {
-        $response = $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('shell.html', $this->jpeg()), $this->upload('shell.pht', $this->jpeg())],
-        ])->assertOk();
-
-        foreach ($response->json('files') as $file) {
-            $this->assertNamedAsImage($file['path'], 'jpg');
+            $this->assertNamedAsImage($path, 'jpg');
         }
-        $this->assertNothingStoredEndingIn('html', 'pht');
+
+        $this->assertNothingStoredEndingIn('php', 'html', 'pht');
+        foreach (Storage::disk('public')->allFiles() as $file) {
+            $this->assertStringNotContainsString('.php', $file);
+        }
     }
 
     public function test_media_library_refuses_a_file_that_is_not_an_image(): void
     {
-        try {
-            MediaLibrary::store($this->upload('photo.jpg', '<?php echo 1;'), MediaLibrary::ROOT);
-            $this->fail('A non-image must be refused.');
-        } catch (ValidationException) {
-        }
+        $this->post(route('media.upload'), [
+            'files' => [$this->upload('photo.jpg', '<?php echo 1;')],
+            'folder' => 'media/products',
+        ], ['Accept' => 'application/json'])->assertStatus(422);
 
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_media_library_still_keeps_a_normal_png(): void
     {
-        $path = MediaLibrary::store($this->upload('Red Pedal.png', $this->png()), MediaLibrary::ROOT);
+        $path = $this->post(route('media.upload'), [
+            'files' => [$this->upload('Red Pedal.png', $this->png())],
+            'folder' => 'media/products',
+        ], ['Accept' => 'application/json'])->assertOk()->json('files.0.path');
 
         $this->assertNamedAsImage($path, 'png');
-        $this->assertSame('red-pedal.png', basename($path));
-    }
-
-    // ------------------------------------------------------- image upload service
-
-    public function test_upload_service_names_a_jpeg_called_shell_php_as_jpg(): void
-    {
-        $media = app(ImageUploadService::class)->upload($this->upload('shell.php', $this->jpeg()), $this->store->id);
-
-        $this->assertNamedAsImage($media->path, 'jpg');
-        $this->assertNothingStoredEndingIn('php');
-    }
-
-    public function test_upload_service_refuses_a_file_that_is_not_an_image(): void
-    {
-        try {
-            app(ImageUploadService::class)->upload($this->upload('photo.jpg', 'plain text'), $this->store->id);
-            $this->fail('A non-image must be refused.');
-        } catch (ValidationException) {
-        }
-
-        $this->assertSame([], Storage::disk('public')->allFiles());
-    }
-
-    public function test_upload_service_still_keeps_a_normal_png(): void
-    {
-        $media = app(ImageUploadService::class)->upload($this->upload('photo.png', $this->png()), $this->store->id);
-
-        $this->assertNamedAsImage($media->path, 'png');
-    }
-
-    // ------------------------------------------------- media library endpoint
-
-    public function test_product_upload_names_a_jpeg_by_its_content(): void
-    {
-        foreach (['shell.html', 'shell.pht'] as $name) {
-            $path = $this->postJson(route('admin.media.upload'), [
-                'files' => [$this->upload($name, $this->jpeg())],
-                'path' => 'media/products',
-            ])->assertOk()->json('files.0.path');
-
-            $this->assertNamedAsImage($path, 'jpg');
-        }
-
-        $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('shell.php', $this->jpeg())],
-            'path' => 'media/products',
-        ])->assertStatus(422);
-
-        $this->assertNothingStoredEndingIn('html', 'pht', 'php');
-    }
-
-    public function test_product_upload_refuses_a_file_that_is_not_an_image(): void
-    {
-        $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('photo.jpg', 'plain text')],
-            'path' => 'media/products',
-        ])->assertStatus(422);
-
-        $this->assertSame([], Storage::disk('public')->allFiles());
-    }
-
-    public function test_product_upload_still_keeps_a_normal_png(): void
-    {
-        $path = $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('photo.png', $this->png())],
-            'path' => 'media/products',
-        ])->assertOk()->json('files.0.path');
-
-        $this->assertNamedAsImage($path, 'png');
-    }
-
-    public function test_catalog_upload_names_a_jpeg_by_its_content(): void
-    {
-        $path = $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('shell.html', $this->jpeg())],
-            'path' => 'media/catalog',
-        ])->assertOk()->json('files.0.path');
-
-        $this->assertNamedAsImage($path, 'jpg');
-        $this->assertNothingStoredEndingIn('html');
-    }
-
-    public function test_catalog_upload_refuses_a_non_image_and_keeps_a_normal_png(): void
-    {
-        $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('photo.jpg', 'plain text')],
-            'path' => 'media/catalog',
-        ])->assertStatus(422);
-
-        $path = $this->postJson(route('admin.media.upload'), [
-            'files' => [$this->upload('photo.png', $this->png())],
-            'path' => 'media/catalog',
-        ])->assertOk()->json('files.0.path');
-
-        $this->assertNamedAsImage($path, 'png');
+        $this->assertSame('Red Pedal.png', basename($path));
     }
 
     // ------------------------------------------------------------ store identity

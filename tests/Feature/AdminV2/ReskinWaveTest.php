@@ -393,7 +393,7 @@ class ReskinWaveTest extends TestCase
             route('admin.brands.index'),
             route('admin.brands.create'),
             route('admin.brands.edit', $brand),
-            route('admin.media.index'),
+            route('media.index'),
             route('admin.tags.index'),
             route('admin.tags.create'),
             route('admin.tags.edit', $tag),

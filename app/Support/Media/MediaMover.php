@@ -3,409 +3,745 @@
 namespace App\Support\Media;
 
 use App\Models\MediaFile;
-use App\Rules\MediaFolderName;
-use App\Services\ThemeService;
-use App\Support\ImageRenditions;
-use App\Support\MediaLibrary;
-use Illuminate\Contracts\Filesystem\Filesystem;
+use App\Support\Media\Events\MediaMoved;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 /**
- * Renames and moves images and folders in the library.
- *
- * Moving a file is more than a change on disk: every stored copy of its
- * path has to change with it, past order lines included, or those records
- * show a broken image. So each move renames the file (and its thumbnail) on
- * disk and then, in one transaction for the whole request, points every
- * registered reference at the new path. If any step fails the transaction
- * rolls back and the files are moved back, so disk and database are left
- * exactly as they were and the request moved nothing.
- *
- * Every check is made before anything moves, and names are compared
- * exactly: `Demo` and `demo` are two folders, and a move of one never
- * touches the other.
+ * Renames and moves pictures and folders. The disk and the database cannot change in
+ * one step, so the whole map is written to a plan file before the first rename and the
+ * plan is removed after the commit. A plan left behind by a killed request or a power
+ * loss is reversed by media:recover.
  */
-final class MediaMover
+class MediaMover
 {
-    /** Folder on the local disk that holds the record of each move in progress. */
-    public const JOURNAL_DIR = 'media-moves';
+    /** On the local disk. */
+    public const PLAN_DIR = 'media-moves';
 
     /**
-     * Give an image or a folder a new name in the folder it is in.
-     *
-     * An image keeps its extension and its name is slugged as an upload's
-     * is. A folder takes the name as typed, trimmed, under the same rule as
-     * a folder that is made.
-     *
-     * @return array{path: string, updated: array<string, int>}
-     *
-     * @throws MediaMoveRefused
+     * One lock for every rename, move and recovery, held with flock so the kernel drops it
+     * when a process dies and a crashed move can be recovered at once.
      */
-    public static function rename(string $path, string $name): array
+    public const LOCK_FILE = self::PLAN_DIR.'/.lock';
+
+    /** How many moves one narrowing query of the index covers. */
+    protected const INDEX_CHUNK = 100;
+
+    public function __construct(protected MediaReferences $references, protected MediaCache $cache) {}
+
+    /**
+     * Renames a picture or a folder where it is and returns from => to, or nothing when
+     * the name does not change. A picture keeps its extension.
+     *
+     * @return array<string, string>
+     *
+     * @throws ValidationException
+     */
+    public function rename(string $path, string $name, ?Authenticatable $by = null): array
     {
-        $from = self::source($path);
-        $isFolder = self::isFolder($from);
-        $parent = self::parentOf($from);
-        $target = $isFolder ? self::folderName($name) : self::fileName($name, $from);
-        $to = $parent . '/' . $target;
+        $this->assertInstalled();
+        $this->library()->assertOutsideTransaction('rename');
 
-        if ($to === $from) {
-            return ['path' => $from, 'updated' => []];
-        }
-
-        if (($taken = self::taken($parent, $target)) !== null) {
-            throw new MediaMoveRefused($taken === 'folder'
-                ? 'A folder called ' . $target . ' is already here.'
-                : 'A file called ' . $target . ' is already in ' . self::folderLabel($parent) . '.');
-        }
-
-        self::refuseTarget($from, $to, 'That name is too long.');
-
-        return ['path' => $to, 'updated' => self::apply([$from => $to])];
+        return $this->exclusively(fn (): array => $this->renameHeld($path, $name, $by));
     }
 
     /**
-     * Move images and folders into another folder, keeping their names.
-     * Anything already in that folder is left where it is.
+     * Moves pictures and folders into a folder and returns from => to. A path named twice
+     * moves once. Every path is checked before anything moves, and any refusal refuses
+     * the whole call.
      *
-     * @param  array<int, string>  $paths
-     * @return array{moved: array<string, string>, updated: array<string, int>}
+     * @param  list<string>  $paths
+     * @return array<string, string>
      *
-     * @throws MediaMoveRefused
+     * @throws ValidationException
      */
-    public static function move(array $paths, string $folder): array
+    public function move(array $paths, string $folder, ?Authenticatable $by = null): array
     {
-        $into = MediaLibrary::safePath($folder);
+        $this->assertInstalled();
+        $this->library()->assertOutsideTransaction('move');
 
-        if ($into === false || ! self::isFolder($into)) {
-            throw new MediaMoveRefused('That folder cannot be written to.');
+        return $this->exclusively(fn (): array => $this->moveHeld($paths, $folder, $by));
+    }
+
+    /** @return array<string, string> */
+    protected function renameHeld(string $path, string $name, ?Authenticatable $by): array
+    {
+
+        $library = $this->library();
+        $disk = MediaPath::disk();
+        $current = basename($path);
+
+        if (MediaPath::movable($path) === null || MediaPath::isRoot($path) || $library->isFixed($path)) {
+            throw ValidationException::withMessages(['path' => "{$current} cannot be renamed."]);
+        }
+        $isFolder = $disk->directoryExists($path);
+        if (! $isFolder && ! $disk->fileExists($path)) {
+            throw ValidationException::withMessages(['path' => "{$current} no longer exists."]);
+        }
+        if (! $isFolder && ! $library->isListed($path)) {
+            throw ValidationException::withMessages(['path' => "{$current} is not a JPG, PNG or WebP image."]);
         }
 
-        $plan = [];
+        $parent = dirname($path);
+        if ($isFolder) {
+            $chosen = FolderName::normalize($name);
+            $error = FolderName::check($chosen);
+            if ($error !== null) {
+                throw ValidationException::withMessages(['name' => $error]);
+            }
+            if ($this->takesFixedName($parent.'/'.$chosen)) {
+                throw ValidationException::withMessages(['name' => "{$chosen} is the name of a fixed folder."]);
+            }
+            $taken = false;
+        } else {
+            if (trim($name) === '') {
+                throw ValidationException::withMessages(['name' => 'Give the picture a name.']);
+            }
+            // The extension stays the file's own; a typed copy of it is dropped rather than
+            // cleaned into the stem, and anything else typed after a dot is part of the stem.
+            $extension = pathinfo($path, PATHINFO_EXTENSION);
+            $typed = str_ends_with(mb_strtolower($name), '.'.mb_strtolower($extension)) ? $name : $name.'.'.$extension;
+            $stem = $library->cleanName($typed);
+            $chosen = $stem.'.'.$extension;
+            $taken = isset($library->heldStems($parent, [$path])[mb_strtolower($stem)]);
+        }
+
+        $lower = mb_strtolower($chosen);
+        foreach ([...$disk->directories($parent), ...$disk->files($parent)] as $sibling) {
+            $taken = $taken || ($sibling !== $path && mb_strtolower(basename($sibling)) === $lower);
+        }
+        if ($taken) {
+            throw ValidationException::withMessages(['name' => "{$chosen} already exists in that folder."]);
+        }
+
+        $to = $parent.'/'.$chosen;
+        if ($to === $path) {
+            return [];
+        }
+        if ($this->tooLong($path, $to, $isFolder)) {
+            throw ValidationException::withMessages(['name' => "{$chosen} would make a path longer than ".MediaRules::PATH_MAX.' characters.']);
+        }
+        if (MediaPath::writable($to) === null) {
+            throw ValidationException::withMessages(['path' => "{$current} cannot be renamed."]);
+        }
+
+        return $this->apply([$path => $to], $by);
+    }
+
+    /**
+     * @param  list<string>  $paths
+     * @return array<string, string>
+     */
+    protected function moveHeld(array $paths, string $folder, ?Authenticatable $by): array
+    {
+        if (count($paths) > MediaRules::MAX_MOVE) {
+            throw ValidationException::withMessages(['paths' => 'Move at most '.MediaRules::MAX_MOVE.' pictures or folders at a time.']);
+        }
+
+        $library = $this->library();
+        $disk = MediaPath::disk();
+        $folderExists = $disk->directoryExists($folder);
+        if (MediaPath::writable($folder) === null
+            || ! ($folderExists || MediaPath::isRoot($folder) || $library->isFixed($folder))) {
+            throw ValidationException::withMessages(['to' => MediaLibrary::FOLDER_GONE]);
+        }
+
+        $sources = [];
+        $errors = [];
+        foreach ($paths as $index => $path) {
+            if (is_string($path)) {
+                $sources[$path] ??= $index;
+            } else {
+                $errors['paths.'.$index] = ['That picture cannot be moved.'];
+            }
+        }
+
+        // Names in the target, ignoring case: whole names for everything, stems for pictures,
+        // since cached copies are named by stem alone.
         $names = [];
+        foreach ($folderExists ? [...$disk->directories($folder), ...$disk->files($folder)] : [] as $entry) {
+            $names[mb_strtolower(basename($entry))] = true;
+        }
+        $stems = $library->heldStems($folder);
 
-        foreach (array_values(array_unique(array_map('strval', $paths))) as $path) {
-            $from = self::source($path);
+        $plan = [];
+        foreach ($sources as $path => $index) {
+            $path = (string) $path;
+            $name = basename($path);
+            $to = $folder.'/'.$name;
+            $isFolder = $disk->directoryExists($path);
+            $stem = mb_strtolower(pathinfo($name, PATHINFO_FILENAME));
+            $error = null;
 
-            if (self::isFolder($from) && ($into === $from || str_starts_with($into, $from . '/'))) {
-                throw new MediaMoveRefused('A folder cannot move into itself or a folder inside it.');
+            if (MediaPath::movable($path) === null || MediaPath::isRoot($path) || $library->isFixed($path)) {
+                $error = "{$name} cannot be moved.";
+            } elseif ($this->insideAnother($path, array_keys($sources))) {
+                $error = "{$name} is inside another folder in this move.";
+            } elseif (! $isFolder && ! $disk->fileExists($path)) {
+                $error = "{$name} no longer exists.";
+            } elseif (! $isFolder && ! $library->isListed($path)) {
+                $error = "{$name} is not a JPG, PNG or WebP image.";
+            } elseif ($isFolder && ($folder === $path || str_starts_with($folder, $path.'/'))) {
+                $error = "{$name} cannot be moved into itself.";
+            } elseif ($this->takesFixedName($to)) {
+                $error = "{$name} is the name of a fixed folder.";
+            } elseif (isset($names[mb_strtolower($name)]) || (! $isFolder && isset($stems[$stem]))) {
+                $error = "{$name} already exists in that folder.";
+            } elseif ($isFolder && $this->tooDeep($path, $to)) {
+                $error = 'Folders go at most '.MediaRules::FOLDER_DEPTH_MAX.' levels deep.';
+            } elseif ($this->tooLong($path, $to, $isFolder)) {
+                $error = "{$name} would make a path longer than ".MediaRules::PATH_MAX.' characters.';
+            } elseif (MediaPath::writable($to) === null) {
+                $error = "{$name} cannot be moved.";
             }
 
-            if (self::parentOf($from) === $into) {
+            if ($error !== null) {
+                $errors['paths.'.$index] = [$error];
+
                 continue;
             }
 
-            $name = basename($from);
-            $taken = isset($names[$name]) ? 'file' : self::taken($into, $name);
-
-            if ($taken !== null) {
-                $kind = $taken === 'folder' ? 'folder' : 'file';
-
-                throw new MediaMoveRefused('A ' . $kind . ' called ' . $name . ' is already in ' . self::folderLabel($into) . '.');
-            }
-
-            $names[$name] = true;
-            $plan[$from] = $into . '/' . $name;
-            self::refuseTarget($from, $plan[$from], $name . ' would sit too deep in ' . self::folderLabel($into) . ' to be stored. Choose a folder nearer the top.');
-        }
-
-        // An image inside a folder that is also moving would be moved twice.
-        foreach (array_keys($plan) as $inner) {
-            foreach (array_keys($plan) as $outer) {
-                if (str_starts_with($inner, $outer . '/')) {
-                    throw new MediaMoveRefused(basename($inner) . ' is inside ' . basename($outer) . ', which is also being moved.');
-                }
+            $plan[$path] = $to;
+            $names[mb_strtolower($name)] = true;
+            if (! $isFolder) {
+                $stems[$stem] = true;
             }
         }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
 
-        return ['moved' => $plan, 'updated' => $plan === [] ? [] : self::apply($plan)];
+        return $this->apply($plan, $by);
     }
 
     /**
-     * Make every planned move, or none of them.
+     * Carries out a checked plan: plan file, disk renames, then every reference and the
+     * index in one transaction. A throw renames the finished moves back; the plan is kept
+     * only when a file could not be put back, so the recover command can finish the job.
      *
-     * The files move first, then every reference is repointed in one pass
-     * per source for the whole plan, so a move of many images costs one
-     * read of each table rather than one per image.
-     *
-     * A request that is killed (a time limit, a stopped worker) ends without
-     * running any catch block: the database rolls back but the files stay
-     * moved. So the request is told to finish even if the browser leaves and
-     * not to time out, and the planned moves are written to the local disk
-     * before the first rename and removed once the move is complete or fully
-     * undone. A record left behind lists what was moved and where to.
-     *
-     * @param  array<string, string>  $plan  from => to, every one already checked
-     * @return array<string, int> label => rows changed
+     * @param  array<string, string>  $plan  from => to
+     * @return array<string, string>
      */
-    private static function apply(array $plan): array
+    protected function apply(array $plan, ?Authenticatable $by): array
     {
+        foreach ($plan as $from => $to) {
+            $from = (string) $from;
+            if (! is_string($to) || $from === $to || MediaPath::isRoot($from) || MediaPath::isRoot($to)
+                || MediaPath::movable($from) === null || MediaPath::writable($to) === null || $this->takesFixedName($to)) {
+                throw new InvalidArgumentException('Unsafe media move refused.');
+            }
+        }
+        if ($plan === []) {
+            return [];
+        }
+
+        // Once the first file moves, stopping half way is worse than finishing.
         ignore_user_abort(true);
         @set_time_limit(0);
 
-        $disk = Storage::disk('public');
-        $journal = self::startJournal($plan);
+        $plans = Storage::disk('local');
+        $file = static::PLAN_DIR.'/'.Str::orderedUuid().'.json';
+        $json = json_encode(['moves' => $plan], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        if (! $plans->put($file, $json)) {
+            throw new RuntimeException('The move plan could not be written.');
+        }
+
         $done = [];
-        $images = [];
-        $updated = [];
-
         try {
-            DB::transaction(function () use ($plan, $disk, &$done, &$images, &$updated) {
-                foreach ($plan as $from => $to) {
-                    if (self::isFolder($from)) {
-                        array_push($images, ...array_filter($disk->allFiles($from), [MediaLibrary::class, 'isImage']));
-                        self::renameOnDisk($disk, $from, $to, $done);
-                    } else {
-                        $images[] = $from;
-                        self::renameOnDisk($disk, $from, $to, $done);
+            foreach ($plan as $from => $to) {
+                $this->renameOnDisk((string) $from, $to);
+                $done[(string) $from] = $to;
+            }
 
-                        if ($disk->exists(self::thumb($from))) {
-                            self::renameOnDisk($disk, self::thumb($from), self::thumb($to), $done);
-                        }
-                    }
-                }
-
-                foreach ($plan as $to) {
-                    self::dropRowsAt($to);
-                }
-
-                $updated = MediaReferences::repointMany($plan);
+            DB::transaction(function () use ($plan) {
+                $this->references->repointMany($plan);
+                $this->repointIndex($plan);
             });
-        } catch (\Throwable $e) {
-            $restored = true;
-
-            foreach (array_reverse($done) as [$from, $to]) {
-                if (! @rename($disk->path($to), $disk->path($from))) {
-                    $restored = false;
-                    report(new \RuntimeException('A library move failed and ' . $to . ' could not be moved back to ' . $from . '.'));
-                }
+        } catch (Throwable $e) {
+            $back = true;
+            foreach (array_reverse($done, true) as $from => $to) {
+                $back = $this->putBack($to, $from) && $back;
             }
-
-            // A file that could not be put back is still where the record says.
-            if ($restored) {
-                self::endJournal($journal);
+            if ($back) {
+                $plans->delete($file);
             }
+            $this->touched();
 
             throw $e;
         }
 
-        self::endJournal($journal);
+        $this->settle($plan, $file);
 
-        // Sized copies are kept by path; the moved images make theirs again
-        // the next time they are shown.
-        foreach ($images as $image) {
-            ImageRenditions::forget($image);
-        }
+        $userId = $by === null ? null : (int) $by->getAuthIdentifier();
+        $userName = $by === null ? null : (is_string($by->name ?? null) ? $by->name : null);
+        MediaMoved::dispatch($plan, $userId, $userName);
 
-        MediaLibrary::touched();
-
-        if ($updated !== []) {
-            // Settings and menus are cached as the storefront reads them.
-            app(ThemeService::class)->clearCache();
-        }
-
-        return $updated;
+        return $plan;
     }
 
     /**
-     * Write the planned moves where a person can find them if the request
-     * dies part way. Returns the record's path on the local disk.
+     * Plans left by unfinished moves, oldest first.
      *
-     * @param  array<string, string>  $plan
+     * @return list<string>
      */
-    private static function startJournal(array $plan): string
+    public function plans(): array
     {
-        $path = self::JOURNAL_DIR . '/' . now()->format('Ymd-His') . '-' . Str::random(8) . '.json';
-
-        $written = Storage::disk('local')->put($path, (string) json_encode([
-            'started_at' => now()->toIso8601String(),
-            'moves' => $plan,
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-
-        // Nothing has moved yet, so refusing here leaves everything as it was.
-        if (! $written) {
-            throw new \RuntimeException('Could not record the planned move in ' . self::JOURNAL_DIR . '.');
+        $disk = Storage::disk('local');
+        if (! $disk->directoryExists(static::PLAN_DIR)) {
+            return [];
         }
 
-        return $path;
-    }
+        $files = array_values(array_filter($disk->files(static::PLAN_DIR), fn (string $file): bool => str_ends_with($file, '.json')));
+        usort($files, fn (string $a, string $b): int => $disk->lastModified($a) <=> $disk->lastModified($b) ?: strcmp($a, $b));
 
-    private static function endJournal(string $path): void
-    {
-        Storage::disk('local')->delete($path);
+        return $files;
     }
 
     /**
-     * One rename on disk, remembered so it can be undone. A folder moves
-     * with everything in it in a single rename.
+     * Reverses every leftover plan, oldest first, and returns file => moves reversed or the
+     * reason it was not. Returns null without touching anything while a rename or move holds
+     * the lock, since its plan is not leftover yet.
      *
-     * @param  array<int, array{0: string, 1: string}>  $done
+     * @return array<string, int|Throwable>|null
      */
-    private static function renameOnDisk(Filesystem $disk, string $from, string $to, array &$done): void
+    public function recover(): ?array
     {
-        // Checked again here: rename() replaces a file that appeared since.
-        if (file_exists($disk->path($to)) || ! @rename($disk->path($from), $disk->path($to))) {
-            throw new \RuntimeException('Could not move ' . $from . ' to ' . $to . '.');
+        $this->assertInstalled();
+
+        $lock = $this->lock(false);
+        if ($lock === null) {
+            return null;
         }
 
-        $done[] = [$from, $to];
+        try {
+            $results = [];
+            foreach ($this->plans() as $file) {
+                try {
+                    $results[$file] = $this->reverse($file);
+                } catch (Throwable $e) {
+                    $results[$file] = $e;
+                }
+            }
+
+            return $results;
+        } finally {
+            $this->unlock($lock);
+        }
     }
 
     /**
-     * Stored dimensions for a path where no file is. The target was checked
-     * to be free, so such a row is left over from a file removed outside the
-     * library, and it would stop the moved file's row taking its path.
+     * Reverses one plan and returns how many moves it held. Reversing is right whether or
+     * not the commit happened, since a repoint only matches values at the new path. A name
+     * the guard no longer lets the library write, such as one with a colon, cannot be put
+     * back, so that one move is finished instead.
+     *
+     * Every entry is checked before any file moves, so a conflict changes nothing. If a
+     * rename still fails part way, the entries already home are repointed and the plan is
+     * kept, so running again finishes the rest.
+     *
+     * A reference that already named a new path before the move is turned to the old path
+     * too: the plan cannot tell it apart from one the move repointed.
+     *
+     * @throws RuntimeException when the plan cannot be read or an entry cannot be put back; the plan is kept
      */
-    private static function dropRowsAt(string $to): void
+    protected function reverse(string $file): int
     {
-        if (! MediaLibrary::hasFileTable()) {
-            return;
+        $data = json_decode((string) Storage::disk('local')->get($file), true);
+        if (! is_array($data) || ! is_array($data['moves'] ?? null)) {
+            throw new RuntimeException('The plan could not be read.');
         }
 
-        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $to) . '/%';
+        // Each step is [kind, from, to]. Going back: back, home (already there), or unlink
+        // (a crash between link and unlink left both names). Going forward, for a name
+        // that cannot be written back: forward, forward-home or unlink-forward.
+        $steps = [];
+        foreach ($data['moves'] as $from => $to) {
+            $from = (string) $from;
+            if (! is_string($to) || $from === $to || MediaPath::isRoot($from) || MediaPath::isRoot($to)
+                || MediaPath::movable($from) === null || MediaPath::movable($to) === null) {
+                throw new InvalidArgumentException('Unsafe media move refused.');
+            }
 
-        $ids = MediaFile::query()
-            ->where(fn ($q) => $q->where('path', $to)->orWhereRaw(DB::getQueryGrammar()->wrap('path') . ' LIKE ? ESCAPE ?', [$like, '\\']))
-            ->get(['id', 'path'])
-            ->filter(fn (MediaFile $row) => $row->path === $to || str_starts_with($row->path, $to . '/'))
-            ->pluck('id')->all();
-
-        if ($ids !== []) {
-            MediaFile::query()->whereKey($ids)->delete();
+            $steps[] = MediaPath::writable($from) === null
+                ? $this->forwardStep($from, $to)
+                : $this->backStep($from, $to);
         }
+
+        $done = [];
+        $failure = null;
+        try {
+            foreach (array_reverse($steps, true) as $index => [$kind, $from, $to]) {
+                match ($kind) {
+                    'back' => $this->putBack($to, $from) ?: throw new RuntimeException("{$to} could not be moved back to {$from}."),
+                    'unlink' => @unlink(MediaPath::disk()->path($to)) ?: throw new RuntimeException("{$to} could not be removed."),
+                    'forward' => $this->renameOnDisk($from, $to),
+                    'unlink-forward' => @unlink(MediaPath::disk()->path($from)) ?: throw new RuntimeException("{$from} could not be removed."),
+                    default => null,
+                };
+                $done[$index] = str_contains($kind, 'forward') ? [$from, $to] : [$to, $from];
+            }
+        } catch (Throwable $e) {
+            $failure = $e;
+        }
+
+        // Undone last first on disk, reported in the plan's own order.
+        ksort($done);
+        $map = array_column($done, 1, 0);
+
+        if ($map !== []) {
+            DB::transaction(function () use ($map) {
+                $this->references->repointMany($map);
+                $this->repointIndex($map);
+            });
+        }
+
+        if ($failure !== null) {
+            foreach ($map as $from => $to) {
+                $this->cache->forget((string) $from);
+                $this->cache->forget($to);
+            }
+            $this->touched();
+
+            throw $failure;
+        }
+
+        $this->settle($map, $file);
+        MediaMoved::dispatch($map, null, null);
+
+        return count($data['moves']);
     }
 
-    /** A library path that exists and may be renamed or moved. */
-    private static function source(string $path): string
+    /**
+     * @return array{string, string, string}
+     *
+     * @throws RuntimeException when the entry cannot be put back
+     */
+    protected function backStep(string $from, string $to): array
     {
-        $safe = MediaLibrary::safePath($path);
+        $disk = MediaPath::disk();
+        $at = $this->exists($to);
+        $home = $this->exists($from);
 
-        if ($safe === false) {
-            throw new MediaMoveRefused('That image or folder is outside the library.');
+        if ($at && $home && $this->sameEntry($disk->path($to), $disk->path($from))) {
+            // One entry under both names: a case-only rename on a filesystem that ignores
+            // case, or a file linked to its new name that was never unlinked from the old.
+            return mb_strtolower($from) === mb_strtolower($to) ? ['back', $from, $to] : ['unlink', $from, $to];
+        }
+        if ($at && $home) {
+            throw new RuntimeException("Both {$to} and {$from} exist.");
+        }
+        if ($at && (MediaPath::isLink($to) || MediaPath::isLink($from))) {
+            throw new RuntimeException("{$to} could not be moved back to {$from}.");
         }
 
-        if (MediaLibrary::isRoot($safe)) {
-            throw new MediaMoveRefused('The library itself cannot be renamed or moved.');
-        }
-
-        if (self::isFolder($safe)) {
-            return $safe;
-        }
-
-        if (! Storage::disk('public')->fileExists($safe)) {
-            throw new MediaMoveRefused('That image or folder is no longer there.');
-        }
-
-        if (! MediaLibrary::isImage($safe)) {
-            throw new MediaMoveRefused('Only images and folders can be renamed or moved.');
-        }
-
-        return $safe;
+        return [$at ? 'back' : 'home', $from, $to];
     }
 
-    private static function isFolder(string $path): bool
+    /**
+     * @return array{string, string, string}
+     *
+     * @throws RuntimeException when the entry cannot be finished
+     */
+    protected function forwardStep(string $from, string $to): array
     {
-        return Storage::disk('public')->directoryExists($path);
+        $disk = MediaPath::disk();
+        $source = $this->exists($from);
+        $target = $this->exists($to);
+
+        if ($source && $target && ! $this->sameEntry($disk->path($from), $disk->path($to))) {
+            throw new RuntimeException("Both {$from} and {$to} exist.");
+        }
+        if ($source && $target) {
+            return ['unlink-forward', $from, $to];
+        }
+
+        return [$source ? 'forward' : 'forward-home', $from, $to];
     }
 
-    private static function parentOf(string $path): string
+    /** Forgets the copies on both sides, removes the plan and clears the cached tree. */
+    protected function settle(array $moves, string $file): void
     {
-        return substr($path, 0, (int) strrpos($path, '/'));
+        foreach ($moves as $from => $to) {
+            $this->cache->forget((string) $from);
+            $this->cache->forget($to);
+        }
+        Storage::disk('local')->delete($file);
+        $this->touched();
     }
 
-    /** "file" or "folder" when a folder already holds something with exactly this name. */
-    private static function taken(string $folder, string $name): ?string
+    /**
+     * Follows the moves in the size index: SQL narrows, PHP decides with an exact match or
+     * a folder prefix, and every row is updated by its key.
+     *
+     * @param  array<string, string>  $moves
+     */
+    protected function repointIndex(array $moves): void
     {
-        $disk = Storage::disk('public');
+        $model = MediaFile::class;
+        $updates = [];
 
-        foreach ($disk->directories($folder) as $dir) {
-            if (basename($dir) === $name) {
-                return 'folder';
+        foreach (array_chunk($moves, static::INDEX_CHUNK, true) as $chunk) {
+            $rows = $model::withoutGlobalScopes()->where(function ($query) use ($chunk) {
+                foreach (array_keys($chunk) as $from) {
+                    $from = (string) $from;
+                    $query->orWhere('path', $from)
+                        ->orWhereRaw("path LIKE ? ESCAPE '!'", [str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $from).'/%']);
+                }
+            })->get(['id', 'path']);
+
+            foreach ($rows as $row) {
+                foreach ($chunk as $from => $to) {
+                    $from = (string) $from;
+                    if ($row->path === $from) {
+                        $updates[$row->getKey()] = $to;
+                    } elseif (str_starts_with($row->path, $from.'/')) {
+                        $updates[$row->getKey()] = $to.substr($row->path, strlen($from));
+                    }
+                }
             }
         }
 
-        foreach ($disk->files($folder) as $file) {
-            if (basename($file) === $name) {
-                return 'file';
-            }
+        foreach ($updates as $id => $path) {
+            $model::withoutGlobalScopes()->whereKey($id)->update(['path' => $path]);
         }
-
-        return null;
     }
 
-    private static function folderLabel(string $folder): string
+    /** Renames one entry, never onto anything else and never through a link. */
+    protected function renameOnDisk(string $from, string $to): void
     {
-        return $folder === MediaLibrary::ROOT ? 'Media' : basename($folder);
-    }
+        $disk = MediaPath::disk();
+        $source = $disk->path($from);
+        $target = $disk->path($to);
 
-    private static function folderName(string $name): string
-    {
-        $problem = null;
-
-        (new MediaFolderName())->validate('name', $name, function (string $message) use (&$problem) {
-            $problem = $message;
-        });
-
-        if ($problem !== null) {
-            throw new MediaMoveRefused($problem);
+        if (MediaPath::movable($from) === null || MediaPath::writable($to) === null || ! $this->exists($from)) {
+            throw new RuntimeException("{$from} could not be moved.");
         }
-
-        return trim($name);
-    }
-
-    /** The typed name slugged as an upload's is, with the image's own extension. */
-    private static function fileName(string $name, string $from): string
-    {
-        $extension = pathinfo($from, PATHINFO_EXTENSION);
-        $name = trim($name);
-
-        // "Blue Shirt.jpg" means "Blue Shirt", not "blue-shirtjpg.jpg".
-        if ($extension !== '' && str_ends_with(strtolower($name), '.' . strtolower($extension))) {
-            $name = substr($name, 0, -strlen($extension) - 1);
+        // On a filesystem that ignores case, a case-only rename finds itself at the target.
+        if ($this->exists($to) && ! $this->sameEntry($source, $target)) {
+            throw new RuntimeException("{$to} already exists.");
         }
-
-        $stem = Str::slug($name);
-
-        if ($stem === '') {
-            throw new MediaMoveRefused('Give the image a name.');
+        if (! is_dir(dirname($target))) {
+            $disk->makeDirectory(dirname($to));
         }
-
-        return $extension === '' ? $stem : $stem . '.' . $extension;
+        if (! $this->place($source, $target)) {
+            throw new RuntimeException("{$from} could not be moved to {$to}.");
+        }
     }
 
     /**
-     * Where a rename or move would put something: a path safePath() accepts
-     * as it is, never the library itself, and short enough to store. A
-     * folder's own path is not enough: every image inside it gets longer by
-     * the same amount, and each has to fit the columns that store it.
-     *
-     * @param  string  $tooLong  the refusal when a path would be too long
+     * The last step of a rename, which never replaces anything. A file is linked to its
+     * new name and then unlinked from the old, since link() fails when the name is taken
+     * where rename() would overwrite. A folder keeps rename(), which cannot replace a
+     * folder that has entries. rename() serves a file only for a case-only rename on a
+     * filesystem that ignores case, or where hard links are not supported.
      */
-    private static function refuseTarget(string $from, string $to, string $tooLong): void
+    protected function place(string $source, string $target): bool
     {
-        if (MediaLibrary::safePath($to) !== $to || MediaLibrary::isRoot($to)) {
-            throw new MediaMoveRefused('That name cannot be used here.');
+        if ((is_dir($source) && ! is_link($source)) || $this->sameEntry($source, $target)) {
+            return @rename($source, $target);
         }
 
-        $deepest = 0;
-
-        if (self::isFolder($from)) {
-            foreach (Storage::disk('public')->allFiles($from) as $file) {
-                $deepest = max($deepest, mb_strlen($file) - mb_strlen($from));
+        error_clear_last();
+        if (@link($source, $target)) {
+            if (@unlink($source)) {
+                return true;
             }
+            @unlink($target);
+
+            return false;
         }
 
-        if (MediaLibrary::tooLong($to) || mb_strlen($to) + $deepest > MediaLibrary::PATH_MAX) {
-            throw new MediaMoveRefused($tooLong);
+        $reason = (string) (error_get_last()['message'] ?? '');
+        if (file_exists($target) || is_link($target) || stripos($reason, 'exists') !== false) {
+            return false;
+        }
+
+        return @rename($source, $target);
+    }
+
+    /** Moves an entry back to where it was, only when it is still at the new path and nothing took the old one. */
+    protected function putBack(string $to, string $from): bool
+    {
+        $disk = MediaPath::disk();
+        $taken = $this->exists($from) && ! $this->sameEntry($disk->path($to), $disk->path($from));
+        if (! $this->exists($to) || $taken || MediaPath::isLink($to) || MediaPath::isLink($from)) {
+            return false;
+        }
+        if (! is_dir(dirname($disk->path($from)))) {
+            $disk->makeDirectory(dirname($from));
+        }
+
+        return @rename($disk->path($to), $disk->path($from));
+    }
+
+    /** A file, a folder or a link at the path. */
+    protected function exists(string $path): bool
+    {
+        $absolute = MediaPath::disk()->path($path);
+
+        return file_exists($absolute) || is_link($absolute);
+    }
+
+    protected function sameEntry(string $a, string $b): bool
+    {
+        $first = @lstat($a);
+        $second = @lstat($b);
+
+        return $first !== false && $second !== false
+            && $first['ino'] === $second['ino'] && $first['dev'] === $second['dev'];
+    }
+
+    /** Whether a folder at this path would take a fixed folder's name at its level, in any case. */
+    protected function takesFixedName(string $path): bool
+    {
+        return $this->library()->isFixed($path) || $this->library()->isFixedName(dirname($path), basename($path));
+    }
+
+    /**
+     * Runs the work holding the library lock, waiting for a running move or recovery.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    protected function exclusively(callable $work): mixed
+    {
+        $lock = $this->lock(true);
+
+        try {
+            return $work();
+        } finally {
+            $this->unlock($lock);
         }
     }
 
-    private static function thumb(string $path): string
+    /**
+     * @return resource|null the held lock, or null when it is taken and $wait is false
+     *
+     * @throws RuntimeException
+     */
+    protected function lock(bool $wait)
     {
-        $info = pathinfo($path);
+        $disk = Storage::disk('local');
+        if (! $disk->directoryExists(static::PLAN_DIR)) {
+            $disk->makeDirectory(static::PLAN_DIR);
+        }
 
-        return $info['dirname'] . '/' . $info['filename'] . '_thumb.' . ($info['extension'] ?? 'jpg');
+        $handle = @fopen($disk->path(static::LOCK_FILE), 'c');
+        if ($handle === false) {
+            throw new RuntimeException('The media move lock could not be opened.');
+        }
+        if (! flock($handle, $wait ? LOCK_EX : LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            if ($wait) {
+                throw new RuntimeException('The media move lock could not be taken.');
+            }
+
+            return null;
+        }
+
+        return $handle;
+    }
+
+    /** @param  resource  $handle */
+    protected function unlock($handle): void
+    {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+
+    /** @param  list<int|string>  $others */
+    protected function insideAnother(string $path, array $others): bool
+    {
+        foreach ($others as $other) {
+            if (str_starts_with($path, $other.'/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether the moved entry, or anything inside a moved folder, would pass PATH_MAX. */
+    protected function tooLong(string $from, string $to, bool $isFolder): bool
+    {
+        if (mb_strlen($to) > MediaRules::PATH_MAX) {
+            return true;
+        }
+        foreach ($isFolder ? $this->descendants($from) : [] as [$relative]) {
+            if (mb_strlen($to.$relative) > MediaRules::PATH_MAX) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether the moved folder, or a folder inside it, would sit below FOLDER_DEPTH_MAX. */
+    protected function tooDeep(string $from, string $to): bool
+    {
+        $depth = fn (string $path): int => count(explode('/', $path)) - 1;
+        if ($depth($to) > MediaRules::FOLDER_DEPTH_MAX) {
+            return true;
+        }
+        foreach ($this->descendants($from) as [$relative, $isFolder]) {
+            if ($isFolder && $depth($to.$relative) > MediaRules::FOLDER_DEPTH_MAX) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Everything below a folder as ['/relative/path', isFolder]. A link is listed, since it
+     * moves with its folder, but never entered.
+     *
+     * @return list<array{string, bool}>
+     */
+    protected function descendants(string $folder): array
+    {
+        $found = [];
+        $walk = function (string $absolute, string $relative) use (&$walk, &$found): void {
+            foreach (@scandir($absolute) ?: [] as $name) {
+                if ($name === '.' || $name === '..') {
+                    continue;
+                }
+                $full = $absolute.'/'.$name;
+                $isFolder = is_dir($full) && ! is_link($full);
+                $found[] = [$relative.'/'.$name, $isFolder];
+                if ($isFolder) {
+                    $walk($full, $relative.'/'.$name);
+                }
+            }
+        };
+        $walk(MediaPath::disk()->path($folder), '');
+
+        return $found;
+    }
+
+    protected function library(): MediaLibrary
+    {
+        return app(MediaLibrary::class);
+    }
+
+    protected function assertInstalled(): void
+    {
+        if (! $this->library()->installed()) {
+            throw new MediaUnavailable;
+        }
+    }
+
+    /** The folder tree is cached with the file list, and both change with any move. */
+    protected function touched(): void
+    {
+        $this->library()->forgetListing();
     }
 }

@@ -2,8 +2,6 @@
 
 use App\Http\Controllers\Admin\Catalog\BrandController;
 use App\Http\Controllers\Admin\Catalog\CategoryController;
-use App\Http\Controllers\Admin\Catalog\MediaController;
-use App\Http\Controllers\Admin\Catalog\MediaLibraryController;
 use App\Http\Controllers\Admin\Catalog\ProductController;
 use App\Http\Controllers\Admin\Catalog\TagController;
 use App\Http\Controllers\Admin\Catalog\AttributeController;
@@ -28,24 +26,6 @@ Route::prefix('catalog')->group(function () {
     Route::post('/brands/bulk-status', [BrandController::class, 'bulkStatus'])->name('brands.bulk-status');
     Route::post('/brands/bulk-delete', [BrandController::class, 'bulkDelete'])->name('brands.bulk-delete');
     Route::resource('brands', BrandController::class)->except(['show']);
-
-    // Media library: the page, and the endpoints every image field and the
-    // page share, so a fix to browsing, uploading or moving is made once.
-    Route::get('/media', [MediaController::class, 'index'])->name('media.index');
-    Route::middleware('throttle:media-reads')->group(function () {
-        Route::get('/media/browse', [MediaLibraryController::class, 'browse'])->name('media.browse');
-        Route::get('/media/tree', [MediaLibraryController::class, 'tree'])->name('media.tree');
-        Route::get('/media/usage', [MediaLibraryController::class, 'usage'])->name('media.usage');
-    });
-    Route::middleware('throttle:media-writes')->group(function () {
-        Route::post('/media/upload', [MediaLibraryController::class, 'upload'])->name('media.upload');
-        Route::post('/media/import-url', [MediaLibraryController::class, 'importUrl'])
-            ->middleware('throttle:media-imports')->name('media.import-url');
-        Route::post('/media/delete', [MediaLibraryController::class, 'destroy'])->name('media.delete');
-        Route::post('/media/folder', [MediaLibraryController::class, 'folder'])->name('media.folder');
-        Route::post('/media/rename', [MediaLibraryController::class, 'rename'])->name('media.rename');
-        Route::post('/media/move', [MediaLibraryController::class, 'move'])->name('media.move');
-    });
 
     // Tags
     Route::resource('tags', TagController::class)->except(['show']);

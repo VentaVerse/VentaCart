@@ -18,8 +18,8 @@ use Tests\TestCase;
 
 /**
  * The Media library page is the shared library component in manage mode:
- * the folder tree and the images fill the page, and the page adds rename,
- * move and delete. The tools come from the permissions the component
+ * the folder tree and the images fill the page, with rename, move and
+ * delete. The tools come from the permissions the component
  * prints, so a person who may only look sees no tool they cannot use.
  */
 class MediaPageTest extends TestCase
@@ -61,11 +61,11 @@ class MediaPageTest extends TestCase
 
     public function test_the_media_page_mounts_the_library_in_manage_mode(): void
     {
-        $this->actingAs($this->adminWith(['media.view', 'media.create', 'media.edit', 'media.delete']));
+        $this->actingAs($this->adminWith(['media.view', 'media.upload', 'media.edit', 'media.delete']));
 
-        $html = $this->get(route('admin.media.index'))->assertOk()->getContent();
+        $html = $this->get(route('media.index'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('#<div[^>]*\bid="media-library"[^>]*\bdata-manage\b#', $html);
+        $this->assertMatchesRegularExpression('#<div[^>]*\bid="media-library"[^>]*\bdata-media-mount\b[^>]*\bdata-media-manage\b#', $html);
         $this->assertSame(
             ['view' => true, 'upload' => true, 'edit' => true, 'delete' => true],
             $this->configIn($html)['can'],
@@ -81,16 +81,17 @@ class MediaPageTest extends TestCase
     {
         $this->actingAs($this->adminWith(['media.view']));
 
-        $html = $this->get(route('admin.media.index'))->assertOk()->getContent();
+        $html = $this->get(route('media.index'))->assertOk()->getContent();
 
         $this->assertSame(
             ['view' => true, 'upload' => false, 'edit' => false, 'delete' => false],
             $this->configIn($html)['can'],
         );
         $this->assertStringContainsString('id="media-library"', $html);
+        $this->assertStringNotContainsString('Not used by anything', $html);
 
         $this->actingAs($this->adminWith([]));
-        $this->get(route('admin.media.index'))->assertForbidden();
+        $this->get(route('media.index'))->assertForbidden();
     }
 
     public function test_the_unused_count_ignores_images_used_by_any_registered_source(): void
@@ -99,6 +100,7 @@ class MediaPageTest extends TestCase
         foreach (['a', 'b', 'c', 'd'] as $name) {
             $disk->put("media/catalog/demo-{$name}.jpg", 'bytes');
         }
+        // A copy written beside its original is not a picture of its own.
         $disk->put('media/catalog/demo-a_thumb.jpg', 'bytes');
 
         DB::table('products')->insert([
@@ -112,12 +114,13 @@ class MediaPageTest extends TestCase
             $table->string('picture');
         });
         DB::table('demo_banners')->insert(['picture' => 'media/catalog/demo-b.jpg']);
-        MediaReferences::register(ColumnReference::path('demo_banners', 'picture', 'banners'));
+        app(MediaReferences::class)->register(ColumnReference::path('demo_banners', 'picture', 'banners'));
 
         $this->actingAs($this->adminWith(['media.view']));
 
-        $this->get(route('admin.media.index'))
+        $this->get(route('media.index'))
             ->assertOk()
+            ->assertSee('Not used by anything', false)
             ->assertViewHas('unused', fn (array $unused) => $unused['count'] === 2
                 && $unused['total'] === 4
                 && $unused['path'] === 'media/catalog')
@@ -130,7 +133,7 @@ class MediaPageTest extends TestCase
             $this->assertFalse(Route::has('admin.products.images.' . $name), "admin.products.images.{$name} is still registered");
         }
 
-        $this->actingAs($this->adminWith(['media.view', 'media.create', 'media.edit', 'media.delete']));
+        $this->actingAs($this->adminWith(['media.view', 'media.upload', 'media.edit', 'media.delete']));
 
         $this->get('/admin/catalog/products/images/browse')->assertNotFound();
         $this->get('/admin/products/images/browse')->assertNotFound();
@@ -140,5 +143,12 @@ class MediaPageTest extends TestCase
         $this->post('/admin/catalog/products/images/upload')->assertStatus(405);
         $this->post('/admin/catalog/products/images/delete')->assertStatus(405);
         $this->assertFileDoesNotExist(app_path('Http/Controllers/Admin/Catalog/ProductImageController.php'));
+    }
+
+    public function test_the_old_page_address_redirects_to_the_library(): void
+    {
+        $this->actingAs($this->adminWith(['media.view']));
+
+        $this->get('/admin/catalog/media')->assertRedirect(route('media.index'));
     }
 }

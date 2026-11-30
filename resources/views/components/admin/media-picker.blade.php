@@ -23,7 +23,13 @@
     'accept' => null,
 ])
 @php
-    $mediaFolder = \App\Support\MediaLibrary::root($root);
+    // "products" and "media/products" both name the folder under the library's root.
+    $mediaRoot = \App\Support\Media\MediaPath::root();
+    $mediaFolder = trim((string) $root, '/');
+    $mediaFolder = $mediaFolder === '' || $mediaFolder === $mediaRoot || str_starts_with($mediaFolder, $mediaRoot.'/')
+        ? ($mediaFolder === '' ? $mediaRoot : $mediaFolder)
+        : $mediaRoot.'/'.$mediaFolder;
+    $mediaFolder = \App\Support\Media\MediaPath::writable($mediaFolder, false) ?? $mediaRoot;
     $mediaKind = $kind ?: basename($mediaFolder);
 
     // Multi carries a JSON array in one hidden input, single carries a path.
@@ -35,7 +41,7 @@
     // chosen later bring their own from the library.
     $mediaUrls = collect((array) $mediaValue)
         ->filter(fn ($path) => $path !== '')
-        ->mapWithKeys(fn ($path) => [$path => \Illuminate\Support\Facades\Storage::disk('public')->url($path)])
+        ->mapWithKeys(fn ($path) => [$path => \App\Support\Media\MediaUrl::for($path) ?? ''])
         ->all();
 @endphp
 <x-media-library />
