@@ -30,7 +30,7 @@
     // phone the side panel shows on the General tab only. An error key matches a field when it is
     // the field or starts with it and a dot: a refused Variation SKU arrives as variants.3.sku.
     $tabFields = [
-        'general' => ['name', 'sku', 'brand_id', 'description', 'date_available', 'price', 'cost', 'quantity', 'minimum_quantity', 'weight', 'weight_unit', 'length', 'width', 'height', 'is_active', 'track_stock', 'attribute_values'],
+        'general' => ['name', 'sku', 'brand_id', 'description', 'date_available', 'price', 'cost_amount', 'cost_percentage', 'cost_additional', 'quantity', 'minimum_quantity', 'weight', 'weight_unit', 'length', 'width', 'height', 'is_active', 'track_stock', 'attribute_values'],
         'images' => ['images_json'],
         'links' => ['category_ids', 'tag_ids', 'customer_group_ids'],
         'variations' => ['variants', 'variant_types'],

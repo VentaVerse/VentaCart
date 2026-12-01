@@ -2,9 +2,11 @@
 // defines before Alpine starts: productForm (the Variations), brandSearch, chipPicker (categories
 // and tags) and imageManager. The page's starting values come from the product-form-data block.
 // The description editor is TinyMCE. The Specials & Discounts tab is drawn by the server and its
-// rows are worked by the shared price-rows script.
+// rows are worked by the shared price-rows script. The product's own cost boxes give way to the
+// Variations' costs as rows come and go, through the shared cost-fields script.
 
 import { initPriceRows } from '../admin/price-rows.js';
+import { showOwnCost, ownCost } from '../admin/cost-fields.js';
 //
 // The kit's save pattern watches the form's input and change events. A control Alpine changes
 // without such an event (a chip added, a row removed) calls touch(), which raises one after the
@@ -64,7 +66,11 @@ function productForm() {
             this.variations.forEach((v) => {
                 if (v.modifier_sign === undefined) v.modifier_sign = '+';
                 if (v.modifier_amount === undefined) v.modifier_amount = '0.00';
+                if (v.cost_amount === undefined || v.cost_amount === null) v.cost_amount = '';
+                if (v.cost_additional === undefined || v.cost_additional === null) v.cost_additional = '';
             });
+            // With rows the product's own cost gives way to each row's.
+            this.$watch('variations.length', (n) => showOwnCost(productFormElement(), n > 0));
         },
 
         touch() {
@@ -135,6 +141,9 @@ function productForm() {
                     modifier_amount: existing?.modifier_amount ?? '0.00',
                     quantity: existing?.quantity || 0,
                     weight: existing?.weight || '',
+                    // A new row starts from the product's own cost, as its boxes hold it.
+                    cost_amount: existing ? (existing.cost_amount ?? '') : ownCost(productFormElement(), 'cost_amount'),
+                    cost_additional: existing ? (existing.cost_additional ?? '') : ownCost(productFormElement(), 'cost_additional'),
                     is_active: existing?.is_active ?? true,
                     image: existing?.image || '',
                 };

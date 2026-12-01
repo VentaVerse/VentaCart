@@ -1,7 +1,9 @@
 {{-- The General tab: Product (brand, name, SKU, the date it is available and the description),
-     Price with the cost, and the Attributes. The brand box searches the store's brands and posts
-     the pick as brand_id. The description is a textarea that the rich text editor takes over; the
-     editor writes its HTML back into it on every change. --}}
+     Price with the cost fields, and the Attributes. The brand box searches the store's brands and
+     posts the pick as brand_id. The description is a textarea that the rich text editor takes
+     over; the editor writes its HTML back into it on every change. The cost fields and their
+     figures are the shared costs::fields partial; while the product has Variations they are
+     hidden and disabled, and a note points to the Variations tab, where each row has its own. --}}
 @php
     $brandError = $errors->first('brand_id') ?: null;
     $descError = $errors->first('description') ?: null;
@@ -45,10 +47,9 @@
     <div class="grid grid--4 price-grid">
         <x-ui.input name="price" label="Price" type="number" step="0.01" min="0" required mono num
             :prefix="$storeSymbol !== '' ? $storeSymbol : null" x-model.number="basePrice" />
-        <x-ui.input name="cost" label="Cost" type="number" step="0.01" min="0" mono num
-            :prefix="$storeSymbol !== '' ? $storeSymbol : null" :value="(string) ($product?->cost ?? '0.00')" />
+        @include('costs::fields', ['product' => $product, 'symbol' => $storeSymbol, 'hasVariations' => count($existingVariants) > 0, 'editable' => true, 'cameBack' => $errors->any()])
     </div>
-    <p class="note note--after">Variations add to or take from this price by their own amount. A special price on the next tab applies to every Variation; without Variations it replaces this price while it runs.</p>
+    <p class="note note--after">Variations add to or take from this price by their own amount. A special or discount on the Specials &amp; Discounts tab can apply to every Variation or to one; while it runs it replaces the price it applies to.</p>
 </section>
 
 <section class="sheet" aria-labelledby="product-attributes-title">

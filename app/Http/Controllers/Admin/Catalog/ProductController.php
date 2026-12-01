@@ -11,6 +11,8 @@ use App\Models\ProductVariant;
 use App\Models\Tag;
 use App\Models\VariantType;
 use App\Models\VariantTypeValue;
+use App\Support\Costs\CostFields;
+use App\Support\Costs\ProductCost;
 use App\Support\Media\MediaImage;
 use App\Support\Pricing\Http\PricingForm;
 use App\Support\LowStock;
@@ -136,6 +138,7 @@ class ProductController extends Controller
     {
         $lists = $this->pricingLists($request, null);
         $validated = $this->validateWithPricing($request, $lists);
+        $validated = app(ProductCost::class)->settle($validated, false, $this->willHaveVariations($request));
 
         // The new product is returned from the transaction: a variable
         // assigned inside the closure does not exist after it.
@@ -207,6 +210,8 @@ class ProductController extends Controller
                 'modifier_amount' => number_format(abs($modifier), 2, '.', ''),
                 'quantity' => $v->quantity,
                 'weight' => $v->weight,
+                'cost_amount' => CostFields::decimal($v->cost_amount) ?? '',
+                'cost_additional' => CostFields::decimal($v->cost_additional) ?? '',
                 'is_active' => $v->is_active,
                 'image' => $v->image ?? '',
                 'label' => $v->name,
@@ -253,6 +258,7 @@ class ProductController extends Controller
     {
         $lists = $this->pricingLists($request, $product->id);
         $validated = $this->validateWithPricing($request, $lists, $product->id);
+        $validated = app(ProductCost::class)->settle($validated, $product->variants()->exists(), $this->willHaveVariations($request));
 
         DB::transaction(function () use ($request, $product, $validated, $lists) {
             // Every pricing write locks the product first; a save that replaces a list checks it
@@ -493,6 +499,7 @@ class ProductController extends Controller
             'brand_id' => ['nullable', 'exists:brands,id'],
             'description' => ['nullable', 'string'],
             'price' => ['nullable', 'numeric', 'min:0'],
+            ...CostFields::rules(),
             'quantity' => ['nullable', 'integer'],
             'weight' => ['nullable', 'numeric', 'min:0'],
             'weight_unit' => ['nullable', 'string', 'in:kg,g,lb,oz'],
@@ -534,6 +541,7 @@ class ProductController extends Controller
             'variants.*.modifier_sign' => ['nullable', 'in:+,-'],
             'variants.*.modifier_amount' => ['nullable', 'numeric', 'min:0'],
             'variants.*.weight' => ['nullable', 'numeric', 'min:0'],
+            ...CostFields::rules('variants.*.'),
             'variants.*.is_active' => ['nullable', 'boolean'],
             'variants.*.image' => ['nullable', 'string', 'max:2048', new MediaImage($variantImages)],
             'variants.*.value_keys' => ['nullable', 'array'],
@@ -542,6 +550,8 @@ class ProductController extends Controller
             // tab and leaves a merchant hunting thirty-six rows for the one
             // that is empty.
             'variants.*.sku.required' => 'Every variant needs its own SKU. Row :position has none.',
+            ...CostFields::messages(),
+            ...CostFields::messages('variants.*.'),
         ]);
 
         $this->validateGalleryImages($request, $current);
@@ -653,6 +663,15 @@ class ProductController extends Controller
         }
     }
 
+    /**
+     * Whether the product ends this save with Variations: the save writes them only when it
+     * also carries their types, and removes them all otherwise.
+     */
+    private function willHaveVariations(Request $request): bool
+    {
+        return count((array) $request->input('variants', [])) > 0 && ! empty($request->input('variant_types', []));
+    }
+
     protected function generateUniqueSlug(string $name, int $storeId, ?int $excludeId = null): string
     {
         $slug = Str::slug($name);
@@ -752,6 +771,14 @@ class ProductController extends Controller
                 $fields['image'] = $variantData['image'] ?: null;
             }
 
+            // A Variation's own cost and additional cost, under the same rule: a key the form
+            // did not post leaves the stored value, and a blank one is no cost.
+            foreach (CostFields::VARIATION_INPUTS as $column) {
+                if (array_key_exists($column, $variantData)) {
+                    $fields[$column] = $variantData[$column] === '' ? null : $variantData[$column];
+                }
+            }
+
             // Matched, not recreated.
             //
             // This method used to delete every variant and build them again,
@@ -764,10 +791,11 @@ class ProductController extends Controller
             //
             // SKU is the identity: it is required, unique across the store,
             // and it is what the ERP matches on too.
-            $variant = $product->variants()->updateOrCreate(
-                ['sku' => $variantData['sku']],
-                $fields
-            );
+            $variant = $product->variants()->firstOrNew(['sku' => $variantData['sku']]);
+            $variant->fill($fields);
+            // The Variation's cost reads its product's price without another query.
+            $variant->setRelation('product', $product);
+            $variant->save();
 
             $keptIds[] = $variant->id;
 

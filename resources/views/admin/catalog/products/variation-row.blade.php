@@ -1,7 +1,8 @@
 {{-- One row of the combinations table, drawn for each entry of variations on the Variations tab.
      Its values go as variants[i][value_keys][], the type and value positions that name the
      combination. The price modifier is signed; the row's price is the product's price with it
-     applied, shown beside it and posted as variants[i][price]. A row the server refused carries
+     applied, shown beside it and posted as variants[i][price]. Cost and additional cost are the
+     row's own, blank or 0 for no cost. A row the server refused carries
      its message under the SKU. One root element, as an Alpine loop needs. --}}
 <tr :class="rowErrors[vIndex] && 'is-invalid'">
     <td class="pin pin-1">
@@ -43,6 +44,14 @@
             {{-- The absolute price, which the integrations read. --}}
             <input type="hidden" :name="'variants[' + vIndex + '][price]'" :value="variationTotalPrice(variation).toFixed(2)">
         </span>
+    </td>
+    <td class="num">
+        <input class="input input--row mono num w-mod" type="text" inputmode="decimal" placeholder="no cost" x-model="variation.cost_amount"
+            :name="'variants[' + vIndex + '][cost_amount]'" :aria-label="variation.label + ' cost'">
+    </td>
+    <td class="num">
+        <input class="input input--row mono num w-mod" type="text" inputmode="decimal" placeholder="no cost" x-model="variation.cost_additional"
+            :name="'variants[' + vIndex + '][cost_additional]'" :aria-label="variation.label + ' additional cost'">
     </td>
     <td class="num">
         <input class="input input--row mono num w-qty" type="number" min="0" x-model.number="variation.quantity"

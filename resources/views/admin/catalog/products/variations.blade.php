@@ -1,6 +1,7 @@
 {{-- The Variations tab: at most two Variation types, each with its values as chips, then the
-     combinations they make, one row each: photo, name, SKU, price modifier, stock, weight and For
-     sale. Editing the types rebuilds the rows in the browser, keeping each combination's row as
+     combinations they make, one row each: photo, name, SKU, price modifier, cost, additional cost,
+     stock, weight and For sale. Each row's cost is its own; a row made when the first Variations
+     are added starts from the product's cost. Editing the types rebuilds the rows in the browser, keeping each combination's row as
      it was. The posted names are variant_types[] and variants[], which the save reads. --}}
 @php
     $typeErrors = collect($errors->getMessages())->filter(fn ($m, $key) => $key === 'variant_types' || $key === 'variants' || str_starts_with((string) $key, 'variant_types.'))->flatten()->unique()->all();
@@ -43,6 +44,8 @@
                     <th class="pin pin-2">Variation</th>
                     <th>SKU</th>
                     <th>Price modifier</th>
+                    <th class="num">Cost</th>
+                    <th class="num">Additional cost</th>
                     <th class="num">Stock</th>
                     <th class="num">Weight</th>
                     <th class="center">For sale</th>
