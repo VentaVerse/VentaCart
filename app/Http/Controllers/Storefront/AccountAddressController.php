@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Storefront;
 use App\Http\Controllers\Controller;
 use App\Models\Country;
 use App\Models\CustomerAddress;
-use App\Services\Address\DeepAddressRules;
+use App\Support\AddressRules;
+use App\Support\Customers\CustomerWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -31,18 +32,14 @@ class AccountAddressController extends Controller
         return view('account.address-form', compact('countries', 'address'));
     }
 
-    public function store(Request $request)
+    /** The first address is the default; a new one marked default takes it over. */
+    public function store(Request $request, CustomerWriter $writer)
     {
         $customer = Auth::guard('customer')->user();
-        $validated = $this->validateAddress($request);
+        $validated = $request->validate(AddressRules::address());
+        $validated['is_default'] = $request->boolean('is_default');
 
-        $isFirst = $customer->addresses()->count() === 0;
-        if ($isFirst || $request->boolean('is_default')) {
-            $customer->addresses()->update(['is_default' => false]);
-            $validated['is_default'] = true;
-        }
-
-        $customer->addresses()->create($validated);
+        $writer->saveAddress($customer, null, $validated);
 
         return redirect()->route('account.addresses')->with('success', 'Address added successfully.');
     }
@@ -59,19 +56,18 @@ class AccountAddressController extends Controller
         return view('account.address-form', compact('countries', 'address'));
     }
 
-    public function update(Request $request, CustomerAddress $address)
+    /** Leaving "default" unticked keeps the address's standing; ticking it makes it the default. */
+    public function update(Request $request, CustomerAddress $address, CustomerWriter $writer)
     {
         $customer = Auth::guard('customer')->user();
         abort_if($address->customer_id !== $customer->id, 403);
 
-        $validated = $this->validateAddress($request);
-
+        $validated = $request->validate(AddressRules::address());
         if ($request->boolean('is_default')) {
-            $customer->addresses()->update(['is_default' => false]);
             $validated['is_default'] = true;
         }
 
-        $address->update($validated);
+        $writer->saveAddress($customer, $address->id, $validated);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -84,40 +80,22 @@ class AccountAddressController extends Controller
         return redirect()->route('account.addresses')->with('success', 'Address updated successfully.');
     }
 
-    public function destroy(CustomerAddress $address)
+    /** Deleting the default makes the oldest remaining address (lowest id) the default. */
+    public function destroy(CustomerAddress $address, CustomerWriter $writer)
     {
         abort_if($address->customer_id !== Auth::guard('customer')->id(), 403);
 
-        $wasDefault = $address->is_default;
-        $address->delete();
-
-        if ($wasDefault) {
-            $next = Auth::guard('customer')->user()->addresses()->latest()->first();
-            if ($next) {
-                $next->update(['is_default' => true]);
-            }
-        }
+        $writer->deleteAddress(Auth::guard('customer')->user(), $address->id);
 
         return redirect()->route('account.addresses')->with('success', 'Address deleted.');
     }
 
-    public function setDefault(CustomerAddress $address)
+    public function setDefault(CustomerAddress $address, CustomerWriter $writer)
     {
         abort_if($address->customer_id !== Auth::guard('customer')->id(), 403);
 
-        $customer = Auth::guard('customer')->user();
-        $customer->addresses()->update(['is_default' => false]);
-        $address->update(['is_default' => true]);
+        $writer->makeDefaultAddress(Auth::guard('customer')->user(), $address->id);
 
         return redirect()->route('account.addresses')->with('success', 'Default address updated.');
-    }
-
-    private function validateAddress(Request $request): array
-    {
-        $validated = $request->validate(\App\Support\AddressRules::address());
-
-        app(DeepAddressRules::class)->validate($validated);
-
-        return $validated;
     }
 }

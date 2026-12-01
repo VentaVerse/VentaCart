@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\CustomerGroup;
 use App\Services\CartService;
 use App\Services\TurnstileService;
+use App\Support\Customers\CustomerWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -106,8 +107,8 @@ class CustomerAuthController extends Controller
             ->where('is_default', true)
             ->first();
 
-        $customer = Customer::create([
-            'store_id' => $storeId,
+        // The store is the one this install serves (the model fills it).
+        $customer = app(CustomerWriter::class)->create([
             'customer_group_id' => $defaultGroup?->id,
             'first_name' => $request->first_name,
             'last_name' => $request->last_name,

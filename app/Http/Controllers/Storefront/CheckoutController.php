@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Storefront;
 
 use App\Http\Requests\Storefront\ShippingRatesRequest;
 use App\Http\Controllers\Controller;
+use App\Support\Customers\CustomerWriter;
 use App\Models\Country;
 use App\Models\CustomerAddress;
-use App\Services\Address\DeepAddressRules;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use Illuminate\Http\Request;
@@ -105,14 +105,9 @@ class CheckoutController extends Controller
             'is_default' => ['nullable', 'boolean'],
         ]);
 
-        app(DeepAddressRules::class)->validate($validated);
-
-        if ($request->boolean('is_default') || $customer->addresses()->count() === 0) {
-            $customer->addresses()->update(['is_default' => false]);
-            $validated['is_default'] = true;
-        }
-
-        $address = $customer->addresses()->create($validated);
+        // The writer checks the levels the country requires, and makes a first address the default.
+        $validated['is_default'] = $request->boolean('is_default');
+        $address = app(CustomerWriter::class)->saveAddress($customer, null, $validated);
 
         return response()->json([
             'success' => true,

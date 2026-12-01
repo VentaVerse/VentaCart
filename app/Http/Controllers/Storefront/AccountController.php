@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Storefront;
 
 use App\Http\Controllers\Controller;
+use App\Support\Customers\CustomerWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -38,7 +39,7 @@ class AccountController extends Controller
 
         $validated['newsletter'] = $request->boolean('newsletter');
 
-        $customer->update($validated);
+        app(CustomerWriter::class)->update($customer, $validated);
 
         return back()->with('success', 'Profile updated successfully.');
     }
@@ -56,7 +57,7 @@ class AccountController extends Controller
             return back()->withErrors(['current_password' => 'Current password is incorrect.']);
         }
 
-        $customer->update(['password' => $request->password]);
+        app(CustomerWriter::class)->update($customer, ['password' => $request->password]);
 
         return back()->with('success', 'Password changed successfully.');
     }

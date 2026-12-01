@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Support\Customers\CustomerWriter;
 use App\Services\PriceResolver;
 use App\Models\CustomerGroup;
 use App\Models\Country;
@@ -163,36 +164,37 @@ class OrderController extends Controller
                 $storeId = (int) config('app.store_id', 1);
                 $newCustomerPassword = Str::random(12);
 
-                $defaultGroup = \App\Models\CustomerGroup::where('is_default', true)->first();
+                $defaultGroup = \App\Models\CustomerGroup::where('store_id', $storeId)->where('is_default', true)->first();
 
-                $customer = Customer::create([
-                    'store_id' => $storeId,
+                $customer = [
                     'customer_group_id' => $defaultGroup?->id,
                     'first_name' => $validated['first_name'],
                     'last_name' => $validated['last_name'],
                     'email' => $validated['email'],
                     'password' => $newCustomerPassword,
                     'enabled' => true,
-                ]);
+                ];
 
-                $validated['customer_id'] = $customer->id;
-
-                // Save shipping address to customer profile
+                // The shipping address becomes the customer's default address.
                 if (!empty($validated['shipping_address_1'])) {
-                    $customer->addresses()->create([
+                    $customer['addresses'] = [[
                         'first_name' => $validated['shipping_first_name'] ?? $validated['first_name'],
                         'last_name' => $validated['shipping_last_name'] ?? $validated['last_name'],
                         'address_1' => $validated['shipping_address_1'],
-                        'city' => $validated['shipping_city'] ?? '',
+                        'city' => $validated['shipping_city'] ?? null,
                         'district' => $validated['shipping_district'] ?? null,
                         'barangay' => $validated['shipping_barangay'] ?? null,
-                        'state' => $validated['shipping_state'] ?? '',
-                        'postcode' => $validated['shipping_postcode'] ?? '',
+                        'state' => $validated['shipping_state'] ?? null,
+                        'postcode' => $validated['shipping_postcode'] ?? null,
                         'country_id' => $validated['shipping_country_id'] ?? null,
                         'telephone' => $validated['shipping_phone'] ?? null,
                         'is_default' => true,
-                    ]);
+                    ]];
                 }
+
+                // An email another customer of the store holds is refused here, and the
+                // order is not placed.
+                $validated['customer_id'] = app(CustomerWriter::class)->create($customer)->id;
             }
 
             $order = Order::create($validated);

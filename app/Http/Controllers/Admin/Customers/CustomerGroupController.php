@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Admin\Customers;
 
 use App\Http\Controllers\Controller;
 use App\Models\CustomerGroup;
+use App\Support\Customers\CustomerGroups;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CustomerGroupController extends Controller
 {
@@ -30,15 +30,11 @@ class CustomerGroupController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, CustomerGroups $groups)
     {
-        $validated = $request->validate($this->rules($request));
+        $validated = $request->validate($this->rules());
 
-        if (!empty($validated['is_default'])) {
-            CustomerGroup::where('store_id', $validated['store_id'])->update(['is_default' => false]);
-        }
-
-        CustomerGroup::create($validated);
+        $groups->actingAs($request->user())->create($this->fields($validated));
 
         return redirect()->route('admin.customer-groups.index')
             ->with('success', 'Customer group created successfully.');
@@ -51,55 +47,55 @@ class CustomerGroupController extends Controller
         ]);
     }
 
-    public function update(Request $request, CustomerGroup $customerGroup)
+    /** Unticking "default" on the default group is refused: another group is made the default instead. */
+    public function update(Request $request, CustomerGroup $customerGroup, CustomerGroups $groups)
     {
-        $validated = $request->validate($this->rules($request, $customerGroup));
+        $validated = $request->validate($this->rules());
 
-        if (!empty($validated['is_default'])) {
-            CustomerGroup::where('store_id', $validated['store_id'])
-                ->where('id', '!=', $customerGroup->id)
-                ->update(['is_default' => false]);
-        }
-
-        $customerGroup->update($validated);
+        $groups->actingAs($request->user())->update($customerGroup, $this->fields($validated));
 
         return redirect()->route('admin.customer-groups.index')
             ->with('success', 'Customer group updated successfully.');
     }
 
-    public function destroy(CustomerGroup $customerGroup)
+    /**
+     * The default group, and a group anything in the store still names, are kept; the reason
+     * shows on the list.
+     */
+    public function destroy(Request $request, CustomerGroup $customerGroup, CustomerGroups $groups)
     {
-        if ($customerGroup->customers()->count() > 0) {
+        try {
+            $groups->actingAs($request->user())->delete($customerGroup);
+        } catch (ValidationException $e) {
             return redirect()->route('admin.customer-groups.index')
-                ->with('error', 'Cannot delete a group that has customers. Move them first.');
+                ->with('error', collect($e->errors())->flatten()->first());
         }
-
-        // A product shown only to this group would become visible to every
-        // customer if its row went with the group, so the database refuses.
-        if (DB::table('customer_group_product')->where('customer_group_id', $customerGroup->id)->exists()) {
-            return redirect()->route('admin.customer-groups.index')
-                ->with('error', 'Cannot delete a group that products are limited to. Change those products first.');
-        }
-
-        $customerGroup->delete();
 
         return redirect()->route('admin.customer-groups.index')
             ->with('success', 'Customer group deleted.');
     }
 
-    /** A group's name is unique within its store and fits the 64-character column. */
-    private function rules(Request $request, ?CustomerGroup $group = null): array
+    /**
+     * The form's checks; the writer holds the name's uniqueness (within the store, whatever
+     * the case) and the default's rules.
+     */
+    private function rules(): array
     {
         return [
-            'store_id' => ['required', 'exists:stores,id'],
-            'name' => [
-                'required', 'string', 'max:64',
-                Rule::unique('customer_groups', 'name')
-                    ->where('store_id', (int) $request->input('store_id'))
-                    ->ignore($group?->id),
-            ],
-            'description' => ['nullable', 'string'],
+            'name' => ['required', 'string', 'max:' . CustomerGroups::NAME_MAX],
+            'description' => ['nullable', 'string', 'max:' . CustomerGroups::DESCRIPTION_MAX],
             'is_default' => ['boolean'],
         ];
+    }
+
+    /** @return array{name: string, description: ?string, is_default?: bool} */
+    private function fields(array $validated): array
+    {
+        $fields = ['name' => $validated['name'], 'description' => $validated['description'] ?? null];
+        if (array_key_exists('is_default', $validated)) {
+            $fields['is_default'] = (bool) $validated['is_default'];
+        }
+
+        return $fields;
     }
 }
