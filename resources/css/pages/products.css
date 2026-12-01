@@ -1,0 +1,8 @@
+/* The product list. Its parts are the kit's list tools, table and pager; this only places the
+   store's own filters (category and stock), which follow the status links at the end of the
+   tool row. */
+.products-tools .lfilter { flex: none; }
+
+@media (max-width: 719px) {
+  .products-tools .lfilter { flex: 1 1 45%; }
+}

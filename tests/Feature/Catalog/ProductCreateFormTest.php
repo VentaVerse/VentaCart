@@ -40,14 +40,16 @@ class ProductCreateFormTest extends TestCase
             ->assertDontSee('open-product-modal', false);
     }
 
-    public function test_the_empty_list_offers_the_create_form_too(): void
+    public function test_the_empty_list_offers_the_create_form_once(): void
     {
-        $this->get(route('admin.products.index'))
+        $html = $this->get(route('admin.products.index'))
             ->assertOk()
-            ->assertSee('Create your first product');
+            ->assertSee('No products yet')
+            ->getContent();
 
-        $html = $this->get(route('admin.products.index'))->getContent();
-        $this->assertSame(2, substr_count($html, 'href="' . route('admin.products.create') . '"'));
+        // On first use the empty state's button is the page's one primary,
+        // so the header draws none.
+        $this->assertSame(1, substr_count($html, 'href="' . route('admin.products.create') . '"'));
     }
 
     public function test_the_create_form_renders(): void

@@ -36,7 +36,7 @@ class ProductListNavigationTest extends TestCase
 
     private function names($response): array
     {
-        preg_match_all('/class="v-rowlink">([^<]+)</', $response->getContent(), $m);
+        preg_match_all('/<tr data-product="\d+">.*?class="pname__name rowlink" href="[^"]*">([^<]+)</s', $response->getContent(), $m);
 
         return array_map('trim', $m[1]);
     }
@@ -89,25 +89,41 @@ class ProductListNavigationTest extends TestCase
         $this->assertCount(20, $this->names($this->get(route('admin.products.index', ['per' => 0]))->assertOk()));
     }
 
-    public function test_the_pager_offers_numbered_pages(): void
+    public function test_the_pager_says_where_it_is_and_offers_the_page_sizes(): void
     {
         for ($i = 0; $i < 45; $i++) {
             $this->make('P' . $i, 10, 1);
         }
 
-        $this->get(route('admin.products.index'))
+        $this->get(route('admin.products.index', ['page' => 2]))
             ->assertOk()
-            ->assertSee('v-pager__n', false)
-            ->assertSee('aria-label="Page 3"', false);
+            ->assertSee('Page 2 of 3')
+            ->assertSee('rel="prev"', false)
+            ->assertSee('rel="next"', false)
+            ->assertSee('<select class="select select--row"', false)
+            ->assertSee('name="per"', false);
     }
 
-    public function test_a_sorted_header_says_so_without_arrows(): void
+    public function test_the_sort_select_shows_the_sort_in_use(): void
     {
         $this->make('One', 10, 1);
 
-        $this->get(route('admin.products.index', ['sort' => 'price', 'dir' => 'asc']))
+        $html = $this->get(route('admin.products.index', ['sort' => 'price', 'dir' => 'asc']))
+            ->assertOk()->getContent();
+
+        $this->assertStringContainsString('<option value="price:asc" selected>Price, low to high</option>', $html);
+        // The pair the form sends, so Filter keeps the sort even without the page's script.
+        $this->assertStringContainsString('<input type="hidden" name="sort" value="price" data-sort-key>', $html);
+        $this->assertStringContainsString('<input type="hidden" name="dir" value="asc" data-sort-dir>', $html);
+    }
+
+    public function test_an_unsorted_list_reads_newest_first(): void
+    {
+        $this->make('One', 10, 1);
+
+        $this->get(route('admin.products.index'))
             ->assertOk()
-            ->assertSee('aria-sort="ascending"', false);
+            ->assertSee('<option value="created:desc" selected>Newest first</option>', false);
     }
 
     public function test_sorting_keeps_the_filters_it_was_given(): void

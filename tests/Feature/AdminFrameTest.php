@@ -133,14 +133,14 @@ class AdminFrameTest extends TestCase
         $entries = $this->recordViteEntries();
         $this->actingAs($this->admin());
 
-        $html = $this->get(route('admin.products.index'))->assertOk()->getContent();
+        $html = $this->get(route('admin.brands.index'))->assertOk()->getContent();
 
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
         $this->assertStringContainsString('<aside class="nav" id="admin-nav"', $html);
         $this->assertStringContainsString('data-nav-open', $html);
         $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
         $this->assertStringContainsString('<meta name="csrf-token"', $html);
-        $this->assertStringContainsString('<title>Products: ', $html);
+        $this->assertStringContainsString('<title>Brands: ', $html);
         // The page draws its own head, so the layout draws none.
         $this->assertStringNotContainsString('class="phead', $html);
         // Exactly one confirm dialog and one toast region: the kit's.
@@ -149,6 +149,34 @@ class AdminFrameTest extends TestCase
         // The page's own content still has Alpine and its stylesheets.
         $this->assertSame(
             ['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js'],
+            $entries->all,
+        );
+    }
+
+    public function test_a_kit_page_draws_its_header_in_the_frame_and_keeps_the_shared_pieces(): void
+    {
+        $entries = $this->recordViteEntries();
+        $this->actingAs($this->admin());
+        Product::create(['store_id' => 1, 'name' => 'Demo Mug', 'slug' => 'demo-mug', 'price' => 10]);
+
+        $html = $this->get(route('admin.products.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<div class="shell" data-shell>', $html);
+        $this->assertStringContainsString('<meta name="csrf-token"', $html);
+        $this->assertStringContainsString('<title>Products</title>', $html);
+        // The layout draws the page header: the title once, the count line and the action.
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertStringContainsString('<h1 class="phead__title">Products</h1>', $html);
+        $this->assertStringContainsString('<p class="phead__line">1 product.</p>', $html);
+        $this->assertStringContainsString('<div class="phead__acts">', $html);
+        // Its content sits straight in the kit's region; only the palette keeps a wrapper.
+        $this->assertSame(1, substr_count($html, 'class="v-admin"'));
+        $this->assertStringContainsString('x-data="vPalette(', $html);
+        $this->assertSame(1, substr_count($html, 'id="admin-confirm"'));
+        $this->assertSame(1, substr_count($html, 'id="admin-toasts"'));
+        $this->assertStringContainsString('View store', $html);
+        $this->assertSame(
+            ['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js', 'resources/css/pages/products.css', 'resources/js/pages/products.js'],
             $entries->all,
         );
     }

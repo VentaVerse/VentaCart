@@ -1,279 +1,254 @@
-<x-admin.shell title="Products" active="catalog">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Products</h1>
-        </div>
-        <div class="v-head__actions">
-            <a href="{{ route('admin.products.create') }}" class="v-btn v-btn--primary">Add product</a>
-        </div>
-    </div>
+{{-- The product list: search, sort and the status links, the category and stock filters, the
+     table with each row's menu, the bulk bar and the pager. Each product row is followed by its
+     Variations (name, SKU, stock, price and For sale), so what gets picked and counted is shown
+     outright. Every action posts to its own write route, and every delete asks first through the
+     kit's confirm. --}}
+@php
+    $list = route('admin.products.index');
+    $bulkForm = 'products-bulk';
+    $filterForm = 'products-filter';
+    $filtered = request()->filled('search') || request()->filled('category_id')
+        || request()->filled('status') || request()->filled('stock') || request()->filled('store_id');
+    $total = $products->total();
+    $firstUse = $total === 0 && ! $filtered;
+    $line = $filtered ? null : match ($total) { 0 => null, 1 => '1 product.', default => number_format($total).' products.' };
+    $status = in_array(request('status'), ['active', 'inactive'], true) ? request('status') : null;
 
-    <div class="v-settle">
-        <form method="GET" action="{{ route('admin.products.index') }}" class="v-filterbar">
-            <input type="search" name="search" value="{{ request('search') }}" placeholder="Name or SKU…"
-                   aria-label="Search products" class="v-control v-filterbar__grow">
-            <select name="category_id" aria-label="Filter by category" class="v-control v-w-name">
-                <option value="">All categories</option>
-                @foreach (\App\Support\CategoryTree::options() as $vCategory)
-                    <option value="{{ $vCategory['id'] }}" @selected((string) request('category_id') === (string) $vCategory['id'])>{{ $vCategory['name'] }}</option>
-                @endforeach
-            </select>
-            <select name="status" aria-label="Filter by status" class="v-control v-w-name">
-                <option value="">All statuses</option>
-                <option value="active" @selected(request('status') === 'active')>Active</option>
-                <option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
-            </select>
-            <select name="stock" aria-label="Filter by stock" class="v-control v-w-name">
-                <option value="">All stock</option>
-                <option value="low" @selected(request('stock') === 'low')>Low stock</option>
-            </select>
-            <button type="submit" class="v-btn v-btn--secondary">Filter</button>
-            @if (request('search') || request('category_id') || request('status') || request('stock'))
-                <a href="{{ route('admin.products.index') }}" class="v-link">Clear</a>
-            @endif
-        </form>
+    // The status choice is a set of links, so it lives in the URL. Each keeps every other query
+    // value, a list as name[] pairs, and starts again at the first page.
+    $pairs = [];
+    foreach (request()->query() as $name => $value) {
+        if (in_array($name, ['status', 'page'], true)) {
+            continue;
+        }
+        foreach (is_array($value) ? array_values($value) : [$value] as $one) {
+            if (is_string($one) && $one !== '') {
+                $pairs[] = rawurlencode((string) $name).(is_array($value) ? '[]' : '').'='.rawurlencode($one);
+            }
+        }
+    }
+    $statusUrl = function (?string $value) use ($pairs, $list): string {
+        $query = implode('&', [...$pairs, ...($value === null ? [] : ['status='.rawurlencode($value)])]);
 
-        <x-admin.panel flush x-data="{ selected: [], ids: {{ Js::from($products->pluck('id')) }} }">
-            {{-- Ticked rows, and what to do with all of them at once. --}}
-            <div class="v-bulkbar" x-show="selected.length > 0" x-cloak role="region" aria-label="Actions for the selected products">
-                <span><strong x-text="selected.length"></strong> selected</span>
-                <span class="v-bulkbar__acts">
-                    @foreach ([0 => 'Disable', 1 => 'Enable'] as $vActive => $vLabel)
-                        <form method="POST" action="{{ route('admin.products.bulk-status') }}">
-                            @csrf
-                            <input type="hidden" name="active" value="{{ $vActive }}">
-                            <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-                            <button type="submit" class="v-btn v-btn--secondary v-btn--sm">{{ $vLabel }}</button>
-                        </form>
+        return $list.($query === '' ? '' : '?'.$query);
+    };
+
+    // The list sorts by a column and a direction, two query values. The select offers them as
+    // pairs; the page's script writes the chosen pair into the two hidden fields, which already
+    // hold the current sort, so the form keeps it even without the script.
+    $sortChoices = [
+        'created:desc' => 'Newest first',
+        'created:asc' => 'Oldest first',
+        'updated:desc' => 'Recently updated',
+        'name:asc' => 'Name, A to Z',
+        'name:desc' => 'Name, Z to A',
+        'price:asc' => 'Price, low to high',
+        'price:desc' => 'Price, high to low',
+        'stock:asc' => 'Stock, low to high',
+        'stock:desc' => 'Stock, high to low',
+    ];
+    $sortKey = $sort ?? 'created';
+    $sortDir = $sort === null ? 'desc' : $dir;
+    $sortNow = $sortKey.':'.$sortDir;
+
+    $media = app(\App\Support\Media\MediaCache::class);
+@endphp
+<x-admin.page title="Products" :line="$line" :styles="['resources/css/pages/products.css', 'resources/js/pages/products.js']">
+    @unless ($firstUse)
+        <x-slot:actions>
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.products.create')">New product</x-ui.button>
+        </x-slot:actions>
+    @endunless
+    @if ($errors->has('ids') || $errors->has('ids.*') || $errors->has('active'))
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-refusal><strong>{{ $errors->first('ids') ?: ($errors->first('ids.*') ?: $errors->first('active')) }}</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
+
+    @unless ($firstUse)
+        <div class="ltools products-tools">
+            <form class="ltools__search ltools__search--wide" id="{{ $filterForm }}" method="GET" action="{{ $list }}" role="search" aria-label="Products" data-products-filter>
+                <x-ui.page-size-kept :default="20" param="per" />
+                <label class="lsearch">
+                    <span class="sr-only">Search products</span>
+                    <x-ui.icon name="search" />
+                    <input class="input" type="search" name="search" value="{{ request('search') }}" placeholder="Name or SKU" maxlength="200">
+                </label>
+                @if ($status !== null)
+                    <input type="hidden" name="status" value="{{ $status }}">
+                @endif
+                @if (request()->filled('store_id'))
+                    <input type="hidden" name="store_id" value="{{ request('store_id') }}">
+                @endif
+                <input type="hidden" name="sort" value="{{ $sortKey }}" data-sort-key>
+                <input type="hidden" name="dir" value="{{ $sortDir }}" data-sort-dir>
+                <label class="lsort">
+                    <span class="sr-only">Sort</span>
+                    <select class="select" data-list-sort>
+                        @foreach ($sortChoices as $value => $label)
+                            <option value="{{ $value }}" @selected($value === $sortNow)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                {{-- The selects apply with Filter, never on change, so a keyboard can move through them. --}}
+                <x-ui.button type="submit">Filter</x-ui.button>
+            </form>
+            <nav class="seg" aria-label="Status">
+                <a class="seg__opt" href="{{ $statusUrl(null) }}" @if ($status === null) aria-current="true" @endif>All</a>
+                <a class="seg__opt" href="{{ $statusUrl('active') }}" @if ($status === 'active') aria-current="true" @endif>Enabled</a>
+                <a class="seg__opt" href="{{ $statusUrl('inactive') }}" @if ($status === 'inactive') aria-current="true" @endif>Disabled</a>
+            </nav>
+            {{-- The store's own filters, sent with the search form above. --}}
+            <label class="lfilter">
+                <span class="sr-only">Category</span>
+                <select class="select" name="category_id" form="{{ $filterForm }}">
+                    <option value="">Every category</option>
+                    @foreach (\App\Support\CategoryTree::options() as $category)
+                        <option value="{{ $category['id'] }}" @selected((string) request('category_id') === (string) $category['id'])>{{ $category['name'] }}</option>
                     @endforeach
-                    <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="$dispatch('v-confirm', 'bulk-delete-products')">Delete</button>
-                    <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="selected = []">Clear</button>
-                </span>
-            </div>
-
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
-                        @php
-                            // One header, one question. The arrow points where
-                            // the next press will take it, and aria-sort says
-                            // the same thing to anyone not looking at arrows.
-                            $vSort = function (string $key, string $label, string $class = '') use ($sort, $dir) {
-                                $on = $sort === $key;
-                                $next = $on && $dir === 'asc' ? 'desc' : 'asc';
-                                $href = request()->fullUrlWithQuery(['sort' => $key, 'dir' => $next, 'page' => null]);
-                                $aria = $on ? ($dir === 'asc' ? 'ascending' : 'descending') : 'none';
-
-                                return compact('on', 'href', 'aria', 'label', 'class', 'dir');
-                            };
-                        @endphp
-                        <tr>
-                            @php $vName = $vSort('name', 'Product'); @endphp
-                            <th scope="col" class="v-cell-open">
-                                <label class="v-check">
-                                    <input type="checkbox" aria-label="Select every product on this page"
-                                           :checked="ids.length > 0 && selected.length === ids.length"
-                                           :indeterminate="selected.length > 0 && selected.length < ids.length"
-                                           @change="selected = $event.target.checked ? [...ids] : []">
-                                </label>
-                            </th>
-                            <th scope="col" aria-sort="{{ $vName['aria'] }}">
-                                <a href="{{ $vName['href'] }}" class="v-sorth {{ $vName['on'] ? 'is-on' : '' }}">
-                                    Product <span class="v-sorth__i" aria-hidden="true">{{ $vName['on'] ? ($dir === 'asc' ? '↑' : '↓') : '↕' }}</span>
-                                </a>
-                            </th>
-                            <th scope="col">SKU</th>
-                            @php $vPrice = $vSort('price', 'Price'); @endphp
-                            <th scope="col" class="v-cell-num" aria-sort="{{ $vPrice['aria'] }}">
-                                <a href="{{ $vPrice['href'] }}" class="v-sorth {{ $vPrice['on'] ? 'is-on' : '' }}">
-                                    Price <span class="v-sorth__i" aria-hidden="true">{{ $vPrice['on'] ? ($dir === 'asc' ? '↑' : '↓') : '↕' }}</span>
-                                </a>
-                            </th>
-                            @php $vStock = $vSort('stock', 'Stock'); @endphp
-                            <th scope="col" class="v-cell-num" aria-sort="{{ $vStock['aria'] }}">
-                                <a href="{{ $vStock['href'] }}" class="v-sorth {{ $vStock['on'] ? 'is-on' : '' }}">
-                                    Stock <span class="v-sorth__i" aria-hidden="true">{{ $vStock['on'] ? ($dir === 'asc' ? '↑' : '↓') : '↕' }}</span>
-                                </a>
-                            </th>
-                            <th scope="col">Status</th>
-                            {{-- Only what is on screen can be sorted. An Updated
-                                 sort with no Updated column would order the list by
-                                 something the merchant cannot see. --}}
-                            <th scope="col" class="v-cell-act"><span class="v-sr">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($products as $product)
-                            @php $vCount = $product->variants->count(); @endphp
-                            <tr @class(['is-parent' => $vCount > 0])>
-                                {{-- The gutter the child rows align under holds the
-                                     product's tick box. Variants have none: a bulk
-                                     action works on whole products. --}}
-                                <td class="v-cell-open" id="p{{ $product->id }}">
-                                    <label class="v-check">
-                                        <input type="checkbox" value="{{ $product->id }}" x-model.number="selected"
-                                               aria-label="Select {{ Str::limit($product->name, 60) }}">
-                                    </label>
-                                </td>
-                                <td>
-                                    <span class="v-actrow">
-                                        @if ($product->image)
-                                            <img class="v-thumb" src="{{ app(\App\Support\Media\MediaCache::class)->url($product->image, 'thumb', true) }}" alt="" loading="lazy" decoding="async" width="40" height="40">
-                                        @else
-                                            <span class="v-thumb v-thumb--blank"><x-admin.icon name="image" /></span>
-                                        @endif
-                                        <span>
-                                            <a href="{{ route('admin.products.edit', $product) }}" class="v-rowlink">{{ $product->name }}</a>
-                                            @if ($vCount > 0)
-                                                <span class="v-cell-quiet v-block">{{ $vCount }} {{ Str::plural('variant', $vCount) }}</span>
-                                            @endif
-                                        </span>
-                                    </span>
-                                </td>
-                                <td class="v-mono v-cell-quiet">
-                                    {{-- A product with variants has no SKU of its own, and a bare
-                                         dash read as "this has no code", which sent merchants
-                                         hunting for one that does not exist. --}}
-                                    @if ($product->sku)
-                                        {{ $product->sku }}
-                                    @elseif ($vCount > 0)
-                                        <span class="v-cell-quiet">per variant</span>
-                                    @else
-                                        &mdash;
-                                    @endif
-                                </td>
-                                <td class="v-cell-num v-mono">
-                                    @if ($vCount > 0)
-                                        @php
-                                            $minPrice = $product->variants->min('price');
-                                            $maxPrice = $product->variants->max('price');
-                                        @endphp
-                                        @if ($minPrice == $maxPrice)
-                                            {{ number_format($minPrice, 2) }}
-                                        @else
-                                            {{ number_format($minPrice, 2) }} to {{ number_format($maxPrice, 2) }}
-                                        @endif
-                                    @else
-                                        {{ number_format($product->price, 2) }}
-                                    @endif
-                                </td>
-                                <td class="v-cell-num v-mono">
-                                    {{-- The sum hid the fact that one colourway was at zero while
-                                         the total read 888, so this row disagreed with the low-stock
-                                         filter that had just surfaced it. The total still shows,
-                                         because it is what gets reordered; the worst child is what
-                                         gets flagged. --}}
-                                    @if ($vCount > 0)
-                                        @php
-                                            $vTotal = $product->variants->sum('quantity');
-                                            $vWorst = $product->variants->min('quantity');
-                                            $vOut = $product->variants->where('quantity', '<=', 0)->count();
-                                        @endphp
-                                        <span @class(['v-stock--out' => $vWorst <= 0])>{{ $vTotal }}</span>
-                                        @if ($vOut > 0)
-                                            <span class="v-block v-cell-quiet">{{ $vOut }} out</span>
-                                        @endif
-                                    @else
-                                        <span @class(['v-stock--out' => $product->quantity <= 0])>{{ $product->quantity }}</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    <span class="v-badge v-badge--{{ $product->is_active ? 'good' : 'quiet' }}">
-                                        {{ $product->is_active ? 'Active' : 'Inactive' }}
-                                    </span>
-                                </td>
-                                <td class="v-cell-act">
-                                    <a href="{{ route('admin.products.edit', $product) }}" class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                    <button type="button" class="v-btn v-btn--danger v-btn--sm"
-                                            @click="$dispatch('v-confirm', 'delete-product-{{ $product->id }}')">Delete</button>
-                                </td>
-                            </tr>
-
-                            {{-- The variants themselves, server-rendered like every
-                                 other row on this page. A colourway is what gets
-                                 picked, counted and photographed, so it is shown
-                                 outright rather than hidden behind a disclosure the
-                                 merchant had to open one product at a time. --}}
-                            @foreach ($product->variants as $vRow)
-                                    <tr class="is-child">
-                                        <td class="v-cell-open"></td>
-                                        <td>
-                                            <span class="v-actrow">
-                                                @if ($vRow->image)
-                                                    <img class="v-thumb v-thumb--sm" src="{{ app(\App\Support\Media\MediaCache::class)->url($vRow->image, 'thumb', true) }}" alt="" loading="lazy" decoding="async" width="28" height="28">
-                                                @else
-                                                    <span class="v-thumb v-thumb--sm v-thumb--blank"><x-admin.icon name="image" /></span>
-                                                @endif
-                                                <span class="v-childname">{{ $vRow->name ?: $vRow->values->pluck('value')->implode(' / ') ?: 'Variant' }}</span>
-                                            </span>
-                                        </td>
-                                        <td class="v-mono v-cell-quiet">{{ $vRow->sku ?: '—' }}</td>
-                                        <td class="v-cell-num v-mono">{{ number_format($vRow->price, 2) }}</td>
-                                        <td class="v-cell-num v-mono">
-                                            <span @class(['v-stock--out' => $vRow->quantity <= 0])>{{ $vRow->quantity }}</span>
-                                        </td>
-                                        <td>
-                                            <span class="v-badge v-badge--{{ $vRow->is_active ? 'good' : 'quiet' }}">
-                                                {{ $vRow->is_active ? 'For sale' : 'Off' }}
-                                            </span>
-                                        </td>
-                                        <td class="v-cell-act">
-                                            {{-- Editing a variant is editing its product, and the
-                                                 form opens on the tab that holds it. --}}
-                                            <a href="{{ route('admin.products.edit', $product) }}?tab=variants"
-                                               class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                        @empty
-                            <tr>
-                                <td colspan="7">
-                                    <div class="v-empty">
-                                        <p class="v-empty__title">No products found</p>
-                                        <p class="v-empty__line">{{ (request('search') || request('category_id') || request('status') || request('stock')) ? 'Try adjusting the filters.' : 'The catalog starts here.' }}</p>
-                                        @unless (request('search') || request('category_id') || request('status') || request('stock'))
-                                            <a href="{{ route('admin.products.create') }}" class="v-btn v-btn--primary v-btn--sm">Create your first product</a>
-                                        @endunless
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            <x-admin.confirm name="bulk-delete-products" title="Delete the selected products?"
-                message="This permanently removes each product with its images, variants and pricing. Order history keeps its own copy. This cannot be undone."
-                confirm="Delete" :action="route('admin.products.bulk-delete')" method="POST">
-                <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            </x-admin.confirm>
-        </x-admin.panel>
-
-        <div class="v-pagerow">
-            <x-admin.pager :paginator="$products" />
-
-            {{-- How many rows at a time. A merchant working through the
-                 catalogue was doing it twenty at a time over ninety-four
-                 pages with no way to say otherwise. Not a state control: it
-                 is navigation, so it is a link per size and nothing here
-                 talks to a save. --}}
-            <span class="v-perpage">
-                <span class="v-cell-quiet">Rows</span>
-                @foreach ([20, 50, 100] as $vSize)
-                    @if ($vSize === $perPage)
-                        <span class="v-pager__n is-on" aria-current="true">{{ $vSize }}</span>
-                    @else
-                        <a href="{{ request()->fullUrlWithQuery(['per' => $vSize, 'page' => null]) }}"
-                           class="v-pager__n" aria-label="Show {{ $vSize }} rows per page">{{ $vSize }}</a>
-                    @endif
-                @endforeach
-            </span>
+                </select>
+            </label>
+            <label class="lfilter">
+                <span class="sr-only">Stock</span>
+                <select class="select" name="stock" form="{{ $filterForm }}">
+                    <option value="">Any stock</option>
+                    <option value="low" @selected(request('stock') === 'low')>Low stock</option>
+                </select>
+            </label>
+            @if ($filtered && $total > 0)
+                <x-ui.button variant="ghost" class="ltools__clear" :href="$list">Clear filters</x-ui.button>
+            @endif
         </div>
+    @endunless
 
-        @foreach ($products as $product)
-            <x-admin.confirm name="delete-product-{{ $product->id }}" title="Delete {{ $product->name }}?"
-                message="This permanently removes the product, its images, variants, and pricing. This cannot be undone."
-                confirm="Delete" :action="route('admin.products.destroy', $product)" method="DELETE" />
-        @endforeach
-    </div>
-</x-admin.shell>
+    @if ($total === 0)
+        <section class="sheet" aria-label="Products">
+            @if ($filtered)
+                <x-ui.empty icon="search" title="No products match these filters" line="Try another search, status, category or stock filter.">
+                    <x-ui.button :href="$list">Clear filters</x-ui.button>
+                </x-ui.empty>
+            @else
+                <x-ui.empty icon="box" title="No products yet" line="Products you add are listed here.">
+                    <x-ui.button variant="primary" icon="plus" :href="route('admin.products.create')">New product</x-ui.button>
+                </x-ui.empty>
+            @endif
+        </section>
+    @else
+        <form id="{{ $bulkForm }}" method="POST" action="{{ route('admin.products.bulk-status') }}">@csrf</form>
+        <x-ui.table caption="Products" class="table-products">
+            <x-slot:bulk>
+                <x-ui.bulk-bar>
+                    <x-ui.button size="row" type="submit" :form="$bulkForm" :formaction="route('admin.products.bulk-status')" name="active" value="1">Enable</x-ui.button>
+                    <x-ui.button size="row" type="submit" :form="$bulkForm" :formaction="route('admin.products.bulk-status')" name="active" value="0">Disable</x-ui.button>
+                    <x-ui.button size="row" variant="danger" type="submit" :form="$bulkForm" :formaction="route('admin.products.bulk-delete')"
+                        data-confirm="Delete the selected products?"
+                        data-confirm-text="This cannot be undone. Their Variations, photos and pricing go with them. Order history keeps its own copy."
+                        data-confirm-label="Delete">Delete</x-ui.button>
+                </x-ui.bulk-bar>
+            </x-slot:bulk>
+            <x-slot:head>
+                <tr>
+                    <th class="col-check"><label class="checkcell"><x-ui.checkbox bare label="Select every product on this page" data-all-check /></label></th>
+                    <th>Product</th>
+                    <th class="num col-stock">Stock</th>
+                    <th class="num hide-phone">Price</th>
+                    <th class="col-status">Status</th>
+                    <th class="col-menu"><span class="sr-only">Actions</span></th>
+                </tr>
+            </x-slot:head>
+            @foreach ($products as $product)
+                @php
+                    $id = (int) $product->id;
+                    $edit = route('admin.products.edit', $product);
+                    $thumb = $product->image ? $media->url($product->image, 'thumb', true) : null;
+                    $variations = $product->variants;
+                    $variationCount = $variations->count();
+                    $enabled = (bool) $product->is_active;
+                    // A product with Variations holds its stock and prices on them: the row shows
+                    // the total on hand and the range of prices.
+                    $qty = $variationCount > 0 ? (int) $variations->sum('quantity') : (int) $product->quantity;
+                    if ($variationCount > 0) {
+                        $minPrice = (float) $variations->min('price');
+                        $maxPrice = (float) $variations->max('price');
+                        $price = $minPrice === $maxPrice
+                            ? number_format($minPrice, 2)
+                            : number_format($minPrice, 2).' to '.number_format($maxPrice, 2);
+                    } else {
+                        $price = number_format((float) $product->price, 2);
+                    }
+                @endphp
+                <tr data-product="{{ $id }}">
+                    <td class="col-check"><label class="checkcell"><x-ui.checkbox bare :label="'Select '.\Illuminate\Support\Str::limit($product->name, 60)" name="ids[]" :value="$id" :form="$bulkForm" data-row-check /></label></td>
+                    <td>
+                        <div class="pname">
+                            @if ($thumb)
+                                <img class="thumb" src="{{ $thumb }}" alt="" loading="lazy" decoding="async" width="36" height="36">
+                            @else
+                                <span class="thumb thumb--none" aria-hidden="true"><x-ui.icon name="image" /></span>
+                            @endif
+                            <span class="pname__text">
+                                <a class="pname__name rowlink" href="{{ $edit }}">{{ $product->name }}</a>
+                                <span class="pname__sub">@if (filled($product->sku))<span class="mono">{{ $product->sku }}</span>@else<span>No SKU</span>@endif
+                                    <span class="mono hide-phone">ID {{ $id }}</span>
+                                    @if ($variationCount > 0)<span class="pname__vars" data-variation-count>{{ $variationCount === 1 ? '1 variation' : number_format($variationCount).' variations' }}</span>@endif</span>
+                            </span>
+                        </div>
+                    </td>
+                    <td @class(['num', 'col-stock', 'is-out' => $qty <= 0])><span class="mono">{{ number_format($qty) }}</span></td>
+                    <td class="num hide-phone"><span class="mono">{{ $price }}</span></td>
+                    <td class="col-status"><x-ui.badge :state="$enabled ? 'good' : 'neutral'">{{ $enabled ? 'Enabled' : 'Disabled' }}</x-ui.badge></td>
+                    <td class="col-menu">
+                        <x-ui.row-menu :label="'Actions for '.$product->name" :id="'product-menu-'.$id">
+                            <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>
+                            <form method="POST" action="{{ route('admin.products.bulk-status') }}">
+                                @csrf
+                                <input type="hidden" name="ids[]" value="{{ $id }}">
+                                <input type="hidden" name="active" value="{{ $enabled ? '0' : '1' }}">
+                                <x-ui.menu-item :icon="$enabled ? 'x' : 'check-circle'" type="submit">{{ $enabled ? 'Disable' : 'Enable' }}</x-ui.menu-item>
+                            </form>
+                            <hr class="menu__sep">
+                            <form method="POST" action="{{ route('admin.products.destroy', $product) }}">
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.menu-item icon="trash" type="submit" danger
+                                    :data-confirm="'Delete '.$product->name.'?'"
+                                    data-confirm-text="This cannot be undone. Its Variations, photos and pricing go with it."
+                                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+                            </form>
+                        </x-ui.row-menu>
+                    </td>
+                </tr>
+                {{-- Its Variations, under it: each opens the product form on its Variations tab. --}}
+                @foreach ($variations as $variation)
+                    @php
+                        $variationThumb = $variation->image ? $media->url($variation->image, 'thumb', true) : null;
+                        // Named by its values ("Blue / Large"), loaded with the page's products.
+                        $variationName = (string) $variation->name;
+                        $variationQty = (int) $variation->quantity;
+                        $forSale = (bool) $variation->is_active;
+                    @endphp
+                    <tr class="is-child" data-variation="{{ (int) $variation->id }}">
+                        <td class="col-check"></td>
+                        <td>
+                            <div class="pname pname--child">
+                                <span class="pname__tree" aria-hidden="true"></span>
+                                @if ($variationThumb)
+                                    <img class="thumb" src="{{ $variationThumb }}" alt="" loading="lazy" decoding="async" width="36" height="36">
+                                @endif
+                                <span class="pname__text">
+                                    <a class="pname__name rowlink" href="{{ $edit }}?tab=variants">{{ $variationName !== '' ? $variationName : 'Variation' }}</a>
+                                    <span class="pname__sub">@if (filled($variation->sku))<span class="mono">{{ $variation->sku }}</span>@else<span>No SKU</span>@endif</span>
+                                </span>
+                            </div>
+                        </td>
+                        <td @class(['num', 'col-stock', 'is-out' => $forSale && $variationQty <= 0])><span class="mono">{{ number_format($variationQty) }}</span></td>
+                        <td class="num hide-phone"><span class="mono">{{ number_format((float) $variation->price, 2) }}</span></td>
+                        <td class="col-status"><x-ui.badge :state="$forSale ? 'good' : 'neutral'">{{ $forSale ? 'For sale' : 'Not for sale' }}</x-ui.badge></td>
+                        <td class="col-menu"></td>
+                    </tr>
+                @endforeach
+            @endforeach
+        </x-ui.table>
+        <x-ui.pager :paginator="$products" :default="20" param="per" />
+    @endif
+</x-admin.page>

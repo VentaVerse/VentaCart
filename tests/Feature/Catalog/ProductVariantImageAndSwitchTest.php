@@ -159,7 +159,7 @@ class ProductVariantImageAndSwitchTest extends TestCase
         $list->assertSee('STRAP-BLUE', false);
         $list->assertSee('1,200.00', false);
         $list->assertSee('media/variants/blue.jpg', false);
-        $list->assertSee('Off', false);
+        $list->assertSee('Not for sale', false);
 
         // And nothing is left to toggle.
         $list->assertDontSee('v-disclose', false);
@@ -175,17 +175,24 @@ class ProductVariantImageAndSwitchTest extends TestCase
             ->assertSee('Strap', false);
     }
 
-    public function test_the_list_flags_a_product_whose_worst_variant_is_out(): void
+    public function test_the_list_flags_the_variation_that_is_out_under_its_product(): void
     {
         $product = $this->product();
         $product->variants()->create(['sku' => 'A', 'price' => 1, 'quantity' => 400, 'is_active' => true]);
-        $product->variants()->create(['sku' => 'B', 'price' => 1, 'quantity' => 0, 'is_active' => true]);
+        $out = $product->variants()->create(['sku' => 'B', 'price' => 1, 'quantity' => 0, 'is_active' => true]);
 
-        // The total still shows, because that is what gets reordered, but the
-        // row no longer reads 400 as if nothing were wrong.
-        $this->get(route('admin.products.index'))
-            ->assertOk()
-            ->assertSee('v-stock--out', false)
-            ->assertSee('1 out', false);
+        // The product's row shows the total, because that is what gets
+        // reordered; the Variation that ran out is flagged on its own row,
+        // right under it, so 400 never reads as if nothing were wrong.
+        $html = $this->get(route('admin.products.index'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<tr data-product="' . $product->id . '">.*?<td class="num col-stock"><span class="mono">400<\/span>/s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '/<tr class="is-child" data-variation="' . $out->id . '">.*?<td class="num col-stock is-out"><span class="mono">0<\/span>/s',
+            $html,
+        );
     }
 }

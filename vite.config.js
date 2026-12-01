@@ -58,6 +58,24 @@ function getExtensionEntries() {
     return entries;
 }
 
+// An admin page drawn with the UI kit may ship its own stylesheet and
+// script: resources/css/pages/*.css and resources/js/pages/*.js, each its
+// own entry, which the page names in its layout's styles.
+function getAdminPageEntries() {
+    const entries = [];
+
+    for (const [dir, ext] of [['resources/css/pages', '.css'], ['resources/js/pages', '.js']]) {
+        const full = path.resolve(__dirname, dir);
+        if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) continue;
+
+        for (const file of fs.readdirSync(full)) {
+            if (file.endsWith(ext)) entries.push(`${dir}/${file}`);
+        }
+    }
+
+    return entries;
+}
+
 export default defineConfig({
     // A theme or extension may be a link to a folder outside the app (a
     // package being developed in its own repository). Resolve its imports
@@ -94,6 +112,7 @@ export default defineConfig({
                 // never reach the storefront.
                 'resources/css/ui/admin.css',
                 'resources/js/ui/admin.js',
+                ...getAdminPageEntries(),
                 ...getThemeEntries(),
                 ...getExtensionEntries(),
             ],
