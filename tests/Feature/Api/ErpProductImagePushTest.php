@@ -283,7 +283,9 @@ class ErpProductImagePushTest extends TestCase
         $this->assertSame(0.0, (float) $product->width);
         $this->assertSame(0.0, (float) $product->height);
         $this->assertSame(0.0, (float) $product->weight);
-        $this->assertSame(0.0, (float) $product->cost);
+        // A null cost is no cost, which is stored as empty rather than 0.
+        $this->assertNull($product->cost_amount);
+        $this->assertNull($product->unit_cost);
     }
 
     public function test_a_push_whose_variants_omit_cost_succeeds(): void
@@ -296,7 +298,7 @@ class ErpProductImagePushTest extends TestCase
 
         $product = Product::firstWhere('sku', 'BOSS-DS1');
 
-        $this->assertSame('0.00', (string) $product->variants()->first()->cost);
+        $this->assertNull($product->variants()->first()->unit_cost);
     }
 
     public function test_the_dedicated_image_endpoint_refuses_a_partial_batch_too(): void

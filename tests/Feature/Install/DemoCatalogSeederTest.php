@@ -159,7 +159,15 @@ class DemoCatalogSeederTest extends TestCase
         $products = Product::withoutGlobalScopes()->with('specials')->get();
         $this->assertCount(12, $products);
         foreach ($products as $product) {
-            $cost = (float) $product->cost;
+            // A product with Variations holds no cost of its own; its Variations do.
+            if ($product->variants()->exists()) {
+                $this->assertNull($product->cost_amount, "{$product->name} holds a cost beside its Variations");
+                $this->assertNull($product->unit_cost, "{$product->name} holds a cost beside its Variations");
+
+                continue;
+            }
+            $this->assertSame($product->cost_amount, $product->unit_cost, "{$product->name} has a unit cost that is not its cost");
+            $cost = (float) $product->unit_cost;
             $this->assertGreaterThan(0, $cost, "{$product->name} has no cost");
             $this->assertLessThan((float) $product->price, $cost, "{$product->name} costs more than its price");
             foreach ($product->specials as $special) {
@@ -170,9 +178,20 @@ class DemoCatalogSeederTest extends TestCase
         $variants = \App\Models\ProductVariant::all();
         $this->assertNotEmpty($variants);
         foreach ($variants as $variant) {
-            $this->assertGreaterThan(0, (float) $variant->cost, "{$variant->sku} has no cost");
-            $this->assertLessThan((float) $variant->price, (float) $variant->cost, "{$variant->sku} costs more than its price");
+            $this->assertGreaterThan(0, (float) $variant->unit_cost, "{$variant->sku} has no cost");
+            $this->assertSame($variant->cost_amount, $variant->unit_cost, "{$variant->sku} has a unit cost that is not its cost");
+            $this->assertLessThan((float) $variant->price, (float) $variant->unit_cost, "{$variant->sku} costs more than its price");
         }
+    }
+
+    /** The installer seeds with model events switched off, which skips the unit cost hook. */
+    public function test_unit_costs_are_worked_out_with_model_events_off(): void
+    {
+        \Illuminate\Database\Eloquent\Model::withoutEvents(fn () => $this->seedFresh());
+
+        $this->assertSame(0, \App\Models\Product::withoutGlobalScopes()->whereNotNull('cost_amount')->whereNull('unit_cost')->count());
+        $this->assertSame(0, \App\Models\ProductVariant::whereNotNull('cost_amount')->whereNull('unit_cost')->count());
+        $this->assertSame(11, \App\Models\Product::withoutGlobalScopes()->whereNotNull('unit_cost')->count());
     }
 
     public function test_no_seeded_text_uses_british_spelling(): void

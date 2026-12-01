@@ -16,6 +16,9 @@ class OrderProduct extends Model
         // 'discount' or empty for the regular price, and the rule's id.
         // Older lines and hand-priced lines leave them empty.
         'regular_price', 'price_source', 'price_rule_id',
+        // What one unit cost the store when the line was written. Lines written before
+        // costs were recorded, and custom lines, leave it empty.
+        'unit_cost',
     ];
 
     protected function casts(): array
@@ -25,6 +28,7 @@ class OrderProduct extends Model
             'total' => 'decimal:2',
             'regular_price' => 'decimal:2',
             'price_rule_id' => 'integer',
+            'unit_cost' => 'decimal:4',
             'is_custom' => 'boolean',
         ];
     }

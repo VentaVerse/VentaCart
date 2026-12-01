@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\Costs\ProductCost;
+use App\Support\Pricing\PriceMath;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -313,7 +315,7 @@ class DemoCatalogSeeder extends Seeder
                 // What the store paid for it. A store run without an ERP
                 // keeps its costs here, so figures built on cost have
                 // something believable to show from the first day.
-                'cost' => $row['cost'],
+                'cost_amount' => $row['cost'],
                 'quantity' => $row['quantity'],
                 'weight' => $row['weight'],
                 'weight_unit' => 'kg',
@@ -326,6 +328,9 @@ class DemoCatalogSeeder extends Seeder
                 'views' => $row['views'],
                 'sort_order' => $i,
             ]);
+            // A seeder can run with model events switched off, which skips the hook that works
+            // out the unit cost, so it is worked out here.
+            app(ProductCost::class)->refresh($product);
 
             $product->categories()->sync(array_map(fn ($c) => $categories[$c]->id, $row['cats']));
 
@@ -412,7 +417,9 @@ class DemoCatalogSeeder extends Seeder
                     // The admin form writes the pair the same way.
                     'price' => (float) $product->price + $modifier,
                     'price_modifier' => $modifier,
-                    'cost' => (float) $product->cost + $storageCost[$size],
+                    // Each Variation carries its own cost: the product's, plus what its
+                    // capacity adds. The product holds none once it has Variations.
+                    'cost_amount' => PriceMath::formatUnits(PriceMath::units((string) $product->cost_amount) + PriceMath::units($storageCost[$size])),
                     // Deliberately uneven, so the demo shows a variant picker
                     // with something actually out of stock in it.
                     'quantity' => $size === '1TB' && $color === 'Desert' ? 0 : 12 - $n,
@@ -432,5 +439,9 @@ class DemoCatalogSeeder extends Seeder
         }
 
         $product->update(['has_variants' => true]);
+
+        // The Variations were written around the model, so their unit costs are worked out
+        // here, and the product's own cost is cleared.
+        app(ProductCost::class)->refresh($product);
     }
 }

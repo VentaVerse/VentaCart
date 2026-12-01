@@ -8,6 +8,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
+use Extensions\ErpSync\Http\CostField;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class ErpProductController extends Controller
         $query = Product::query()
             ->with('brand:id,name,slug')
             ->select([
-                'id', 'sku', 'name', 'slug', 'price', 'cost', 'quantity',
+                'id', 'sku', 'name', 'slug', 'price', 'unit_cost', 'quantity',
                 'weight', 'brand_id', 'is_active', 'has_variants',
                 'created_at', 'updated_at',
             ]);
@@ -59,7 +60,7 @@ class ErpProductController extends Controller
                 'name' => $product->name,
                 'slug' => $product->slug,
                 'price' => $product->price,
-                'cost' => $product->cost,
+                'cost' => CostField::read($product),
                 'quantity' => $product->quantity,
                 'weight' => $product->weight,
                 'brand' => $product->brand?->name,
@@ -90,7 +91,7 @@ class ErpProductController extends Controller
             'slug' => $product->slug,
             'description' => $product->description,
             'price' => $product->price,
-            'cost' => $product->cost,
+            'cost' => CostField::read($product),
             'quantity' => $product->quantity,
             'weight' => $product->weight,
             'brand' => $product->brand ? [
@@ -219,7 +220,7 @@ class ErpProductController extends Controller
                     'length' => $validated['length'] ?? 0,
                     'width' => $validated['width'] ?? 0,
                     'height' => $validated['height'] ?? 0,
-                    'cost' => $validated['cost'] ?? 0,
+                    ...CostField::forProduct($validated['cost'] ?? null, $hasVariants, $validated['sku']),
                     'is_active' => $validated['status'] ?? true,
                     'has_variants' => $hasVariants,
                     'meta_title' => $validated['meta_title'] ?? null,
@@ -332,7 +333,6 @@ class ErpProductController extends Controller
             'length' => 0,
             'width' => 0,
             'height' => 0,
-            'cost' => 0,
         ];
 
         try {
@@ -356,7 +356,6 @@ class ErpProductController extends Controller
                     'length' => 'length',
                     'width' => 'width',
                     'height' => 'height',
-                    'cost' => 'cost',
                     'meta_title' => 'meta_title',
                     'meta_description' => 'meta_description',
                 ];
@@ -369,6 +368,15 @@ class ErpProductController extends Controller
 
                 if ($request->has('status')) {
                     $fillable['is_active'] = $validated['status'];
+                }
+
+                // The unit cost, sent as `cost`. A product that has or is getting Variations
+                // holds none of its own; each Variation carries its own.
+                if ($request->has('cost')) {
+                    $getsVariations = $request->has('variants')
+                        ? ! empty($validated['variants'])
+                        : $product->variants()->exists();
+                    $fillable += CostField::forProduct($validated['cost'] ?? null, $getsVariations, $product->sku);
                 }
 
                 if (isset($fillable['name']) && !$request->has('slug')) {
@@ -691,9 +699,8 @@ class ErpProductController extends Controller
                 ['sku' => $v['sku']],
                 [
                     'price' => $v['price'],
-                    // product_variants.cost is NOT NULL DEFAULT 0, so an omitted
-                    // cost has to land on the default rather than an explicit null.
-                    'cost' => $v['cost'] ?? 0,
+                    // A cost the push leaves out keeps what is stored.
+                    ...(array_key_exists('cost', $v) ? CostField::columns($v['cost']) : []),
                     'quantity' => $v['quantity'] ?? 0,
                     'weight' => $v['weight'] ?? null,
                     'is_active' => $v['status'] ?? true,
@@ -715,6 +722,8 @@ class ErpProductController extends Controller
         // Sync product quantity (switched-on variants only) and flag
         $product->update(['has_variants' => true]);
         $product->syncStockFromVariants();
+        // A product with Variations holds no cost of its own; each Variation carries its own.
+        app(\App\Support\Costs\ProductCost::class)->refresh($product);
     }
 
     /**
@@ -795,7 +804,7 @@ class ErpProductController extends Controller
             'id' => $variant->id,
             'sku' => $variant->sku,
             'price' => $variant->price,
-            'cost' => $variant->cost,
+            'cost' => CostField::read($variant),
             'quantity' => $variant->quantity,
             'weight' => $variant->weight,
             'is_active' => (bool) $variant->is_active,

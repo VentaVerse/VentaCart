@@ -2,14 +2,20 @@
 
 namespace App\Models;
 
+use App\Support\Costs\Concerns\CostedVariation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ProductVariant extends Model
 {
+    use CostedVariation;
+
     protected $fillable = [
-        'product_id', 'sku', 'price', 'price_modifier', 'cost', 'quantity',
+        // A Variation's cost is its own amount and additional amount; unit_cost is worked out
+        // from them on save and is never filled. cost_percentage is kept for the shared shape
+        // and never written here.
+        'product_id', 'sku', 'price', 'price_modifier', 'cost_amount', 'cost_additional', 'quantity',
         'weight', 'image', 'is_active', 'legacy_oc_id',
     ];
 
@@ -18,7 +24,6 @@ class ProductVariant extends Model
         return [
             'price' => 'decimal:2',
             'price_modifier' => 'decimal:2',
-            'cost' => 'decimal:2',
             'weight' => 'decimal:3',
             'is_active' => 'boolean',
         ];

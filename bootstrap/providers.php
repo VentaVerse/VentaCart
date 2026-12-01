@@ -13,6 +13,10 @@ return [
     // Specials and quantity discounts, then the store's catalog they read.
     App\Support\Pricing\PricingServiceProvider::class,
     App\Providers\PricingAdaptersServiceProvider::class,
+    // Product and Variation costs, built on pricing, then how the store tells a product with
+    // Variations.
+    App\Support\Costs\CostsServiceProvider::class,
+    App\Providers\CostAdaptersServiceProvider::class,
     App\Providers\ThemeServiceProvider::class,
 
     // Extension kernel: boots every installed+enabled extension's own

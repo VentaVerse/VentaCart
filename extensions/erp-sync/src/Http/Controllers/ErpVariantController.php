@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\VariantType;
+use App\Support\Costs\ProductCost;
+use Extensions\ErpSync\Http\CostField;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -95,7 +97,7 @@ class ErpVariantController extends Controller
         $fillable = [];
         if ($request->has('quantity')) $fillable['quantity'] = $validated['quantity'];
         if ($request->has('price')) $fillable['price'] = $validated['price'];
-        if ($request->has('cost')) $fillable['cost'] = $validated['cost'] ?? null;
+        if ($request->has('cost')) $fillable += CostField::columns($validated['cost'] ?? null);
         if ($request->has('weight')) $fillable['weight'] = $validated['weight'] ?? null;
         if ($request->has('status')) $fillable['is_active'] = $validated['status'];
 
@@ -170,7 +172,7 @@ class ErpVariantController extends Controller
                 'sku' => $variantData['sku'],
                 'price' => $variantData['price'],
                 'quantity' => $variantData['quantity'] ?? 0,
-                'cost' => $variantData['cost'] ?? null,
+                ...CostField::columns($variantData['cost'] ?? null),
                 'weight' => $variantData['weight'] ?? null,
                 'is_active' => $variantData['status'] ?? true,
             ]);
@@ -194,6 +196,8 @@ class ErpVariantController extends Controller
 
         $product->update(['has_variants' => true]);
         $product->syncStockFromVariants();
+        // A product with Variations holds no cost of its own; each Variation carries its own.
+        app(ProductCost::class)->refresh($product);
 
         $data = [
             'product_id' => $product->id,
@@ -211,7 +215,7 @@ class ErpVariantController extends Controller
             'id' => $variant->id,
             'sku' => $variant->sku,
             'price' => $variant->price,
-            'cost' => $variant->cost,
+            'cost' => CostField::read($variant),
             'quantity' => $variant->quantity,
             'weight' => $variant->weight,
             'is_active' => $variant->is_active,

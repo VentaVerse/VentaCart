@@ -155,8 +155,8 @@ class OrderEditStockTest extends TestCase
     public function test_a_variant_swap_moves_the_variant_and_its_parent(): void
     {
         $p = $this->product('Shirt', 0);
-        $v1 = ProductVariant::create(['product_id' => $p->id, 'sku' => 'S-1', 'price' => 100, 'quantity' => 5, 'cost' => 0]);
-        $v2 = ProductVariant::create(['product_id' => $p->id, 'sku' => 'S-2', 'price' => 100, 'quantity' => 5, 'cost' => 0]);
+        $v1 = ProductVariant::create(['product_id' => $p->id, 'sku' => 'S-1', 'price' => 100, 'quantity' => 5]);
+        $v2 = ProductVariant::create(['product_id' => $p->id, 'sku' => 'S-2', 'price' => 100, 'quantity' => 5]);
         $p->update(['has_variants' => true, 'quantity' => 10]);
 
         $order = $this->orderFor($p, 2, $v1);
@@ -232,13 +232,13 @@ class OrderEditStockTest extends TestCase
     public function test_the_worked_example_swapping_one_variant_for_another_products(): void
     {
         $x = $this->product('X', 4);
-        $x1 = ProductVariant::create(['product_id' => $x->id, 'sku' => 'X-1', 'price' => 100, 'quantity' => 2, 'cost' => 0]);
-        $x2 = ProductVariant::create(['product_id' => $x->id, 'sku' => 'X-2', 'price' => 100, 'quantity' => 2, 'cost' => 0]);
+        $x1 = ProductVariant::create(['product_id' => $x->id, 'sku' => 'X-1', 'price' => 100, 'quantity' => 2]);
+        $x2 = ProductVariant::create(['product_id' => $x->id, 'sku' => 'X-2', 'price' => 100, 'quantity' => 2]);
         $x->update(['has_variants' => true]);
 
         $y = $this->product('Y', 6);
-        $y1 = ProductVariant::create(['product_id' => $y->id, 'sku' => 'Y-1', 'price' => 100, 'quantity' => 3, 'cost' => 0]);
-        $y2 = ProductVariant::create(['product_id' => $y->id, 'sku' => 'Y-2', 'price' => 100, 'quantity' => 3, 'cost' => 0]);
+        $y1 = ProductVariant::create(['product_id' => $y->id, 'sku' => 'Y-1', 'price' => 100, 'quantity' => 3]);
+        $y2 = ProductVariant::create(['product_id' => $y->id, 'sku' => 'Y-2', 'price' => 100, 'quantity' => 3]);
         $y->update(['has_variants' => true]);
 
         // Order one X-1.
@@ -284,7 +284,7 @@ class OrderEditStockTest extends TestCase
     public function test_an_untracked_product_moves_neither_parent_nor_variant(): void
     {
         $p = $this->product('Made to order', 0, track: false);
-        $v = ProductVariant::create(['product_id' => $p->id, 'sku' => 'M-1', 'price' => 100, 'quantity' => 5, 'cost' => 0]);
+        $v = ProductVariant::create(['product_id' => $p->id, 'sku' => 'M-1', 'price' => 100, 'quantity' => 5]);
         $p->update(['has_variants' => true, 'quantity' => 5]);
 
         $order = $this->orderFor($p, 2, $v);

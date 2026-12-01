@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Support\Costs\Concerns;
+
+use App\Support\Costs\CostFields;
+use App\Support\Costs\ProductCost;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * A product model's cost columns: their casts, and a saving hook that keeps the unit cost in step
+ * with the inputs and the price. The model may list more columns the cost depends on by defining
+ * costDependsOn().
+ */
+trait CostedProduct
+{
+    public static function bootCostedProduct(): void
+    {
+        static::saving(function (Model $product): void {
+            $watched = [...CostFields::INPUTS, ...$product->costDependsOn()];
+            if (! $product->exists || $product->isDirty($watched)) {
+                app(ProductCost::class)->applyToProduct($product);
+            }
+        });
+    }
+
+    public function initializeCostedProduct(): void
+    {
+        $this->mergeCasts([
+            'cost_amount' => 'decimal:4',
+            'cost_percentage' => 'decimal:2',
+            'cost_additional' => 'decimal:4',
+            'unit_cost' => 'decimal:4',
+        ]);
+    }
+
+    /**
+     * The columns besides the inputs whose change moves the unit cost: the price, by default.
+     *
+     * @return list<string>
+     */
+    public function costDependsOn(): array
+    {
+        return ['price'];
+    }
+}

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use App\Models\Concerns\HasRichText;
+use App\Support\Costs\Concerns\CostedProduct;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -12,11 +13,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    use CostedProduct;
     use HasRichText;
 
     protected $fillable = [
         'store_id', 'name', 'slug', 'sku', 'brand_id', 'description',
-        'price', 'cost', 'quantity', 'weight', 'weight_unit',
+        // The cost inputs. unit_cost is worked out from them on save and is never filled.
+        'price', 'cost_amount', 'cost_percentage', 'cost_additional', 'quantity', 'weight', 'weight_unit',
         'length', 'width', 'height',
         'has_variants', 'image', 'is_active', 'date_available', 'sort_order',
         'minimum_quantity', 'track_stock', 'meta_title',
@@ -37,6 +40,17 @@ class Product extends Model
 
         static::created(fn () => \App\Services\BadgeService::clearCache());
         static::updated(fn () => \App\Services\BadgeService::clearCache());
+    }
+
+    /**
+     * The unit cost also moves when the product gains or loses its Variations: with Variations
+     * it holds no cost of its own.
+     *
+     * @return list<string>
+     */
+    public function costDependsOn(): array
+    {
+        return ['price', 'has_variants'];
     }
 
     protected function casts(): array
