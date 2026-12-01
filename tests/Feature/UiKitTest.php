@@ -191,6 +191,30 @@ class UiKitTest extends TestCase
         $this->assertStringContainsString('<div class="auth__brand">', $page);
     }
 
+    public function test_a_nav_group_folds_with_a_slide_and_a_closed_one_is_inert(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+        $entry = fn (string $key, array $more = []) => ['key' => $key, 'label' => ucfirst($key), 'url' => '/'.$key, 'icon' => null, 'route' => null, 'children' => [], ...$more];
+        $items = [
+            $entry('sales', ['url' => null, 'children' => [$entry('orders')]]),
+            $entry('catalog', ['url' => null, 'children' => [$entry('products')]]),
+        ];
+
+        $html = Blade::render('<x-layouts::admin.nav-items :items="$items" active="orders" :trail="$trail" />', ['items' => $items, 'trail' => ['sales']]);
+
+        $this->assertMatchesRegularExpression('~aria-controls="nav-sales" data-nav-toggle>.*?</button>\s*<div class="nav__fold" id="nav-sales"><ul class="nav__sub">~s', $html);
+        $this->assertMatchesRegularExpression('~aria-controls="nav-catalog" data-nav-toggle>.*?</button>\s*<div class="nav__fold" id="nav-catalog" inert><ul class="nav__sub">~s', $html);
+        $this->assertStringNotContainsString(' hidden', $html);
+
+        $shell = (string) file_get_contents(resource_path('css/ui/shell.css'));
+        $this->assertStringContainsString('.nav__link[aria-expanded="true"] + .nav__fold { grid-template-rows: 1fr; }', $shell);
+        $this->assertStringContainsString('.nav.is-ready .nav__fold { transition: grid-template-rows var(--motion-base) var(--ease); }', $shell);
+
+        $js = (string) file_get_contents(resource_path('js/ui/admin.js'));
+        $this->assertStringContainsString("n.classList.add('is-ready')", $js);
+        $this->assertStringContainsString('sub.inert = true', $js);
+    }
+
     public function test_the_nav_is_the_admin_menu_in_its_order(): void
     {
         $manager = app(ExtensionManager::class);
