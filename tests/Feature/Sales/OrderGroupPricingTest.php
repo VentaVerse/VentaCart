@@ -24,7 +24,7 @@ class OrderGroupPricingTest extends TestCase
         ]);
         ProductDiscount::create([
             'product_id' => $product->id, 'customer_group_id' => $group->id,
-            'quantity' => 1, 'price_type' => 'fixed', 'value' => 80,
+            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 80,
         ]);
 
         $admin = User::factory()->create();
@@ -53,7 +53,7 @@ class OrderGroupPricingTest extends TestCase
         ]);
         ProductDiscount::create([
             'product_id' => $product->id, 'customer_group_id' => $default->id,
-            'quantity' => 1, 'price_type' => 'fixed', 'value' => 90,
+            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 90,
         ]);
         $customer = Customer::create([
             'store_id' => 1, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz',

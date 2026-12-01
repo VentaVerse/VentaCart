@@ -71,7 +71,7 @@ class ListingSortsAndOnSaleTest extends TestCase
     {
         return ProductSpecial::create($attrs + [
             'product_id' => $product->id, 'price_type' => 'fixed', 'value' => 80,
-            'date_start' => now()->subDay(), 'date_end' => now()->addDay(),
+            'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(),
         ]);
     }
 
@@ -165,7 +165,7 @@ class ListingSortsAndOnSaleTest extends TestCase
         $this->product('Full Price Demo', ['views' => 99]);
         $this->sale($this->product('Cheap Sale Demo', ['price' => 90, 'views' => 1]));
         $this->sale($this->product('Dear Sale Demo', ['price' => 500, 'views' => 5]));
-        $this->sale($this->product('Ended Sale Demo'), ['date_start' => now()->subDays(5), 'date_end' => now()->subDays(2)]);
+        $this->sale($this->product('Ended Sale Demo'), ['starts_at' => now()->subDays(5), 'ends_at' => now()->subDays(2)]);
         // A sale above the product's own price saves nothing, so it is not on sale.
         $this->sale($this->product('No Saving Demo', ['price' => 60]));
 
@@ -188,11 +188,11 @@ class ListingSortsAndOnSaleTest extends TestCase
         $reseller = CustomerGroup::create(['store_id' => 1, 'name' => 'Reseller']);
         $this->sale($this->product('Everyone Sale Demo', ['price' => 300]));
         $retail = $this->product('Retail Discount Demo', ['price' => 200]);
-        ProductDiscount::create(['product_id' => $retail->id, 'customer_group_id' => $this->retail->id, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 150]);
+        ProductDiscount::create(['product_id' => $retail->id, 'customer_group_id' => $this->retail->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 150]);
         $resold = $this->product('Reseller Discount Demo', ['price' => 100]);
-        ProductDiscount::create(['product_id' => $resold->id, 'customer_group_id' => $reseller->id, 'quantity' => 1, 'price_type' => 'percent', 'value' => 10]);
+        ProductDiscount::create(['product_id' => $resold->id, 'customer_group_id' => $reseller->id, 'min_quantity' => 1, 'price_type' => 'percent', 'value' => 10]);
         $everyone = $this->product('All Groups Discount Demo', ['price' => 100]);
-        ProductDiscount::create(['product_id' => $everyone->id, 'customer_group_id' => null, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 50]);
+        ProductDiscount::create(['product_id' => $everyone->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 50]);
 
         // The card still shows the discount slashed; it just is not a sale.
         $this->assertTrue(Pricing::display($retail)->isSale());
@@ -224,17 +224,17 @@ class ListingSortsAndOnSaleTest extends TestCase
 
     public function test_the_on_sale_rule_agrees_with_the_special_the_card_shows(): void
     {
-        $window = ['date_start' => now()->subDay(), 'date_end' => now()->addDay()];
+        $window = ['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()];
         $cases = [
             'fixed below the regular price' => [['value' => 80]],
             'fixed above the regular price' => [['value' => 120]],
             'fixed at the regular price' => [['value' => 100]],
             'percent off' => [['price_type' => 'percent', 'value' => 20]],
             'nothing off' => [['price_type' => 'percent', 'value' => 0]],
-            'not started' => [['value' => 80, 'date_start' => now()->addDay(), 'date_end' => now()->addDays(3)]],
-            'ended' => [['value' => 80, 'date_start' => now()->subDays(3), 'date_end' => now()->subHour()]],
+            'not started' => [['value' => 80, 'starts_at' => now()->addDay(), 'ends_at' => now()->addDays(3)]],
+            'ended' => [['value' => 80, 'starts_at' => now()->subDays(3), 'ends_at' => now()->subHour()]],
             'one running below and one above' => [['value' => 120], ['value' => 70]],
-            'ended below and running above' => [['value' => 120], ['value' => 70, 'date_end' => now()->subHour()]],
+            'ended below and running above' => [['value' => 120], ['value' => 70, 'ends_at' => now()->subHour()]],
         ];
 
         foreach ($cases as $name => $specials) {

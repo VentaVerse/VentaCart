@@ -122,8 +122,8 @@ class XelgaProductPageTest extends TestCase
     public function test_volume_tiers_show_only_to_the_group_core_gives_them_to(): void
     {
         $shirt = $this->product('Linen Shirt');
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'quantity' => 6, 'price_type' => 'fixed', 'value' => 900]);
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'quantity' => 12, 'price_type' => 'fixed', 'value' => 800]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'min_quantity' => 6, 'price_type' => 'fixed', 'value' => 900]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'min_quantity' => 12, 'price_type' => 'fixed', 'value' => 800]);
 
         $guest = $this->page('/product/linen-shirt');
         $guest->assertDontSee('data-tier="6"', false)->assertDontSee(money(900))->assertDontSee(money(800));
@@ -142,7 +142,7 @@ class XelgaProductPageTest extends TestCase
     public function test_a_tier_for_the_default_group_shows_to_guests_as_core_gives_it(): void
     {
         $shirt = $this->product('Linen Shirt');
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->retail->id, 'quantity' => 10, 'price_type' => 'fixed', 'value' => 950]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->retail->id, 'min_quantity' => 10, 'price_type' => 'fixed', 'value' => 950]);
 
         $this->page('/product/linen-shirt')->assertSee('data-tier="10"', false)->assertSee('10 or more pieces')->assertSee(money(950) . ' each');
     }
@@ -156,8 +156,8 @@ class XelgaProductPageTest extends TestCase
         ProductVariant::create(['product_id' => $shirt->id, 'sku' => 'DEMO-001-M', 'price' => 100, 'quantity' => 5, 'is_active' => true])->values()->attach([$m->id]);
         $large = ProductVariant::create(['product_id' => $shirt->id, 'sku' => 'DEMO-001-L', 'price' => 200, 'quantity' => 5, 'is_active' => true]);
         $large->values()->attach([$l->id]);
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => null, 'quantity' => 5, 'price_type' => 'fixed', 'value' => 80]);
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => null, 'quantity' => 10, 'price_type' => 'percent', 'value' => 15]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => null, 'min_quantity' => 5, 'price_type' => 'fixed', 'value' => 80]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => null, 'min_quantity' => 10, 'price_type' => 'percent', 'value' => 15]);
 
         $data = $this->productData($this->page('/product/linen-shirt'));
 
@@ -181,7 +181,7 @@ class XelgaProductPageTest extends TestCase
     {
         $shirt = $this->product('Linen Shirt');
         $end = now()->addDays(2)->startOfMinute();
-        ProductSpecial::create(['product_id' => $shirt->id, 'price_type' => 'fixed', 'value' => 750, 'date_end' => $end]);
+        ProductSpecial::create(['product_id' => $shirt->id, 'price_type' => 'fixed', 'value' => 750, 'ends_at' => $end]);
 
         $this->page('/product/linen-shirt')
             ->assertSee(money(750))->assertSee('<s class="price__was" data-price-was >' . money(1000) . '</s>', false)
@@ -192,7 +192,7 @@ class XelgaProductPageTest extends TestCase
     public function test_a_group_discount_shows_the_struck_regular_price_without_a_sale_badge(): void
     {
         $shirt = $this->product('Linen Shirt');
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 700]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 700]);
 
         $response = $this->actingAs($this->reseller(), 'customer')->page('/product/linen-shirt');
         $response->assertSee(money(700))
@@ -209,7 +209,7 @@ class XelgaProductPageTest extends TestCase
     public function test_a_running_special_keeps_the_badge_the_sale_label_and_the_countdown(): void
     {
         $shirt = $this->product('Linen Shirt');
-        ProductSpecial::create(['product_id' => $shirt->id, 'price_type' => 'fixed', 'value' => 750, 'date_end' => now()->addDays(2)->startOfMinute()]);
+        ProductSpecial::create(['product_id' => $shirt->id, 'price_type' => 'fixed', 'value' => 750, 'ends_at' => now()->addDays(2)->startOfMinute()]);
 
         $response = $this->page('/product/linen-shirt');
         $response->assertSee('data-price-label-now>Sale price<', false)
@@ -224,8 +224,8 @@ class XelgaProductPageTest extends TestCase
     public function test_a_special_that_beats_a_group_discount_shows_as_a_sale(): void
     {
         $shirt = $this->product('Linen Shirt');
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 800]);
-        ProductSpecial::create(['product_id' => $shirt->id, 'price_type' => 'fixed', 'value' => 600, 'date_end' => now()->addDays(2)->startOfMinute()]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 800]);
+        ProductSpecial::create(['product_id' => $shirt->id, 'price_type' => 'fixed', 'value' => 600, 'ends_at' => now()->addDays(2)->startOfMinute()]);
 
         $response = $this->actingAs($this->reseller(), 'customer')->page('/product/linen-shirt');
         $response->assertSee(money(600))->assertSee('data-price-label-now>Sale price<', false)->assertSee('-40%')->assertSee('data-sale-end="', false);
@@ -235,7 +235,7 @@ class XelgaProductPageTest extends TestCase
     public function test_a_sale_kept_for_another_group_does_not_reach_a_guest(): void
     {
         $shirt = $this->product('Linen Shirt');
-        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 700]);
+        ProductDiscount::create(['product_id' => $shirt->id, 'customer_group_id' => $this->resellers->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 700]);
 
         $this->page('/product/linen-shirt')->assertDontSee(money(700))->assertDontSee('data-sale-end', false)->assertSee(money(1000));
     }

@@ -146,7 +146,7 @@ class CheckoutRepricingTest extends TestCase
     {
         $special = ProductSpecial::create([
             'product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 400,
-            'date_end' => now()->addHour(),
+            'ends_at' => now()->addHour(),
         ]);
 
         $this->actingAs($this->customer, 'customer')
@@ -154,7 +154,7 @@ class CheckoutRepricingTest extends TestCase
             ->assertOk();
         $this->assertSame(400.0, (float) CartItem::sole()->price, 'Added while the special ran.');
 
-        $special->update(['date_end' => now()->subMinute()]);
+        $special->update(['ends_at' => now()->subMinute()]);
 
         $this->assertRefusedForPrices($this->place());
         $this->assertSame(500.0, (float) CartItem::sole()->price, 'The cart now holds the current price.');
@@ -171,7 +171,7 @@ class CheckoutRepricingTest extends TestCase
     {
         $special = ProductSpecial::create([
             'product_id' => $this->product->id, 'price_type' => 'percent', 'value' => 20,
-            'date_end' => now()->addHour(),
+            'ends_at' => now()->addHour(),
         ]);
 
         $this->actingAs($this->customer, 'customer');
@@ -179,7 +179,7 @@ class CheckoutRepricingTest extends TestCase
         $cart->add($this->product->id, 1);
         $this->assertSame(400.0, (float) CartItem::sole()->price, '20% off while the special runs.');
 
-        $special->update(['date_end' => now()->subMinute()]);
+        $special->update(['ends_at' => now()->subMinute()]);
 
         $this->assertSame(500.0, (float) $cart->getItems()->sole()->price, 'The cart page shows the regular price again.');
         $this->assertSame(500.0, (float) CartItem::sole()->fresh()->price);
@@ -228,7 +228,7 @@ class CheckoutRepricingTest extends TestCase
         $resellers = CustomerGroup::create(['store_id' => 1, 'name' => 'Resellers']);
         ProductDiscount::create([
             'product_id' => $this->product->id, 'customer_group_id' => $resellers->id,
-            'quantity' => 1, 'price_type' => 'fixed', 'value' => 400,
+            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 400,
         ]);
 
         return $resellers;
@@ -257,7 +257,7 @@ class CheckoutRepricingTest extends TestCase
 
     public function test_a_volume_tier_follows_the_line_quantity(): void
     {
-        ProductDiscount::create(['product_id' => $this->product->id, 'customer_group_id' => null, 'quantity' => 2, 'price_type' => 'fixed', 'value' => 450]);
+        ProductDiscount::create(['product_id' => $this->product->id, 'customer_group_id' => null, 'min_quantity' => 2, 'price_type' => 'fixed', 'value' => 450]);
 
         // Two units reach the tier, but the line still holds the one-unit price.
         $this->line(500, 2);
@@ -277,7 +277,7 @@ class CheckoutRepricingTest extends TestCase
         ]);
         $this->line(700, 1, $variant);
 
-        ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 400, 'date_end' => now()->addWeek()]);
+        ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 400, 'ends_at' => now()->addWeek()]);
 
         $this->assertRefusedForPrices($this->place(), 'Demo Cable (Long)');
         $this->assertSame(600.0, (float) CartItem::sole()->price, 'Special 400 plus the variant\'s 200.');

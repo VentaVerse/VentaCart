@@ -111,9 +111,9 @@ class ProductFeedTest extends TestCase
         $future = $this->product('Sale Not Started');
         $this->product('Full Price');
 
-        ProductSpecial::create(['product_id' => $sale->id, 'price_type' => 'fixed', 'value' => 80, 'date_start' => now()->subDay(), 'date_end' => now()->addDay()]);
-        ProductSpecial::create(['product_id' => $expired->id, 'price_type' => 'fixed', 'value' => 80, 'date_start' => now()->subDays(5), 'date_end' => now()->subDays(2)]);
-        ProductSpecial::create(['product_id' => $future->id, 'price_type' => 'fixed', 'value' => 80, 'date_start' => now()->addDays(2), 'date_end' => now()->addDays(5)]);
+        ProductSpecial::create(['product_id' => $sale->id, 'price_type' => 'fixed', 'value' => 80, 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
+        ProductSpecial::create(['product_id' => $expired->id, 'price_type' => 'fixed', 'value' => 80, 'starts_at' => now()->subDays(5), 'ends_at' => now()->subDays(2)]);
+        ProductSpecial::create(['product_id' => $future->id, 'price_type' => 'fixed', 'value' => 80, 'starts_at' => now()->addDays(2), 'ends_at' => now()->addDays(5)]);
 
         $this->assertSame(['On Sale'], $this->names(['filter' => 'on_sale']));
     }
@@ -122,7 +122,7 @@ class ProductFeedTest extends TestCase
     {
         $retail = CustomerGroup::create(['store_id' => 1, 'name' => 'Retail', 'is_default' => true]);
         $reseller = CustomerGroup::create(['store_id' => 1, 'name' => 'Reseller']);
-        $window = ['price_type' => 'fixed', 'date_start' => now()->subDay(), 'date_end' => now()->addDay()];
+        $window = ['price_type' => 'fixed', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay()];
 
         $everyone = $this->product('Sale For Everyone', ['date_available' => now()->subDays(3)]);
         $percent = $this->product('Percent Sale', ['date_available' => now()->subDays(2)]);
@@ -132,8 +132,8 @@ class ProductFeedTest extends TestCase
         ProductSpecial::create(['product_id' => $everyone->id, 'value' => 80] + $window);
         ProductSpecial::create(['product_id' => $percent->id, 'price_type' => 'percent', 'value' => 10] + $window);
         // A discount is a standing group price, not a sale, at any quantity.
-        ProductDiscount::create(['product_id' => $retailOnly->id, 'customer_group_id' => $retail->id, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 70]);
-        ProductDiscount::create(['product_id' => $tier->id, 'customer_group_id' => null, 'quantity' => 10, 'price_type' => 'fixed', 'value' => 50]);
+        ProductDiscount::create(['product_id' => $retailOnly->id, 'customer_group_id' => $retail->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 70]);
+        ProductDiscount::create(['product_id' => $tier->id, 'customer_group_id' => null, 'min_quantity' => 10, 'price_type' => 'fixed', 'value' => 50]);
 
         $this->assertSame(['Percent Sale', 'Sale For Everyone'], $this->names(['filter' => 'on_sale']));
 
@@ -148,7 +148,7 @@ class ProductFeedTest extends TestCase
     public function test_on_sale_skips_a_special_that_saves_nothing(): void
     {
         CustomerGroup::create(['store_id' => 1, 'name' => 'Retail', 'is_default' => true]);
-        $window = ['date_start' => now()->subDay(), 'date_end' => now()->addDay()];
+        $window = ['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()];
 
         $above = $this->product('Above Regular');
         $plain = $this->product('Plain Sale');

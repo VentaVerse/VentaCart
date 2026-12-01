@@ -244,7 +244,7 @@ class ProductController extends Controller
         // values strictly and an option value is always a string.
         $existingDiscounts = $product->discounts->sortBy('id')->map(fn ($d) => [
             'customer_group_id' => $d->customer_group_id === null ? '' : (string) $d->customer_group_id,
-            'quantity' => $d->quantity,
+            'quantity' => $d->min_quantity,
             'price_type' => $d->price_type,
             'value' => $d->value,
         ])->values()->toArray();
@@ -758,8 +758,8 @@ class ProductController extends Controller
             $product->specials()->create([
                 'price_type' => $data['price_type'],
                 'value' => $data['value'],
-                'date_start' => DateWindow::combine($data['date_start'] ?? null, $data['time_start'] ?? null),
-                'date_end' => DateWindow::combine($data['date_end'] ?? null, $data['time_end'] ?? null),
+                'starts_at' => DateWindow::combine($data['date_start'] ?? null, $data['time_start'] ?? null),
+                'ends_at' => DateWindow::combine($data['date_end'] ?? null, $data['time_end'] ?? null),
             ]);
         }
 
@@ -768,7 +768,7 @@ class ProductController extends Controller
         foreach ((array) $request->input('discounts', []) as $data) {
             $product->discounts()->create([
                 'customer_group_id' => ($data['customer_group_id'] ?? null) ?: null,
-                'quantity' => (int) $data['quantity'],
+                'min_quantity' => (int) $data['quantity'],
                 'price_type' => $data['price_type'],
                 'value' => $data['value'],
             ]);
@@ -848,10 +848,10 @@ class ProductController extends Controller
         };
 
         return [
-            'date_start' => $special->date_start?->format('Y-m-d') ?? '',
-            'time_start' => $time($special->date_start, '00:00:00'),
-            'date_end' => $special->date_end?->format('Y-m-d') ?? '',
-            'time_end' => $time($special->date_end, '23:59:59'),
+            'date_start' => $special->starts_at?->format('Y-m-d') ?? '',
+            'time_start' => $time($special->starts_at, '00:00:00'),
+            'date_end' => $special->ends_at?->format('Y-m-d') ?? '',
+            'time_end' => $time($special->ends_at, '23:59:59'),
         ];
     }
 

@@ -176,9 +176,9 @@ class DemoContentService
                 'product_id' => $product->id,
                 'price_type' => 'fixed',
                 'value' => (float) $definition['sale'],
-                'date_start' => null,
+                'starts_at' => null,
                 // A sale needs an end date; a year keeps the demo sale visible.
-                'date_end' => now()->addYear()->format('Y-m-d H:i:s'),
+                'ends_at' => now()->addYear()->format('Y-m-d H:i:s'),
             ]);
         }
 

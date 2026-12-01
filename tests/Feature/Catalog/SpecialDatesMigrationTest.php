@@ -76,7 +76,8 @@ class SpecialDatesMigrationTest extends TestCase
 
     public function test_it_rolls_back_to_dates(): void
     {
-        // Later migrations changed the table; undo the split so rows can be written the old way.
+        // Later migrations changed the table; undo them, newest first, so rows can be written the old way.
+        (require database_path('migrations/2026_12_01_120000_converge_specials_and_discounts.php'))->down();
         (require database_path('migrations/2026_11_23_100000_split_product_specials_into_specials_and_discounts.php'))->down();
 
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Demo Store']);

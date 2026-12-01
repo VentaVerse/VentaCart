@@ -108,7 +108,7 @@ class ErpPricingContractTest extends TestCase
     {
         ProductSpecial::create([
             'product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 3000,
-            'date_end' => '2026-12-31',
+            'ends_at' => '2026-12-31',
         ]);
 
         $response = $this->api()->putJson('/api/v1/products/DEMO-001/specials', [
@@ -135,7 +135,7 @@ class ErpPricingContractTest extends TestCase
 
         $this->assertSame(2, ProductSpecial::where('product_id', $this->product->id)->count());
         $this->assertFalse(ProductSpecial::where('value', 3000)->exists());
-        $this->assertSame('2026-12-01 08:00:00', ProductSpecial::where('value', 4200)->first()->getRawOriginal('date_end'));
+        $this->assertSame('2026-12-01 08:00:00', ProductSpecial::where('value', 4200)->first()->getRawOriginal('ends_at'));
 
         // A read returns the same list.
         $this->api()->getJson('/api/v1/products/DEMO-001/specials')
@@ -168,8 +168,8 @@ class ErpPricingContractTest extends TestCase
 
     public function test_put_empty_list_clears(): void
     {
-        ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 3000, 'date_end' => '2026-12-31']);
-        ProductDiscount::create(['product_id' => $this->product->id, 'customer_group_id' => null, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 4000]);
+        ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 3000, 'ends_at' => '2026-12-31']);
+        ProductDiscount::create(['product_id' => $this->product->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 4000]);
 
         $this->api()->putJson('/api/v1/products/DEMO-001/specials', ['specials' => []])
             ->assertOk()->assertExactJson(['specials' => []]);
@@ -182,7 +182,7 @@ class ErpPricingContractTest extends TestCase
 
     public function test_missing_list_is_422_not_a_clear(): void
     {
-        ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 3000, 'date_end' => '2026-12-31']);
+        ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 3000, 'ends_at' => '2026-12-31']);
 
         $this->api()->putJson('/api/v1/products/DEMO-001/specials', [])
             ->assertStatus(422)->assertJsonValidationErrors('specials');
@@ -252,7 +252,7 @@ class ErpPricingContractTest extends TestCase
 
     public function test_duplicate_discount_group_quantity_is_422_and_writes_nothing(): void
     {
-        ProductDiscount::create(['product_id' => $this->product->id, 'customer_group_id' => null, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 4000]);
+        ProductDiscount::create(['product_id' => $this->product->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 4000]);
 
         $this->api()->putJson('/api/v1/products/DEMO-001/discounts', ['discounts' => [
             $this->discount(['min_quantity' => 5]),

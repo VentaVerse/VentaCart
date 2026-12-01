@@ -26,8 +26,8 @@ final class PriceRows
             'id' => $s->id,
             'type' => $s->price_type,
             'value' => (float) $s->value,
-            'starts_at' => $s->date_start?->toIso8601String(),
-            'ends_at' => $s->date_end?->toIso8601String(),
+            'starts_at' => $s->starts_at?->toIso8601String(),
+            'ends_at' => $s->ends_at?->toIso8601String(),
             'price' => PriceResolver::apply($s->price_type, (float) $s->value, $product, $regular),
             'updated_at' => $s->updated_at?->toIso8601String(),
         ])->values()->all();
@@ -41,7 +41,7 @@ final class PriceRows
         return $product->discounts->map(fn (ProductDiscount $d) => [
             'id' => $d->id,
             'customer_group_id' => $d->customer_group_id === null ? null : (int) $d->customer_group_id,
-            'min_quantity' => (int) $d->quantity,
+            'min_quantity' => (int) $d->min_quantity,
             'type' => $d->price_type,
             'value' => (float) $d->value,
             'price' => PriceResolver::apply($d->price_type, (float) $d->value, $product, $regular),

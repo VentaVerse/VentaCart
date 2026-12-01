@@ -39,8 +39,8 @@ class PriceResolverTest extends TestCase
     {
         ProductSpecial::create([
             'product_id' => $p->id, 'price_type' => $type, 'value' => $value,
-            'date_start' => $start ? now()->modify($start) : null,
-            'date_end' => $end ? now()->modify($end) : null,
+            'starts_at' => $start ? now()->modify($start) : null,
+            'ends_at' => $end ? now()->modify($end) : null,
         ]);
     }
 
@@ -48,7 +48,7 @@ class PriceResolverTest extends TestCase
     {
         ProductDiscount::create([
             'product_id' => $p->id, 'customer_group_id' => $g?->id,
-            'quantity' => $qty, 'price_type' => $type, 'value' => $value,
+            'min_quantity' => $qty, 'price_type' => $type, 'value' => $value,
         ]);
     }
 

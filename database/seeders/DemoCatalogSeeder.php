@@ -344,9 +344,9 @@ class DemoCatalogSeeder extends Seeder
                     'product_id' => $product->id,
                     'price_type' => 'fixed',
                     'value' => $row['sale'],
-                    'date_start' => null,
+                    'starts_at' => null,
                     // A sale needs an end date; a year keeps the demo sale visible.
-                    'date_end' => now()->addYear()->format('Y-m-d H:i:s'),
+                    'ends_at' => now()->addYear()->format('Y-m-d H:i:s'),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);

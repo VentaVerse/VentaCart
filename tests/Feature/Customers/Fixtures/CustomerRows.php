@@ -79,7 +79,7 @@ final class CustomerRows
         return DB::table('product_discounts')->insertGetId([
             'product_id' => self::product(),
             'customer_group_id' => $group,
-            'quantity' => 1,
+            'min_quantity' => 1,
             'price_type' => 'percent',
             'value' => '10.00',
             'created_at' => now(),

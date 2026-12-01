@@ -31,7 +31,7 @@ final class PriceResolver
         $special = null;
         $specialPrice = null;
         foreach ($product->specials as $row) {
-            if (! $row->isActiveAt($now)) {
+            if (! $row->isRunningAt($now)) {
                 continue;
             }
             $candidate = self::apply($row->price_type, (float) $row->value, $product, $regularPrice);
@@ -46,7 +46,7 @@ final class PriceResolver
         foreach ($product->discounts as $row) {
             $appliesToGroup = $row->customer_group_id === null
                 || ($customerGroupId !== null && (int) $row->customer_group_id === $customerGroupId);
-            if (! $appliesToGroup || (int) $row->quantity > $quantity) {
+            if (! $appliesToGroup || (int) $row->min_quantity > $quantity) {
                 continue;
             }
             $candidate = self::apply($row->price_type, (float) $row->value, $product, $regularPrice);
@@ -102,7 +102,7 @@ final class PriceResolver
         return $product->discounts
             ->filter(fn ($d) => $d->customer_group_id === null
                 || ($customerGroupId !== null && (int) $d->customer_group_id === $customerGroupId))
-            ->pluck('quantity')->map(fn ($q) => (int) $q)
+            ->pluck('min_quantity')->map(fn ($q) => (int) $q)
             ->filter(fn ($q) => $q > 1)->unique()->sort()->values()->all();
     }
 

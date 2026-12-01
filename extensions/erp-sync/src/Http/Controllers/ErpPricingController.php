@@ -52,8 +52,8 @@ class ErpPricingController extends Controller
                 $product->specials()->create([
                     'price_type' => $row['type'],
                     'value' => $row['value'],
-                    'date_start' => $row['starts_at'] ?? null,
-                    'date_end' => $row['ends_at'],
+                    'starts_at' => $row['starts_at'] ?? null,
+                    'ends_at' => $row['ends_at'],
                 ]);
             }
         });
@@ -88,7 +88,7 @@ class ErpPricingController extends Controller
             foreach ($rows as $row) {
                 $product->discounts()->create([
                     'customer_group_id' => $row['customer_group_id'],
-                    'quantity' => (int) $row['min_quantity'],
+                    'min_quantity' => (int) $row['min_quantity'],
                     'price_type' => $row['type'],
                     'value' => $row['value'],
                 ]);

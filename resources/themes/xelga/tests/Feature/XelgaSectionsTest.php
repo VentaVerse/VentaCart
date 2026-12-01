@@ -156,7 +156,7 @@ class XelgaSectionsTest extends TestCase
     {
         $plain = $this->product('Merino Cardigan', ['price' => 3250]);
         $sale = $this->product('Wool Jacket', ['price' => 6000]);
-        ProductSpecial::create(['product_id' => $sale->id, 'price_type' => 'fixed', 'value' => 4500, 'date_end' => now()->addWeek()]);
+        ProductSpecial::create(['product_id' => $sale->id, 'price_type' => 'fixed', 'value' => 4500, 'ends_at' => now()->addWeek()]);
         $this->publishHome([['type' => 'featured-products', 'settings' => ['heading' => 'New this season', 'source' => 'newest', 'count' => 8]]]);
 
         $response = $this->home();
@@ -171,7 +171,7 @@ class XelgaSectionsTest extends TestCase
     public function test_a_discount_shows_the_regular_price_struck_but_only_a_special_earns_the_sale_badge(): void
     {
         $discounted = $this->product('Reseller Rate Tee', ['price' => 2000]);
-        ProductDiscount::create(['product_id' => $discounted->id, 'customer_group_id' => null, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 1600]);
+        ProductDiscount::create(['product_id' => $discounted->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 1600]);
         $this->publishHome([['type' => 'featured-products', 'settings' => ['heading' => 'Everything', 'source' => 'newest', 'count' => 8]]]);
 
         $this->home()->assertSee('Reseller Rate Tee')
@@ -179,7 +179,7 @@ class XelgaSectionsTest extends TestCase
             ->assertDontSee('badge--sale', false);
 
         $special = $this->product('Weekend Sale Tote', ['price' => 1000]);
-        ProductSpecial::create(['product_id' => $special->id, 'price_type' => 'fixed', 'value' => 800, 'date_end' => now()->addWeek()]);
+        ProductSpecial::create(['product_id' => $special->id, 'price_type' => 'fixed', 'value' => 800, 'ends_at' => now()->addWeek()]);
 
         $this->home()->assertSee('Weekend Sale Tote')
             ->assertSee('<s class="price__was">' . e(money(1000)) . '</s>', false)
@@ -190,7 +190,7 @@ class XelgaSectionsTest extends TestCase
     {
         $this->product('Regular Price Tee');
         $sale = $this->product('Discounted Tote');
-        ProductSpecial::create(['product_id' => $sale->id, 'price_type' => 'fixed', 'value' => 900, 'date_end' => now()->addWeek()]);
+        ProductSpecial::create(['product_id' => $sale->id, 'price_type' => 'fixed', 'value' => 900, 'ends_at' => now()->addWeek()]);
         $this->publishHome([['type' => 'featured-products', 'settings' => ['heading' => 'On sale now', 'source' => 'on-sale']]]);
 
         $this->home()->assertSee('Discounted Tote')->assertDontSee('Regular Price Tee');
@@ -214,7 +214,7 @@ class XelgaSectionsTest extends TestCase
         $kept = $this->product('Reseller Bundle', ['price' => 9000]);
         $kept->customerGroups()->attach($wholesale->id);
         $shared = $this->product('Shared Trouser', ['price' => 3000]);
-        ProductDiscount::create(['product_id' => $shared->id, 'customer_group_id' => $wholesale->id, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 2400]);
+        ProductDiscount::create(['product_id' => $shared->id, 'customer_group_id' => $wholesale->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 2400]);
         $this->publishHome([
             ['type' => 'featured-products', 'settings' => ['heading' => 'Everything', 'source' => 'newest', 'count' => 12]],
             ['type' => 'product-spotlight', 'settings' => ['heading' => 'For resellers', 'product' => $kept->id]],
@@ -248,7 +248,7 @@ class XelgaSectionsTest extends TestCase
     {
         $product = $this->product('Pedal of the Week', ['price' => 7600]);
         $end = now()->addDays(3)->startOfMinute();
-        ProductSpecial::create(['product_id' => $product->id, 'price_type' => 'fixed', 'value' => 6450, 'date_end' => $end]);
+        ProductSpecial::create(['product_id' => $product->id, 'price_type' => 'fixed', 'value' => 6450, 'ends_at' => $end]);
         $this->publishHome([['type' => 'product-spotlight', 'settings' => ['heading' => 'Deal of the week', 'product' => $product->id, 'show_countdown' => true]]]);
 
         $this->home()->assertSee('Pedal of the Week')->assertSee(money(6450))
@@ -259,9 +259,9 @@ class XelgaSectionsTest extends TestCase
     {
         // A discount never ends, so there is nothing to count down to.
         $open = $this->product('Open Ended Deal');
-        ProductDiscount::create(['product_id' => $open->id, 'customer_group_id' => null, 'quantity' => 1, 'price_type' => 'fixed', 'value' => 1000]);
+        ProductDiscount::create(['product_id' => $open->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 1000]);
         $far = $this->product('Far Away Deal');
-        ProductSpecial::create(['product_id' => $far->id, 'price_type' => 'fixed', 'value' => 1000, 'date_end' => now()->addYears(2)]);
+        ProductSpecial::create(['product_id' => $far->id, 'price_type' => 'fixed', 'value' => 1000, 'ends_at' => now()->addYears(2)]);
         $this->publishHome([
             ['type' => 'product-spotlight', 'settings' => ['product' => $open->id]],
             ['type' => 'product-spotlight', 'settings' => ['product' => $far->id]],

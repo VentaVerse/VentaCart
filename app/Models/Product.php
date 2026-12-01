@@ -167,7 +167,7 @@ class Product extends Model
 
     public function discounts(): HasMany
     {
-        return $this->hasMany(ProductDiscount::class)->orderBy('quantity')->orderBy('id');
+        return $this->hasMany(ProductDiscount::class)->orderBy('min_quantity')->orderBy('id');
     }
 
     public function tags(): BelongsToMany
@@ -223,7 +223,7 @@ class Product extends Model
         $regularPrice = $query->qualifyColumn('price');
 
         return $query->whereHas('specials', fn (Builder $special) => $special
-            ->activeAt()
+            ->runningAt()
             ->where(fn (Builder $saves) => $saves
                 ->where(fn (Builder $fixed) => $fixed
                     ->where($special->qualifyColumn('price_type'), 'fixed')

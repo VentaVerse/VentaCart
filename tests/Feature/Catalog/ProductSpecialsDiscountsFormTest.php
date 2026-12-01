@@ -81,15 +81,15 @@ class ProductSpecialsDiscountsFormTest extends TestCase
 
         $special = ProductSpecial::where('product_id', $product->id)->sole();
         $this->assertSame('fixed', $special->price_type);
-        $this->assertSame('800.00', $special->value);
-        $this->assertSame('2026-12-01 18:00:00', $special->date_start->format('Y-m-d H:i:s'));
-        $this->assertSame('2026-12-31 23:59:59', $special->date_end->format('Y-m-d H:i:s'));
+        $this->assertSame('800.0000', $special->value);
+        $this->assertSame('2026-12-01 18:00:00', $special->starts_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-31 23:59:59', $special->ends_at->format('Y-m-d H:i:s'));
 
         $discount = ProductDiscount::where('product_id', $product->id)->sole();
         $this->assertSame($this->resellers->id, (int) $discount->customer_group_id);
-        $this->assertSame(10, $discount->quantity);
+        $this->assertSame(10, $discount->min_quantity);
         $this->assertSame('percent', $discount->price_type);
-        $this->assertSame('15.00', $discount->value);
+        $this->assertSame('15.0000', $discount->value);
 
         // Saving again replaces both lists rather than adding to them.
         $this->save($product, [
@@ -129,7 +129,7 @@ class ProductSpecialsDiscountsFormTest extends TestCase
 
         $this->save($product, ['specials' => [$this->special(['value' => '99.5'])]])
             ->assertSessionHasNoErrors();
-        $this->assertSame('99.50', ProductSpecial::where('product_id', $product->id)->sole()->value);
+        $this->assertSame('99.5000', ProductSpecial::where('product_id', $product->id)->sole()->value);
     }
 
     public function test_duplicate_discount_group_and_quantity_refused(): void
@@ -174,7 +174,7 @@ class ProductSpecialsDiscountsFormTest extends TestCase
 
         $discount = ProductDiscount::where('product_id', $product->id)->sole();
         $this->assertNull($discount->customer_group_id);
-        $this->assertSame(1, $discount->quantity);
+        $this->assertSame(1, $discount->min_quantity);
     }
 
     public function test_edit_page_shows_specials_and_discounts_tab(): void
@@ -182,15 +182,15 @@ class ProductSpecialsDiscountsFormTest extends TestCase
         $product = $this->product();
         ProductSpecial::create([
             'product_id' => $product->id, 'price_type' => 'percent', 'value' => 20,
-            'date_start' => null, 'date_end' => '2026-12-31',
+            'starts_at' => null, 'ends_at' => '2026-12-31',
         ]);
         ProductDiscount::create([
             'product_id' => $product->id, 'customer_group_id' => $this->resellers->id,
-            'quantity' => 1, 'price_type' => 'fixed', 'value' => 900,
+            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 900,
         ]);
         ProductDiscount::create([
             'product_id' => $product->id, 'customer_group_id' => null,
-            'quantity' => 5, 'price_type' => 'percent', 'value' => 5,
+            'min_quantity' => 5, 'price_type' => 'percent', 'value' => 5,
         ]);
 
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
@@ -203,9 +203,9 @@ class ProductSpecialsDiscountsFormTest extends TestCase
         $this->assertStringNotContainsString('Special pricing', $html);
 
         // The rows as the form edits them.
-        $this->assertStringContainsString('"price_type":"percent","value":"20.00"', $html);
+        $this->assertStringContainsString('"price_type":"percent","value":"20.0000"', $html);
         $this->assertStringContainsString('"date_end":"2026-12-31","time_end":""', $html);
-        $this->assertStringContainsString('"customer_group_id":"' . $this->resellers->id . '","quantity":1,"price_type":"fixed","value":"900.00"', $html);
+        $this->assertStringContainsString('"customer_group_id":"' . $this->resellers->id . '","quantity":1,"price_type":"fixed","value":"900.0000"', $html);
         $this->assertStringContainsString('"customer_group_id":"","quantity":5', $html);
 
         // The groups the summary and the dropdown list.
@@ -235,11 +235,11 @@ class ProductSpecialsDiscountsFormTest extends TestCase
         $product = $this->product();
         ProductSpecial::create([
             'product_id' => $product->id, 'price_type' => 'percent', 'value' => 20,
-            'date_start' => null, 'date_end' => '2026-12-31',
+            'starts_at' => null, 'ends_at' => '2026-12-31',
         ]);
         ProductDiscount::create([
             'product_id' => $product->id, 'customer_group_id' => $this->resellers->id,
-            'quantity' => 1, 'price_type' => 'fixed', 'value' => 900,
+            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 900,
         ]);
 
         // Every row removed, so the form sends neither list; another field

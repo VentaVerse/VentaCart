@@ -122,9 +122,9 @@ class DemoCatalogSeederTest extends TestCase
             $base = (float) $products->firstWhere('id', $special->product_id)->price;
 
             $this->assertSame('fixed', $special->price_type);
-            $this->assertNull($special->date_start);
-            $this->assertNotNull($special->date_end);
-            $this->assertTrue(\Illuminate\Support\Carbon::parse($special->date_end)->isFuture(), 'a demo sale must still be running');
+            $this->assertNull($special->starts_at);
+            $this->assertNotNull($special->ends_at);
+            $this->assertTrue(\Illuminate\Support\Carbon::parse($special->ends_at)->isFuture(), 'a demo sale must still be running');
             $this->assertLessThan($base, (float) $special->value);
             $this->assertGreaterThan($base * 0.8, (float) $special->value, 'a demo special is a modest discount');
             $this->assertSame(9, (int) $special->value % 10);

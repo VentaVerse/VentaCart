@@ -44,21 +44,21 @@ class DisplayPriceTest extends TestCase
     {
         return ProductSpecial::create($attributes + [
             'product_id' => $product->id, 'price_type' => 'fixed',
-            'date_start' => null, 'date_end' => now()->addWeek(),
+            'starts_at' => null, 'ends_at' => now()->addWeek(),
         ]);
     }
 
     private function discount(Product $product, array $attributes): ProductDiscount
     {
         return ProductDiscount::create($attributes + [
-            'product_id' => $product->id, 'customer_group_id' => null, 'quantity' => 1, 'price_type' => 'fixed',
+            'product_id' => $product->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed',
         ]);
     }
 
     public function test_a_guest_sees_a_special_on_cards_and_pays_it_in_the_cart(): void
     {
         $product = $this->product();
-        $this->special($product, ['value' => 800, 'date_end' => now()->addMonth()]);
+        $this->special($product, ['value' => 800, 'ends_at' => now()->addMonth()]);
 
         $price = Pricing::display($product->fresh());
         $this->assertSame(800.0, $price->price);
@@ -121,9 +121,9 @@ class DisplayPriceTest extends TestCase
         $this->special($product, ['value' => 850]);
         $this->special($product, ['value' => 820]);
         // A discount from five units does not apply to one.
-        $this->discount($product, ['value' => 600, 'quantity' => 5]);
+        $this->discount($product, ['value' => 600, 'min_quantity' => 5]);
         // Expired, and for another group: neither applies.
-        $this->special($product, ['value' => 100, 'date_end' => now()->subDays(2)]);
+        $this->special($product, ['value' => 100, 'ends_at' => now()->subDays(2)]);
         $other = CustomerGroup::create(['store_id' => 1, 'name' => 'Resellers']);
         $this->discount($product, ['value' => 200, 'customer_group_id' => $other->id]);
 

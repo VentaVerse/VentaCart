@@ -69,7 +69,7 @@ class SpecialDateWindowTest extends TestCase
     {
         return ProductSpecial::create([
             'product_id' => $product->id, 'price_type' => 'fixed', 'value' => $price,
-            'date_start' => $start, 'date_end' => $end,
+            'starts_at' => $start, 'ends_at' => $end,
         ]);
     }
 
@@ -156,25 +156,25 @@ class SpecialDateWindowTest extends TestCase
 
         // An import, a seeder, or an integration that sends a plain date.
         $special = $this->special($product, '2026-10-25', '2026-10-31');
-        $this->assertSame('2026-10-25 00:00:00', DB::table('product_specials')->where('id', $special->id)->value('date_start'));
-        $this->assertSame('2026-10-31 23:59:59', DB::table('product_specials')->where('id', $special->id)->value('date_end'));
+        $this->assertSame('2026-10-25 00:00:00', DB::table('product_specials')->where('id', $special->id)->value('starts_at'));
+        $this->assertSame('2026-10-31 23:59:59', DB::table('product_specials')->where('id', $special->id)->value('ends_at'));
 
         // A value with a time keeps it, including an explicit midnight.
-        $special->update(['date_start' => '2026-10-25 18:00', 'date_end' => '2026-11-01 00:00:00']);
-        $this->assertSame('2026-10-25 18:00:00', DB::table('product_specials')->where('id', $special->id)->value('date_start'));
-        $this->assertSame('2026-11-01 00:00:00', DB::table('product_specials')->where('id', $special->id)->value('date_end'));
+        $special->update(['starts_at' => '2026-10-25 18:00', 'ends_at' => '2026-11-01 00:00:00']);
+        $this->assertSame('2026-10-25 18:00:00', DB::table('product_specials')->where('id', $special->id)->value('starts_at'));
+        $this->assertSame('2026-11-01 00:00:00', DB::table('product_specials')->where('id', $special->id)->value('ends_at'));
 
         // A value with its own offset is that moment, stored on the store's clock.
-        $special->update(['date_end' => '2026-10-31T13:30:00Z']);
-        $this->assertSame('2026-10-31 21:30:00', DB::table('product_specials')->where('id', $special->id)->value('date_end'));
+        $special->update(['ends_at' => '2026-10-31T13:30:00Z']);
+        $this->assertSame('2026-10-31 21:30:00', DB::table('product_specials')->where('id', $special->id)->value('ends_at'));
 
         // A Carbon in another zone is converted, not reread as store time.
-        $special->update(['date_end' => Carbon::parse('2026-10-31 13:30:00', 'UTC')]);
-        $this->assertSame('2026-10-31 21:30:00', DB::table('product_specials')->where('id', $special->id)->value('date_end'));
+        $special->update(['ends_at' => Carbon::parse('2026-10-31 13:30:00', 'UTC')]);
+        $this->assertSame('2026-10-31 21:30:00', DB::table('product_specials')->where('id', $special->id)->value('ends_at'));
 
         // An empty start means the special runs from now; the end is required.
-        $special->update(['date_start' => '']);
-        $this->assertNull(DB::table('product_specials')->where('id', $special->id)->value('date_start'));
+        $special->update(['starts_at' => '']);
+        $this->assertNull(DB::table('product_specials')->where('id', $special->id)->value('starts_at'));
     }
 
     public function test_an_impossible_date_is_refused_not_stored(): void
@@ -215,13 +215,13 @@ class SpecialDateWindowTest extends TestCase
         // live clock never does; the instant is the same.
         $this->travelTo(Carbon::parse('2026-10-31 13:29:00', 'UTC')->setTimezone(self::ZONE));
         $this->assertSame(800.0, Pricing::display($product->fresh())->price);
-        $this->assertTrue(ProductSpecial::activeAt()->exists());
-        $this->assertTrue(ProductSpecial::activeAt(Carbon::parse('2026-10-31 13:29:00', 'UTC'))->exists());
+        $this->assertTrue(ProductSpecial::runningAt()->exists());
+        $this->assertTrue(ProductSpecial::runningAt(Carbon::parse('2026-10-31 13:29:00', 'UTC'))->exists());
 
         $this->travelTo(Carbon::parse('2026-10-31 13:31:00', 'UTC')->setTimezone(self::ZONE));
         $this->assertSame(1000.0, Pricing::display($product->fresh())->price);
-        $this->assertFalse(ProductSpecial::activeAt()->exists());
-        $this->assertFalse(ProductSpecial::activeAt(Carbon::parse('2026-10-31 13:31:00', 'UTC'))->exists());
+        $this->assertFalse(ProductSpecial::runningAt()->exists());
+        $this->assertFalse(ProductSpecial::runningAt(Carbon::parse('2026-10-31 13:31:00', 'UTC'))->exists());
     }
 
     public function test_the_admin_form_saves_a_date_with_or_without_a_time(): void
@@ -239,9 +239,9 @@ class SpecialDateWindowTest extends TestCase
             ],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $rows = DB::table('product_specials')->where('product_id', $product->id)->orderBy('id')->get(['date_start', 'date_end']);
-        $this->assertSame(['2026-10-25 18:00:00', '2026-10-31 21:30:00'], [$rows[0]->date_start, $rows[0]->date_end]);
-        $this->assertSame(['2026-10-25 00:00:00', '2026-10-31 23:59:59'], [$rows[1]->date_start, $rows[1]->date_end]);
+        $rows = DB::table('product_specials')->where('product_id', $product->id)->orderBy('id')->get(['starts_at', 'ends_at']);
+        $this->assertSame(['2026-10-25 18:00:00', '2026-10-31 21:30:00'], [$rows[0]->starts_at, $rows[0]->ends_at]);
+        $this->assertSame(['2026-10-25 00:00:00', '2026-10-31 23:59:59'], [$rows[1]->starts_at, $rows[1]->ends_at]);
 
         // Editing again shows the set times, and leaves the whole-day ones empty
         // so a second save keeps them whole days.

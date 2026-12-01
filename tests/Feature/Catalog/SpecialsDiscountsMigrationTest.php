@@ -14,13 +14,16 @@ use Tests\TestCase;
  * The split of product_specials into timed special prices and always-on
  * discounts. Each test restores the old table, writes rows in the old shape
  * and runs the split migration over them. The old shape comes from the
- * migration's own down().
+ * migrations' own down(), the later pricing move first.
  */
 class SpecialsDiscountsMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
     private const SPLIT_MIGRATION = '2026_11_23_100000_split_product_specials_into_specials_and_discounts';
+
+    /** The later move onto the shared pricing schema, undone first so the split's own shape is back. */
+    private const CONVERGE_MIGRATION = '2026_12_01_120000_converge_specials_and_discounts';
 
     private Product $product;
 
@@ -34,6 +37,7 @@ class SpecialsDiscountsMigrationTest extends TestCase
         $this->product = Product::create(['store_id' => $store->id, 'name' => 'Demo Kettle', 'slug' => 'demo-kettle', 'sku' => 'DEMO-001', 'price' => 1000, 'is_active' => true]);
         $this->group = CustomerGroup::create(['store_id' => $store->id, 'name' => 'Wholesale']);
 
+        (require database_path('migrations/' . self::CONVERGE_MIGRATION . '.php'))->down();
         $this->migration()->down();
     }
 

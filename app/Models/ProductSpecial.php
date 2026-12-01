@@ -2,34 +2,19 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\HasDateWindow;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\Pricing\Models\ProductSpecial as BaseProductSpecial;
 
 /**
- * A timed special price for a product, for every customer group, between
- * date_start and date_end (store time, see App\Support\DateWindow). Ask
- * isActiveAt() or the activeAt() scope whether one applies; never compare
- * the dates by hand. price_type says whether value is a fixed price or a
- * percentage off. Prices that are always on are ProductDiscount rows.
+ * A store's special: a price for a time, for every customer group and every Variation, or for
+ * one of each. The dates are store time (see App\Support\Pricing\DateWindow). Ask isRunningAt()
+ * or the runningAt() scope whether one applies; never compare the dates by hand.
  */
-class ProductSpecial extends Model
+class ProductSpecial extends BaseProductSpecial
 {
-    use HasDateWindow;
-
-    protected $fillable = ['product_id', 'price_type', 'value', 'date_start', 'date_end'];
-
     protected function casts(): array
     {
-        return [
-            'value' => 'decimal:2',
-            'date_start' => 'datetime',
-            'date_end' => 'datetime',
-        ];
-    }
-
-    public function product(): BelongsTo
-    {
-        return $this->belongsTo(Product::class);
+        return array_merge(parent::casts(), [
+            'value' => 'decimal:4',
+        ]);
     }
 }

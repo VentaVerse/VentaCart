@@ -359,7 +359,7 @@ class ProductHardDeleteTest extends TestCase
             'product_id' => $product->id,
             'price_type' => 'fixed',
             'value' => 800,
-            'date_end' => now()->addWeek(),
+            'ends_at' => now()->addWeek(),
         ]);
 
         $category = Category::create(['store_id' => 1, 'name' => 'Pedals', 'slug' => 'pedals-' . $sku]);

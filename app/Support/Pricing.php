@@ -50,7 +50,7 @@ final class Pricing
             regularPrice: $resolved->regularPrice,
             source: $resolved->source,
             special: $special,
-            endsAt: $special?->date_end,
+            endsAt: $special?->ends_at,
         );
     }
 }

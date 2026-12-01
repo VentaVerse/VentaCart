@@ -10,6 +10,9 @@ return [
     // everything that names a customer group).
     App\Support\Customers\CustomersServiceProvider::class,
     App\Providers\CustomerAdaptersServiceProvider::class,
+    // Specials and quantity discounts, then the store's catalog they read.
+    App\Support\Pricing\PricingServiceProvider::class,
+    App\Providers\PricingAdaptersServiceProvider::class,
     App\Providers\ThemeServiceProvider::class,
 
     // Extension kernel: boots every installed+enabled extension's own
