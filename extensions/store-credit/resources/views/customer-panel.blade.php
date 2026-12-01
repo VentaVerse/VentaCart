@@ -1,7 +1,7 @@
-{{-- Included by the customer edit page while the store-credit extension
-     is enabled (guarded there by Route::has + View::exists). Its own
-     form, a record-scoped verb (Add-row create), so it sits outside the
-     page's doctrine form and save bar. --}}
+{{-- The customer's store credit on the customer page, while this extension is on: the balance, a
+     form to grant or take credit (for an admin who may change customers), and the latest entries
+     with a link to the full ledger. Its own form, beside the page's, so applying credit never
+     saves or discards the customer's details. --}}
 @php
     $creditBalance = \Extensions\StoreCredit\CreditService::balance($customer->id);
     $creditHistory = \Extensions\StoreCredit\Models\CustomerTransaction::with('creator')
@@ -9,60 +9,44 @@
         ->latest('created_at')->latest('id')
         ->limit(10)
         ->get();
+    $mayAdjust = ($mayEdit ?? false) && Route::has('admin.store-credit.adjust');
 @endphp
-<x-admin.panel title="Store Credit" note="Applies itself at checkout until the balance runs out.">
-    <x-slot:acts>
-        <span class="v-field__label">Balance</span>
-        <span class="v-mono {{ $creditBalance < 0 ? 'v-tone-bad' : '' }}">{{ number_format($creditBalance, 2) }}</span>
-    </x-slot:acts>
+<section class="sheet" aria-labelledby="customer-credit-title" data-store-credit>
+    <div class="sheet__head">
+        <h2 class="sheet__title" id="customer-credit-title">Store credit</h2>
+        <span class="sheet__meta sheet__tools">Balance <span class="mono">{{ number_format($creditBalance, 2) }}</span></span>
+    </div>
+    <p class="note">Credit applies itself at checkout until the balance runs out.</p>
 
-    <form method="POST" action="{{ route('admin.store-credit.adjust') }}" class="v-inline">
-        @csrf
-        <input type="hidden" name="customer_id" value="{{ $customer->id }}">
-        <label class="v-field">
-            <span class="v-field__label">Description</span>
-            <input type="text" name="description" required maxlength="255" class="v-control">
-        </label>
-        <label class="v-field">
-            <span class="v-field__label">
-                Amount
-                <x-admin.help text="Signed: positive grants credit, negative deducts it." />
-            </span>
-            <input type="number" name="amount" step="0.01" required class="v-control v-mono v-w-name">
-        </label>
-        <button type="submit" class="v-btn v-btn--secondary">Apply</button>
-    </form>
+    @if ($mayAdjust)
+        <x-ui.form id="store-credit-form" mode="beside" save-label="Apply" save-variant="secondary" :action="route('admin.store-credit.adjust')" class="kvs--after">
+            <input type="hidden" name="customer_id" value="{{ $customer->id }}">
+            <div class="grid grid--2">
+                <x-ui.input name="description" label="Description" maxlength="255" required />
+                <x-ui.input name="amount" label="Amount" type="number" step="0.01" mono num required
+                    help="Signed: a positive amount grants credit, a negative one takes it away." />
+            </div>
+        </x-ui.form>
+    @endif
 
     @if ($creditHistory->isNotEmpty())
-        <div class="v-gap v-tablewrap">
-            <table class="v-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Description</th>
-                        <th class="v-cell-num">Amount</th>
-                        <th>By</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($creditHistory as $tx)
-                        <tr>
-                            <td class="v-mono v-cell-quiet">{{ $tx->created_at?->format('Y-m-d H:i') }}</td>
-                            <td>
-                                {{ $tx->description }}
-                                @if ($tx->order_id)
-                                    <a class="v-link" href="{{ route('admin.orders.show', $tx->order_id) }}">order</a>
-                                @endif
-                            </td>
-                            <td class="v-cell-num v-mono {{ $tx->amount < 0 ? 'v-tone-bad' : 'v-tone-act' }}">{{ $tx->amount < 0 ? '' : '+' }}{{ number_format($tx->amount, 2) }}</td>
-                            <td class="v-cell-quiet">{{ $tx->creator?->name ?? ($tx->order_id ? 'Checkout' : 'System') }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="v-gap">
-            <a class="v-link" href="{{ route('admin.store-credit.ledger', ['search' => $customer->email]) }}">Full ledger</a>
-        </div>
+        <ol class="hist kvs--after" aria-label="Store credit entries">
+            @foreach ($creditHistory as $tx)
+                <li class="hist__item">
+                    <div class="hist__head">
+                        <span>{{ $tx->description }}</span>
+                        @if ($tx->order_id && Route::has('admin.orders.show'))
+                            <a class="link" href="{{ route('admin.orders.show', $tx->order_id) }}">Order #{{ $tx->order_id }}</a>
+                        @endif
+                        <span class="mono">{{ $tx->amount < 0 ? '' : '+' }}{{ number_format($tx->amount, 2) }}</span>
+                        <span class="mono hist__date">{{ $tx->created_at?->format('Y-m-d H:i') }}</span>
+                    </div>
+                    <p class="hist__note ink-3">{{ $tx->creator?->name ?? ($tx->order_id ? 'Checkout' : 'System') }}</p>
+                </li>
+            @endforeach
+        </ol>
+        @if (Route::has('admin.store-credit.ledger'))
+            <p class="kvs--after"><a class="link" href="{{ route('admin.store-credit.ledger', ['search' => $customer->email]) }}">Full ledger</a></p>
+        @endif
     @endif
-</x-admin.panel>
+</section>

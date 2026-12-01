@@ -28,6 +28,9 @@
 .caddr .badge { margin-left: var(--space-2); }
 .caddr tbody tr:first-child td { border-top: 1px solid var(--line-2); }
 
+/* The address page: Default under the fields. */
+.address-default { margin-top: var(--field-gap); }
+
 /* Orders: the date keeps to one line. */
 .corders td:nth-child(2), .corders th:nth-child(2) { white-space: nowrap; }
 

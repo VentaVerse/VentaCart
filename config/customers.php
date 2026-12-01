@@ -43,10 +43,15 @@ return [
     // The app's own partials, drawn inside the shared pages. Null draws
     // nothing there.
     'views' => [
-        'address_fields' => null,
-        'details_extra' => null,
-        'record_panels' => null,
-        'record_actions' => null,
+        // The address page's fields: the country select and its province, city, district and
+        // barangay lists.
+        'address_fields' => 'admin.customers.app.address-fields',
+        // Newsletter and Password, after the shared details.
+        'details_extra' => 'admin.customers.app.details-extra',
+        // Activity, and Store credit while that extension is on.
+        'record_panels' => 'admin.customers.app.record-panels',
+        // Sign in as, in the page header.
+        'record_actions' => 'admin.customers.app.record-actions',
     ],
 
     'per_page' => [

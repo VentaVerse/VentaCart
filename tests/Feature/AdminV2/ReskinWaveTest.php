@@ -517,7 +517,7 @@ class ReskinWaveTest extends TestCase
         }
     }
 
-    public function test_customer_update_round_trip_syncs_addresses_and_toggles(): void
+    public function test_customer_update_round_trip_saves_details_toggles_and_addresses(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -543,8 +543,8 @@ class ReskinWaveTest extends TestCase
             'is_default' => true,
         ]);
 
-        $this->put(route('admin.customers.update', $customer), [
-            'store_id' => 1,
+        // The details form saves the customer's own fields and leaves the addresses alone.
+        $this->patch(route('admin.customers.update', $customer), [
             'customer_group_id' => $group->id,
             'first_name' => 'Janet',
             'last_name' => 'Doe',
@@ -552,27 +552,7 @@ class ReskinWaveTest extends TestCase
             'telephone' => '9171234567',
             'enabled' => '1',
             'newsletter' => '1',
-            'addresses' => [
-                [
-                    'id' => $existingAddress->id,
-                    'first_name' => 'Janet',
-                    'last_name' => 'Doe',
-                    'address_1' => '456 New St',
-                    'city' => 'Quezon City',
-                    'country_id' => $country->id,
-                    'is_default' => '1',
-                ],
-                [
-                    'id' => '',
-                    'first_name' => 'Janet',
-                    'last_name' => 'Doe',
-                    'address_1' => '789 Second Address',
-                    'city' => 'Makati',
-                    'country_id' => $country->id,
-                    'is_default' => '0',
-                ],
-            ],
-        ])->assertRedirect(route('admin.customers.index'));
+        ])->assertRedirect(route('admin.customers.edit', $customer));
 
         $this->assertDatabaseHas('customers', [
             'id' => $customer->id,
@@ -581,6 +561,25 @@ class ReskinWaveTest extends TestCase
             'enabled' => true,
             'newsletter' => true,
         ]);
+        $this->assertEquals(1, $customer->addresses()->count());
+
+        // Each address is saved on its own page: a change keeps its id, an addition is not the default.
+        $this->put(route('admin.customers.addresses.update', [$customer, $existingAddress]), [
+            'first_name' => 'Janet',
+            'last_name' => 'Doe',
+            'address_1' => '456 New St',
+            'city' => 'Quezon City',
+            'country_id' => $country->id,
+            'is_default' => '1',
+        ])->assertRedirect(route('admin.customers.edit', $customer));
+        $this->post(route('admin.customers.addresses.store', $customer), [
+            'first_name' => 'Janet',
+            'last_name' => 'Doe',
+            'address_1' => '789 Second Address',
+            'city' => 'Makati',
+            'country_id' => $country->id,
+            'is_default' => '0',
+        ])->assertRedirect(route('admin.customers.edit', $customer));
 
         $this->assertDatabaseHas('customer_addresses', [
             'id' => $existingAddress->id,
@@ -596,16 +595,15 @@ class ReskinWaveTest extends TestCase
         ]);
         $this->assertEquals(2, $customer->addresses()->count());
 
-        // Unchecked x-admin.toggle omits the checkbox but keeps the hidden 0.
-        $this->put(route('admin.customers.update', $customer), [
-            'store_id' => 1,
+        // An off switch sends its hidden 0.
+        $this->patch(route('admin.customers.update', $customer), [
             'customer_group_id' => $group->id,
             'first_name' => 'Janet',
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
             'enabled' => '0',
             'newsletter' => '0',
-        ])->assertRedirect(route('admin.customers.index'));
+        ])->assertRedirect(route('admin.customers.edit', $customer));
 
         $this->assertDatabaseHas('customers', [
             'id' => $customer->id,
@@ -613,9 +611,10 @@ class ReskinWaveTest extends TestCase
             'newsletter' => false,
         ]);
 
-        // Addresses omitted entirely from the payload are all deleted (syncAddresses
-        // drops anything not present in the submitted array).
-        $this->assertEquals(0, $customer->addresses()->count());
+        // Deleting an address is its own door; the others stay.
+        $second = $customer->addresses()->where('address_1', '789 Second Address')->value('id');
+        $this->delete(route('admin.customers.addresses.destroy', [$customer, $second]))->assertRedirect(route('admin.customers.edit', $customer));
+        $this->assertEquals([$existingAddress->id], $customer->addresses()->pluck('id')->all());
     }
 
     public function test_marketing_and_child_forms_render_in_new_shell(): void

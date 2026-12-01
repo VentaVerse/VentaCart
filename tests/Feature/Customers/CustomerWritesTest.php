@@ -183,27 +183,22 @@ class CustomerWritesTest extends TestCase
         $this->assertSame($orders, DB::table('orders')->count());
     }
 
-    public function test_the_admin_customer_form_keeps_address_ids_and_reports_a_refusal_under_its_row(): void
+    public function test_the_admin_address_pages_keep_address_ids_and_report_a_refusal_under_its_field(): void
     {
         $this->actingAs(User::factory()->create());
         $customer = $this->customer();
         $kept = $customer->addresses()->create($this->manila(['is_default' => true]));
         $dropped = $customer->addresses()->create($this->manila(['address_1' => 'Old Street']));
 
-        $form = [
-            'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'email' => 'juan@example.test', 'enabled' => '1', 'newsletter' => '0',
-            'addresses' => [
-                array_merge($this->manila(['address_1' => 'New Street']), ['id' => $kept->id]),
-                array_merge($this->manila(['barangay' => '']), ['id' => '']),
-            ],
-        ];
-        $this->put(route('admin.customers.update', $customer), $form)
-            ->assertSessionHasErrors(['addresses.1.barangay' => 'Choose a barangay.']);
-        $this->assertSame('1046 Demo Street', $kept->fresh()->address_1);
-        $this->assertNotNull($dropped->fresh());
+        $this->post(route('admin.customers.addresses.store', $customer), $this->manila(['barangay' => '']))
+            ->assertSessionHasErrors(['barangay' => 'Choose a barangay.']);
+        $this->assertSame(2, $customer->addresses()->count());
 
-        unset($form['addresses'][1]);
-        $this->put(route('admin.customers.update', $customer), $form)->assertRedirect(route('admin.customers.index'));
+        $this->put(route('admin.customers.addresses.update', [$customer, $kept]), $this->manila(['address_1' => 'New Street']))
+            ->assertRedirect(route('admin.customers.edit', $customer));
+        $this->delete(route('admin.customers.addresses.destroy', [$customer, $dropped]))
+            ->assertRedirect(route('admin.customers.edit', $customer));
+
         $this->assertSame([$kept->id], $customer->addresses()->pluck('id')->all());
         $this->assertSame('New Street', $kept->fresh()->address_1);
         $this->assertNull($dropped->fresh());

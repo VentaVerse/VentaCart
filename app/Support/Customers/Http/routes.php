@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\Customers\Http\CustomerAddressController;
+use App\Support\Customers\Http\CustomerController;
 use App\Support\Customers\Http\CustomerGroupController;
 use App\Support\Customers\Http\CustomerGroupPagesController;
 use App\Support\Customers\Http\CustomerPagesController;
@@ -12,8 +14,22 @@ Route::prefix(trim((string) config('customers.routes.prefix'), '/').'/customers'
     ->middleware(config('customers.routes.middleware'))
     ->name((string) config('customers.routes.name'))
     ->group(function (): void {
-        Route::prefix('customers')->name('customers.')->group(function (): void {
+        Route::prefix('customers')->name('customers.')->whereNumber(['customer', 'address'])->group(function (): void {
             Route::get('/', [CustomerPagesController::class, 'index'])->name('index');
+            Route::get('create', [CustomerPagesController::class, 'create'])->name('create');
+            Route::post('/', [CustomerController::class, 'store'])->name('store');
+            Route::get('{customer}/edit', [CustomerPagesController::class, 'edit'])->name('edit');
+            Route::match(['PUT', 'PATCH'], '{customer}', [CustomerController::class, 'update'])->name('update');
+            Route::delete('{customer}', [CustomerController::class, 'destroy'])->name('destroy');
+
+            Route::prefix('{customer}/addresses')->name('addresses.')->group(function (): void {
+                Route::get('create', [CustomerAddressController::class, 'create'])->name('create');
+                Route::post('/', [CustomerAddressController::class, 'store'])->name('store');
+                Route::get('{address}/edit', [CustomerAddressController::class, 'edit'])->name('edit');
+                Route::match(['PUT', 'PATCH'], '{address}', [CustomerAddressController::class, 'update'])->name('update');
+                Route::delete('{address}', [CustomerAddressController::class, 'destroy'])->name('destroy');
+                Route::post('{address}/default', [CustomerAddressController::class, 'makeDefault'])->name('default');
+            });
         });
 
         Route::prefix('groups')->name('customer-groups.')->whereNumber('group')->group(function (): void {

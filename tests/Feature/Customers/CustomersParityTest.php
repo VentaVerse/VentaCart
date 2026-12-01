@@ -79,10 +79,13 @@ class CustomersParityTest extends TestCase
                 $this->assertFalse(stripos($source, $name) !== false, "{$path} names {$name}.");
             }
 
-            // Only the module's own classes are imported from the app.
+            // Only the shared set's own classes are imported from the app.
             preg_match_all('/^use (App\\\\[^;]+);/m', $source, $imports);
             foreach ($imports[1] as $import) {
-                $this->assertStringStartsWith('App\\Support\\Customers\\', $import, "{$path} imports {$import}.");
+                $this->assertTrue(
+                    str_starts_with($import, 'App\\Support\\Customers\\') || $import === 'App\\Support\\NameSearch',
+                    "{$path} imports {$import}.",
+                );
             }
 
             // The route() helper would tie the file to an app's route names.

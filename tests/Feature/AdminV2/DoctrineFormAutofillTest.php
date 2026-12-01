@@ -31,19 +31,26 @@ class DoctrineFormAutofillTest extends TestCase
     {
         $customer = $this->customer();
 
-        $html = $this->pageContent($this->actingAs(User::factory()->create())
+        $page = $this->actingAs(User::factory()->create())
             ->get(route('admin.customers.edit', $customer))
             ->assertOk()
-            ->getContent());
+            ->getContent();
+        // The customer form alone: the frame's account menu has a password dialog of its own.
+        $this->assertStringContainsString('<form id="customer-form"', $page);
+        $html = '<form'.\Illuminate\Support\Str::before(\Illuminate\Support\Str::after($page, '<form id="customer-form"'), '</form>');
         $this->assertStringContainsString('Change password', $html);
 
         // The field lives inside a template Alpine only stamps on request,
         // so a parser sees no live password input.
         $this->assertDoesNotMatchRegularExpression('/<input[^>]*type="password"[^>]*>(?![^<]*<\/template>)/', preg_replace('/<template x-if="changing">.*?<\/template>/s', '', $html));
-        $this->assertMatchesRegularExpression('/<form[^>]*autocomplete="off"/', $html);
+        $this->assertMatchesRegularExpression('/<form[^>]*autocomplete="off"/', $page);
     }
 
-    public function test_the_customer_pages_run_without_the_dirty_tracker(): void
+    /**
+     * With no password field until asked, the page can keep the save pattern's unsaved-changes
+     * check: nothing a browser fills in on load lands in a field the check watches.
+     */
+    public function test_the_customer_pages_keep_the_kit_save_pattern(): void
     {
         $customer = $this->customer();
         $admin = User::factory()->create();
@@ -51,8 +58,8 @@ class DoctrineFormAutofillTest extends TestCase
         foreach ([route('admin.customers.edit', $customer), route('admin.customers.create')] as $url) {
             $html = $this->actingAs($admin)->get($url)->assertOk()->getContent();
 
-            $this->assertStringContainsString('x-data="vFormPlain()"', $html);
-            $this->assertStringNotContainsString('x-data="vForm()"', $html);
+            $this->assertMatchesRegularExpression('/<form[^>]*id="customer-form"[^>]*data-save-mode="page"|<form[^>]*data-save-mode="page"[^>]*id="customer-form"/', $html);
+            $this->assertMatchesRegularExpression('/<form[^>]*id="customer-form"[^>]*autocomplete="off"|<form[^>]*autocomplete="off"[^>]*id="customer-form"/', $html);
         }
     }
 

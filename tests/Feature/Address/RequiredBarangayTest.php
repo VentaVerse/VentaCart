@@ -188,27 +188,33 @@ class RequiredBarangayTest extends TestCase
             ->assertSessionDoesntHaveErrors(['shipping_district', 'shipping_barangay']);
     }
 
-    public function test_the_admin_customer_form_refuses_a_new_incomplete_address(): void
+    public function test_the_admin_address_page_refuses_a_new_incomplete_address(): void
     {
         $this->actingAs(User::factory()->create());
         $customer = $this->customer();
 
-        $this->put(route('admin.customers.update', $customer), $this->adminCustomer($customer, [
-            array_merge($this->addressForm(['barangay' => '']), ['id' => '']),
-        ]))->assertSessionHasErrors(['addresses.0.barangay' => 'Choose a barangay.']);
+        $this->post(route('admin.customers.addresses.store', $customer), $this->addressForm(['barangay' => '']))
+            ->assertSessionHasErrors(['barangay' => 'Choose a barangay.']);
 
         $this->assertSame(0, $customer->addresses()->count());
     }
 
-    public function test_the_admin_customer_form_leaves_an_untouched_old_address_alone(): void
+    public function test_the_admin_address_page_leaves_an_untouched_old_address_alone(): void
     {
         $this->actingAs(User::factory()->create());
         $customer = $this->customer();
         $old = $customer->addresses()->create($this->addressForm(['district' => null, 'barangay' => null]));
 
-        $this->put(route('admin.customers.update', $customer), $this->adminCustomer($customer, [
-            array_merge($this->addressForm(['district' => '', 'barangay' => '']), ['id' => $old->id]),
-        ], ['last_name' => 'Santos']))->assertSessionHasNoErrors();
+        // Saving the address with its place unchanged, and another field changed, still saves.
+        $this->put(route('admin.customers.addresses.update', [$customer, $old]), $this->addressForm([
+            'district' => '', 'barangay' => '', 'last_name' => 'Santos',
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame('Santos', $old->fresh()->last_name);
+
+        // So does the customer's own page, which no longer carries the addresses.
+        $this->patch(route('admin.customers.update', $customer), [
+            'first_name' => $customer->first_name, 'last_name' => 'Santos', 'email' => $customer->email, 'enabled' => '1', 'newsletter' => '0',
+        ])->assertSessionHasNoErrors();
 
         $this->assertSame('Santos', $customer->fresh()->last_name);
     }
@@ -252,15 +258,6 @@ class RequiredBarangayTest extends TestCase
             'shipping_district' => 'Sampaloc', 'shipping_barangay' => 'Barangay 556',
             'payment_method' => 'cod', 'shipping_method' => 'flat',
             'items' => [['name' => 'Cable', 'price' => 500, 'quantity' => 1]],
-        ], $overrides);
-    }
-
-    private function adminCustomer(Customer $customer, array $addresses, array $overrides = []): array
-    {
-        return array_merge([
-            'store_id' => 1, 'first_name' => $customer->first_name, 'last_name' => $customer->last_name,
-            'email' => $customer->email, 'enabled' => '1', 'newsletter' => '0',
-            'addresses' => $addresses,
         ], $overrides);
     }
 }

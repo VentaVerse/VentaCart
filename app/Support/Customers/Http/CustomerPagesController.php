@@ -2,12 +2,15 @@
 
 namespace App\Support\Customers\Http;
 
+use App\Support\Customers\Contracts\CustomerOrders;
+use App\Support\Customers\CustomerGroups;
 use App\Support\Customers\Customers;
 use App\Support\NameSearch;
 use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +24,9 @@ class CustomerPagesController extends Controller
 {
     /** The group choice that means a customer with no group. */
     public const NO_GROUP = 'none';
+
+    /** How many of a customer's orders the page lists. */
+    public const ORDERS_SHOWN = 10;
 
     public function index(Request $request): View
     {
@@ -47,6 +53,43 @@ class CustomerPagesController extends Controller
             'groupNames' => $groupNames,
             'perPage' => CustomerGroupPagesController::defaultPerPage('customers'),
             'mayEdit' => $gate->allows('customers.edit'),
+        ]);
+    }
+
+    public function create(Request $request, CustomerGroups $groups): View
+    {
+        $this->gate($request, 'customers.edit');
+
+        return $this->record($request, null, $groups->defaultId());
+    }
+
+    public function edit(Request $request, string $customer): View
+    {
+        $this->gate($request, 'customers.view');
+        $found = Customers::model('customer')::query()->withoutGlobalScopes()->findOrFail((int) $customer);
+
+        return $this->record($request, $found, null);
+    }
+
+    /**
+     * Both pages: read only without customers.edit. The orders panel shows only to a reader the
+     * app's CustomerOrders lets see orders.
+     */
+    protected function record(Request $request, ?Model $customer, ?int $defaultGroup): View
+    {
+        $by = $this->actor($request);
+        $orders = app(CustomerOrders::class);
+        $latest = $customer !== null && $orders->visibleTo($by)
+            ? $orders->forCustomer($customer, self::ORDERS_SHOWN)
+            : null;
+
+        return view('customers::customers.edit', [
+            'customer' => $customer,
+            'addresses' => $customer?->addresses()->orderByDesc('is_default')->orderBy('id')->get() ?? collect(),
+            'orders' => $latest,
+            'defaultGroup' => $defaultGroup,
+            'groupNames' => $this->groupNames(),
+            'mayEdit' => Gate::forUser($by)->allows('customers.edit'),
         ]);
     }
 

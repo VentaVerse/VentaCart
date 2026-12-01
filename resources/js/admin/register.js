@@ -3,6 +3,7 @@
 // bundle (admin/admin.js) is the one host, registering these on the one
 // Alpine that app.js boots. No page loads a second Alpine.
 import { registerCombobox } from './combobox.js';
+import { registerCustomerAddress } from './customer-address.js';
 import { registerMediaPicker } from '../media-library/picker.js';
 import { registerMenuTree } from './menu-tree.js';
 import { registerSecret } from './secret.js';
@@ -15,6 +16,8 @@ export function registerV(Alpine) {
     registerCombobox(Alpine);
     // Storefront > Header & footer, Main menu: the arrangeable tree and the item fields.
     registerMenuTree(Alpine);
+    // A customer's address page: the country's province, city, district and barangay lists.
+    registerCustomerAddress(Alpine);
 
     // ------------------------------------------------------------------
     // The save doctrine. One page is one save scope: a vForm snapshots

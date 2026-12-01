@@ -75,6 +75,8 @@ return [
         // Customers
         'admin.customers.*' => 'customers',
         'admin.customers.impersonate' => 'customers.impersonate',
+        // The address page and doors change the customer, whatever the method.
+        'admin.customers.addresses.*' => 'customers.edit',
         'admin.customer-groups.*' => 'customer-groups',
         'admin.store-credit.*' => 'customers',
 
