@@ -57,14 +57,15 @@ class PricingRules
     /**
      * Checks every row of a list, keyed `{kind}.{n}.{field}`, then the limits that read more
      * than one field: the value against its price type, the end against the start, and a
-     * special's window against the other specials for its Variation and group.
+     * special's window against the other specials for its Variation and group (unless
+     * $overlaps is false, for a writer whose caller's contract predates that rule).
      *
      * @param  'specials'|'discounts'  $kind
      * @param  list<mixed>  $rows
      *
      * @throws ValidationException listing every bad field of every row
      */
-    public function validate(string $kind, array $rows): void
+    public function validate(string $kind, array $rows, bool $overlaps = true): void
     {
         $fields = $kind === 'specials' ? $this->specials() : $this->discounts();
         $rules = ["{$kind}.*" => ['array']];
@@ -76,7 +77,7 @@ class PricingRules
             "{$kind}.*.ends_at.required" => 'An end date is required.',
         ]);
 
-        $validator->after(function (RowValidator $validator) use ($kind, $rows): void {
+        $validator->after(function (RowValidator $validator) use ($kind, $rows, $overlaps): void {
             foreach ($rows as $n => $row) {
                 if (! is_array($row)) {
                     continue;
@@ -95,7 +96,7 @@ class PricingRules
                 }
             }
 
-            if ($kind === 'specials') {
+            if ($kind === 'specials' && $overlaps) {
                 $this->addOverlaps($validator, $rows);
             }
         });

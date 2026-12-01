@@ -24,6 +24,12 @@ class PricingWriter
     /** A write the system makes with no user on purpose, set only by asSystem(), never from input. */
     protected bool $system = false;
 
+    /**
+     * Whether overlapping specials for one Variation and group are let through, set only by
+     * allowingOverlaps(). The lowest price wins between them either way.
+     */
+    protected bool $overlapsAllowed = false;
+
     public function __construct(
         protected PricingRules $rules,
         protected PriceResolver $prices,
@@ -37,6 +43,20 @@ class PricingWriter
     {
         $clone = clone $this;
         $clone->system = true;
+
+        return $clone;
+    }
+
+    /**
+     * A copy that stores overlapping specials instead of refusing them, for an API whose
+     * published contract accepted them before the rule existed. Prices are unchanged by an
+     * overlap, since the lowest price wins, but a screen that saves the same list later asks
+     * for the overlap to be fixed.
+     */
+    public function allowingOverlaps(): static
+    {
+        $clone = clone $this;
+        $clone->overlapsAllowed = true;
 
         return $clone;
     }
@@ -68,7 +88,7 @@ class PricingWriter
         }
 
         $rows = array_values($rows);
-        $this->rules->validate($kind, $rows);
+        $this->rules->validate($kind, $rows, ! $this->overlapsAllowed);
 
         return DB::transaction(function () use ($kind, $product, $rows, $scope, $by): PriceRulesChange {
             $locked = $this->lockProduct((int) $product->getKey());
@@ -184,7 +204,7 @@ class PricingWriter
             }
         }
 
-        if ($kind === 'specials') {
+        if ($kind === 'specials' && ! $this->overlapsAllowed) {
             $errors += $this->rules->specialOverlaps($rows);
         }
 
