@@ -1,4 +1,4 @@
-{{-- The Pricing tab: the product's special prices, its discounts and what each
+{{-- The Specials & Discounts tab: the product's special prices, its discounts and what each
      customer group pays now. The rows post with the product form as specials[] and discounts[]
      and are saved with the product. A list with no rows shows its empty state in place of its
      table; the explanations sit behind the "?" beside each title. --}}

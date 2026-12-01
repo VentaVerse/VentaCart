@@ -1,4 +1,4 @@
-{{-- One special price row, drawn for each entry of specials on the Pricing tab. The
+{{-- One special price row, drawn for each entry of specials on the Specials & Discounts tab. The
      dates post in two halves, a date and an optional time, in store time. One root element, as an
      Alpine loop needs. --}}
 <tr data-price-row>

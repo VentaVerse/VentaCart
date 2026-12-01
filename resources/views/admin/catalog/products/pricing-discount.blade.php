@@ -1,4 +1,4 @@
-{{-- One discount row, drawn for each entry of discounts on the Pricing tab: the
+{{-- One discount row, drawn for each entry of discounts on the Specials & Discounts tab: the
      customer group (or every group), the minimum quantity and the price. One root element, as an
      Alpine loop needs. --}}
 <tr data-price-row>
