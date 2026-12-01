@@ -6,6 +6,10 @@ return [
     // The media library, then the store's side of it (where paths are kept, the abilities).
     App\Support\Media\MediaLibraryServiceProvider::class,
     App\Providers\MediaServiceProvider::class,
+    // The customers module, then the store's side of it (its fields, orders, abilities and
+    // everything that names a customer group).
+    App\Support\Customers\CustomersServiceProvider::class,
+    App\Providers\CustomerAdaptersServiceProvider::class,
     App\Providers\ThemeServiceProvider::class,
 
     // Extension kernel: boots every installed+enabled extension's own

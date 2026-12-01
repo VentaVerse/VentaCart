@@ -2,17 +2,44 @@
 
 namespace App\Models;
 
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Customers\Models\Customer as BaseCustomer;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Auth\MustVerifyEmail;
+use Illuminate\Auth\Passwords\CanResetPassword;
+use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
+use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Foundation\Auth\Access\Authorizable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Notifications\Notification;
 
-class Customer extends Authenticatable
+/**
+ * A store customer: the shared customer columns, plus the store's own (store, password,
+ * newsletter, the id it had in an imported store) and the storefront sign-in.
+ */
+class Customer extends BaseCustomer implements AuthenticatableContract, AuthorizableContract, CanResetPasswordContract
 {
+    use Authenticatable, Authorizable, CanResetPassword, MustVerifyEmail;
     use Notifiable;
+
+    protected static function booted(): void
+    {
+        // A customer belongs to the store this install serves unless told otherwise.
+        static::creating(function (self $customer): void {
+            $customer->store_id ??= (int) config('app.store_id', 1);
+        });
+
+        // A cart is not tied to its customer by a cascading key, so its rows go here.
+        static::deleting(function (self $customer): void {
+            $carts = Cart::query()->where('customer_id', $customer->getKey())->pluck('id');
+            if ($carts->isNotEmpty()) {
+                CartItem::query()->whereIn('cart_id', $carts)->delete();
+                Cart::query()->whereKey($carts)->delete();
+            }
+        });
+    }
 
     /**
      * Send the password reset notification to the customer route (not admin).
@@ -63,31 +90,15 @@ class Customer extends Authenticatable
 
     protected function casts(): array
     {
-        return [
-            'enabled' => 'boolean',
+        return array_merge(parent::casts(), [
             'newsletter' => 'boolean',
             'password' => 'hashed',
-        ];
+        ]);
     }
 
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
-    }
-
-    public function customerGroup(): BelongsTo
-    {
-        return $this->belongsTo(CustomerGroup::class);
-    }
-
-    public function addresses(): HasMany
-    {
-        return $this->hasMany(CustomerAddress::class);
-    }
-
-    public function orders(): HasMany
-    {
-        return $this->hasMany(Order::class);
     }
 
     public function cart(): \Illuminate\Database\Eloquent\Relations\HasOne

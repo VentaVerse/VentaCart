@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Customers\Models\CustomerAddress as BaseCustomerAddress;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class CustomerAddress extends Model
+/**
+ * A store customer's address: the shared columns, plus the store's own country_id, from which
+ * country and country_code are copied.
+ */
+class CustomerAddress extends BaseCustomerAddress
 {
     protected $fillable = [
         'customer_id', 'first_name', 'last_name', 'company',
@@ -32,18 +36,6 @@ class CustomerAddress extends Model
             $address->country = $country?->name;
             $address->country_code = $country === null ? null : strtoupper((string) $country->iso2);
         });
-    }
-
-    protected function casts(): array
-    {
-        return [
-            'is_default' => 'boolean',
-        ];
-    }
-
-    public function customer(): BelongsTo
-    {
-        return $this->belongsTo(Customer::class);
     }
 
     /**
