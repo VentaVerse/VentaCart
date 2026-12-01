@@ -1,6 +1,6 @@
 {{-- The product page, one view for adding a product ($product null) and for one product. A record
      editor: Save in the header and in the save bar, which says Discard on edit and Cancel on
-     create. The tabs are General, Images, Links, Variations, Specials & Discounts and SEO, all in
+     create. The tabs are General, Images, Links, Variations, Pricing and SEO, all in
      the one form, beside the side panel's Status, Stock and Shipping cards. A form that came back
      with errors says nothing was saved, opens the tab of the first error and marks each tab that
      has one. The fields are worked by resources/js/pages/product-form.js, which reads the page's
@@ -22,7 +22,7 @@
         'images' => 'Images',
         'links' => 'Links',
         'variations' => 'Variations',
-        'pricing' => 'Specials & Discounts',
+        'pricing' => 'Pricing',
         'seo' => 'SEO',
     ];
 

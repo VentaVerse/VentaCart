@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The product form's Specials & Discounts tab: a timed special price for
+ * The product form's Pricing tab: a timed special price for
  * every buyer, and always-on discounts by customer group and quantity.
  */
 class ProductSpecialsDiscountsFormTest extends TestCase
@@ -195,7 +195,7 @@ class ProductSpecialsDiscountsFormTest extends TestCase
 
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
 
-        $this->assertStringContainsString('Specials &amp; Discounts', $html);
+        $this->assertMatchesRegularExpression('~id="product-tab-pricing"[^>]*>\s*Pricing\s*<~', $html);
         $this->assertStringContainsString('id="product-panel-pricing"', $html);
         $this->assertStringContainsString('Special price', $html);
         $this->assertStringContainsString('What buyers pay now', $html);
