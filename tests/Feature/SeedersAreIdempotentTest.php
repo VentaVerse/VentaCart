@@ -122,6 +122,21 @@ class SeedersAreIdempotentTest extends TestCase
         $this->assertSame('Asia/Manila', $store->timezone, 'Re-seeding overwrote the store timezone.');
     }
 
+    public function test_reseeding_keeps_the_stores_own_default_group(): void
+    {
+        \App\Models\CustomerGroup::query()->delete();
+        $this->seed(StoreSeeder::class);
+
+        $group = \App\Models\CustomerGroup::where('store_id', 1)->sole();
+        $this->assertSame('Default', $group->name);
+        $this->assertTrue($group->is_default);
+
+        $group->update(['name' => 'Retail']);
+        $this->seed(StoreSeeder::class);
+
+        $this->assertSame(['Retail'], \App\Models\CustomerGroup::where('store_id', 1)->pluck('name')->all(), 'Re-seeding added or renamed a customer group.');
+    }
+
     public function test_reseeding_does_not_duplicate_roles_and_permissions(): void
     {
         $this->seed(RolePermissionSeeder::class);

@@ -17,7 +17,7 @@
         <input type="hidden" name="store_id" value="1">
         <x-admin.panel title="Group">
             <x-admin.field name="name" label="Name" required>
-                <input type="text" name="name" required class="v-control" value="{{ old('name', $group->name ?? '') }}">
+                <input type="text" name="name" required maxlength="64" class="v-control" value="{{ old('name', $group->name ?? '') }}">
             </x-admin.field>
             <div class="v-gap">
                 <x-admin.field name="description" label="Description">

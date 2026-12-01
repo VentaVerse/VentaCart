@@ -26,5 +26,16 @@ class StoreSeeder extends Seeder
             'timezone' => config('app.timezone', 'UTC'),
             'is_active' => true,
         ]);
+
+        // Guests and customers without a group price as the store's default
+        // group, so a store needs one. Only a store with no groups at all
+        // gets it: renamed or replaced groups are the store's own choice.
+        foreach (\App\Models\Store::query()->whereDoesntHave('customerGroups')->pluck('id') as $storeId) {
+            \App\Models\CustomerGroup::create([
+                'store_id' => $storeId,
+                'name' => 'Default',
+                'is_default' => true,
+            ]);
+        }
     }
 }

@@ -66,7 +66,37 @@ class Order extends Model
             $order->snapshot('shipping_courier_id', 'shipping_courier_name', fn ($id) => ShippingCourier::whereKey($id)->value('name'));
 
             $order->snapshot('customer_id', 'customer_group_name', fn ($id) => Customer::find($id)?->customerGroup?->name);
+
+            $order->stampCustomerGroup();
         });
+    }
+
+    /**
+     * The group the customer was in when the order was placed. It is read
+     * only when an order is created or moved to another customer: an older
+     * order without one is left empty, because the customer's group today is
+     * not necessarily the group they bought under. A value the caller set
+     * itself is kept.
+     */
+    protected function stampCustomerGroup(): void
+    {
+        if ($this->isDirty('customer_group_id')) {
+            return;
+        }
+
+        if ($this->exists && ! $this->isDirty('customer_id')) {
+            return;
+        }
+
+        if ($this->customer_id === null) {
+            if ($this->exists) {
+                $this->customer_group_id = null;
+            }
+
+            return;
+        }
+
+        $this->customer_group_id = Customer::whereKey($this->customer_id)->value('customer_group_id');
     }
 
     /**
