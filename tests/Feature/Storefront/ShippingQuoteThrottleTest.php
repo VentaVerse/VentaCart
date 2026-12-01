@@ -50,7 +50,7 @@ class ShippingQuoteThrottleTest extends TestCase
     {
         return $customer->addresses()->create([
             'first_name' => 'Maria', 'last_name' => 'Santos', 'address_1' => '1 Demo Street', 'country_id' => $this->country->id,
-            'state' => 'Metro Manila', 'city' => 'Manila', 'phone' => '9170000000', 'is_default' => true,
+            'state' => 'Metro Manila', 'city' => 'Manila', 'telephone' => '9170000000', 'is_default' => true,
         ]);
     }
 

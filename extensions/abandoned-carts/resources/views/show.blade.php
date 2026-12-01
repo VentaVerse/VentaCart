@@ -53,7 +53,7 @@
                     <dl class="v-facts">
                         <dt>Name</dt><dd>{{ $cart->customer->first_name }} {{ $cart->customer->last_name }}</dd>
                         <dt>Email</dt><dd>{{ $cart->customer->email }}</dd>
-                        @if ($cart->customer->phone)<dt>Phone</dt><dd>{{ $cart->customer->phone }}</dd>@endif
+                        @if ($cart->customer->telephone)<dt>Telephone</dt><dd>{{ $cart->customer->telephone }}</dd>@endif
                     </dl>
                 @else
                     <dl class="v-facts">

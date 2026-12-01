@@ -63,7 +63,7 @@ class XelgaProductPageTest extends TestCase
     private function reseller(): Customer
     {
         return Customer::create(['store_id' => $this->store->id, 'customer_group_id' => $this->resellers->id, 'first_name' => 'Maria', 'last_name' => 'Santos',
-            'email' => 'maria@example.com', 'password' => bcrypt('secret-password'), 'is_active' => true]);
+            'email' => 'maria@example.com', 'password' => bcrypt('secret-password'), 'enabled' => true]);
     }
 
     private function page(string $url): TestResponse

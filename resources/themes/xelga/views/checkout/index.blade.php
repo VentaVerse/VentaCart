@@ -41,7 +41,7 @@
         'address_1' => (string) $a->address_1, 'city' => (string) $a->city,
         'district' => (string) ($a->district ?? ''), 'barangay' => (string) ($a->barangay ?? ''),
         'state' => (string) ($a->state ?? ''), 'postcode' => (string) ($a->postcode ?? ''),
-        'country_id' => $a->country_id ? (int) $a->country_id : null, 'phone' => (string) ($a->phone ?? ''),
+        'country_id' => $a->country_id ? (int) $a->country_id : null, 'telephone' => (string) ($a->telephone ?? ''),
         'is_default' => (bool) $a->is_default,
     ])->values();
     $selectedAddressId = $defaultAddress?->id;
@@ -74,7 +74,7 @@
     ];
     $phoneLine = function (array $a) use ($phoneCodes) {
         $code = $phoneCodes[$a['country_id']] ?? null;
-        return $a['phone'] === '' ? '' : (($code ? '+' . $code . ' ' : '') . $a['phone']);
+        return $a['telephone'] === '' ? '' : (($code ? '+' . $code . ' ' : '') . $a['telephone']);
     };
 @endphp
 <x-store-layout title="Checkout">
@@ -137,10 +137,10 @@
                                     <input class="input tabular" id="na-zip" data-addr-value="postcode" autocomplete="postal-code" maxlength="20">
                                 </div>
                                 <div class="field">
-                                    <label class="field__label" for="na-phone">Mobile number</label>
+                                    <label class="field__label" for="na-telephone">Mobile number</label>
                                     <div class="phone">
                                         <span class="phone__code" data-phone-code aria-hidden="true"></span>
-                                        <input class="input tabular" id="na-phone" type="tel" data-addr-value="phone" autocomplete="tel-national" inputmode="numeric" minlength="7" maxlength="13" required data-digits-only>
+                                        <input class="input tabular" id="na-telephone" type="tel" data-addr-value="telephone" autocomplete="tel-national" inputmode="numeric" minlength="7" maxlength="13" required data-digits-only>
                                     </div>
                                 </div>
                             </div>

@@ -8,6 +8,6 @@
     'city' => (string) $address->city,
     'state' => $address->state,
     'postcode' => $address->postcode,
-    'country' => $address->country?->name,
-    'phone' => $address->phone_display,
+    'country' => $address->country,
+    'phone' => $address->telephone_display,
 ]])

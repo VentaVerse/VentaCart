@@ -31,7 +31,7 @@ class WishlistTest extends TestCase
 
     private function customer(): Customer
     {
-        return Customer::create(['store_id' => 1, 'first_name' => 'Maria', 'last_name' => 'Santos', 'email' => 'maria@example.com', 'password' => 'secret-password-1', 'is_active' => true]);
+        return Customer::create(['store_id' => 1, 'first_name' => 'Maria', 'last_name' => 'Santos', 'email' => 'maria@example.com', 'password' => 'secret-password-1', 'enabled' => true]);
     }
 
     public function test_a_guest_keeps_a_wishlist_in_the_session(): void

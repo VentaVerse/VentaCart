@@ -161,7 +161,7 @@ class XelgaCurrencyTest extends TestCase
         CustomerAddress::create([
             'customer_id' => $customer->id, 'first_name' => 'Maria', 'last_name' => 'Santos',
             'address_1' => '12 Demo Street', 'city' => 'Demo City', 'state' => 'Demo Region', 'postcode' => '1000',
-            'country_id' => $country->id, 'phone' => '9001234567', 'is_default' => true,
+            'country_id' => $country->id, 'telephone' => '9001234567', 'is_default' => true,
         ]);
         $this->actingAs($customer, 'customer')->postJson(route('cart.add'), ['product_id' => $this->product()->id, 'quantity' => 2])->assertOk();
 

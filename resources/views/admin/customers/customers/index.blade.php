@@ -48,15 +48,15 @@
                             <tr>
                                 <td>
                                     <a href="{{ route('admin.customers.edit', $customer) }}" class="v-rowlink">{{ $customer->full_name }}</a>
-                                    @if ($customer->phone)
-                                        <span class="v-cell-quiet v-block v-mono">{{ $customer->phone }}</span>
+                                    @if ($customer->telephone)
+                                        <span class="v-cell-quiet v-block v-mono">{{ $customer->telephone }}</span>
                                     @endif
                                 </td>
                                 <td class="v-cell-quiet">{{ $customer->email }}</td>
                                 <td>{{ $customer->customerGroup?->name ?? '-' }}</td>
                                 <td>
-                                    <span class="v-badge v-badge--{{ $customer->is_active ? 'good' : 'quiet' }}">
-                                        {{ $customer->is_active ? 'Active' : 'Inactive' }}
+                                    <span class="v-badge v-badge--{{ $customer->enabled ? 'good' : 'quiet' }}">
+                                        {{ $customer->enabled ? 'Active' : 'Inactive' }}
                                     </span>
                                 </td>
                                 <td class="v-cell-quiet">{{ $customer->created_at->format('M d, Y') }}</td>

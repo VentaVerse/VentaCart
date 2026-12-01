@@ -36,7 +36,7 @@ class SendCampaignTest extends TestCase
             'email' => $email,
             'password' => bcrypt('secret'),
             'newsletter' => $newsletter,
-            'is_active' => true,
+            'enabled' => true,
         ]);
     }
 

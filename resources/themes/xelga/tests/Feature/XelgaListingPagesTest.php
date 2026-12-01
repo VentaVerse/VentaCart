@@ -132,7 +132,7 @@ class XelgaListingPagesTest extends TestCase
         $this->page('/search?q=Bundle')->assertDontSee('Reseller Bundle')->assertSee('Nothing found for');
 
         $customer = Customer::create(['store_id' => $this->store->id, 'customer_group_id' => $resellers->id, 'first_name' => 'Maria', 'last_name' => 'Santos',
-            'email' => 'maria@example.com', 'password' => bcrypt('secret-password'), 'is_active' => true]);
+            'email' => 'maria@example.com', 'password' => bcrypt('secret-password'), 'enabled' => true]);
         $this->actingAs($customer, 'customer');
 
         $this->page('/category/clothing')->assertSee('Reseller Bundle');

@@ -114,7 +114,7 @@ class SmsChannel implements OrderNotificationChannel
     {
         $code = $order->shippingCountry?->phone_code ?? $order->billingCountry?->phone_code;
 
-        foreach ([$order->customer?->phone, $order->shipping_phone, $order->phone] as $candidate) {
+        foreach ([$order->customer?->telephone, $order->shipping_phone, $order->phone] as $candidate) {
             $number = Phone::e164($candidate, $code);
 
             if ($number !== null) {

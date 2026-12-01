@@ -39,14 +39,14 @@ class NameSearchTest extends TestCase
     {
         return Customer::create([
             'store_id' => 1, 'first_name' => $first, 'last_name' => $last,
-            'email' => $email, 'password' => bcrypt('x'), 'is_active' => true,
+            'email' => $email, 'password' => bcrypt('x'), 'enabled' => true,
         ]);
     }
 
     private function found(string $typed): array
     {
         return Customer::query()
-            ->where(fn ($q) => NameSearch::apply($q, $typed, ['email', 'phone']))
+            ->where(fn ($q) => NameSearch::apply($q, $typed, ['email', 'telephone']))
             ->pluck('email')->all();
     }
 

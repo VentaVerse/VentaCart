@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Applying the filter here rather than inside each resolver is what makes
  * that true of audiences nobody has written yet.
  *
- * is_active and a non-null email are design decisions rather than rulings: a
+ * enabled and a non-null email are design decisions rather than rulings: a
  * disabled account should not receive marketing, and a null address cannot be
  * mailed.
  */
@@ -26,7 +26,7 @@ class CampaignRecipients
         return AudienceRegistry::for($campaign->audience_type)
             ->query($campaign->audience_params ?? [])
             ->where('newsletter', true)
-            ->where('is_active', true)
+            ->where('enabled', true)
             ->whereNotNull('email')
             ->orderBy('id');
     }

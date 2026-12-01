@@ -43,7 +43,7 @@ class AudienceTest extends TestCase
             'email' => $email,
             'password' => bcrypt('secret'),
             'newsletter' => $newsletter,
-            'is_active' => $active,
+            'enabled' => $active,
         ]);
     }
 

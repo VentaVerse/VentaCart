@@ -33,7 +33,7 @@ class AdminScreensTest extends TestCase
         return Customer::create([
             'store_id' => 1, 'customer_group_id' => $group->id,
             'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'email' => $email,
-            'password' => bcrypt('secret'), 'newsletter' => $newsletter, 'is_active' => true,
+            'password' => bcrypt('secret'), 'newsletter' => $newsletter, 'enabled' => true,
         ]);
     }
 

@@ -95,8 +95,8 @@
                                     </template>
                                     <p class="text-[var(--color-text-muted)]" x-text="[addr.city, addr.state, addr.postcode].filter(Boolean).join(', ')"></p>
                                     <p class="text-[var(--color-text)]" x-text="({{ $countryNamesJson }})[addr.country_id] || ''"></p>
-                                    <template x-if="addr.phone">
-                                        <p class="text-[var(--color-text-muted)]" x-text="(({{ $phoneCodesJson }})[addr.country_id] ? '+' + ({{ $phoneCodesJson }})[addr.country_id] + ' ' : '') + addr.phone"></p>
+                                    <template x-if="addr.telephone">
+                                        <p class="text-[var(--color-text-muted)]" x-text="(({{ $phoneCodesJson }})[addr.country_id] ? '+' + ({{ $phoneCodesJson }})[addr.country_id] + ' ' : '') + addr.telephone"></p>
                                     </template>
                                 </div>
 
@@ -236,7 +236,7 @@
                                 <label class="account-label">Mobile Number <span class="text-[var(--color-secondary)]">*</span></label>
                                 <div class="flex gap-2">
                                     <span class="inline-flex items-center px-3 rounded-md bg-[var(--color-search-bg)] border border-[var(--color-input-border)] text-sm text-[var(--color-text-muted)]" x-text="window.__phoneCodes?.[countryCode] ? '+' + window.__phoneCodes[countryCode] : '-'"></span>
-                                    <input type="tel" required x-model="newAddr.phone" class="account-input flex-1" placeholder="Mobile number" minlength="7" maxlength="13" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                                    <input type="tel" required x-model="newAddr.telephone" class="account-input flex-1" placeholder="Mobile number" minlength="7" maxlength="13" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                                 </div>
                             </div>
 

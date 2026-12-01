@@ -39,7 +39,7 @@ class CampaignRendererTest extends TestCase
             'email' => $email,
             'password' => bcrypt('secret'),
             'newsletter' => true,
-            'is_active' => true,
+            'enabled' => true,
         ]);
     }
 

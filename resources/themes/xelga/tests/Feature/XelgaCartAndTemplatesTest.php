@@ -87,7 +87,7 @@ class XelgaCartAndTemplatesTest extends TestCase
     private function customer(): Customer
     {
         return Customer::create(['store_id' => $this->store->id, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz',
-            'email' => 'juan@example.com', 'password' => bcrypt('secret-password'), 'is_active' => true]);
+            'email' => 'juan@example.com', 'password' => bcrypt('secret-password'), 'enabled' => true]);
     }
 
     public function test_the_cart_page_draws_core_s_lines_and_subtotal(): void

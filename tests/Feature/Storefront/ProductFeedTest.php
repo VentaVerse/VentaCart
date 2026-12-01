@@ -138,7 +138,7 @@ class ProductFeedTest extends TestCase
         $this->assertSame(['Percent Sale', 'Sale For Everyone'], $this->names(['filter' => 'on_sale']));
 
         $customer = Customer::create(['store_id' => 1, 'customer_group_id' => $reseller->id, 'first_name' => 'Juan',
-            'last_name' => 'Dela Cruz', 'email' => 'reseller@example.com', 'password' => bcrypt('secret'), 'is_active' => true]);
+            'last_name' => 'Dela Cruz', 'email' => 'reseller@example.com', 'password' => bcrypt('secret'), 'enabled' => true]);
         $this->actingAs($customer, 'customer');
 
         $this->assertSame(['Percent Sale', 'Sale For Everyone'], $this->names(['filter' => 'on_sale']));
@@ -260,7 +260,7 @@ class ProductFeedTest extends TestCase
         $this->assertSame([], $this->names(['ids' => [$hiddenId]]));
 
         $customer = fn (CustomerGroup $group, string $email) => Customer::create(['store_id' => 1, 'customer_group_id' => $group->id,
-            'first_name' => 'Maria', 'last_name' => 'Santos', 'email' => $email, 'password' => bcrypt('secret'), 'is_active' => true]);
+            'first_name' => 'Maria', 'last_name' => 'Santos', 'email' => $email, 'password' => bcrypt('secret'), 'enabled' => true]);
 
         $this->actingAs($customer($retail, 'retail@example.com'), 'customer');
         $this->assertSame(['Public Item'], $this->names([]));

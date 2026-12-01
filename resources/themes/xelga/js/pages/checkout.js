@@ -138,9 +138,9 @@ export function initCheckout(root) {
   }
 
   function phoneLine(a) {
-    if (!a.phone) return '';
+    if (!a.telephone) return '';
     const code = data.phoneCodes?.[a.country_id];
-    return `${code ? `+${code} ` : ''}${a.phone}`;
+    return `${code ? `+${code} ` : ''}${a.telephone}`;
   }
 
   function renderAddresses() {

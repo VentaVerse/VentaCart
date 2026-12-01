@@ -35,7 +35,7 @@ class XelgaExtensionAccountTest extends TestCase
     {
         $this->customer = Customer::create([
             'store_id' => $this->store->id, 'first_name' => 'Maria', 'last_name' => 'Santos',
-            'email' => 'maria@example.test', 'password' => bcrypt('secret'), 'is_active' => true,
+            'email' => 'maria@example.test', 'password' => bcrypt('secret'), 'enabled' => true,
         ]);
         $this->actingAs($this->customer, 'customer');
     }
@@ -162,7 +162,7 @@ class XelgaExtensionAccountTest extends TestCase
         $customer = Customer::create(['store_id' => $this->store->id, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'email' => 'juan@example.test', 'password' => bcrypt('x')]);
         $address = CustomerAddress::create([
             'customer_id' => $customer->id, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'address_1' => '1 Demo Street',
-            'city' => 'Manila', 'state' => 'Metro Manila', 'postcode' => '1008', 'country_id' => $ph->id, 'phone' => '9170000000',
+            'city' => 'Manila', 'state' => 'Metro Manila', 'postcode' => '1008', 'country_id' => $ph->id, 'telephone' => '9170000000',
         ]);
 
         $status = view('xelga::extension.status', ['name' => '<b>Shipped</b>', 'tone' => 'success'])->render();

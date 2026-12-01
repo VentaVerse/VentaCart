@@ -104,6 +104,27 @@ class CustomersMigrationTest extends TestCase
         ]);
     }
 
+    private function address(int $customerId, array $attributes = []): int
+    {
+        return DB::table('customer_addresses')->insertGetId($attributes + [
+            'customer_id' => $customerId,
+            'first_name' => 'Juan',
+            'last_name' => 'Dela Cruz',
+            'address_1' => '1 Demo Street',
+            'city' => 'Makati',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function country(): object
+    {
+        return DB::table('countries')->where('iso2', 'PH')->first()
+            ?? DB::table('countries')->find(DB::table('countries')->insertGetId([
+                'iso2' => 'PH', 'iso3' => 'PHL', 'name' => 'Philippines', 'phone_code' => '63', 'is_active' => true, 'sort_order' => 1,
+            ]));
+    }
+
     private function order(?int $customerId): int
     {
         return DB::table('orders')->insertGetId([
@@ -143,6 +164,10 @@ class CustomersMigrationTest extends TestCase
     /** Proof that nothing in the schema moved: the columns and keys up() would add are still missing. */
     private function assertSchemaUntouched(): void
     {
+        $this->assertTrue(Schema::hasColumn('customers', 'phone'));
+        $this->assertTrue(Schema::hasColumn('customers', 'is_active'));
+        $this->assertTrue(Schema::hasColumn('customer_addresses', 'phone'));
+        $this->assertFalse(Schema::hasColumn('customer_addresses', 'country_code'));
         $this->assertFalse(Schema::hasColumn('orders', 'customer_group_id'));
         $this->assertFalse(Schema::hasIndex('customer_groups', ['store_id', 'name'], 'unique'));
         $this->assertSame('cascade', $this->visibilityOnDelete());
@@ -333,17 +358,19 @@ class CustomersMigrationTest extends TestCase
     public function test_running_twice_changes_nothing(): void
     {
         $this->group('Retail', true);
-        $this->customer();
+        $this->address($this->customer(), ['country_id' => $this->country()->id]);
 
         $this->migrate();
         $schema = $this->schemaSnapshot();
+        $addresses = DB::table('customer_addresses')->orderBy('id')->get()->toArray();
         $rows = DB::table('customer_groups')->orderBy('id')->get()->toArray();
 
         $notes = $this->migrate();
 
         $this->assertSame($schema, $this->schemaSnapshot());
         $this->assertEquals($rows, DB::table('customer_groups')->orderBy('id')->get()->toArray());
-        $this->assertEmpty(array_filter($notes, fn ($note) => str_contains($note, 'created') || str_contains($note, 'no longer')));
+        $this->assertEquals($addresses, DB::table('customer_addresses')->orderBy('id')->get()->toArray());
+        $this->assertEmpty(array_filter($notes, fn ($note) => ! str_starts_with($note, 'before: ') && ! str_starts_with($note, 'after: ') && $note !== 'counts match'));
         $this->assertContains('counts match', $notes);
     }
 
@@ -386,6 +413,180 @@ class CustomersMigrationTest extends TestCase
 
         $this->assertSame(count($stores), DB::table('customer_groups')->count(), 'Seeding again added a group.');
         $this->assertSame('Retail', DB::table('customer_groups')->where('store_id', $this->store->id)->value('name'));
+    }
+
+    // Customers
+
+    public function test_customer_columns_are_renamed_and_keep_their_values(): void
+    {
+        $this->group('Default', true);
+        $on = $this->customer(['phone' => '09171234567', 'is_active' => true]);
+        $off = $this->customer(['phone' => null, 'is_active' => false]);
+
+        $this->migrate();
+
+        $this->assertFalse(Schema::hasColumn('customers', 'phone'));
+        $this->assertFalse(Schema::hasColumn('customers', 'is_active'));
+        $this->assertSame('09171234567', DB::table('customers')->where('id', $on)->value('telephone'));
+        $this->assertTrue((bool) DB::table('customers')->where('id', $on)->value('enabled'));
+        $this->assertFalse((bool) DB::table('customers')->where('id', $off)->value('enabled'));
+        $this->assertTrue(Schema::hasIndex('customers', ['email']));
+        $this->assertTrue(Schema::hasIndex('customers', ['updated_at', 'id']));
+        $this->assertTrue(Schema::hasIndex('customers', ['store_id', 'email'], 'unique'));
+
+        // Email may now be empty in the database.
+        $this->customer(['email' => null]);
+        $this->assertSame(1, DB::table('customers')->whereNull('email')->count());
+    }
+
+    public function test_a_customer_name_over_128_characters_stops_before_any_change(): void
+    {
+        $this->group('Default', true);
+        $id = $this->customer(['last_name' => str_repeat('a', 129)]);
+
+        $e = $this->refusal(fn () => $this->migrate());
+
+        $this->assertStringContainsString("customers: 1 rows have a last_name over 128 characters; shorten them first (first id {$id})", $e->getMessage());
+        $this->assertSchemaUntouched();
+    }
+
+    public function test_a_customer_telephone_over_32_characters_stops_before_any_change(): void
+    {
+        $this->group('Default', true);
+        $this->customer(['phone' => str_repeat('9', 33)]);
+
+        $e = $this->refusal(fn () => $this->migrate());
+
+        $this->assertStringContainsString('customers: 1 rows have a phone over 32 characters', $e->getMessage());
+        $this->assertSchemaUntouched();
+    }
+
+    // Addresses
+
+    public function test_address_phone_becomes_telephone_and_the_country_is_copied(): void
+    {
+        $this->group('Default', true);
+        $country = $this->country();
+        $id = $this->address($this->customer(), ['phone' => '9171234567', 'country_id' => $country->id, 'is_default' => true]);
+
+        $notes = $this->migrate();
+
+        $row = DB::table('customer_addresses')->find($id);
+        $this->assertSame('9171234567', $row->telephone);
+        $this->assertSame('Philippines', $row->country);
+        $this->assertSame('PH', $row->country_code);
+        $this->assertNull($row->company);
+        $this->assertNull($row->address_2);
+        $this->assertContains('copied the country onto 1 addresses', $notes);
+
+        // Names, street and city may now be empty.
+        $this->address($this->customer(), ['first_name' => null, 'last_name' => null, 'address_1' => null, 'city' => null, 'is_default' => true]);
+        $this->assertSame(2, DB::table('customer_addresses')->count());
+    }
+
+    public function test_every_customer_ends_with_exactly_one_default_address(): void
+    {
+        $this->group('Default', true);
+        $twoDefaults = $this->customer();
+        $keep = $this->address($twoDefaults, ['is_default' => true]);
+        $second = $this->address($twoDefaults, ['is_default' => true]);
+        $noDefault = $this->customer();
+        $first = $this->address($noDefault, ['is_default' => false]);
+        $this->address($noDefault, ['is_default' => false]);
+
+        $notes = $this->migrate();
+
+        $this->assertSame([$keep], DB::table('customer_addresses')->where('customer_id', $twoDefaults)->where('is_default', true)->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame([$first], DB::table('customer_addresses')->where('customer_id', $noDefault)->where('is_default', true)->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $this->assertContains("1 addresses were a second default for their customer and are no longer the default: ids {$second}", $notes);
+        $this->assertContains("1 customers had no default address; their first address is now the default: ids {$first}", $notes);
+    }
+
+    public function test_blank_addresses_are_reported_and_kept(): void
+    {
+        $this->group('Default', true);
+        $customer = $this->customer();
+        $blank = $this->address($customer, ['first_name' => '', 'last_name' => '', 'address_1' => '', 'city' => '', 'is_default' => true]);
+
+        $notes = $this->migrate();
+
+        $this->assertContains("1 addresses are blank, kept as they are: ids {$blank}", $notes);
+        $this->assertNotNull(DB::table('customer_addresses')->find($blank));
+    }
+
+    public function test_a_postcode_over_16_characters_stops_before_any_change(): void
+    {
+        $this->group('Default', true);
+        $this->address($this->customer(), ['postcode' => str_repeat('1', 17)]);
+
+        $e = $this->refusal(fn () => $this->migrate());
+
+        $this->assertStringContainsString('customer_addresses: 1 rows have a postcode over 16 characters', $e->getMessage());
+        $this->assertSchemaUntouched();
+    }
+
+    public function test_an_address_without_its_customer_stops_before_any_change(): void
+    {
+        $this->group('Default', true);
+        $this->withoutForeignKeyChecks(fn () => $this->address(999));
+
+        $e = $this->refusal(fn () => $this->migrate());
+
+        $this->assertStringContainsString('customer_addresses: 1 rows belong to a customer that does not exist', $e->getMessage());
+        $this->assertSchemaUntouched();
+    }
+
+    public function test_the_report_counts_addresses_and_linked_rows(): void
+    {
+        $this->group('Default', true);
+        $customer = $this->customer(['phone' => '09171234567']);
+        $this->address($customer, ['phone' => '9171234567', 'is_default' => true]);
+
+        $notes = $this->migrate();
+
+        foreach (['customers with a telephone 1', 'customer_addresses 1', 'addresses with a telephone 1', 'enabled customers 1', 'wishlist_items 0', 'carts with a customer 0'] as $count) {
+            $this->assertContains('before: ' . $count, $notes);
+            $this->assertContains('after: ' . $count, $notes);
+        }
+    }
+
+    public function test_down_refuses_while_an_address_has_a_company(): void
+    {
+        $this->group('Default', true);
+        $this->migrate();
+        $this->address($this->customer(), ['company' => 'Demo Store', 'is_default' => true]);
+
+        $e = $this->refusal(fn () => $this->migration()->down());
+
+        $this->assertStringContainsString('customer_addresses: 1 rows have a company, which rolling back would drop', $e->getMessage());
+        $this->assertTrue(Schema::hasColumn('customers', 'telephone'));
+    }
+
+    public function test_down_refuses_while_a_customer_has_no_email(): void
+    {
+        $this->group('Default', true);
+        $this->migrate();
+        $this->customer(['email' => null]);
+
+        $e = $this->refusal(fn () => $this->migration()->down());
+
+        $this->assertStringContainsString('customers: 1 rows have no email, which the old schema requires', $e->getMessage());
+        $this->assertTrue(Schema::hasColumn('customers', 'telephone'));
+    }
+
+    public function test_down_renames_back_and_keeps_the_values(): void
+    {
+        $this->group('Default', true);
+        $customer = $this->customer(['phone' => '09171234567', 'is_active' => false]);
+        $address = $this->address($customer, ['phone' => '9171234567', 'is_default' => true]);
+        $this->migrate();
+
+        $this->migration()->down();
+
+        $this->assertSchemaUntouched();
+        $this->assertSame('09171234567', DB::table('customers')->where('id', $customer)->value('phone'));
+        $this->assertFalse((bool) DB::table('customers')->where('id', $customer)->value('is_active'));
+        $this->assertSame('9171234567', DB::table('customer_addresses')->where('id', $address)->value('phone'));
     }
 
     /** @return array<string, mixed> */

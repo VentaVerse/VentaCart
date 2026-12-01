@@ -50,10 +50,10 @@
                                 <input class="input tabular" id="ad-zip" type="text" name="postcode" value="{{ old('postcode', $address?->postcode) }}" autocomplete="postal-code" maxlength="20">
                             </div>
                             <div class="field">
-                                <label class="field__label" for="ad-phone">Mobile number</label>
+                                <label class="field__label" for="ad-telephone">Mobile number</label>
                                 <div class="phone">
                                     <span class="phone__code" data-phone-code aria-hidden="true"></span>
-                                    <input class="input tabular" id="ad-phone" type="tel" name="phone" value="{{ old('phone', $address?->phone) }}" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]*" minlength="7" maxlength="13" required data-digits-only>
+                                    <input class="input tabular" id="ad-telephone" type="tel" name="telephone" value="{{ old('telephone', $address?->telephone) }}" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]*" minlength="7" maxlength="13" required data-digits-only>
                                 </div>
                             </div>
                         </div>

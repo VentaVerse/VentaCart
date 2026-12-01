@@ -202,7 +202,7 @@ class ListingSortsAndOnSaleTest extends TestCase
         }
 
         $this->actingAs(Customer::create(['store_id' => 1, 'customer_group_id' => $reseller->id, 'first_name' => 'Maria',
-            'last_name' => 'Santos', 'email' => 'maria@example.com', 'password' => bcrypt('secret'), 'is_active' => true]), 'customer');
+            'last_name' => 'Santos', 'email' => 'maria@example.com', 'password' => bcrypt('secret'), 'enabled' => true]), 'customer');
 
         foreach ($this->listingPages(['on_sale' => '1']) as $page => $url) {
             $this->assertSame(['Everyone Sale Demo'], $this->names($url), "reseller on {$page}");
@@ -217,7 +217,7 @@ class ListingSortsAndOnSaleTest extends TestCase
         $this->assertSame(['Percent Sale Demo'], $this->names(route('search.results', ['on_sale' => '1'])));
 
         $this->actingAs(Customer::create(['store_id' => 1, 'customer_group_id' => $reseller->id, 'first_name' => 'Maria',
-            'last_name' => 'Santos', 'email' => 'maria@example.com', 'password' => bcrypt('secret'), 'is_active' => true]), 'customer');
+            'last_name' => 'Santos', 'email' => 'maria@example.com', 'password' => bcrypt('secret'), 'enabled' => true]), 'customer');
 
         $this->assertSame(['Percent Sale Demo'], $this->names(route('search.results', ['on_sale' => '1'])));
     }

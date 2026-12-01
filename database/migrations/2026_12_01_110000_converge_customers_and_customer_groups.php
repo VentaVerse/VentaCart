@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Brings customer groups to the shared customer schema.
+ * Brings customers, their addresses and customer groups to the shared
+ * customer schema. Ids and links stay as they are.
  *
  * Customer groups:
  * - name is at most 64 characters and unique within a store;
@@ -21,6 +22,16 @@ use Illuminate\Support\Facades\Schema;
  * - orders.customer_group_id records the group an order was placed under.
  *   Older orders stay empty: the group they were placed under is not known
  *   for certain, only its name.
+ *
+ * Customers: phone becomes telephone (32), is_active becomes enabled, names
+ * are at most 128 characters, and email may be empty in the database (the
+ * store's own forms still ask for it), with an index of its own and one on
+ * (updated_at, id) for lists in the order they changed.
+ *
+ * Addresses: phone becomes telephone (32); company, address_2, country and
+ * country_code are added, the last two filled from the address's country;
+ * names, street and city may be empty; postcode is at most 16 characters;
+ * and every customer with addresses has exactly one default.
  *
  * MySQL cannot roll back a schema change, so every check that could refuse
  * the move runs before the first one. Each step checks what is already done,
@@ -36,8 +47,16 @@ return new class extends Migration
      */
     public $withinTransaction = false;
 
-    /** Group names are cut at this length. */
+    /** The longest value each column keeps after the move. */
     private const GROUP_NAME = 64;
+
+    private const CUSTOMER_NAME = 128;
+
+    private const TELEPHONE = 32;
+
+    private const POSTCODE = 16;
+
+    private const COUNTRY = 128;
 
     /** @var list<string> What the move reported, kept so a test can read it. */
     public array $notes = [];
@@ -52,6 +71,9 @@ return new class extends Migration
         $created = $this->groupRows();
         $this->groupSchema();
         $this->visibilityKey();
+        $this->customerSchema();
+        $this->addressSchema();
+        $this->addressRows();
         $this->orderGroupColumn();
 
         $after = $this->counts();
@@ -61,17 +83,12 @@ return new class extends Migration
 
     /**
      * Undoes the schema. A default group made by up() stays, as it may be in
-     * use by then. Refuses while the new columns hold data that would be lost.
+     * use by then, and so do the default addresses it settled. Refuses while
+     * a value would be lost or would not fit the old columns.
      */
     public function down(): void
     {
-        if (Schema::hasColumn('orders', 'customer_group_id')) {
-            $this->refuseIf(
-                DB::table('orders')->whereNotNull('customer_group_id'),
-                'orders',
-                'have a customer_group_id, which rolling back would drop',
-            );
-        }
+        $this->refuseUnsafeRollback();
 
         if (Schema::hasColumn('orders', 'customer_group_id')) {
             if ($this->foreignKey('orders', 'customer_group_id') !== null) {
@@ -83,6 +100,9 @@ return new class extends Migration
                 $table->dropColumn('customer_group_id');
             });
         }
+
+        $this->restoreAddresses();
+        $this->restoreCustomers();
 
         $key = $this->foreignKey('customer_group_product', 'customer_group_id');
         if ($key !== null && $key['on_delete'] !== 'cascade') {
@@ -106,18 +126,15 @@ return new class extends Migration
         }
     }
 
+    // Checks
+
     /**
      * Every reason to stop, checked before anything changes. Each one names
      * the table, how many rows are affected and the first of them.
      */
     private function refuseUnsafeData(): void
     {
-        $this->refuseIf(
-            DB::table('customer_groups')->whereRaw($this->length('name') . ' > ?', [self::GROUP_NAME]),
-            'customer_groups',
-            'have a name over ' . self::GROUP_NAME . ' characters; shorten them first',
-        );
-
+        $this->refuseTooLong('customer_groups', 'name', self::GROUP_NAME);
         $this->refuseDuplicateGroupNames();
         $this->refuseStoresWithoutDefault();
 
@@ -138,6 +155,73 @@ return new class extends Migration
                 ->whereNotIn('customer_group_id', DB::table('customer_groups')->select('id')),
             'customers',
             'name a customer group that does not exist',
+        );
+
+        $this->refuseTooLong('customers', 'first_name', self::CUSTOMER_NAME);
+        $this->refuseTooLong('customers', 'last_name', self::CUSTOMER_NAME);
+        $this->refuseTooLong('customers', $this->either('customers', 'telephone', 'phone'), self::TELEPHONE);
+
+        $this->refuseIf(
+            DB::table('customer_addresses')->whereNotIn('customer_id', DB::table('customers')->select('id')),
+            'customer_addresses',
+            'belong to a customer that does not exist',
+        );
+        $this->refuseTooLong('customer_addresses', 'postcode', self::POSTCODE);
+        $this->refuseTooLong('customer_addresses', $this->either('customer_addresses', 'telephone', 'phone'), self::TELEPHONE);
+        $this->refuseIf(
+            DB::table('countries')->whereRaw($this->length('name') . ' > ?', [self::COUNTRY])
+                ->whereIn('id', DB::table('customer_addresses')->select('country_id')),
+            'countries',
+            'used by an address have a name over ' . self::COUNTRY . ' characters, which the address copy would cut',
+        );
+    }
+
+    /** What down() would lose or could not fit, checked before it changes anything. */
+    private function refuseUnsafeRollback(): void
+    {
+        if (Schema::hasColumn('orders', 'customer_group_id')) {
+            $this->refuseIf(
+                DB::table('orders')->whereNotNull('customer_group_id'),
+                'orders',
+                'have a customer_group_id, which rolling back would drop',
+            );
+        }
+
+        foreach (['company', 'address_2'] as $column) {
+            if (Schema::hasColumn('customer_addresses', $column)) {
+                $this->refuseIf(
+                    DB::table('customer_addresses')->whereNotNull($column)->where($column, '!=', ''),
+                    'customer_addresses',
+                    "have a {$column}, which rolling back would drop",
+                );
+            }
+        }
+
+        foreach (['first_name', 'last_name', 'address_1', 'city'] as $column) {
+            $this->refuseIf(
+                DB::table('customer_addresses')->whereNull($column),
+                'customer_addresses',
+                "have no {$column}, which the old schema requires",
+            );
+        }
+
+        if (Schema::hasColumn('customer_addresses', 'telephone')) {
+            $this->refuseTooLong('customer_addresses', 'telephone', 30, 'which the old phone column cannot hold');
+        }
+
+        $this->refuseIf(
+            DB::table('customers')->whereNull('email'),
+            'customers',
+            'have no email, which the old schema requires',
+        );
+    }
+
+    private function refuseTooLong(string $table, string $column, int $max, string $hint = 'shorten them first'): void
+    {
+        $this->refuseIf(
+            DB::table($table)->whereRaw($this->length($column) . ' > ?', [$max]),
+            $table,
+            "have a {$column} over {$max} characters; {$hint}",
         );
     }
 
@@ -213,6 +297,8 @@ return new class extends Migration
         ));
     }
 
+    // Customer groups
+
     /**
      * Creates the missing default groups and clears extra defaults. Returns
      * how many groups were created.
@@ -264,9 +350,7 @@ return new class extends Migration
 
     private function groupSchema(): void
     {
-        // SQLite keeps no declared length, so only a database that does is changed.
-        $length = $this->columnLength('customer_groups', 'name');
-        if ($length !== null && $length > self::GROUP_NAME) {
+        if ($this->longerThan('customer_groups', 'name', self::GROUP_NAME)) {
             Schema::table('customer_groups', function (Blueprint $table) {
                 $table->string('name', self::GROUP_NAME)->change();
             });
@@ -313,6 +397,206 @@ return new class extends Migration
         }
     }
 
+    // Customers
+
+    private function customerSchema(): void
+    {
+        $this->rename('customers', 'phone', 'telephone');
+        $this->rename('customers', 'is_active', 'enabled');
+
+        if ($this->longerThan('customers', 'first_name', self::CUSTOMER_NAME)
+            || $this->longerThan('customers', 'last_name', self::CUSTOMER_NAME)
+            || $this->longerThan('customers', 'telephone', self::TELEPHONE)
+            || ! $this->nullable('customers', 'email')) {
+            Schema::table('customers', function (Blueprint $table) {
+                $table->string('first_name', self::CUSTOMER_NAME)->change();
+                $table->string('last_name', self::CUSTOMER_NAME)->change();
+                $table->string('email')->nullable()->change();
+                $table->string('telephone', self::TELEPHONE)->nullable()->change();
+            });
+        }
+
+        if (! Schema::hasIndex('customers', ['email'])) {
+            Schema::table('customers', function (Blueprint $table) {
+                $table->index('email');
+            });
+        }
+        if (! Schema::hasIndex('customers', ['updated_at', 'id'])) {
+            Schema::table('customers', function (Blueprint $table) {
+                $table->index(['updated_at', 'id']);
+            });
+        }
+    }
+
+    private function restoreCustomers(): void
+    {
+        if (Schema::hasIndex('customers', ['updated_at', 'id'])) {
+            Schema::table('customers', function (Blueprint $table) {
+                $table->dropIndex(['updated_at', 'id']);
+            });
+        }
+        if (Schema::hasIndex('customers', ['email'])) {
+            Schema::table('customers', function (Blueprint $table) {
+                $table->dropIndex(['email']);
+            });
+        }
+
+        $this->rename('customers', 'telephone', 'phone');
+        $this->rename('customers', 'enabled', 'is_active');
+
+        if ($this->nullable('customers', 'email')) {
+            Schema::table('customers', function (Blueprint $table) {
+                $table->string('first_name')->change();
+                $table->string('last_name')->change();
+                $table->string('email')->change();
+                $table->string('phone')->nullable()->change();
+            });
+        }
+    }
+
+    // Addresses
+
+    private function addressSchema(): void
+    {
+        $this->rename('customer_addresses', 'phone', 'telephone');
+
+        $missing = array_values(array_filter(
+            ['company', 'address_2', 'country', 'country_code'],
+            fn (string $column) => ! Schema::hasColumn('customer_addresses', $column),
+        ));
+        if ($missing !== []) {
+            Schema::table('customer_addresses', function (Blueprint $table) use ($missing) {
+                foreach ($missing as $column) {
+                    match ($column) {
+                        'company' => $table->string('company')->nullable()->after('last_name'),
+                        'address_2' => $table->text('address_2')->nullable()->after('address_1'),
+                        'country' => $table->string('country', self::COUNTRY)->nullable()->after('postcode'),
+                        'country_code' => $table->char('country_code', 2)->nullable()->after('country'),
+                    };
+                }
+            });
+        }
+
+        // The old phone column held 30 characters; telephone holds 32.
+        $telephone = $this->columnLength('customer_addresses', 'telephone');
+        if (! $this->nullable('customer_addresses', 'first_name')
+            || ! $this->nullable('customer_addresses', 'city')
+            || $this->longerThan('customer_addresses', 'postcode', self::POSTCODE)
+            || ($telephone !== null && $telephone !== self::TELEPHONE)) {
+            Schema::table('customer_addresses', function (Blueprint $table) {
+                $table->string('first_name')->nullable()->change();
+                $table->string('last_name')->nullable()->change();
+                $table->text('address_1')->nullable()->change();
+                $table->string('city')->nullable()->change();
+                $table->string('postcode', self::POSTCODE)->nullable()->change();
+                $table->string('telephone', self::TELEPHONE)->nullable()->change();
+            });
+        }
+    }
+
+    private function restoreAddresses(): void
+    {
+        $added = array_values(array_filter(
+            ['company', 'address_2', 'country', 'country_code'],
+            fn (string $column) => Schema::hasColumn('customer_addresses', $column),
+        ));
+        if ($added !== []) {
+            Schema::table('customer_addresses', function (Blueprint $table) use ($added) {
+                $table->dropColumn($added);
+            });
+        }
+
+        $this->rename('customer_addresses', 'telephone', 'phone');
+
+        if ($this->nullable('customer_addresses', 'first_name')) {
+            Schema::table('customer_addresses', function (Blueprint $table) {
+                $table->string('first_name')->change();
+                $table->string('last_name')->change();
+                $table->text('address_1')->change();
+                $table->string('city')->change();
+                $table->string('postcode')->nullable()->change();
+                $table->string('phone', 30)->nullable()->change();
+            });
+        }
+    }
+
+    /**
+     * Copies each address's country name and code from its country, settles
+     * one default address per customer, and lists the addresses with nothing
+     * in them. Only empty copies are written, so a second run changes nothing.
+     */
+    private function addressRows(): void
+    {
+        $countries = DB::table('countries')
+            ->whereIn('id', DB::table('customer_addresses')->whereNotNull('country_id')
+                ->where(fn ($q) => $q->whereNull('country')->orWhereNull('country_code'))
+                ->select('country_id'))
+            ->get(['id', 'name', 'iso2']);
+
+        $filled = 0;
+        foreach ($countries as $country) {
+            $filled += DB::table('customer_addresses')->where('country_id', $country->id)->whereNull('country')
+                ->update(['country' => $country->name]);
+            DB::table('customer_addresses')->where('country_id', $country->id)->whereNull('country_code')
+                ->update(['country_code' => strtoupper((string) $country->iso2)]);
+        }
+        if ($filled > 0) {
+            $this->say(sprintf('copied the country onto %d addresses', $filled));
+        }
+
+        $unknown = DB::table('customer_addresses')->whereNotNull('country_id')
+            ->whereNotIn('country_id', DB::table('countries')->select('id'));
+        if (($count = (clone $unknown)->count()) > 0) {
+            $this->say(sprintf('%d addresses name a country that does not exist, left without one (first id %d)', $count, (clone $unknown)->min('id')));
+        }
+
+        $this->settleDefaultAddresses();
+
+        $blank = DB::table('customer_addresses');
+        foreach (['first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'district', 'barangay', 'state', 'postcode', 'telephone'] as $column) {
+            $blank->where(fn ($q) => $q->whereNull($column)->orWhere($column, ''));
+        }
+        $blankIds = $blank->orderBy('id')->pluck('id');
+        if ($blankIds->isNotEmpty()) {
+            $this->say(sprintf('%d addresses are blank, kept as they are: ids %s', $blankIds->count(), $blankIds->take(20)->implode(', ')));
+        }
+    }
+
+    /**
+     * A customer with addresses keeps exactly one default: the lowest id of
+     * the defaults, or the lowest id of all when none was marked.
+     */
+    private function settleDefaultAddresses(): void
+    {
+        DB::transaction(function () {
+            $extra = DB::table('customer_addresses')->where('is_default', true)
+                ->whereNotIn('id', DB::table('customer_addresses')->where('is_default', true)
+                    ->groupBy('customer_id')->selectRaw('MIN(id)'))
+                ->orderBy('id')
+                ->pluck('id');
+            foreach ($extra->chunk(500) as $chunk) {
+                DB::table('customer_addresses')->whereIn('id', $chunk->all())->update(['is_default' => false]);
+            }
+            if ($extra->isNotEmpty()) {
+                $this->say(sprintf('%d addresses were a second default for their customer and are no longer the default: ids %s', $extra->count(), $extra->take(20)->implode(', ')));
+            }
+
+            $promote = DB::table('customer_addresses')
+                ->whereNotIn('customer_id', DB::table('customer_addresses')->where('is_default', true)->select('customer_id'))
+                ->groupBy('customer_id')
+                ->selectRaw('MIN(id) as id')
+                ->pluck('id');
+            foreach ($promote->chunk(500) as $chunk) {
+                DB::table('customer_addresses')->whereIn('id', $chunk->all())->update(['is_default' => true]);
+            }
+            if ($promote->isNotEmpty()) {
+                $this->say(sprintf('%d customers had no default address; their first address is now the default: ids %s', $promote->count(), $promote->take(20)->implode(', ')));
+            }
+        });
+    }
+
+    // Counts and report
+
     /**
      * What must survive the move, keyed by a readable label.
      *
@@ -320,9 +604,19 @@ return new class extends Migration
      */
     private function counts(): array
     {
+        $enabled = $this->either('customers', 'enabled', 'is_active');
+        $telephone = $this->either('customers', 'telephone', 'phone');
+        $addressTelephone = $this->either('customer_addresses', 'telephone', 'phone');
+
         $counts = [
             'customers' => DB::table('customers')->count(),
             'customer ids' => $this->idDigest('customers'),
+            'enabled customers' => DB::table('customers')->where($enabled, true)->count(),
+            'customers with a telephone' => DB::table('customers')->whereNotNull($telephone)->where($telephone, '!=', '')->count(),
+            'customer_addresses' => DB::table('customer_addresses')->count(),
+            'address ids' => $this->idDigest('customer_addresses'),
+            'addresses with a telephone' => DB::table('customer_addresses')->whereNotNull($addressTelephone)->where($addressTelephone, '!=', '')->count(),
+            'customers with addresses' => DB::table('customer_addresses')->distinct()->count('customer_id'),
             'customer_groups' => DB::table('customer_groups')->count(),
             'customers per group' => DB::table('customers')
                 ->select('customer_group_id', DB::raw('COUNT(*) as total'))
@@ -336,6 +630,13 @@ return new class extends Migration
             'orders whose customer resolves' => DB::table('orders')->whereNotNull('customer_id')
                 ->whereIn('customer_id', DB::table('customers')->select('id'))->count(),
         ];
+
+        foreach (['wishlist_items', 'customer_activities', 'customer_transactions'] as $table) {
+            if (Schema::hasTable($table)) {
+                $counts[$table] = DB::table($table)->count();
+            }
+        }
+        $counts['carts with a customer'] = DB::table('carts')->whereNotNull('customer_id')->count();
 
         foreach ($this->groupUsage() as $table => $column) {
             $counts[$table . ' rows'] = DB::table($table)->count();
@@ -367,7 +668,8 @@ return new class extends Migration
 
     /**
      * Every count must match, except the groups this run created. Each store
-     * with groups must end with one default.
+     * with groups must end with one default group, and each customer with
+     * addresses with one default address.
      */
     private function compare(array $before, array $after, int $created): void
     {
@@ -387,6 +689,15 @@ return new class extends Migration
             if ((int) $row->defaults !== 1) {
                 $problems[] = sprintf('store %d has %d default groups', $row->store_id, $row->defaults);
             }
+        }
+
+        $unsettled = DB::table('customer_addresses')
+            ->select('customer_id')
+            ->groupBy('customer_id')
+            ->havingRaw('SUM(CASE WHEN is_default THEN 1 ELSE 0 END) != 1')
+            ->count();
+        if ($unsettled > 0) {
+            $problems[] = sprintf('%d customers do not have exactly one default address', $unsettled);
         }
 
         if ($problems !== []) {
@@ -423,6 +734,8 @@ return new class extends Migration
         return substr(hash_final($hash), 0, 12);
     }
 
+    // Helpers
+
     /**
      * Stops the migration when the query finds rows, naming the table, the
      * count and the first id.
@@ -439,10 +752,37 @@ return new class extends Migration
         throw new RuntimeException(sprintf('%s: %d rows %s (first %s %s).', $table, $count, $problem, $idColumn, $first));
     }
 
+    /** The first of two column names the table has: the new one after a rename, the old one before. */
+    private function either(string $table, string $new, string $old): string
+    {
+        return Schema::hasColumn($table, $new) ? $new : $old;
+    }
+
+    private function rename(string $table, string $from, string $to): void
+    {
+        if (Schema::hasColumn($table, $from) && ! Schema::hasColumn($table, $to)) {
+            Schema::table($table, function (Blueprint $blueprint) use ($from, $to) {
+                $blueprint->renameColumn($from, $to);
+            });
+        }
+    }
+
     /** Character length of a column, in this database's own words. */
     private function length(string $column): string
     {
         return DB::getDriverName() === 'sqlite' ? "LENGTH({$column})" : "CHAR_LENGTH({$column})";
+    }
+
+    /**
+     * Whether a string column is declared wider than the limit. SQLite keeps
+     * no declared length and holds any length anyway, so it never needs the
+     * change.
+     */
+    private function longerThan(string $table, string $column, int $max): bool
+    {
+        $length = $this->columnLength($table, $column);
+
+        return $length !== null && $length > $max;
     }
 
     /** The declared length of a string column, or null where the database does not keep one. */
@@ -455,6 +795,17 @@ return new class extends Migration
         }
 
         return null;
+    }
+
+    private function nullable(string $table, string $column): bool
+    {
+        foreach (Schema::getColumns($table) as $info) {
+            if ($info['name'] === $column) {
+                return (bool) $info['nullable'];
+            }
+        }
+
+        return false;
     }
 
     /** @return array{name: ?string, on_delete: string}|null */

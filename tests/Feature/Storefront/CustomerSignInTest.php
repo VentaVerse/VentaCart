@@ -266,7 +266,7 @@ class CustomerSignInTest extends TestCase
     {
         $customer = Customer::create([
             'store_id' => (int) config('app.store_id'), 'first_name' => 'Juan', 'last_name' => 'Dela Cruz',
-            'email' => $email, 'password' => 'placeholder', 'is_active' => true,
+            'email' => $email, 'password' => 'placeholder', 'enabled' => true,
         ]);
 
         if ($password === null) {

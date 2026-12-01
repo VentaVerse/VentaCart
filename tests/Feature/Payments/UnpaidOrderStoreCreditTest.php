@@ -574,7 +574,7 @@ class UnpaidOrderStoreCreditTest extends TestCase
         $address = $this->customer->addresses()->create([
             'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'address_1' => '1 Demo Street',
             'country_id' => $ph->id, 'state' => 'Metro Manila', 'city' => 'Manila',
-            'district' => 'Sampaloc', 'barangay' => 'Barangay 556', 'postcode' => '1008', 'phone' => '9170000000',
+            'district' => 'Sampaloc', 'barangay' => 'Barangay 556', 'postcode' => '1008', 'telephone' => '9170000000',
             'is_default' => true,
         ]);
         $product = Product::create([

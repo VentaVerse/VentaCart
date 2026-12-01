@@ -14,7 +14,7 @@ class AccountAddressController extends Controller
     public function index()
     {
         $customer = Auth::guard('customer')->user();
-        $addresses = $customer->addresses()->with('country')->latest()->get();
+        $addresses = $customer->addresses()->with('countryRecord')->latest()->get();
 
         return view('account.addresses', compact('addresses'));
     }

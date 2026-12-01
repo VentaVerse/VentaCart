@@ -40,7 +40,7 @@
                                     'address_1' => $defaultAddress->address_1, 'barangay' => $defaultAddress->barangay,
                                     'district' => $defaultAddress->district, 'city' => $defaultAddress->city,
                                     'state' => $defaultAddress->state, 'postcode' => $defaultAddress->postcode,
-                                    'country' => $defaultAddress->country?->name, 'phone' => $defaultAddress->phone_display,
+                                    'country' => $defaultAddress->country, 'phone' => $defaultAddress->telephone_display,
                                 ]])
                             @else
                                 <p class="muted">No address saved yet. <a href="{{ route('account.addresses.create') }}">Add one</a></p>

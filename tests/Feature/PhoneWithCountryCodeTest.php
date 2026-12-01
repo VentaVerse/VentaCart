@@ -36,7 +36,7 @@ class PhoneWithCountryCodeTest extends TestCase
     {
         $ph = Country::create(['iso2' => 'PH', 'iso3' => 'PHL', 'name' => 'Philippines', 'phone_code' => '63', 'is_active' => true]);
         $customer = Customer::create(['store_id' => 1, 'first_name' => 'Jane', 'last_name' => 'Doe', 'email' => 'jane@example.com', 'password' => bcrypt('x')]);
-        CustomerAddress::create(['customer_id' => $customer->id, 'first_name' => 'Jane', 'last_name' => 'Doe', 'address_1' => '1 Rizal St', 'city' => 'Cebu City', 'state' => 'Cebu', 'postcode' => '6000', 'country_id' => $ph->id, 'phone' => '9171234567', 'is_default' => true]);
+        CustomerAddress::create(['customer_id' => $customer->id, 'first_name' => 'Jane', 'last_name' => 'Doe', 'address_1' => '1 Rizal St', 'city' => 'Cebu City', 'state' => 'Cebu', 'postcode' => '6000', 'country_id' => $ph->id, 'telephone' => '9171234567', 'is_default' => true]);
 
         $this->actingAs($customer, 'customer')->get(route('account.addresses'))->assertOk()
             ->assertSee('+63 9171234567')->assertSee('Postal code 6000')->assertSee('Philippines');

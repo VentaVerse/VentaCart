@@ -32,11 +32,11 @@
                             @if ($defaultAddress->postcode)
                                 <p>Postal code {{ $defaultAddress->postcode }}</p>
                             @endif
-                            @if ($defaultAddress->country?->name)
-                                <p>{{ $defaultAddress->country->name }}</p>
+                            @if ($defaultAddress->country)
+                                <p>{{ $defaultAddress->country }}</p>
                             @endif
-                            @if ($defaultAddress->phone_display)
-                                <p class="text-[var(--color-text-heading)] mt-1">{{ $defaultAddress->phone_display }}</p>
+                            @if ($defaultAddress->telephone_display)
+                                <p class="text-[var(--color-text-heading)] mt-1">{{ $defaultAddress->telephone_display }}</p>
                             @endif
                         </div>
                     </div>

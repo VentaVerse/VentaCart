@@ -21,8 +21,8 @@ final class AddressRules
         'district' => 100,
         'barangay' => 100,
         'state' => 100,
-        'postcode' => 20,
-        'phone' => 30,
+        'postcode' => 16,
+        'telephone' => 32,
     ];
 
     /** @return array<string, list<string>> the rules for a saved address */
@@ -38,7 +38,7 @@ final class AddressRules
             'state' => ['nullable', 'string', 'max:' . self::MAX['state']],
             'postcode' => ['nullable', 'string', 'max:' . self::MAX['postcode']],
             'country_id' => ['required', 'integer', 'exists:countries,id'],
-            'phone' => ['required', 'string', 'max:' . self::MAX['phone']],
+            'telephone' => ['required', 'string', 'max:' . self::MAX['telephone']],
         ];
     }
 

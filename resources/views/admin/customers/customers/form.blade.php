@@ -82,8 +82,8 @@
                         <x-admin.field name="email" label="Email" required>
                             <input type="email" name="email" required class="v-control" value="{{ old('email', $customer?->email) }}">
                         </x-admin.field>
-                        <x-admin.field name="phone" label="Phone">
-                            <input type="text" name="phone" class="v-control v-mono" value="{{ old('phone', $customer?->phone) }}">
+                        <x-admin.field name="telephone" label="Telephone">
+                            <input type="text" name="telephone" maxlength="32" class="v-control v-mono" value="{{ old('telephone', $customer?->telephone) }}">
                         </x-admin.field>
                         @if ($customer)
                             {{-- Not rendered until asked. An email field beside a password
@@ -107,8 +107,8 @@
                     </div>
                     <div class="v-gap v-actrow">
                         <label class="v-toggle">
-                            <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $customer?->is_active ?? true))>
+                            <input type="hidden" name="enabled" value="0">
+                            <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $customer?->enabled ?? true))>
                             <span class="v-toggle__track" aria-hidden="true"></span>
                             <span>Active</span>
                         </label>
@@ -239,13 +239,13 @@
                                 </label>
                                 <label class="v-field">
                                     <span class="v-field__label">Postcode</span>
-                                    <input type="text" x-model="addr.postcode" :name="'addresses['+aIndex+'][postcode]'" class="v-control v-mono">
+                                    <input type="text" x-model="addr.postcode" :name="'addresses['+aIndex+'][postcode]'" maxlength="16" class="v-control v-mono">
                                 </label>
                                 <label class="v-field">
-                                    <span class="v-field__label">Phone</span>
+                                    <span class="v-field__label">Telephone</span>
                                     <span class="v-namerow">
                                         <span class="v-mono v-cell-quiet" x-text="phoneCodes[addr.country_id] ? '+' + phoneCodes[addr.country_id] : '-'"></span>
-                                        <input type="text" x-model="addr.phone" :name="'addresses['+aIndex+'][phone]'"
+                                        <input type="text" x-model="addr.telephone" :name="'addresses['+aIndex+'][telephone]'" maxlength="32"
                                                class="v-control v-mono" inputmode="numeric" pattern="[0-9]*"
                                                oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                                     </span>
@@ -340,7 +340,7 @@
                         barangay: '',
                         state: '',
                         postcode: '',
-                        phone: '',
+                        telephone: '',
                         country_id: '',
                         is_default: this.addresses.length === 0,
                     });

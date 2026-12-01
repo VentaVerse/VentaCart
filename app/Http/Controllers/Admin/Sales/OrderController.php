@@ -172,7 +172,7 @@ class OrderController extends Controller
                     'last_name' => $validated['last_name'],
                     'email' => $validated['email'],
                     'password' => $newCustomerPassword,
-                    'is_active' => true,
+                    'enabled' => true,
                 ]);
 
                 $validated['customer_id'] = $customer->id;
@@ -189,7 +189,7 @@ class OrderController extends Controller
                         'state' => $validated['shipping_state'] ?? '',
                         'postcode' => $validated['shipping_postcode'] ?? '',
                         'country_id' => $validated['shipping_country_id'] ?? null,
-                        'phone' => $validated['shipping_phone'] ?? null,
+                        'telephone' => $validated['shipping_phone'] ?? null,
                         'is_default' => true,
                     ]);
                 }
@@ -670,7 +670,7 @@ class OrderController extends Controller
         $search = $request->input('q');
 
         $customers = Customer::where('store_id', $request->input('store_id'))
-            ->where('is_active', true)
+            ->where('enabled', true)
             // The picker searches names the same way the lists do, so a
             // customer findable in one screen is findable in all three.
             ->where(fn ($q) => \App\Support\NameSearch::apply($q, $search, ['email']))
@@ -683,7 +683,7 @@ class OrderController extends Controller
                     'id' => $c->id,
                     'name' => $c->full_name,
                     'email' => $c->email,
-                    'phone' => $c->phone,
+                    'phone' => $c->telephone,
                     'first_name' => $c->first_name,
                     'last_name' => $c->last_name,
                     'customer_group_id' => $c->customer_group_id,
@@ -698,7 +698,7 @@ class OrderController extends Controller
                         'state' => $defaultAddr->state,
                         'postcode' => $defaultAddr->postcode,
                         'country_id' => $defaultAddr->country_id,
-                        'phone' => $defaultAddr->phone,
+                        'phone' => $defaultAddr->telephone,
                     ] : null,
                     'addresses' => $c->addresses->map(function ($a) {
                         return [
@@ -713,7 +713,7 @@ class OrderController extends Controller
                             'state' => $a->state,
                             'postcode' => $a->postcode,
                             'country_id' => $a->country_id,
-                            'phone' => $a->phone,
+                            'phone' => $a->telephone,
                             'is_default' => $a->is_default,
                         ];
                     })->values(),

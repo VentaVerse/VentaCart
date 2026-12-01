@@ -28,15 +28,15 @@ class CustomerController extends Controller
         }
 
         if ($request->filled('status')) {
-            $query->where('is_active', $request->input('status') === 'active');
+            $query->where('enabled', $request->input('status') === 'active');
         }
 
         if ($request->filled('search')) {
             $search = trim($request->input('search'));
             // Every typed word must appear in the name, so a middle name
-            // between "Paolo" and "Reyes" no longer hides the customer.
-            // Email and phone are matched whole: they are single tokens.
-            \App\Support\NameSearch::apply($query, $search, ['email', 'phone']);
+            // between the first and last name no longer hides the customer.
+            // Email and telephone are matched whole: they are single tokens.
+            \App\Support\NameSearch::apply($query, $search, ['email', 'telephone']);
         }
 
         $customers = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
@@ -113,14 +113,16 @@ class CustomerController extends Controller
         $rules = [
             'store_id' => ['required', 'exists:stores,id'],
             'customer_group_id' => ['nullable', 'exists:customer_groups,id'],
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:128'],
+            'last_name' => ['required', 'string', 'max:128'],
             'email' => [
                 'required', 'email', 'max:255',
                 Rule::unique('customers')->where('store_id', $request->input('store_id'))->ignore($customerId),
             ],
-            'phone' => ['nullable', 'string', 'max:50'],
-            'is_active' => ['boolean'],
+            'telephone' => ['nullable', 'string', 'max:32'],
+            'enabled' => ['boolean'],
+            'addresses.*.postcode' => ['nullable', 'string', 'max:16'],
+            'addresses.*.telephone' => ['nullable', 'string', 'max:32'],
             'newsletter' => ['boolean'],
         ];
 
@@ -172,7 +174,7 @@ class CustomerController extends Controller
                 'barangay' => $data['barangay'] ?? null,
                 'state' => $data['state'] ?? null,
                 'postcode' => $data['postcode'] ?? null,
-                'phone' => $data['phone'] ?? null,
+                'telephone' => $data['telephone'] ?? null,
                 'country_id' => $data['country_id'] ?? null,
                 'is_default' => !empty($data['is_default']),
             ];

@@ -41,7 +41,7 @@ class CustomerAuthController extends Controller
             'email' => $request->email,
             'password' => $request->password,
             'store_id' => $storeId,
-            'is_active' => true,
+            'enabled' => true,
         ];
 
         // Customer "remember me" gets a longer, sliding window (default 5 days) —

@@ -47,7 +47,7 @@ class XelgaFixedPagesTest extends TestCase
         return CustomerAddress::create([
             'customer_id' => $this->customer->id, 'first_name' => 'Maria', 'last_name' => 'Santos',
             'address_1' => '12 Demo Street', 'city' => 'Demo City', 'state' => 'Demo Region', 'postcode' => '1000',
-            'country_id' => $this->country->id, 'phone' => '9001234567', 'is_default' => true, ...$overrides,
+            'country_id' => $this->country->id, 'telephone' => '9001234567', 'is_default' => true, ...$overrides,
         ]);
     }
 
@@ -254,14 +254,14 @@ class XelgaFixedPagesTest extends TestCase
             ->assertSee('id="xelga-address-data"', false);
 
         $html = $this->asCustomer()->get(route('account.addresses.create'))->getContent();
-        foreach (['first_name', 'last_name', 'country_id', 'state', 'city', 'district', 'barangay', 'address_1', 'postcode', 'phone', 'is_default'] as $field) {
+        foreach (['first_name', 'last_name', 'country_id', 'state', 'city', 'district', 'barangay', 'address_1', 'postcode', 'telephone', 'is_default'] as $field) {
             $this->assertStringContainsString('name="' . $field . '"', $html, "The form keeps core's {$field} field.");
         }
 
         $this->asCustomer()->from(route('account.addresses.create'))
             ->post(route('account.addresses.store'), ['first_name' => 'Maria'])
             ->assertRedirect(route('account.addresses.create'))
-            ->assertSessionHasErrors(['last_name', 'address_1', 'city', 'country_id', 'phone']);
+            ->assertSessionHasErrors(['last_name', 'address_1', 'city', 'country_id', 'telephone']);
 
         $address = $this->address();
         $this->asCustomer()->get(route('account.addresses.edit', $address))->assertOk()
@@ -274,7 +274,7 @@ class XelgaFixedPagesTest extends TestCase
     {
         $this->asCustomer()->post(route('account.addresses.store'), [
             'first_name' => 'Maria', 'last_name' => 'Santos', 'address_1' => '7 Sample Lane', 'city' => 'Demo City',
-            'country_id' => $this->country->id, 'phone' => '9001234567',
+            'country_id' => $this->country->id, 'telephone' => '9001234567',
         ])->assertRedirect(route('account.addresses'));
 
         $this->asCustomer()->get(route('account.addresses'))->assertOk()

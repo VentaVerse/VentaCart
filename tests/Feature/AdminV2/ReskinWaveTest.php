@@ -237,7 +237,7 @@ class ReskinWaveTest extends TestCase
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
             'password' => 'secret',
-            'is_active' => true,
+            'enabled' => true,
         ]);
 
         $product = Product::create(['store_id' => 1, 'name' => 'Test Pedal', 'slug' => 'test-pedal', 'price' => 1000]);
@@ -459,7 +459,7 @@ class ReskinWaveTest extends TestCase
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
             'password' => 'secret123',
-            'is_active' => true,
+            'enabled' => true,
         ]);
         $customer->addresses()->create([
             'first_name' => 'Jane',
@@ -531,7 +531,7 @@ class ReskinWaveTest extends TestCase
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
             'password' => 'secret123',
-            'is_active' => true,
+            'enabled' => true,
             'newsletter' => false,
         ]);
         $existingAddress = $customer->addresses()->create([
@@ -549,8 +549,8 @@ class ReskinWaveTest extends TestCase
             'first_name' => 'Janet',
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
-            'phone' => '9171234567',
-            'is_active' => '1',
+            'telephone' => '9171234567',
+            'enabled' => '1',
             'newsletter' => '1',
             'addresses' => [
                 [
@@ -577,8 +577,8 @@ class ReskinWaveTest extends TestCase
         $this->assertDatabaseHas('customers', [
             'id' => $customer->id,
             'first_name' => 'Janet',
-            'phone' => '9171234567',
-            'is_active' => true,
+            'telephone' => '9171234567',
+            'enabled' => true,
             'newsletter' => true,
         ]);
 
@@ -603,13 +603,13 @@ class ReskinWaveTest extends TestCase
             'first_name' => 'Janet',
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
-            'is_active' => '0',
+            'enabled' => '0',
             'newsletter' => '0',
         ])->assertRedirect(route('admin.customers.index'));
 
         $this->assertDatabaseHas('customers', [
             'id' => $customer->id,
-            'is_active' => false,
+            'enabled' => false,
             'newsletter' => false,
         ]);
 
@@ -1059,7 +1059,7 @@ class ReskinWaveTest extends TestCase
             'last_name' => 'Doe',
             'email' => 'jane2@example.com',
             'password' => 'secret',
-            'is_active' => true,
+            'enabled' => true,
         ]);
 
         $cart = Cart::create(['store_id' => 1, 'customer_id' => $customer->id]);

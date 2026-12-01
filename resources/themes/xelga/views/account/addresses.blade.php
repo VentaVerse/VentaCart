@@ -35,7 +35,7 @@
                                         'address_1' => $address->address_1, 'barangay' => $address->barangay,
                                         'district' => $address->district, 'city' => $address->city,
                                         'state' => $address->state, 'postcode' => $address->postcode,
-                                        'country' => $address->country?->name, 'phone' => $address->phone_display,
+                                        'country' => $address->country, 'phone' => $address->telephone_display,
                                     ]])
                                     <div class="addr-card__acts">
                                         <a class="btn btn--secondary btn--sm" href="{{ route('account.addresses.edit', $address) }}" aria-label="Edit the address of {{ $address->first_name }} {{ $address->last_name }}, {{ $address->address_1 }}">Edit</a>

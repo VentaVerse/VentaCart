@@ -416,6 +416,8 @@ These views are un-namespaced, so they exist only while the theme that provides 
 | `extension.empty` | an empty state | `title`, `text` (optional), `link` (optional `{label, url}`, the url through `SafeInput::link`) |
 | `extension.address` | one of the customer's addresses | `address` (`CustomerAddress`) |
 
+A `CustomerAddress` carries `first_name`, `last_name`, `company`, `address_1`, `address_2`, `barangay`, `district`, `city`, `state`, `postcode`, `country` (the country's name), `country_code` (two letters), `country_id`, `telephone`, `telephone_display` (the number with its dialling code) and `is_default`. Any of them may be empty. `country` and `country_code` follow `country_id`; the country's row is `countryRecord`. A theme's address form posts the number as `telephone`.
+
 Every input is printed as text. Inside the content, an extension that wants to look native uses the theme's published class list; for any other theme it uses its own view (`@includeFirst(["marketplace::themes.{$theme}.returns", 'marketplace::returns'])`). Its CSS goes in its own build entry pushed to `head`, never inline.
 
 The bundled theme (Xelga) publishes these classes for API 1; renaming one is a new API version:

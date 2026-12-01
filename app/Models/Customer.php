@@ -56,7 +56,7 @@ class Customer extends Authenticatable
 
     protected $fillable = [
         'store_id', 'customer_group_id', 'first_name', 'last_name',
-        'email', 'phone', 'password', 'is_active', 'newsletter', 'legacy_oc_id',
+        'email', 'telephone', 'password', 'enabled', 'newsletter', 'legacy_oc_id',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -64,7 +64,7 @@ class Customer extends Authenticatable
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
+            'enabled' => 'boolean',
             'newsletter' => 'boolean',
             'password' => 'hashed',
         ];

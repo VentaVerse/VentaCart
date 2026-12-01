@@ -52,7 +52,7 @@ class CustomerPickerCapTest extends TestCase
                 'email' => "cust{$i}@example.com",
                 'password' => bcrypt('secret'),
                 'newsletter' => true,
-                'is_active' => true,
+                'enabled' => true,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];

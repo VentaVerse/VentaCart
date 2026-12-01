@@ -130,7 +130,7 @@ export function bindAddressFields(root, { form = root.closest('form') || root.pa
     if (!form) return;
     $$('input, textarea', form).forEach((el) => {
       const name = el.name || el.dataset.addrValue || el.dataset.billingValue || '';
-      if (['address_1', 'address_2', 'postcode', 'phone'].includes(name) && el.value !== '') {
+      if (['address_1', 'address_2', 'postcode', 'telephone'].includes(name) && el.value !== '') {
         el.value = '';
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }

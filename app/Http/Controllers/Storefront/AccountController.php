@@ -30,9 +30,9 @@ class AccountController extends Controller
         $customer = Auth::guard('customer')->user();
 
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:50'],
+            'first_name' => ['required', 'string', 'max:128'],
+            'last_name' => ['required', 'string', 'max:128'],
+            'telephone' => ['nullable', 'string', 'max:32'],
             'newsletter' => ['nullable', 'boolean'],
         ]);
 

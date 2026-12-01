@@ -28,7 +28,7 @@ class XelgaCartGroupsTest extends TestCase
     {
         $customer = Customer::create([
             'store_id' => $this->store->id, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz',
-            'email' => 'juan@example.test', 'password' => bcrypt('secret'), 'is_active' => true,
+            'email' => 'juan@example.test', 'password' => bcrypt('secret'), 'enabled' => true,
         ]);
         $this->actingAs($customer, 'customer');
         $cart = Cart::create(['store_id' => (int) config('app.store_id', 1), 'customer_id' => $customer->id]);

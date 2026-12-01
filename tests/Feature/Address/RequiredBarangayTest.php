@@ -225,7 +225,7 @@ class RequiredBarangayTest extends TestCase
     {
         return array_merge([
             'first_name' => 'Jane', 'last_name' => 'Doe', 'address_1' => '1046C Panay Street',
-            'postcode' => '1008', 'phone' => '9171234567',
+            'postcode' => '1008', 'telephone' => '9171234567',
         ], $this->manila($overrides));
     }
 
@@ -259,7 +259,7 @@ class RequiredBarangayTest extends TestCase
     {
         return array_merge([
             'store_id' => 1, 'first_name' => $customer->first_name, 'last_name' => $customer->last_name,
-            'email' => $customer->email, 'is_active' => '1', 'newsletter' => '0',
+            'email' => $customer->email, 'enabled' => '1', 'newsletter' => '0',
             'addresses' => $addresses,
         ], $overrides);
     }

@@ -26,7 +26,7 @@ class UnsubscribeTest extends TestCase
             'email' => 'juan@example.com',
             'password' => bcrypt('secret'),
             'newsletter' => $newsletter,
-            'is_active' => true,
+            'enabled' => true,
         ]);
     }
 

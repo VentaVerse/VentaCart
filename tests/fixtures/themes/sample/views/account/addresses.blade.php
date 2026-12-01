@@ -41,11 +41,11 @@
                                     @if ($address->postcode)
                                         <p class="text-[var(--color-text)]">Postal code {{ $address->postcode }}</p>
                                     @endif
-                                    @if ($address->country?->name)
-                                        <p class="text-[var(--color-text)]">{{ $address->country->name }}</p>
+                                    @if ($address->country)
+                                        <p class="text-[var(--color-text)]">{{ $address->country }}</p>
                                     @endif
-                                    @if ($address->phone_display)
-                                        <p class="text-[var(--color-text-heading)] mt-1">{{ $address->phone_display }}</p>
+                                    @if ($address->telephone_display)
+                                        <p class="text-[var(--color-text-heading)] mt-1">{{ $address->telephone_display }}</p>
                                     @endif
                                 </div>
 
