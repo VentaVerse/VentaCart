@@ -151,7 +151,7 @@ class NameSearchTest extends TestCase
     {
         $this->customer('Pedro Miguel', 'Garcia', 'pedro@example.test');
 
-        $this->get(route('admin.customers.index', ['search' => 'Pedro Garcia']))
+        $this->get(route('admin.customers.index', ['q' => 'Pedro Garcia']))
             ->assertOk()
             ->assertSee('pedro@example.test');
     }

@@ -2,6 +2,7 @@
 
 use App\Support\Customers\Http\CustomerGroupController;
 use App\Support\Customers\Http\CustomerGroupPagesController;
+use App\Support\Customers\Http\CustomerPagesController;
 use Illuminate\Support\Facades\Route;
 
 // The customer and customer group pages, under {routes.prefix}/customers with the middleware and
@@ -11,6 +12,10 @@ Route::prefix(trim((string) config('customers.routes.prefix'), '/').'/customers'
     ->middleware(config('customers.routes.middleware'))
     ->name((string) config('customers.routes.name'))
     ->group(function (): void {
+        Route::prefix('customers')->name('customers.')->group(function (): void {
+            Route::get('/', [CustomerPagesController::class, 'index'])->name('index');
+        });
+
         Route::prefix('groups')->name('customer-groups.')->whereNumber('group')->group(function (): void {
             Route::get('/', [CustomerGroupPagesController::class, 'index'])->name('index');
             Route::get('create', [CustomerGroupPagesController::class, 'create'])->name('create');

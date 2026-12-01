@@ -16,36 +16,6 @@ use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
-    public function index(Request $request)
-    {
-        $query = Customer::with(['customerGroup']);
-
-        if ($request->filled('store_id')) {
-            $query->where('store_id', $request->input('store_id'));
-        }
-
-        if ($request->filled('customer_group_id')) {
-            $query->where('customer_group_id', $request->input('customer_group_id'));
-        }
-
-        if ($request->filled('status')) {
-            $query->where('enabled', $request->input('status') === 'active');
-        }
-
-        if ($request->filled('search')) {
-            $search = trim($request->input('search'));
-            // Every typed word must appear in the name, so a middle name
-            // between the first and last name no longer hides the customer.
-            // Email and telephone are matched whole: they are single tokens.
-            \App\Support\NameSearch::apply($query, $search, ['email', 'telephone']);
-        }
-
-        $customers = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
-        $customerGroups = CustomerGroup::orderBy('name')->get();
-
-        return view('admin.customers.customers.index', compact('customers', 'customerGroups'));
-    }
-
     public function create()
     {
         $customerGroups = CustomerGroup::orderBy('name')->get();
