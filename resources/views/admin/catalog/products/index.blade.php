@@ -236,7 +236,7 @@
                                     <img class="thumb" src="{{ $variationThumb }}" alt="" loading="lazy" decoding="async" width="36" height="36">
                                 @endif
                                 <span class="pname__text">
-                                    <a class="pname__name rowlink" href="{{ $edit }}?tab=variants">{{ $variationName !== '' ? $variationName : 'Variation' }}</a>
+                                    <a class="pname__name rowlink" href="{{ $edit }}?tab=variations">{{ $variationName !== '' ? $variationName : 'Variation' }}</a>
                                     <span class="pname__sub">@if (filled($variation->sku))<span class="mono">{{ $variation->sku }}</span>@else<span>No SKU</span>@endif</span>
                                 </span>
                             </div>

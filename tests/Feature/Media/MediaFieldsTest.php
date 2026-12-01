@@ -53,7 +53,7 @@ class MediaFieldsTest extends TestCase
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
         $this->assertSharedPicker($html, 'products', 2);
         // The gallery's button says what the window it opens is called.
-        $this->assertStringContainsString('@click="openPicker($event)">Add images</button>', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*x-on:click="openPicker\(\$event\)"[^>]*>(?:(?!<\/button>).)*Add images\s*<\/button>/s', $html);
         $this->assertStringNotContainsString('Image manager', $html);
 
         $category = Category::create(['store_id' => 1, 'name' => 'Phones', 'slug' => 'phones', 'is_active' => true, 'image' => self::IMAGE]);

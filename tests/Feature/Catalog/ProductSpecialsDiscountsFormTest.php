@@ -196,10 +196,10 @@ class ProductSpecialsDiscountsFormTest extends TestCase
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
 
         $this->assertStringContainsString('Specials &amp; Discounts', $html);
-        $this->assertStringContainsString('id="panel-pricing"', $html);
+        $this->assertStringContainsString('id="product-panel-pricing"', $html);
         $this->assertStringContainsString('Special price', $html);
         $this->assertStringContainsString('What buyers pay now', $html);
-        $this->assertStringContainsString('All customer groups', $html);
+        $this->assertStringContainsString('<option value="">Every group</option>', $html);
         $this->assertStringNotContainsString('Special pricing', $html);
 
         // The rows as the form edits them.
@@ -252,8 +252,7 @@ class ProductSpecialsDiscountsFormTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('const existingSpecials = [];', $html);
-        $this->assertStringContainsString('const existingDiscounts = [];', $html);
+        $this->assertStringContainsString('"specials":[],"discounts":[]', $html);
 
         // Nothing was saved, so the stored rows are still there.
         $this->assertSame(1, ProductSpecial::where('product_id', $product->id)->count());

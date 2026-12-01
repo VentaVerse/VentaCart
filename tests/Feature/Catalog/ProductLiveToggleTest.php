@@ -9,16 +9,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The Live toggle has to reach the server.
+ * The Enabled switch has to reach the server.
  *
- * It is teleported into the page header, which is rendered above and outside
- * the form. A control moved out of its form belongs to no form at all, and
- * the browser leaves it out of the submission entirely. The Save beside it
- * survives that trip because it carries form="", and the toggle must too.
- *
+ * A control outside its form belongs to no form at all, and the browser leaves
+ * it out of the submission entirely, unless it names the form with form="".
  * The symptom this guards against is the worst kind: the save succeeds, the
- * page returns with a success notice, and the product is still live, because
- * is_active never arrived and the controller had nothing to write.
+ * page returns with a success notice, and the product is still for sale,
+ * because is_active never arrived and the controller had nothing to write.
  */
 class ProductLiveToggleTest extends TestCase
 {
@@ -39,37 +36,25 @@ class ProductLiveToggleTest extends TestCase
         ]);
     }
 
-    /** Every control that leaves the form must name the form it left. */
-    public function test_the_teleported_live_toggle_is_wired_back_to_its_form(): void
+    /** Every is_active control sits inside the product form, or names it. */
+    public function test_the_enabled_switch_is_posted_with_the_product_form(): void
     {
         $html = $this->get(route('admin.products.edit', $this->product()))
             ->assertOk()
             ->getContent();
 
-        preg_match('/<form[^>]*id="(vform-[^"]+|[^"]*)"[^>]*action="[^"]*products/', $html, $f);
-        $formId = $f[1] ?? null;
-        $this->assertNotNull($formId, 'The product form should carry an id for teleported controls to reference.');
+        $this->assertSame(1, preg_match('/<form[^>]*id="product-form"[^>]*>(.*?)<\/form>/s', $html, $form),
+            'The product form should carry the id its Save buttons name.');
+        preg_match_all('/<input[^>]*name="is_active"[^>]*>/', $form[1], $inside);
+        $this->assertCount(2, $inside[0], 'Expected the hidden 0 and the switch inside the product form.');
+        $this->assertMatchesRegularExpression('/type="hidden"[^>]*value="0"/', $inside[0][0]);
+        $this->assertMatchesRegularExpression('/type="checkbox"[^>]*value="1"|value="1"[^>]*type="checkbox"/', $inside[0][1]);
 
-        // The page teleports more than one block into the header (the Save is
-        // another), so take the one that actually carries the toggle.
-        preg_match_all('/<template x-teleport="\.v-head">(.*?)<\/template>/s', $html, $blocks);
-        $teleported = '';
-        foreach ($blocks[1] as $block) {
-            if (str_contains($block, 'is_active')) {
-                $teleported = $block;
-            }
-        }
-        $this->assertNotSame('', $teleported,
-            'The Live toggle is expected to be teleported into the header.');
-
-        preg_match_all('/<input[^>]*name="is_active"[^>]*>/', $teleported, $inputs);
-        $this->assertNotEmpty($inputs[0], 'Expected the is_active inputs inside the teleported block.');
-
-        foreach ($inputs[0] as $input) {
-            $this->assertMatchesRegularExpression(
-                '/\bform="' . preg_quote($formId, '/') . '"/', $input,
-                "A teleported is_active control is not wired to the form, so the browser will not submit it: {$input}"
-            );
+        // Any is_active control outside the form must name it, or it is never sent.
+        $outside = str_replace($form[0], '', $html);
+        preg_match_all('/<input[^>]*name="is_active"[^>]*>/', $outside, $loose);
+        foreach ($loose[0] as $input) {
+            $this->assertStringContainsString('form="product-form"', $input, "An is_active control outside the form is not wired to it: {$input}");
         }
     }
 

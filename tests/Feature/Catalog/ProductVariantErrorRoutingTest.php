@@ -101,6 +101,23 @@ class ProductVariantErrorRoutingTest extends TestCase
             ->put(route('admin.products.update', $product), $this->payload([$this->variant('')]))
             ->getContent();
 
-        $this->assertStringContainsString("tab: 'variants'", $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*id="product-tab-variations"[^>]*aria-selected="true"[^>]*data-tab-start/s', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*id="product-tab-variations"[^>]*>(?:(?!<\/button>).)*data-tab-error/s', $html);
+        $this->assertMatchesRegularExpression('/<div class="pform__panel"[^>]*id="product-panel-variations"[^>]*aria-labelledby="product-tab-variations"\s*>/', $html);
+        $this->assertStringContainsString('Nothing was saved', $html);
+    }
+
+    public function test_the_variations_tab_opens_from_its_address_and_from_the_older_name(): void
+    {
+        $product = Product::create(['store_id' => 1, 'name' => 'Strap', 'slug' => 'strap',
+            'sku' => 'STRAP', 'price' => 1000, 'quantity' => 0]);
+
+        foreach (['variations', 'variants'] as $asked) {
+            $html = $this->get(route('admin.products.edit', $product).'?tab='.$asked)->assertOk()->getContent();
+
+            $this->assertMatchesRegularExpression('/<button[^>]*id="product-tab-variations"[^>]*aria-selected="true"/s', $html, "?tab={$asked}");
+            $this->assertMatchesRegularExpression('/<button[^>]*id="product-tab-general"[^>]*aria-selected="false"/s', $html, "?tab={$asked}");
+            $this->assertMatchesRegularExpression('/<div class="pform"[^>]*data-active-tab="variations"/', $html, "?tab={$asked}");
+        }
     }
 }

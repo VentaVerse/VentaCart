@@ -1,4 +1,4 @@
-/* The product list. Its parts are the kit's list tools, table and pager; this only places the
+/* The product list and, further down, the product page. The list's parts are the kit's list tools, table and pager; this only places the
    store's own filters (category and stock), which follow the status links at the end of the
    tool row. */
 .products-tools .lfilter { flex: none; }
@@ -6,3 +6,38 @@
 @media (max-width: 719px) {
   .products-tools .lfilter { flex: 1 1 45%; }
 }
+
+/* The product page (create and edit): the kit's record shape. Its lists are drawn by Alpine
+   loops, whose template element sits first in each list, so "first" here is the first of its
+   type rather than the first child. */
+.pbrand .input { padding-right: 40px; }
+.pbrand__clear { position: absolute; top: 4px; right: 4px; }
+.pbrand .note--under { margin-top: var(--space-1); }
+
+.cchips:not(:has(.cchip)) { display: none; }
+.cchip__path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.photo:first-of-type { border-color: var(--line-2); }
+.photo:first-of-type [data-photo-move="-1"] { visibility: hidden; }
+.photo.is-dragging { opacity: .5; }
+
+.vtypes > .vtype:first-of-type { border-top: 0; padding-top: 0; }
+.vtypes:has(.vtype) + .field__error, .vtypes:has(.vtype) ~ .empty { margin-top: var(--space-4); }
+
+.pmod { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.pmod .select--row.pmod__sign { width: 52px; }
+.pmod__total { color: var(--ink-2); padding-left: var(--space-1); }
+.vrow-error { margin-top: var(--space-1); white-space: normal; max-width: 220px; }
+
+.plist__errors { padding: 0 var(--sheet-pad) var(--space-3); }
+.plist__errors .field__error + .field__error { margin-top: var(--space-1); }
+.ptable .pdate .note--under { white-space: normal; }
+
+.input.textarea.textarea--short { min-height: 88px; }
+
+.seo-opt { margin-top: var(--space-4); }
+.seo-opt__well { margin-top: var(--space-4); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); }
+.seo-opt__item + .seo-opt__item { margin-top: var(--space-3); }
+.seo-opt__acts { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+.pvrows .input--row.w-sku { width: 152px; }
+.pvrows .input--row.w-mod { width: 88px; }

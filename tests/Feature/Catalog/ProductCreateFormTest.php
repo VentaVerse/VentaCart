@@ -135,7 +135,6 @@ class ProductCreateFormTest extends TestCase
             ->from(route('admin.products.create'))
             ->post(route('admin.products.store'), ['store_id' => 1, 'name' => '', 'brand_id' => $brand->id])
             ->assertOk()
-            ->assertSee("selectedId: '" . $brand->id . "'", false)
-            ->assertSee("selectedName: 'Demo Brand'", false);
+            ->assertSee('"brand":{"id":"' . $brand->id . '","name":"Demo Brand"', false);
     }
 }

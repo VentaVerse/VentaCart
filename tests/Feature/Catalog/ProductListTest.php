@@ -104,7 +104,7 @@ class ProductListTest extends TestCase
         $this->assertStringContainsString('<span class="thumb thumb--none" aria-hidden="true">', $html);
         $this->assertSame(2, substr_count($html, '<tr class="is-child"'));
         // Each opens the product form on its Variations tab; one with no values reads "Variation".
-        $this->assertStringContainsString('href="' . route('admin.products.edit', $product) . '?tab=variants">Variation</a>', $html);
+        $this->assertStringContainsString('href="' . route('admin.products.edit', $product) . '?tab=variations">Variation</a>', $html);
         $this->assertMatchesRegularExpression('/<tr class="is-child" data-variation="' . $red->id . '">.*?<span class="mono">DEMO-001-RED<\/span>.*?<td class="num col-stock is-out">/s', $html);
         $this->assertStringContainsString('For sale', $html);
         $this->assertStringContainsString('Not for sale', $html);

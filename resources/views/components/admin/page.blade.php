@@ -1,9 +1,10 @@
-@props(['title' => 'Admin', 'line' => null, 'styles' => []])
+@props(['title' => 'Admin', 'line' => null, 'trail' => [], 'stamp' => null, 'styles' => []])
 {{-- An admin page drawn with the UI kit's own parts, inside the kit's admin layout. Unlike
      x-admin.chrome, the layout draws the page header (title, line and the actions slot) and the
      content sits straight in the kit's content region, with no .v-admin wrapper, so only the
-     kit's styles apply to it. The banners slot goes under the page header; styles are the page's
-     own further Vite entries.
+     kit's styles apply to it. The banners slot goes under the page header; trail (the page's
+     ancestors, each [label, url]), stamp (a record's ids and dates) and the savebar slot go to
+     the layout as they are; styles are the page's own further Vite entries.
 
      The admin's shared pieces that predate the kit still come along: the command palette (the
      header search opens it), the success flash handed to the kit's toasts, the frame bridge when
@@ -23,7 +24,7 @@
         ...array_values((array) $styles),
     ];
 @endphp
-<x-layouts::admin :title="$title" :line="$line" :framed="$vFramed" :styles="$vStyles">
+<x-layouts::admin :title="$title" :line="$line" :trail="$trail" :stamp="$stamp" :framed="$vFramed" :styles="$vStyles">
     <x-slot:head>
         <meta name="csrf-token" content="{{ csrf_token() }}">
         @if ($vFavicon)
@@ -37,6 +38,9 @@
     @endisset
     @isset($banners)
         <x-slot:banners>{{ $banners }}</x-slot:banners>
+    @endisset
+    @isset($savebar)
+        <x-slot:savebar>{{ $savebar }}</x-slot:savebar>
     @endisset
 
     {{ $slot }}

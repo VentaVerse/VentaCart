@@ -1,9 +1,16 @@
 {{-- AI SEO optimizer block, v dress, shared by the catalog forms.
      Usage: @include('admin.partials.seo_optimizer', ['entityType' => 'brand', 'entityId' => $brand?->id])
      Renders nothing while the SEO extension is disabled (its route is
-     the switch), and only offers the button for a saved record. --}}
+     the switch), and only offers the button for a saved record. A page
+     drawn with the admin UI kit passes 'kit' => true for the kit's parts. --}}
+@php
+    $kit = (bool) ($kit ?? false);
+    $seoClass = $kit
+        ? ['wrap' => 'seo-opt', 'button' => 'btn btn--secondary btn--row', 'apply' => 'btn btn--primary btn--row', 'dismiss' => 'btn btn--ghost btn--row', 'error' => 'field__error', 'well' => 'seo-opt__well', 'item' => 'seo-opt__item', 'label' => 'label', 'grid' => 'grid grid--2', 'quiet' => 'note', 'act' => 'note', 'acts' => 'seo-opt__acts']
+        : ['wrap' => 'v-gap', 'button' => 'v-btn v-btn--secondary v-btn--sm', 'apply' => 'v-btn v-btn--primary v-btn--sm', 'dismiss' => 'v-btn v-btn--ghost v-btn--sm', 'error' => 'v-field__error v-gap-sm', 'well' => 'v-well v-gap', 'item' => 'v-gap-sm', 'label' => 'v-field__label', 'grid' => 'v-grid v-grid--2', 'quiet' => 'v-cell-quiet v-block', 'act' => 'v-tone-act v-block', 'acts' => 'v-gap v-actrow'];
+@endphp
 @if (Route::has('admin.extensions.seo.optimize') && ($entityId ?? null))
-    <div class="v-gap" x-data="{
+    <div class="{{ $seoClass['wrap'] }}" x-data="{
         loading: false,
         suggestion: null,
         error: null,
@@ -36,33 +43,35 @@
             if (mt && s.suggested_meta_title) mt.value = s.suggested_meta_title;
             if (md && s.suggested_meta_description) md.value = s.suggested_meta_description;
             this.suggestion = null;
+            // The form's save bar and leave guard read input events.
+            (mt || md)?.form?.dispatchEvent(new Event('input', { bubbles: true }));
         }
     }">
-        <button type="button" class="v-btn v-btn--secondary v-btn--sm" @click="optimize()" :disabled="loading">
+        <button type="button" class="{{ $seoClass['button'] }}" @click="optimize()" :disabled="loading">
             <span x-text="loading ? 'Optimizing…' : 'Optimize with AI'"></span>
         </button>
 
-        <p x-show="error" x-cloak class="v-field__error v-gap-sm" x-text="error"></p>
+        <p x-show="error" x-cloak class="{{ $seoClass['error'] }}" x-text="error"></p>
 
-        <div x-show="suggestion" x-cloak class="v-well v-gap">
+        <div x-show="suggestion" x-cloak class="{{ $seoClass['well'] }}">
             <template x-for="field in ['meta_title', 'meta_description', 'og_title', 'og_description']" :key="field">
-                <div class="v-gap-sm">
-                    <span class="v-field__label" x-text="field.replace(/_/g, ' ')"></span>
-                    <div class="v-grid v-grid--2">
+                <div class="{{ $seoClass['item'] }}">
+                    <span class="{{ $seoClass['label'] }}" x-text="field.replace(/_/g, ' ')"></span>
+                    <div class="{{ $seoClass['grid'] }}">
                         <div>
-                            <span class="v-cell-quiet v-block">Current</span>
+                            <span class="{{ $seoClass['quiet'] }}">Current</span>
                             <span x-text="suggestion?.['current_' + field] || '(empty)'"></span>
                         </div>
                         <div>
-                            <span class="v-tone-act v-block">Suggested</span>
+                            <span class="{{ $seoClass['act'] }}">Suggested</span>
                             <span x-text="suggestion?.['suggested_' + field] || '(empty)'"></span>
                         </div>
                     </div>
                 </div>
             </template>
-            <div class="v-gap v-actrow">
-                <button type="button" class="v-btn v-btn--primary v-btn--sm" @click="apply(); touch()">Apply to form</button>
-                <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="suggestion = null">Dismiss</button>
+            <div class="{{ $seoClass['acts'] }}">
+                <button type="button" class="{{ $seoClass['apply'] }}" @click="apply()">Apply to form</button>
+                <button type="button" class="{{ $seoClass['dismiss'] }}" @click="suggestion = null">Dismiss</button>
             </div>
         </div>
     </div>
