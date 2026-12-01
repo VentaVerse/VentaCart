@@ -31,7 +31,7 @@
         @endif
     </div>
     <dl class="figs figs--list ofigs-preview" data-preview>
-        <div data-total="sub_total"><dt>Subtotal</dt><dd class="mono" x-text="money(subtotal)"></dd></div>
+        <div data-total="sub_total"><dt>Sub-total</dt><dd class="mono" x-text="money(subtotal)"></dd></div>
         <div data-total="shipping"><dt>Shipping</dt><dd class="mono" x-text="money(shippingCost || 0)"></dd></div>
         <div data-total="coupon" x-show="couponDiscount > 0"><dt>Coupon <span x-text="couponCode ? '(' + couponCode + ')' : ''"></span></dt><dd class="mono" x-text="'-' + money(couponDiscount)"></dd></div>
         @foreach ($keptLines as $line)

@@ -25,9 +25,9 @@
 @endphp
 <section class="sheet card" aria-labelledby="order-customer-title" data-panel="customer">
     <div class="sheet__head"><h2 class="sheet__title" id="order-customer-title">Customer</h2></div>
-    <p class="note note--ink">@if ($customerUrl)<a class="rowlink" href="{{ $customerUrl }}">{{ trim($order->first_name.' '.$order->last_name) }}</a>@else{{ trim($order->first_name.' '.$order->last_name) }}@endif</p>
-    @if ($order->customer_group_name)<p class="note">{{ $order->customer_group_name }}</p>@endif
-    @if ($order->email)<p class="note"><a href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>@endif
+    <p class="note note--ink">@if ($customerUrl)<a href="{{ $customerUrl }}">{{ trim($order->first_name.' '.$order->last_name) }}</a>@else{{ trim($order->first_name.' '.$order->last_name) }}@endif</p>
+    @if ($order->customer_group_name)<p class="note" data-customer-group>Customer group <span class="ocard__v">{{ $order->customer_group_name }}</span></p>@endif
+    @if ($order->email)<p class="note"><a class="ocard__link" href="mailto:{{ $order->email }}">{{ $order->email }}</a></p>@endif
     @if ($order->phone)<p class="note mono">{{ $order->phone }}</p>@endif
 </section>
 <section class="sheet card" aria-labelledby="order-billing-title" data-panel="billing">

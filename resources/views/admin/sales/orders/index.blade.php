@@ -1,19 +1,20 @@
-{{-- The order list: search, the status filter and the placed date range, the table with each
-     row's menu, and the pager. Shows no email or telephone. Each row says where the order came
-     from: the storefront, or the admin, where staff added it. Edit and Delete show only to an
-     admin who may use them, and Delete asks first through the kit's confirm. --}}
+{{-- The order list: search, the status filter, the table with each row's menu, and the pager.
+     Shows no email or telephone. Under each order number sits where the order came from: the
+     storefront, or Manual for an order staff added here. Edit and Delete show only to an admin
+     who may use them, and Delete asks first through the kit's confirm. --}}
 @php
     $list = route('admin.orders.index');
     $status = (string) request('order_status_id', '');
-    $filtered = request()->filled('search') || $status !== '' || $from !== null || $to !== null || request()->filled('store_id');
+    $filtered = request()->filled('search') || $status !== '' || request()->filled('store_id');
     $total = $orders->total();
     $firstUse = $total === 0 && ! $filtered;
+    $line = $filtered || $total === 0 ? null : ($total === 1 ? '1 order.' : number_format($total).' orders.');
     $mayCreate = \Illuminate\Support\Facades\Gate::allows('orders.create');
     $mayEdit = \Illuminate\Support\Facades\Gate::allows('orders.edit');
     $mayDelete = \Illuminate\Support\Facades\Gate::allows('orders.delete');
     $tones = \App\Support\OrderStatusTone::class;
 @endphp
-<x-admin.page title="Orders" :styles="['resources/css/pages/orders.css']">
+<x-admin.page title="Orders" :line="$line" :styles="['resources/css/pages/orders.css']">
     @if ($mayCreate)
         <x-slot:actions>
             <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create')">New order</x-ui.button>
@@ -42,14 +43,6 @@
                         @endforeach
                     </select>
                 </label>
-                <label class="lfilter lfilter--date">
-                    <span class="lfilter__label">From</span>
-                    <input class="input" type="date" name="from" value="{{ $from }}">
-                </label>
-                <label class="lfilter lfilter--date">
-                    <span class="lfilter__label">To</span>
-                    <input class="input" type="date" name="to" value="{{ $to }}">
-                </label>
                 <x-ui.button type="submit">Filter</x-ui.button>
             </form>
             {{-- With no rows the empty state offers Clear filters instead. --}}
@@ -61,7 +54,7 @@
 
     @if ($total === 0)
         <section class="sheet" aria-label="Orders">
-            <x-ui.empty icon="receipt" title="No orders" :line="$filtered ? 'No order matches these filters.' : 'Orders placed on the storefront, or added here, are listed here.'">
+            <x-ui.empty icon="receipt" title="No orders" :line="$filtered ? 'Nothing matches these filters.' : 'Orders you add or take in from the storefront are listed here.'">
                 @if ($filtered)
                     <x-ui.button :href="$list">Clear filters</x-ui.button>
                 @elseif ($mayCreate)
@@ -86,13 +79,14 @@
                     $id = (int) $order->id;
                     $view = route('admin.orders.show', $order);
                     $statusName = $order->order_status_name;
+                    $customer = trim($order->first_name.' '.$order->last_name) ?: 'Guest';
                 @endphp
                 <tr data-order="{{ $id }}">
                     <td>
                         <a class="rowlink mono" href="{{ $view }}">#{{ $id }}</a>
-                        <span class="osource">{{ $order->created_by !== null || $order->created_by_name !== null ? 'Admin' : 'Storefront' }}</span>
+                        <span class="orow__sub">{{ $order->created_by !== null || $order->created_by_name !== null ? 'Manual' : 'Storefront' }}</span>
                     </td>
-                    <td>{{ trim($order->first_name.' '.$order->last_name) }}</td>
+                    <td class="orow__who">{{ $customer }}</td>
                     <td class="hide-phone"><span class="mono">{{ $order->created_at?->format('Y-m-d H:i') }}</span></td>
                     <td class="num"><span class="mono">{{ store_money($order->total) }}</span></td>
                     <td class="col-status">
@@ -111,7 +105,7 @@
                                     @method('DELETE')
                                     <x-ui.menu-item icon="trash" type="submit" danger
                                         :data-confirm="'Delete order #'.$id.'?'"
-                                        data-confirm-text="This permanently removes the order and its history. This cannot be undone."
+                                        data-confirm-text="Its history goes with it. This cannot be undone."
                                         data-confirm-label="Delete">Delete</x-ui.menu-item>
                                 </form>
                             @endif

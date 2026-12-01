@@ -26,7 +26,7 @@
                         @method('DELETE')
                         <x-ui.menu-item icon="trash" type="submit" danger
                             :data-confirm="'Delete order #'.$id.'?'"
-                            data-confirm-text="This permanently removes the order and its history. This cannot be undone."
+                            data-confirm-text="Its history goes with it. This cannot be undone."
                             data-confirm-label="Delete">Delete</x-ui.menu-item>
                     </form>
                 </x-ui.row-menu>

@@ -1,4 +1,5 @@
-{{-- The order form's side: Customer, Payment method, Status and the customer's message.
+{{-- The order form's side: Customer, Shipping, Billing, Payment method, and Status with the
+     customer's note.
 
      The customer is picked from the store's customers or started as a new one, whose account is
      created on save. The customer's group prices the lines and decides which shipping and
@@ -19,13 +20,13 @@
             <x-ui.icon name="link" />
             <span class="opick__name">
                 <span x-text="(customerFirstName + ' ' + customerLastName).trim()"></span>
-                <span class="osource" x-text="customerEmail"></span>
+                <span class="orow__sub" x-text="customerEmail"></span>
             </span>
             <x-ui.button variant="ghost" size="row" x-on:click="clearCustomer()">Change</x-ui.button>
         </p>
         <p class="opick" x-show="isNewCustomer && !customerId" x-cloak>
             <x-ui.icon name="plus" />
-            <span class="opick__name">New customer<span class="osource">The account is created on save.</span></span>
+            <span class="opick__name">New customer<span class="orow__sub">The account is created on save.</span></span>
             <x-ui.button variant="ghost" size="row" x-on:click="isNewCustomer = false">Pick one</x-ui.button>
         </p>
 
@@ -73,6 +74,8 @@
     </div>
 </section>
 
+@include('admin.sales.orders.form.addresses')
+
 <section class="sheet card" aria-labelledby="order-form-payment-title" data-panel="payment">
     <div class="sheet__head"><h2 class="sheet__title" id="order-form-payment-title">Payment method</h2></div>
     <input type="hidden" name="payment_method" :value="paymentMethod === 'custom' ? paymentMethodCustom : paymentMethod">
@@ -101,6 +104,9 @@
                 @endforeach
             </select>
         </x-ui.field>
+        <x-ui.field for="f-comment" label="Customer note" :error="$errors->first('comment') ?: null" error-id="f-comment-error">
+            <textarea class="input textarea" id="f-comment" name="comment" rows="3">{{ old('comment', $order?->comment) }}</textarea>
+        </x-ui.field>
         @if ($creating)
             <div class="checks">
                 <label class="checkline">
@@ -114,11 +120,4 @@
             </div>
         @endif
     </div>
-</section>
-
-<section class="sheet card" aria-labelledby="order-form-message-title" data-panel="messages">
-    <div class="sheet__head"><h2 class="sheet__title" id="order-form-message-title">Message</h2></div>
-    <x-ui.field for="f-comment" label="To the store" :error="$errors->first('comment') ?: null" error-id="f-comment-error">
-        <textarea class="input textarea textarea--short" id="f-comment" name="comment" rows="3">{{ old('comment', $order?->comment) }}</textarea>
-    </x-ui.field>
 </section>

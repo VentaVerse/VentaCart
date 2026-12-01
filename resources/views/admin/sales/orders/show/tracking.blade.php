@@ -7,7 +7,7 @@
         @if ($order->shipping_courier_name)<p class="note note--ink">{{ $order->shipping_courier_name }}</p>@endif
         <p class="note">
             @if ($order->tracking_link)
-                <a class="rowlink mono" href="{{ $order->tracking_link }}" target="_blank" rel="noopener">{{ $order->tracking_number }}</a>
+                <a class="ocard__link mono" href="{{ $order->tracking_link }}" target="_blank" rel="noopener">{{ $order->tracking_number }}</a>
             @else
                 <span class="mono">{{ $order->tracking_number }}</span>
             @endif

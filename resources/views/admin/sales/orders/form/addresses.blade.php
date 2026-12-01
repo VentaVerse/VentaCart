@@ -1,5 +1,5 @@
-{{-- Where the order goes and how: the shipping address, the billing address and the shipping
-     method. The shipping address is the one every order needs: shipping methods are quoted for
+{{-- The Shipping and Billing cards of the order form's side: the shipping address with the
+     shipping method, then the billing address. The shipping address is the one every order needs: shipping methods are quoted for
      it and couriers deliver to it, so the billing address follows it and is the same unless the
      order bills elsewhere.
 
@@ -17,8 +17,8 @@
         $when = $isBilling ? 'differentBilling && ' : '';
         $on = $isBilling ? 'onBilling' : 'onShipping';
     @endphp
-    <section class="sheet" aria-labelledby="order-form-{{ $kind }}-title" data-panel="{{ $kind }}-address">
-        <div class="sheet__head"><h2 class="sheet__title" id="order-form-{{ $kind }}-title">{{ $isBilling ? 'Billing address' : 'Shipping address' }}</h2></div>
+    <section class="sheet card" aria-labelledby="order-form-{{ $kind }}-title" data-panel="{{ $kind }}">
+        <div class="sheet__head"><h2 class="sheet__title" id="order-form-{{ $kind }}-title">{{ $isBilling ? 'Billing' : 'Shipping' }}</h2></div>
         @if ($isBilling)
             <label class="checkline">
                 <input class="check" type="checkbox" :checked="!differentBilling" @change="differentBilling = !$event.target.checked">
@@ -35,7 +35,7 @@
                 </select>
             </div>
         @endif
-        <div class="grid2 oaddr" @if ($isBilling) x-show="differentBilling" @endif>
+        <div class="oaddr" @if ($isBilling) x-show="differentBilling" @endif>
             <x-ui.field :for="'f-'.$p.'first-name'" label="First name" :error="$errors->first($p.'first_name') ?: null" :error-id="'f-'.$p.'first-name-error'">
                 <input class="input" type="text" id="f-{{ $p }}first-name" name="{{ $p }}first_name" x-model="{{ $m }}.first_name" autocomplete="off">
             </x-ui.field>
@@ -135,31 +135,29 @@
                 </div>
             </x-ui.field>
         </div>
+        @unless ($isBilling)
+            {{-- The store's own part of the order form: the shipping methods that reach this
+                 address and allow these products and this customer's group, quoted from the
+                 lines. Picking one fills the shipping charge under Totals. --}}
+            <input type="hidden" name="shipping_method" :value="shippingMethod === 'custom' ? shippingMethodCustom : shippingMethod">
+            <div class="stack omethod">
+                <x-ui.field for="f-shipping-method" label="Shipping method" :error="$errors->first('shipping_method') ?: null" error-id="f-shipping-method-error">
+                    <p class="note oload" x-show="loadingShipping"><x-ui.icon name="loader" class="icon oload__spin" />Loading</p>
+                    <select class="select" id="f-shipping-method" x-show="!loadingShipping" x-model="shippingMethod" @change="onShippingMethodChange()">
+                        <option value="">Choose a method</option>
+                        <template x-for="sm in availableShippingMethods" :key="sm.key">
+                            <option :value="sm.name" x-text="sm.name + ': ' + money(sm.cost)"></option>
+                        </template>
+                        <option value="custom">Other (type it below)</option>
+                    </select>
+                </x-ui.field>
+                <input class="input" type="text" x-show="shippingMethod === 'custom'" x-model="shippingMethodCustom" placeholder="Shipping method" aria-label="Other shipping method" autocomplete="off">
+                {{-- The rate is quoted from the lines, so with none there is no answer to give yet. --}}
+                <p class="note note--under" x-show="!loadingShipping && items.length === 0">Quoted once the order has products.</p>
+                <p class="note note--under" x-show="!loadingShipping && availableShippingMethods.length === 0 && items.length > 0 && shipping.country_id">
+                    No shipping method reaches this address. Choose Other to type one.
+                </p>
+            </div>
+        @endunless
     </section>
 @endforeach
-
-{{-- The store's own part of the order form: the shipping methods that reach this address and
-     allow these products and this customer's group, quoted from the lines. Picking one fills the
-     shipping charge under Totals. --}}
-<section class="sheet" aria-labelledby="order-form-method-title" data-panel="shipping-method">
-    <div class="sheet__head"><h2 class="sheet__title" id="order-form-method-title">Shipping method</h2></div>
-    <input type="hidden" name="shipping_method" :value="shippingMethod === 'custom' ? shippingMethodCustom : shippingMethod">
-    <div class="stack">
-        <x-ui.field for="f-shipping-method" label="Shipping method" :error="$errors->first('shipping_method') ?: null" error-id="f-shipping-method-error">
-            <p class="note oload" x-show="loadingShipping"><x-ui.icon name="loader" class="icon oload__spin" />Loading</p>
-            <select class="select" id="f-shipping-method" x-show="!loadingShipping" x-model="shippingMethod" @change="onShippingMethodChange()">
-                <option value="">Choose a method</option>
-                <template x-for="sm in availableShippingMethods" :key="sm.key">
-                    <option :value="sm.name" x-text="sm.name + ': ' + money(sm.cost)"></option>
-                </template>
-                <option value="custom">Other (type it below)</option>
-            </select>
-        </x-ui.field>
-        <input class="input" type="text" x-show="shippingMethod === 'custom'" x-model="shippingMethodCustom" placeholder="Shipping method" aria-label="Other shipping method" autocomplete="off">
-        {{-- The rate is quoted from the lines, so with none there is no answer to give yet. --}}
-        <p class="note note--under" x-show="!loadingShipping && items.length === 0">Quoted once the order has products.</p>
-        <p class="note note--under" x-show="!loadingShipping && availableShippingMethods.length === 0 && items.length > 0 && shipping.country_id">
-            No shipping method reaches this address. Choose Other to type one.
-        </p>
-    </div>
-</section>

@@ -9,31 +9,29 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Order entry is ONE page in the record shape: the order's own parts in the main column and
- * who and how at the side.
+ * Order entry is ONE page in the record shape: the lines and their totals in the main column,
+ * and who, where and how at the side.
  *
  * A wizard was considered and rejected: this same view is the edit page, where stepping through
  * customer details to change one quantity is hostile, and stepwise saves would split one record
- * across several. Within the main column, nothing asks for something whose inputs sit below it:
- * the shipping method is quoted from the lines and the shipping address, so it comes after both.
+ * across several. The shipping method is quoted from the lines and the shipping address, so it
+ * sits in the Shipping card under that address, after the lines.
  */
 class OrderEntryOneStepTest extends TestCase
 {
     use RefreshDatabase;
 
     private const MAIN = [
-        'Lines',            // priced from the customer's group
-        'Totals',           // the shipping charge and the coupon, under the lines they add to
-        'Shipping address', // where it goes
-        'Billing address',  // the same as shipping unless the order bills elsewhere
-        'Shipping method',  // needs the lines AND the address
+        'Lines',   // priced from the customer's group
+        'Totals',  // the shipping charge and the coupon, under the lines they add to
     ];
 
     private const SIDE = [
         'Customer',
-        'Payment method',
+        'Shipping',        // where it goes, and the shipping method quoted for it
+        'Billing',         // the same as shipping unless the order bills elsewhere
+        'Payment method',  // offered for the shipping method picked
         'Status',
-        'Message',
     ];
 
     /**
@@ -61,7 +59,7 @@ class OrderEntryOneStepTest extends TestCase
     {
         $sections = $this->sections($html);
 
-        $this->assertSame(self::MAIN, $sections['main'], 'The main column is not in dependency order.');
+        $this->assertSame(self::MAIN, $sections['main'], 'The main column is not in the agreed order.');
         $this->assertSame(self::SIDE, $sections['side'], 'The side cards are not in the agreed order.');
     }
 

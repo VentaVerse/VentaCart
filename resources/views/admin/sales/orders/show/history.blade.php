@@ -4,7 +4,7 @@
 <section class="sheet" aria-labelledby="order-history-title" data-panel="history">
     <div class="sheet__head"><h2 class="sheet__title" id="order-history-title">History</h2></div>
     @if ($order->histories->isEmpty())
-        <p class="note">No history yet.</p>
+        <p class="note">No history records.</p>
     @else
         <ol class="hist" aria-label="History">
             @foreach ($order->histories->sortByDesc('created_at') as $history)
@@ -25,7 +25,7 @@
                         @endif
                     </div>
                     @if ($history->comment)<p class="prewrap hist__note">{{ strip_tags($history->comment) }}</p>@endif
-                    @if ($history->created_by_name)<span class="note">{{ $history->created_by_name }}</span>@endif
+                    @if ($history->created_by_name)<span class="note">by {{ $history->created_by_name }}</span>@endif
                 </li>
             @endforeach
         </ol>

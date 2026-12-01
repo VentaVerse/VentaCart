@@ -10,12 +10,11 @@ use App\Models\Role;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
  * The order list and the order page, drawn with the admin UI kit: the header with New order,
- * the search, the status filter and the placed date range, the table with each order's menu,
+ * the search and the status filter, the table with each order's menu,
  * the pager and the empty states; then one order with its lines and history beside the status
  * change, the customer and the addresses.
  */
@@ -87,8 +86,8 @@ class OrderListTest extends TestCase
         $this->assertStringContainsString('<input class="input" type="search" name="search" value="" placeholder="Number, name, email or tracking"', $html);
         $this->assertStringContainsString('<select class="select" name="order_status_id">', $html);
         $this->assertStringContainsString('<option value="missing" >No status</option>', $html);
-        $this->assertStringContainsString('<input class="input" type="date" name="from" value="">', $html);
-        $this->assertStringContainsString('<input class="input" type="date" name="to" value="">', $html);
+        $this->assertStringContainsString('<p class="phead__line">1 order.</p>', $html);
+        $this->assertStringNotContainsString('type="date"', $html);
         $this->assertStringNotContainsString('Clear filters', $html);
     }
 
@@ -105,9 +104,9 @@ class OrderListTest extends TestCase
             fn ($text) => $text !== '' && $text !== 'Actions',
         )));
         $this->assertMatchesRegularExpression('/<tr data-order="' . $order->id . '">\s*<td>\s*<a class="rowlink mono" href="'
-            . preg_quote(route('admin.orders.show', $order), '/') . '">#' . $order->id . '<\/a>\s*<span class="osource">Storefront<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/<tr data-order="' . $staff->id . '">.*?<span class="osource">Admin<\/span>/s', $html);
-        $this->assertStringContainsString('<td>Juan Dela Cruz</td>', $html);
+            . preg_quote(route('admin.orders.show', $order), '/') . '">#' . $order->id . '<\/a>\s*<span class="orow__sub">Storefront<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/<tr data-order="' . $staff->id . '">.*?<span class="orow__sub">Manual<\/span>/s', $html);
+        $this->assertStringContainsString('<td class="orow__who">Juan Dela Cruz</td>', $html);
         $this->assertStringContainsString('<td class="hide-phone"><span class="mono">' . $order->created_at->format('Y-m-d H:i') . '</span></td>', $html);
         $this->assertStringContainsString('1,234.50', $html);
         $this->assertStringContainsString('<span class="badge badge--info">Shipped</span>', $html);
@@ -188,35 +187,6 @@ class OrderListTest extends TestCase
         $this->assertNotContains($pending->id, $this->rowIds($html));
     }
 
-    public function test_the_date_range_bounds_the_placed_day_on_both_ends(): void
-    {
-        $before = $this->order();
-        $before->forceFill(['created_at' => Carbon::parse('2026-03-09 23:59:59')])->save();
-        $first = $this->order();
-        $first->forceFill(['created_at' => Carbon::parse('2026-03-10 00:00:00')])->save();
-        $last = $this->order();
-        $last->forceFill(['created_at' => Carbon::parse('2026-03-12 23:59:59')])->save();
-        $after = $this->order();
-        $after->forceFill(['created_at' => Carbon::parse('2026-03-13 00:00:00')])->save();
-
-        $html = $this->get(route('admin.orders.index', ['from' => '2026-03-10', 'to' => '2026-03-12']))->assertOk()->getContent();
-
-        $this->assertEqualsCanonicalizing([$first->id, $last->id], $this->rowIds($html));
-        $this->assertStringContainsString('name="from" value="2026-03-10"', $html);
-        $this->assertStringContainsString('name="to" value="2026-03-12"', $html);
-    }
-
-    public function test_a_date_that_is_not_a_date_is_ignored(): void
-    {
-        $order = $this->order();
-
-        $html = $this->get(route('admin.orders.index', ['from' => 'yesterday', 'to' => '2026-02-31']))->assertOk()->getContent();
-
-        $this->assertSame([$order->id], $this->rowIds($html));
-        $this->assertStringContainsString('name="from" value=""', $html);
-        $this->assertStringContainsString('name="to" value=""', $html);
-    }
-
     public function test_the_pager_rows_choice_is_bounded_to_its_sizes(): void
     {
         foreach (range(1, 25) as $i) {
@@ -244,7 +214,7 @@ class OrderListTest extends TestCase
         $html = $this->get(route('admin.orders.index', ['search' => 'no-such-order']))->assertOk()->getContent();
 
         $this->assertStringContainsString('<p class="empty__title">No orders</p>', $html);
-        $this->assertStringContainsString('No order matches these filters.', $html);
+        $this->assertStringContainsString('Nothing matches these filters.', $html);
         $this->assertMatchesRegularExpression('/<div class="empty__act">\s*<a href="' . preg_quote(route('admin.orders.index'), '/') . '" class="btn btn--secondary">\s*Clear filters/s', $html);
         $this->assertStringContainsString('class="ltools"', $html);
         $this->assertSame([], $this->rowIds($html));

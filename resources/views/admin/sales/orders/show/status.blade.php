@@ -10,10 +10,14 @@
     $statusName = $order->order_status_name;
     $currentStatus = (int) $order->order_status_id;
 @endphp
-<section class="sheet card" aria-labelledby="order-status-title" data-panel="status">
+<section class="sheet card" aria-labelledby="order-status-title" data-panel="status" data-order-status>
     <div class="sheet__head">
         <h2 class="sheet__title" id="order-status-title">Status</h2>
-        <x-ui.badge :state="\App\Support\OrderStatusTone::state($statusName)" data-status-now>{{ $statusName ?? 'No status' }}</x-ui.badge>
+        @if ($statusName !== null)
+            <x-ui.badge :state="\App\Support\OrderStatusTone::state($statusName)" data-status-now>{{ $statusName }}</x-ui.badge>
+        @else
+            <span class="note" data-status-now>-</span>
+        @endif
     </div>
     @if ($mayEdit)
         <form method="POST" action="{{ route('admin.orders.history.store', $order) }}" class="stack" data-status-form
@@ -31,8 +35,8 @@
                 :options="$couriers->pluck('name', 'id')->all()" :value="(string) $order->shipping_courier_id" />
             <x-ui.input name="tracking_number" label="Tracking number" id="status-tracking" mono autocomplete="off" maxlength="255"
                 :value="$order->tracking_number" />
-            <x-ui.field for="status-comment" label="Comment" :error="$errors->first('comment') ?: null" error-id="status-comment-error">
-                <textarea class="input textarea textarea--short" id="status-comment" name="comment" rows="3">{{ old('comment') }}</textarea>
+            <x-ui.field for="status-comment" label="Note" :error="$errors->first('comment') ?: null" error-id="status-comment-error">
+                <textarea class="input textarea" id="status-comment" name="comment" rows="2">{{ old('comment') }}</textarea>
             </x-ui.field>
             <div class="checks">
                 <label class="checkline">
@@ -47,7 +51,7 @@
                     </label>
                 @endforeach
             </div>
-            <x-ui.button variant="primary" type="submit">Change status</x-ui.button>
+            <x-ui.button variant="primary" type="submit">Update status</x-ui.button>
         </form>
     @endif
 </section>

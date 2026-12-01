@@ -1,11 +1,11 @@
 {{-- The one order form, for a new order ($order null) and for an edit. A record editor: Save in
      the header and in the save bar, which says Discard on edit and Cancel on create.
 
-     Main: Lines (the product lookup and custom lines, each priced from the customer's group),
-     Totals (shipping and the coupon), the shipping and billing addresses, and the shipping
-     method. Side: Customer, Payment method, Status and the customer's message. The shipping
-     methods offered are those that reach the address and allow these products and this
-     customer's group; the payment methods offered are those the chosen shipping method allows.
+     Main: Lines (the product lookup and custom lines, each priced from the customer's group) and
+     Totals (shipping and the coupon). Side: Customer, Shipping (the address and the shipping
+     method), Billing, Payment method and Status with the customer's note. The shipping methods
+     offered are those that reach the address and allow these products and this customer's
+     group; the payment methods offered are those the chosen shipping method allows.
 
      The fields are worked by resources/js/pages/order-form.js, which reads the page's starting
      values from the order-form-data block. Fields keep the names the order routes read; a
@@ -18,6 +18,18 @@
     $trail = $creating ? [['Orders', $list]] : [['Orders', $list], ['Order #'.$order->id, route('admin.orders.show', $order)]];
     $saveLabel = $creating ? 'Create order' : 'Save';
     $failed = $errors->any();
+    // A refused field drawn on the page says so under itself; the banner lists the rest (the
+    // lines, the coupon, the shipping charge).
+    $drawn = ['first_name', 'last_name', 'email', 'phone', 'order_status_id', 'payment_method', 'shipping_method', 'comment'];
+    $loose = [];
+    foreach ($errors->messages() as $key => $messages) {
+        if (! in_array($key, $drawn, true) && ! str_starts_with((string) $key, 'shipping_') && ! str_starts_with((string) $key, 'billing_')) {
+            array_push($loose, ...$messages);
+        }
+    }
+    if (isset($errors) && $errors->has('shipping_cost')) {
+        array_push($loose, ...$errors->get('shipping_cost'));
+    }
     $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
     $hasCoupons = \Illuminate\Support\Facades\Route::has('admin.orders.validate-coupon');
 
@@ -96,6 +108,21 @@
 @endphp
 <x-admin.page :title="$title" :trail="$trail" :styles="['resources/css/pages/orders.css', 'resources/js/pages/order-form.js']">
     <x-slot:actions>
+        @unless ($creating)
+            <x-ui.button icon="eye" :href="route('admin.orders.show', $order)">View order</x-ui.button>
+            @can('orders.delete')
+                <x-ui.row-menu :label="'More actions for order #'.$order->id" id="order-more">
+                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}">
+                        @csrf
+                        @method('DELETE')
+                        <x-ui.menu-item icon="trash" type="submit" danger
+                            :data-confirm="'Delete order #'.$order->id.'?'"
+                            data-confirm-text="Its history goes with it. This cannot be undone."
+                            data-confirm-label="Delete">Delete</x-ui.menu-item>
+                    </form>
+                </x-ui.row-menu>
+            @endcan
+        @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
     <x-slot:savebar>
@@ -104,12 +131,14 @@
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed>
-                <strong>Nothing was saved. Fix these and save again.</strong>
-                <ul class="obanner__list">
-                    @foreach ($errors->all() as $message)
-                        <li>{{ $message }}</li>
-                    @endforeach
-                </ul>
+                <strong>Nothing was saved. Check the fields marked below.</strong>
+                @if ($loose !== [])
+                    <ul class="obanner__list">
+                        @foreach (array_unique($loose) as $message)
+                            <li data-loose-error>{{ $message }}</li>
+                        @endforeach
+                    </ul>
+                @endif
             </x-ui.banner>
         </x-slot:banners>
     @endif
@@ -128,7 +157,6 @@
             <div class="pform__main">
                 @include('admin.sales.orders.form.lines')
                 @include('admin.sales.orders.form.totals')
-                @include('admin.sales.orders.form.addresses')
             </div>
             <aside class="pform__side" aria-label="Order details">
                 @include('admin.sales.orders.form.side')

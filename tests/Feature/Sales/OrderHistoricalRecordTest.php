@@ -232,7 +232,7 @@ class OrderHistoricalRecordTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.orders.show', $order))
             ->assertOk()
-            ->assertSee('<span class="note">Maria Santos</span>', false);
+            ->assertSee('<span class="note">by Maria Santos</span>', false);
     }
 
     // ----------------------------------------------------- deleting a courier
@@ -534,7 +534,7 @@ class OrderHistoricalRecordTest extends TestCase
 
         $this->get(route('admin.orders.show', $order))
             ->assertOk()
-            ->assertSee('No status');
+            ->assertSee('<span class="note" data-status-now>-</span>', false);
     }
 
     private function countryId(): int

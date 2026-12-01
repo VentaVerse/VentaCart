@@ -97,6 +97,8 @@ function orderForm() {
         productSearch: '',
         productResults: [],
         productDropdownOpen: false,
+        productSearched: false,
+        lookupMessage: '',
 
         // Coupon
         couponCode: (data.coupon && data.coupon.code) || '',
@@ -115,6 +117,13 @@ function orderForm() {
 
         overStock(item) {
             return !item.is_custom && item.stock !== undefined && item.quantity > item.stock;
+        },
+
+        // The lines' count beside the Lines title.
+        get countText() {
+            const units = this.items.reduce((n, i) => n + (parseInt(i.quantity, 10) || 0), 0);
+            if (this.items.length === 0) return 'Nothing added yet';
+            return this.items.length + (this.items.length === 1 ? ' line, ' : ' lines, ') + units + (units === 1 ? ' unit' : ' units');
         },
 
         get subtotal() {
@@ -201,14 +210,22 @@ function orderForm() {
         },
 
         async searchProducts() {
-            if (!this.storeId || this.productSearch.length < 2) {
+            const term = this.productSearch.trim();
+            if (!this.storeId || term.length < 2) {
                 this.productResults = [];
+                this.productSearched = false;
+                this.lookupMessage = '';
                 return;
             }
+            this.lookupMessage = 'Searching';
             let url = `${urls.products}?store_id=${this.storeId}&q=${encodeURIComponent(this.productSearch)}`;
             if (this.customerGroupId) url += `&customer_group_id=${this.customerGroupId}`;
-            this.productResults = await getJson(url);
+            const found = await getJson(url);
+            if (this.productSearch.trim() !== term) return;
+            this.productResults = found;
+            this.productSearched = true;
             this.productDropdownOpen = true;
+            this.lookupMessage = '';
         },
 
         addProduct(p) {
@@ -229,7 +246,9 @@ function orderForm() {
             });
             this.productSearch = '';
             this.productResults = [];
+            this.productSearched = false;
             this.productDropdownOpen = false;
+            this.lookupMessage = (p.name + (p.variant_label ? ' (' + p.variant_label + ')' : '')) + ' is added.';
             this.refreshMethods();
             this.touch();
         },

@@ -9,6 +9,9 @@
 @endphp
 <section class="sheet sheet--flush" aria-labelledby="order-lines-title" data-panel="lines">
     <div class="sheet__head"><h2 class="sheet__title" id="order-lines-title">Lines</h2></div>
+    @if ($order->products->isEmpty())
+        <p class="note oview__none">No products on this order.</p>
+    @endif
     <div class="tscroll">
         <table class="table otable">
             <caption class="sr-only">Lines</caption>
@@ -24,16 +27,16 @@
                 @foreach ($order->products as $item)
                     <tr class="oline-ro" data-line="{{ (int) $item->id }}">
                         <td>
-                            <div class="oitem">
+                            <div class="pname">
                                 {{-- Once the photo it was sold with is deleted from the library, the blank tile stands in. --}}
                                 @if ($item->image && $publicDisk->exists($item->image))
                                     <img class="thumb" src="{{ $media->url($item->image, 'thumb', true) }}" alt="" loading="lazy" decoding="async" width="36" height="36">
                                 @else
                                     <span class="thumb thumb--none" aria-hidden="true"><x-ui.icon name="image" /></span>
                                 @endif
-                                <span class="oitem__text">
+                                <span class="pname__text">
                                     @if ($item->product)
-                                        <a class="oname rowlink" href="{{ route('admin.products.edit', $item->product_id) }}">{{ $item->name }}</a>
+                                        <a class="oname" href="{{ route('admin.products.edit', $item->product_id) }}">{{ $item->name }}</a>
                                     @else
                                         <span class="oname">{{ $item->name }}</span>
                                     @endif
@@ -53,7 +56,7 @@
             </tbody>
             <tfoot class="otot" data-panel="totals">
                 <tr data-total="sub_total">
-                    <th scope="row" colspan="3">Subtotal</th>
+                    <th scope="row" colspan="3">Sub-total</th>
                     <td class="num"><span class="mono">{{ store_money($order->subtotal) }}</span></td>
                 </tr>
                 <tr data-total="shipping">

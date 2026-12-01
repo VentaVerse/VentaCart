@@ -72,17 +72,6 @@ class OrderController extends Controller
             });
         }
 
-        // Placed from and to, each a whole day on the store's clock. A value that is not a
-        // date is ignored, as an empty one is.
-        $from = $this->listDate($request->query('from'));
-        $to = $this->listDate($request->query('to'));
-        if ($from !== null) {
-            $query->where('created_at', '>=', $from->copy()->startOfDay());
-        }
-        if ($to !== null) {
-            $query->where('created_at', '<=', $to->copy()->endOfDay());
-        }
-
         // The pager's rows choice, bounded to the sizes it offers.
         $perPage = (int) $request->input('per', 20);
         $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
@@ -90,24 +79,7 @@ class OrderController extends Controller
         $orders = $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
         $statuses = OrderStatus::where('store_id', (int) config('app.store_id', 1))->orderBy('sort_order')->get();
 
-        return view('admin.sales.orders.index', [
-            'orders' => $orders,
-            'statuses' => $statuses,
-            'from' => $from?->format('Y-m-d'),
-            'to' => $to?->format('Y-m-d'),
-        ]);
-    }
-
-    /** A list filter's date (YYYY-MM-DD) in the store's time zone, or null when it is not one. */
-    private function listDate(mixed $value): ?\Illuminate\Support\Carbon
-    {
-        if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-            return null;
-        }
-
-        $date = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $value, \App\Support\DateWindow::timezone());
-
-        return $date !== false && $date->format('Y-m-d') === $value ? $date : null;
+        return view('admin.sales.orders.index', compact('orders', 'statuses'));
     }
 
     public function create()
