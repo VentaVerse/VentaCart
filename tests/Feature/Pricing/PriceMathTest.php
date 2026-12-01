@@ -167,4 +167,42 @@ class PriceMathTest extends TestCase
         $this->assertSame(110000, PriceMath::rulePrice('fixed', 900, '1200', 1000, true));
         $this->assertSame(51, PriceMath::cents(5050));
     }
+
+    public function test_plus_percent_of_rounds_once_to_units(): void
+    {
+        $this->assertSame(PriceMath::units('680'), PriceMath::plusPercentOf(PriceMath::units('620'), PriceMath::units('1200'), PriceMath::units('5')));
+        // 0.0001 at 50% is 0.00005: half a unit, away from zero.
+        $this->assertSame(1, PriceMath::plusPercentOf(0, 1, PriceMath::units('50')));
+        $this->assertSame(0, PriceMath::plusPercentOf(0, 1, PriceMath::units('49.99')));
+    }
+
+    public function test_plus_percent_of_rounds_the_sum_not_each_part(): void
+    {
+        // 5 - 0.5 is 4.5, which rounds away from zero to 5; rounding the part first would give 4.
+        $this->assertSame(5, PriceMath::plusPercentOf(5, -1, PriceMath::units('50')));
+        $this->assertSame(-1, PriceMath::plusPercentOf(0, -1, PriceMath::units('50')));
+        $this->assertSame(-5, PriceMath::plusPercentOf(-5, 1, PriceMath::units('50')));
+        $this->assertSame(-5, PriceMath::plusPercentOf(-4, -1, PriceMath::units('50')));
+    }
+
+    public function test_plus_percent_of_is_exact_at_the_largest_price(): void
+    {
+        $max = PriceMath::units('99999999999.9999');
+
+        $this->assertSame($max, PriceMath::plusPercentOf(0, $max, PriceMath::units('100')));
+        $this->assertSame(PriceMath::units('99989999999.9999'), PriceMath::plusPercentOf(0, $max, PriceMath::units('99.99')));
+        $this->assertSame(PriceMath::units('999989999999.9990'), PriceMath::plusPercentOf(0, $max, PriceMath::units('999.99')));
+    }
+
+    public function test_plus_percent_of_refuses_a_float_and_an_overflow(): void
+    {
+        foreach ([[1.0, 1, 1], [1, 1.0, 1], [1, 1, 1.0], [PHP_INT_MAX, 10000, 1000000], [1, PHP_INT_MAX, PHP_INT_MAX]] as [$base, $units, $percent]) {
+            try {
+                PriceMath::plusPercentOf($base, $units, $percent);
+                $this->fail('Accepted '.var_export([$base, $units, $percent], true));
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
 }

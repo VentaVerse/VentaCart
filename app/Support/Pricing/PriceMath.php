@@ -146,6 +146,62 @@ class PriceMath
     }
 
     /**
+     * $base plus $percentUnits percent of $units, rounded once to units, half away from
+     * zero: the unit cost formula's arithmetic.
+     *
+     * The exact percent part is units x percent units / 10^6 units. The value is split at
+     * 10^6 so each product stays an int at the column maximum, and the remainder is kept
+     * until the base is added, so the sum is rounded rather than each part.
+     *
+     * @param  int  $base
+     * @param  int  $units
+     * @param  int  $percentUnits
+     *
+     * @throws InvalidArgumentException when an argument is not an int or the result does not fit one
+     */
+    public static function plusPercentOf(mixed $base, mixed $units, mixed $percentUnits): int
+    {
+        static::requireInt($base);
+        static::requireInt($units);
+        static::requireInt($percentUnits);
+
+        $divisor = self::SCALE * 100;
+        $sign = ($units < 0) === ($percentUnits < 0) ? 1 : -1;
+        $u = abs($units);
+        $p = abs($percentUnits);
+        $high = is_int($u) && is_int($p) ? intdiv($u, $divisor) * $p : null;
+        $low = is_int($high) ? ($u % $divisor) * $p : null;
+        $whole = is_int($low) ? $high + intdiv($low, $divisor) : null;
+        $total = is_int($whole) ? $base + $sign * $whole : null;
+
+        // abs(PHP_INT_MIN), and an int sum or product past PHP_INT_MAX, are no longer ints.
+        if (! is_int($total)) {
+            throw new InvalidArgumentException("Out of range: {$base} + {$percentUnits} percent units of {$units}");
+        }
+
+        $rest = $sign * ($low % $divisor);
+
+        // Give the remainder the total's sign, so half away from zero is read off it alone.
+        if ($total > 0 && $rest < 0) {
+            $total--;
+            $rest += $divisor;
+        } elseif ($total < 0 && $rest > 0) {
+            $total++;
+            $rest -= $divisor;
+        }
+
+        if ($rest * 2 >= $divisor) {
+            return $total + 1;
+        }
+
+        if ($rest * 2 <= -$divisor) {
+            return $total - 1;
+        }
+
+        return $total;
+    }
+
+    /**
      * The price a special or discount row gives one Variation, in centavos,
      * never below 0. An app that filters by price in SQL (an on-sale list,
      * say) mirrors this formula, so a change here must be made there too.
