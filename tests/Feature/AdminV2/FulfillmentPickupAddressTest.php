@@ -421,7 +421,7 @@ class FulfillmentPickupAddressTest extends TestCase
         Setting::create(['group' => 'shipping', 'key' => 'pickup_city', 'value' => 'Quezon City']);
         Setting::create(['group' => 'shipping', 'key' => 'pickup_province', 'value' => 'Metro Manila']);
         Setting::create(['group' => 'shipping', 'key' => 'pickup_postal_code', 'value' => '1116']);
-        Setting::create(['group' => 'shipping', 'key' => 'pickup_contact_name', 'value' => 'Paolo']);
+        Setting::create(['group' => 'shipping', 'key' => 'pickup_contact_name', 'value' => 'Juan Dela Cruz']);
         Setting::create(['group' => 'shipping', 'key' => 'pickup_contact_number', 'value' => '09998889999']);
         Setting::create(['group' => 'shipping', 'key' => 'pickup_contact_email', 'value' => 'ops@example.com']);
     }
@@ -442,7 +442,7 @@ class FulfillmentPickupAddressTest extends TestCase
         $this->assertSame('Quezon City', $address->city);
         $this->assertSame('Metro Manila', $address->state);
         $this->assertSame('1116', $address->postcode);
-        $this->assertSame('Paolo', $address->contact_name);
+        $this->assertSame('Juan Dela Cruz', $address->contact_name);
         $this->assertSame('09998889999', $address->contact_phone);
         $this->assertSame(Country::where('iso2', 'PH')->value('id'), $address->country_id);
 

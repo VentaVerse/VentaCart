@@ -17,8 +17,8 @@ use Tests\TestCase;
  * The old search looked for the typed words as one unbroken run of
  * characters, across first_name, last_name and the two concatenated. That
  * cannot step over anything in between, so a customer stored as
- * first_name "Paolo Andres", last_name "Reyes" was not found by "Paolo
- * Reyes". On the live table that was 1,227 of 3,547 customers.
+ * first_name "Pedro Miguel", last_name "Garcia" was not found by "Pedro
+ * Garcia". On the live table that was 1,227 of 3,547 customers.
  *
  * It is not an artefact of the OpenCart import either: the sign-up form has
  * two boxes, so people type a middle name into the first one. Five of the
@@ -53,17 +53,17 @@ class NameSearchTest extends TestCase
     /** The case that started this: a middle name between the words typed. */
     public function test_a_middle_name_does_not_hide_the_customer(): void
     {
-        $this->customer('Paolo Andres', 'Reyes', 'paolo@example.test');
+        $this->customer('Pedro Miguel', 'Garcia', 'pedro@example.test');
 
-        $this->assertSame(['paolo@example.test'], $this->found('Paolo Reyes'));
+        $this->assertSame(['pedro@example.test'], $this->found('Pedro Garcia'));
     }
 
     /** The legacy shape, whole name in one column, must keep working. */
     public function test_a_whole_name_in_the_first_name_still_matches(): void
     {
-        $this->customer('Paolo Reyes', '', 'legacy@example.test');
+        $this->customer('Pedro Garcia', '', 'legacy@example.test');
 
-        $this->assertSame(['legacy@example.test'], $this->found('Paolo Reyes'));
+        $this->assertSame(['legacy@example.test'], $this->found('Pedro Garcia'));
     }
 
     /** Word order is how people remember names, not how they are stored. */
@@ -108,17 +108,17 @@ class NameSearchTest extends TestCase
 
     public function test_extra_spaces_do_not_change_the_result(): void
     {
-        $this->customer('Paolo Andres', 'Reyes', 'paolo@example.test');
+        $this->customer('Pedro Miguel', 'Garcia', 'pedro@example.test');
 
-        $this->assertSame(['paolo@example.test'], $this->found('  Paolo   Reyes  '));
+        $this->assertSame(['pedro@example.test'], $this->found('  Pedro   Garcia  '));
     }
 
     /** A pasted paragraph must not build an unbounded query. */
     public function test_the_number_of_words_is_capped(): void
     {
-        $this->customer('Paolo Andres', 'Reyes', 'paolo@example.test');
+        $this->customer('Pedro Miguel', 'Garcia', 'pedro@example.test');
 
-        $many = 'Paolo ' . str_repeat('zzz ', 40) . 'Reyes';
+        $many = 'Pedro ' . str_repeat('zzz ', 40) . 'Garcia';
         // Whatever it returns, it must not hang or error.
         $this->assertIsArray($this->found($many));
     }
@@ -128,20 +128,20 @@ class NameSearchTest extends TestCase
     {
         $status = OrderStatus::create(['store_id' => 1, 'name' => 'Pending', 'sort_order' => 1]);
         $order = Order::create([
-            'store_id' => 1, 'first_name' => 'Paolo Andres', 'last_name' => 'Reyes',
-            'email' => 'paolo@example.test', 'order_status_id' => $status->id,
+            'store_id' => 1, 'first_name' => 'Pedro Miguel', 'last_name' => 'Garcia',
+            'email' => 'pedro@example.test', 'order_status_id' => $status->id,
         ]);
 
         // Assert on something ONLY the matched row carries. The search box
-        // echoes the typed term, so asserting "Reyes" passes even when the
+        // echoes the typed term, so asserting "Garcia" passes even when the
         // search finds nothing at all. The list shows no email, so the row's
         // own mark is what proves the match.
         $row = 'data-order="' . $order->id . '"';
-        $this->get(route('admin.orders.index', ['search' => 'Paolo Reyes']))
+        $this->get(route('admin.orders.index', ['search' => 'Pedro Garcia']))
             ->assertOk()
             ->assertSee($row, false);
 
-        $this->get(route('admin.orders.index', ['search' => 'Paolo Santos']))
+        $this->get(route('admin.orders.index', ['search' => 'Pedro Santos']))
             ->assertOk()
             ->assertDontSee($row, false);
     }
@@ -149,20 +149,20 @@ class NameSearchTest extends TestCase
     /** The customers list, through the screen rather than the query. */
     public function test_the_customers_list_finds_a_customer_by_full_name(): void
     {
-        $this->customer('Paolo Andres', 'Reyes', 'paolo@example.test');
+        $this->customer('Pedro Miguel', 'Garcia', 'pedro@example.test');
 
-        $this->get(route('admin.customers.index', ['search' => 'Paolo Reyes']))
+        $this->get(route('admin.customers.index', ['search' => 'Pedro Garcia']))
             ->assertOk()
-            ->assertSee('paolo@example.test');
+            ->assertSee('pedro@example.test');
     }
 
     /** And the picker the order screens use. */
     public function test_the_order_customer_picker_finds_by_full_name(): void
     {
-        $this->customer('Paolo Andres', 'Reyes', 'paolo@example.test');
+        $this->customer('Pedro Miguel', 'Garcia', 'pedro@example.test');
 
-        $this->getJson(route('admin.orders.search-customers', ['q' => 'Paolo Reyes', 'store_id' => 1]))
+        $this->getJson(route('admin.orders.search-customers', ['q' => 'Pedro Garcia', 'store_id' => 1]))
             ->assertOk()
-            ->assertSee('paolo@example.test');
+            ->assertSee('pedro@example.test');
     }
 }
