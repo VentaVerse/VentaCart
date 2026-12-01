@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin\Sales;
 
 use App\Http\Controllers\Controller;
 use App\Support\Customers\CustomerWriter;
-use App\Services\PriceResolver;
+use App\Support\Pricing\PriceResolver;
 use App\Models\CustomerGroup;
 use App\Models\Country;
 use App\Models\Customer;
@@ -275,23 +275,28 @@ class OrderController extends Controller
             $image = $item->image ? app(MediaCache::class)->url($item->image, 'thumb', true) : null;
 
             // Resolve base price, then price the line as a guest of the
-            // customer's group would pay, at the line's own quantity.
+            // customer's group would pay, at the line's own quantity. A line
+            // whose variant is gone keeps its own price: there is nothing
+            // left to reprice it from.
+            $variant = $item->product_variant_id ? \App\Models\ProductVariant::find($item->product_variant_id) : null;
             $basePrice = $item->product_variant_id
-                ? ((float) (\App\Models\ProductVariant::find($item->product_variant_id)?->price ?? $item->price))
+                ? ((float) ($variant?->price ?? $item->price))
                 : ((float) ($item->product?->price ?? $item->price));
 
             $groupPrice = null;
             $groupPriceMode = 'regular';
-            if ($item->product) {
+            $repriceable = $item->product && ($item->product_variant_id === null
+                || ($variant !== null && (int) $variant->product_id === (int) $item->product_id));
+            if ($repriceable) {
                 $item->product->loadMissing(['specials', 'discounts']);
-                $resolved = PriceResolver::resolve(
+                $resolved = app(PriceResolver::class)->resolve(
                     $item->product,
-                    $basePrice,
+                    $variant,
+                    $customerGroupId ?? CustomerGroup::defaultId(),
                     max(1, (int) $item->quantity),
-                    $customerGroupId ?? CustomerGroup::defaultId()
                 );
-                $groupPrice = $resolved->price;
-                $groupPriceMode = ($resolved->source !== null && $resolved->price < $basePrice) ? 'sale' : 'regular';
+                $groupPrice = (float) $resolved->price;
+                $groupPriceMode = ($resolved->source !== null && $groupPrice < $basePrice) ? 'sale' : 'regular';
             }
 
             return [
@@ -621,8 +626,8 @@ class OrderController extends Controller
                     $variantImage = $variant->image ? storage_url($variant->image) : $image;
                     $basePrice = (float) $variant->price;
 
-                    $resolved = PriceResolver::resolve($product, $basePrice, 1, $pickerGroupId);
-                    $resolvedPrice = $resolved->price;
+                    $resolved = app(PriceResolver::class)->resolve($product, $variant, $pickerGroupId, 1);
+                    $resolvedPrice = (float) $resolved->price;
 
                     $results[] = [
                         'product_id' => $product->id,
@@ -640,8 +645,8 @@ class OrderController extends Controller
                 }
             } else {
                 $basePrice = (float) $product->price;
-                $resolved = PriceResolver::resolve($product, $basePrice, 1, $pickerGroupId);
-                $resolvedPrice = $resolved->price;
+                $resolved = app(PriceResolver::class)->resolve($product, null, $pickerGroupId, 1);
+                $resolvedPrice = (float) $resolved->price;
 
                 $results[] = [
                     'product_id' => $product->id,

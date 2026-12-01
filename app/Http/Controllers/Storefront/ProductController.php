@@ -137,12 +137,13 @@ class ProductController extends Controller
                 // Variant price = its own absolute (already includes the modifier).
                 $regularVariantPrice = (float) ($variant->price ?? $product->price);
 
-                // A fixed special or discount keeps the variant's difference
-                // from the product price, and a percentage comes off the
-                // variant's own price, exactly as the cart charges it: a 720
-                // to 500 sale on variants priced 720/1000/1280 yields
+                // A fixed special or discount for every variant keeps the
+                // variant's difference from the product price, a percentage
+                // comes off the variant's own price, and the variant's own
+                // rules apply too, exactly as the cart charges it: a 720 to
+                // 500 sale on variants priced 720/1000/1280 yields
                 // 500/780/1060, not a flat 500 across all variants.
-                $variantPrice = CartService::resolvePrice($product, $regularVariantPrice, 1, $customerGroupId);
+                $variantPrice = CartService::resolvePrice($product, $variant, 1, $customerGroupId);
 
                 $variantMatrix[$key] = [
                     'variant_id' => $variant->id,
@@ -189,7 +190,7 @@ class ProductController extends Controller
         // The "buy more, pay less" steps for the current customer group:
         // quantities above one where the unit price drops, ascending. The
         // unit price itself is $displayPrice.
-        $priceTiers = \App\Services\PriceResolver::tiers($product, (float) $product->price, $customerGroupId);
+        $priceTiers = \App\Support\Pricing::tiers($product, $customerGroupId);
 
         $hasFreeShipping = app(\App\Services\BadgeService::class)->getBadgesForProduct($product);
         $hasFreeShipping = collect($hasFreeShipping)->where('type', 'free_shipping')->isNotEmpty();

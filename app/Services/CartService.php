@@ -8,6 +8,8 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\ActivityLogger;
+use App\Support\Pricing\PriceResolver;
+use App\Support\Pricing\ResolvedPrice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -151,7 +153,7 @@ class CartService
         $totalQty = ($existing ? $existing->quantity : 0) + $quantity;
 
         // Resolve best price considering customer group and quantity
-        $price = self::resolvePrice($product, $price, $totalQty);
+        $price = self::resolvePrice($product, $variant, $totalQty);
 
         if ($existing) {
             $existing->update([
@@ -196,8 +198,7 @@ class CartService
             return null;
         }
 
-        $basePrice = $item->productVariant?->price ?? $item->product->price;
-        $price = self::resolvePrice($item->product, $basePrice, $quantity);
+        $price = self::resolvePrice($item->product, self::lineVariant($item), $quantity);
 
         $item->update(['quantity' => $quantity, 'price' => $price]);
         return $item->fresh();
@@ -261,24 +262,40 @@ class CartService
     /**
      * What a cart line costs right now: the variant's price (which carries
      * its modifier) or the product's, run through the specials and
-     * discounts for the customer group and the line's quantity. Rounded to the
-     * cents a price column stores. Null when the product is gone.
+     * discounts for the customer group, the variant and the line's quantity.
+     * Rounded to the cents a price column stores. Null when the product is
+     * gone.
      *
      * The cart page, the checkout page and order placement all price a
      * line here, so the figure a shopper is shown is the figure charged.
      */
     public static function currentLinePrice(CartItem $item, ?int $customerGroupId = null): ?float
     {
+        $resolved = self::currentLineResolution($item, $customerGroupId);
+
+        return $resolved === null ? null : round((float) $resolved->price, 2);
+    }
+
+    /**
+     * The whole pricing of a cart line right now: the price, the regular
+     * price and the rule behind it. Null when the product is gone.
+     */
+    public static function currentLineResolution(CartItem $item, ?int $customerGroupId = null): ?ResolvedPrice
+    {
         $product = $item->product;
         if (! $product) {
             return null;
         }
 
-        $basePrice = $item->productVariant
-            ? (float) $item->productVariant->price
-            : (float) $product->price;
+        return self::resolution($product, self::lineVariant($item), (int) $item->quantity, $customerGroupId);
+    }
 
-        return round(self::resolvePrice($product, $basePrice, (int) $item->quantity, $customerGroupId), 2);
+    /** The line's variant, when it still exists and still belongs to the line's product. */
+    private static function lineVariant(CartItem $item): ?ProductVariant
+    {
+        $variant = $item->productVariant;
+
+        return $variant !== null && (int) $variant->product_id === (int) $item->product_id ? $variant : null;
     }
 
     /** Two prices are the same when they agree to the cent. */
@@ -381,17 +398,24 @@ class CartService
 
     /**
      * What one unit costs on a line of $qty for the customer group, from
-     * PriceResolver: the lowest of the regular price, every active special
-     * and the group's qualifying discounts. $basePrice is the variant's own
-     * price (or the product's); a fixed special or discount keeps the
-     * variant's difference from the product price on top. A null group
-     * means the shopper's own group (see customerGroupId()).
+     * the shared PriceResolver: the lowest of the regular price, every
+     * running special and the group's qualifying discounts, the variant's
+     * own rules replacing the rules for every variant they override. A
+     * fixed rule for every variant keeps the variant's difference from the
+     * product price on top. A null group means the shopper's own group (see
+     * customerGroupId()).
      */
-    public static function resolvePrice(Product $product, float $basePrice, int $qty = 1, ?int $customerGroupId = null): float
+    public static function resolvePrice(Product $product, ?ProductVariant $variant, int $qty = 1, ?int $customerGroupId = null): float
+    {
+        return (float) self::resolution($product, $variant, $qty, $customerGroupId)->price;
+    }
+
+    /** resolvePrice() with the rule behind the price. */
+    public static function resolution(Product $product, ?ProductVariant $variant, int $qty = 1, ?int $customerGroupId = null): ResolvedPrice
     {
         $customerGroupId ??= self::customerGroupId();
 
-        return PriceResolver::resolve($product, $basePrice, $qty, $customerGroupId)->price;
+        return app(PriceResolver::class)->resolve($product, $variant, $customerGroupId, max(1, $qty));
     }
 
     /**

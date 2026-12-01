@@ -135,7 +135,7 @@ class XelgaProductPageTest extends TestCase
             ->assertSee(money(900) . ' each')->assertSee(money(800) . ' each');
 
         $product = Product::find($shirt->id)->load('specials');
-        $expected = array_map(fn ($q) => ['qty' => $q, 'price' => money(CartService::resolvePrice($product, 1000, $q, $this->resellers->id))], [1, 6, 12]);
+        $expected = array_map(fn ($q) => ['qty' => $q, 'price' => money(CartService::resolvePrice($product, null, $q, $this->resellers->id))], [1, 6, 12]);
         $this->assertSame($expected, $this->productData($reseller)['points']);
     }
 
@@ -174,7 +174,7 @@ class XelgaProductPageTest extends TestCase
         ], $unit['points']);
         $this->assertSame(['5 to 9', '10 or more'], array_column($unit['tiers'], 'label'));
         $this->assertSame(money(170), $unit['tiers'][1]['price']);
-        $this->assertSame(170.0, CartService::resolvePrice(Product::find($shirt->id), 200, 10, $this->retail->id));
+        $this->assertSame(170.0, CartService::resolvePrice(Product::find($shirt->id), $large, 10, $this->retail->id));
     }
 
     public function test_a_sale_shows_the_regular_price_struck_and_a_countdown_from_the_special(): void

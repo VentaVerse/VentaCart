@@ -100,7 +100,7 @@
     $allTags = ($tags ?? collect())->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()->all();
     $selectedTagIds = array_map('intval', (array) old('tag_ids', $product?->tags->pluck('id')->all() ?? []));
 
-    $storeZone = \App\Support\DateWindow::timezone();
+    $storeZone = \App\Support\Pricing\DateWindow::timezone();
     $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
 
     $pageData = [

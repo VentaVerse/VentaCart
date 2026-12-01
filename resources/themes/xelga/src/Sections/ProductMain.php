@@ -4,7 +4,6 @@ namespace Themes\Xelga\Sections;
 
 use App\Models\Product;
 use App\Services\CartService;
-use App\Services\PriceResolver;
 use App\Services\WishlistService;
 use App\Support\DisplayPrice;
 use App\Support\LowStock;
@@ -46,7 +45,7 @@ final class ProductMain implements SectionData
         $groupId = CartService::customerGroupId();
         $images = self::images($product);
         $variantTypes = self::variantTypes($product);
-        $quantities = [1, ...PriceResolver::tierQuantities($product, $groupId)];
+        $quantities = [1, ...Pricing::tierQuantities($product, $groupId)];
         $points = self::steps(self::points($product, null, $quantities));
         $units = self::units($product, $images, $quantities);
         $tiers = self::tierRows($points);

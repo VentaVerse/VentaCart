@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Models\ProductSpecial;
-use App\Services\PriceResolver;
+use App\Support\Pricing\ResolvedPrice;
 use Carbon\CarbonInterface;
 
 /**
@@ -56,7 +56,7 @@ final class DisplayPrice
      */
     public function isSpecial(): bool
     {
-        return $this->source === PriceResolver::SOURCE_SPECIAL && $this->price < $this->regularPrice;
+        return $this->source === ResolvedPrice::SPECIAL && $this->price < $this->regularPrice;
     }
 
     /** The saving against the regular price, as a whole percentage; 0 when there is none. */

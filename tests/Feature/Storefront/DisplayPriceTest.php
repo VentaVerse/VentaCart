@@ -130,7 +130,7 @@ class DisplayPriceTest extends TestCase
         $price = Pricing::display($product);
         $this->assertSame(820.0, $price->price);
         $this->assertSame('special', $price->source);
-        $this->assertSame(CartService::resolvePrice($product, 1000.0), $price->price);
+        $this->assertSame(CartService::resolvePrice($product, null), $price->price);
 
         $five = Pricing::display($product, null, 5);
         $this->assertSame(600.0, $five->price);
@@ -166,7 +166,7 @@ class DisplayPriceTest extends TestCase
         $price = Pricing::display($product, $variant->id);
         $this->assertSame(1200.0, $price->regularPrice);
         $this->assertSame(1000.0, $price->price);
-        $this->assertSame(CartService::resolvePrice($product, 1200.0), $price->price);
+        $this->assertSame(CartService::resolvePrice($product, $variant), $price->price);
     }
 
     public function test_the_sale_badge_and_recently_viewed_follow_the_same_price(): void

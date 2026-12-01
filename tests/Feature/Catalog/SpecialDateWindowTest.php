@@ -8,7 +8,7 @@ use App\Models\ProductSpecial;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\CartService;
-use App\Support\DateWindow;
+use App\Support\Pricing\DateWindow;
 use App\Support\Pricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -86,7 +86,7 @@ class SpecialDateWindowTest extends TestCase
         $fresh = $product->fresh();
 
         $display = Pricing::display($fresh)->price;
-        $cart = CartService::resolvePrice($fresh, (float) $fresh->price);
+        $cart = CartService::resolvePrice($fresh, null);
         $listed = Product::whereKey($product->id)->onSaleFor(CartService::customerGroupId())->exists();
 
         $this->assertSame($display, $cart, "Display and cart prices disagree at {$storeTime}.");
