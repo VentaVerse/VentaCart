@@ -229,16 +229,20 @@ class CustomerWritesTest extends TestCase
         Event::fake([CustomerGroupsChanged::class]);
 
         $this->post(route('admin.customer-groups.store'), ['name' => 'Resellers', 'is_default' => '0'])
-            ->assertRedirect(route('admin.customer-groups.index'));
+            ->assertSessionHasNoErrors();
         $resellers = CustomerGroup::where('name', 'Resellers')->sole();
         Event::assertDispatched(CustomerGroupsChanged::class, fn ($e) => $e->change === 'created' && $e->groupId === $resellers->id);
 
         $this->post(route('admin.customer-groups.store'), ['name' => 'RESELLERS', 'is_default' => '0'])
             ->assertSessionHasErrors(['name' => 'A customer group named RESELLERS already exists.']);
 
+        // The form cannot switch the default off; making another group the default moves it.
         $this->put(route('admin.customer-groups.update', $this->default), ['name' => $this->default->name, 'is_default' => '0'])
-            ->assertSessionHasErrors('is_default');
+            ->assertSessionHasNoErrors();
         $this->assertTrue($this->default->fresh()->is_default);
+        $this->post(route('admin.customer-groups.default', $resellers))->assertSessionHasNoErrors();
+        $this->assertFalse($this->default->fresh()->is_default);
+        $this->assertTrue($resellers->fresh()->is_default);
     }
 
     public function test_an_admin_group_delete_in_use_is_refused_with_its_uses(): void
@@ -248,16 +252,17 @@ class CustomerWritesTest extends TestCase
         CustomerRows::discount($resellers->id);
         CustomerRows::customer(['customer_group_id' => $resellers->id]);
 
-        $this->delete(route('admin.customer-groups.destroy', $resellers))
+        $this->from(route('admin.customer-groups.index'))
+            ->delete(route('admin.customer-groups.destroy', $resellers))
             ->assertRedirect(route('admin.customer-groups.index'))
-            ->assertSessionHas('error', 'Resellers is used by 1 discount and 1 customer.');
+            ->assertSessionHasErrors(['group' => 'Resellers is used by 1 discount and 1 customer.']);
         $this->assertNotNull($resellers->fresh());
 
         $this->delete(route('admin.customer-groups.destroy', $this->default))
-            ->assertSessionHas('error', "{$this->default->name} is the default group and cannot be deleted.");
+            ->assertSessionHasErrors(['group' => "{$this->default->name} is the default group and cannot be deleted."]);
 
         $unused = CustomerGroup::create(['name' => 'Retail']);
-        $this->delete(route('admin.customer-groups.destroy', $unused))->assertSessionHas('success');
+        $this->delete(route('admin.customer-groups.destroy', $unused))->assertSessionHas('status');
         $this->assertNull($unused->fresh());
     }
 

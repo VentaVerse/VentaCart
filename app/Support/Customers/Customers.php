@@ -3,6 +3,7 @@
 namespace App\Support\Customers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Route;
 use InvalidArgumentException;
 
 /**
@@ -42,5 +43,23 @@ final class Customers
     public static function table(string $kind): string
     {
         return self::make($kind)->getTable();
+    }
+
+    /** The full route name of a customers page, such as customers.index, with the app's prefix. */
+    public static function routeName(string $name): string
+    {
+        return (string) config('customers.routes.name', '').$name;
+    }
+
+    /** Whether that page is mounted. */
+    public static function hasRoute(string $name): bool
+    {
+        return Route::has(self::routeName($name));
+    }
+
+    /** The address of a customers page, by its name without the app's prefix. */
+    public static function url(string $name, mixed $parameters = []): string
+    {
+        return app('url')->route(self::routeName($name), $parameters);
     }
 }

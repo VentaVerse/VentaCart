@@ -24,8 +24,7 @@ return [
     ],
 
     'routes' => [
-        // Off until the shared customer pages are in place.
-        'enabled' => false,
+        'enabled' => true,
         // The pages sit under {prefix}/customers. The store's own provider
         // replaces this with its admin prefix, which a store may change in
         // its settings.
