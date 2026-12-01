@@ -79,7 +79,8 @@
         </table>
     </div>
     {{-- Fees and charges: what the payment provider and the courier took. Not a cost of sale,
-         which would include the cost of the goods, which order lines do not hold. They sit under
+         which would include the cost of the goods; lines record a unit cost only from the release
+         that added it, so it is not shown here yet. They sit under
          the total and never inside it: integrations read the total as what the customer owed and
          work out margin from these separately. A missing figure means not known yet (a payment
          fee before settlement, a courier's charge before booking); zero means nothing to pay. --}}

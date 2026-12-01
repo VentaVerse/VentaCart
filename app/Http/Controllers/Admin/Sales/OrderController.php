@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Support\Costs\OrderLineCost;
 use App\Services\OrderNotificationService;
 use App\Models\ShippingCourier;
 use App\Services\Address\DeepAddressRules;
@@ -909,6 +910,14 @@ class OrderController extends Controller
 
     protected function syncProducts(Order $order, Request $request): void
     {
+        // The unit cost each stored catalog line recorded, by product and Variation, in line
+        // order. A posted line that matches one keeps it, so editing an order never moves the
+        // cost of what was sold; each stored line is matched once.
+        $storedCosts = [];
+        foreach ($order->products()->where('is_custom', false)->orderBy('id')->get(['product_id', 'product_variant_id', 'unit_cost']) as $line) {
+            $storedCosts[$line->product_id.':'.$line->product_variant_id][] = $line->unit_cost;
+        }
+
         $order->products()->delete();
 
         $items = $request->input('items', []);
@@ -916,10 +925,12 @@ class OrderController extends Controller
         // One lookup per table for the whole basket, never a find per line.
         // The variant's own photo wins where there is one: the snapshot has to
         // remember the colourway that was actually sold.
-        $images = Product::whereIn('id', collect($items)->pluck('product_id')->filter()->unique())
-            ->pluck('image', 'id');
-        $variantImages = ProductVariant::whereIn('id', collect($items)->pluck('product_variant_id')->filter()->unique())
-            ->pluck('image', 'id');
+        $products = Product::withoutGlobalScopes()->whereIn('id', collect($items)->pluck('product_id')->filter()->unique())
+            ->get()->keyBy('id');
+        $variants = ProductVariant::whereIn('id', collect($items)->pluck('product_variant_id')->filter()->unique())
+            ->get()->keyBy('id');
+        $images = $products->map(fn (Product $product) => $product->image);
+        $variantImages = $variants->map(fn (ProductVariant $variant) => $variant->image);
         $groupId = $order->customer_group_id ?? $order->customer?->customer_group_id ?? CustomerGroup::defaultId();
 
         foreach ($items as $item) {
@@ -929,6 +940,20 @@ class OrderController extends Controller
 
             $price = (float) ($item['price'] ?? 0);
             $qty = (int) ($item['quantity'] ?? 1);
+            $productId = ($item['product_id'] ?? null) ?: null;
+            $variantId = ($item['product_variant_id'] ?? null) ?: null;
+
+            // A custom line has no catalog cost. A catalog line keeps the cost it recorded, or
+            // takes the catalog's cost now when it is new to the order.
+            $unitCost = null;
+            if (empty($item['is_custom']) && $productId !== null) {
+                $key = (int) $productId.':'.($variantId === null ? '' : (int) $variantId);
+                if (! empty($storedCosts[$key])) {
+                    $unitCost = array_shift($storedCosts[$key]);
+                } else {
+                    $unitCost = OrderLineCost::of($products->get((int) $productId), $variantId === null ? null : $variants->get((int) $variantId));
+                }
+            }
 
             $order->products()->create([
                 // ?? before ?:, because neither key is required by the
@@ -944,6 +969,7 @@ class OrderController extends Controller
                 'quantity' => $qty,
                 'total' => $price * $qty,
                 'is_custom' => !empty($item['is_custom']),
+                'unit_cost' => $unitCost,
                 'image' => ($variantImages[$item['product_variant_id'] ?? null] ?? null)
                     ?: ($images[$item['product_id'] ?? null] ?? null),
             ] + $this->priceSource($item, $price, $qty, $groupId));

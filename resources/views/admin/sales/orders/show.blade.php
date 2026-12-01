@@ -2,8 +2,9 @@
      column; the status change, the customer, the billing and shipping addresses, the payment
      method, the tracking and the customer's messages at the side. A banner says when the order
      was marked for review. Edit, the status change and deleting a history entry show only to an
-     admin who may edit orders, and Delete only to one who may delete them. Order lines hold no
-     cost, so no cost or margin is shown. --}}
+     admin who may edit orders, and Delete only to one who may delete them. Lines record what one
+     unit cost the store from the release that added unit costs; older lines do not, so no cost or
+     margin is shown yet. --}}
 @php
     $id = (int) $order->id;
     $list = route('admin.orders.index');

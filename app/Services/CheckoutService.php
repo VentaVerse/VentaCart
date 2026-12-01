@@ -607,6 +607,8 @@ class CheckoutService
                 'quantity' => $item->quantity,
                 'total' => $item->price * $item->quantity,
                 'is_custom' => false,
+                // What one unit cost the store now; a later cost change never moves it.
+                'unit_cost' => \App\Support\Costs\OrderLineCost::of($item->product, $item->productVariant),
             ]);
         }
 
