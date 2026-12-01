@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Models\Category;
 use App\Models\CustomerGroup;
-use App\Models\Brand;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Tag;
@@ -128,37 +127,13 @@ class ProductController extends Controller
         ]);
     }
 
-    public function quickCreate(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'brand_id' => ['required', 'exists:brands,id'],
-        ]);
-
-        $storeId = (int) config('app.store_id', 1);
-        $product = Product::create([
-            'store_id' => $storeId,
-            'name' => $validated['name'],
-            'slug' => $this->generateUniqueSlug($validated['name'], $storeId),
-            'brand_id' => $validated['brand_id'],
-            'is_active' => false,
-            'price' => 0,
-            'quantity' => 0,
-            'sort_order' => 0,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'product' => $product,
-            'redirect' => route('admin.products.edit', $product),
-        ]);
-    }
-
     public function store(Request $request)
     {
         $validated = $this->validateProduct($request);
 
-        DB::transaction(function () use ($request, $validated) {
+        // The new product is returned from the transaction: a variable
+        // assigned inside the closure does not exist after it.
+        $product = DB::transaction(function () use ($request, $validated) {
             $validated['slug'] = !empty($validated['slug'])
                 ? $validated['slug']
                 : $this->generateUniqueSlug($validated['name'], $validated['store_id']);
@@ -183,6 +158,8 @@ class ProductController extends Controller
             $this->syncSpecialsAndDiscounts($product, $request);
             $this->syncImagesFromJson($product, $request);
             $this->syncAttributes($product, $request);
+
+            return $product;
         });
 
         return redirect()->route('admin.products.edit', $product)
