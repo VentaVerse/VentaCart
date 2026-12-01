@@ -63,6 +63,7 @@ class CustomerAdaptersServiceProvider extends ServiceProvider
     {
         return [
             ColumnUsage::table('discounts', 'discount', 'discounts', 'product_discounts'),
+            ColumnUsage::table('specials', 'special', 'specials', 'product_specials'),
             ColumnUsage::table('visibility', 'product limited to it', 'products limited to it', 'customer_group_product'),
             ColumnUsage::model('customers', 'customer', 'customers', 'customer'),
             ColumnUsage::model('orders', 'order', 'orders', 'order'),

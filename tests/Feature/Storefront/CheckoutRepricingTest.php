@@ -219,6 +219,31 @@ class CheckoutRepricingTest extends TestCase
         $this->assertSame(0, $this->cart->items()->count());
     }
 
+    public function test_each_order_line_records_the_rule_it_was_priced_by(): void
+    {
+        $special = ProductSpecial::create(['product_id' => $this->product->id, 'price_type' => 'fixed', 'value' => 400, 'ends_at' => now()->addWeek()]);
+        $this->line(400);
+
+        $this->place()->assertSessionHasNoErrors()->assertRedirect();
+
+        $line = Order::sole()->products()->sole();
+        $this->assertSame('500.00', $line->regular_price);
+        $this->assertSame('special', $line->price_source);
+        $this->assertSame($special->id, $line->price_rule_id);
+    }
+
+    public function test_an_order_line_at_the_regular_price_records_no_rule(): void
+    {
+        $this->line(500);
+
+        $this->place()->assertSessionHasNoErrors()->assertRedirect();
+
+        $line = Order::sole()->products()->sole();
+        $this->assertSame('500.00', $line->regular_price);
+        $this->assertNull($line->price_source);
+        $this->assertNull($line->price_rule_id);
+    }
+
     // -----------------------------------------------------------------
     // Core's pricing rules, as the cart applies them
     // -----------------------------------------------------------------

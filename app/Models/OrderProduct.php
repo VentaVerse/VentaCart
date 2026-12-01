@@ -12,6 +12,10 @@ class OrderProduct extends Model
         'name', 'sku', 'image', 'variant_label',
         'price', 'quantity', 'total',
         'is_custom',
+        // The rule the line was priced by: the price before it, 'special',
+        // 'discount' or empty for the regular price, and the rule's id.
+        // Older lines and hand-priced lines leave them empty.
+        'regular_price', 'price_source', 'price_rule_id',
     ];
 
     protected function casts(): array
@@ -19,6 +23,8 @@ class OrderProduct extends Model
         return [
             'price' => 'decimal:2',
             'total' => 'decimal:2',
+            'regular_price' => 'decimal:2',
+            'price_rule_id' => 'integer',
             'is_custom' => 'boolean',
         ];
     }

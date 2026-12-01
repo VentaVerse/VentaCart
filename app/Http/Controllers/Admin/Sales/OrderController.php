@@ -920,6 +920,7 @@ class OrderController extends Controller
             ->pluck('image', 'id');
         $variantImages = ProductVariant::whereIn('id', collect($items)->pluck('product_variant_id')->filter()->unique())
             ->pluck('image', 'id');
+        $groupId = $order->customer_group_id ?? $order->customer?->customer_group_id ?? CustomerGroup::defaultId();
 
         foreach ($items as $item) {
             if (empty($item['name'])) {
@@ -945,8 +946,43 @@ class OrderController extends Controller
                 'is_custom' => !empty($item['is_custom']),
                 'image' => ($variantImages[$item['product_variant_id'] ?? null] ?? null)
                     ?: ($images[$item['product_id'] ?? null] ?? null),
-            ]);
+            ] + $this->priceSource($item, $price, $qty, $groupId));
         }
+    }
+
+    /**
+     * The rule a hand-entered line was priced by. A price typed in the admin
+     * is the merchant's own, so the rule is recorded only when the typed
+     * price is exactly what the resolver charges the order's group for that
+     * product, Variation and quantity; any other price records nothing.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array{regular_price?: string, price_source?: ?string, price_rule_id?: ?int}
+     */
+    private function priceSource(array $item, float $price, int $qty, ?int $groupId): array
+    {
+        $productId = (int) (($item['product_id'] ?? null) ?: 0);
+        if ($productId === 0 || ! empty($item['is_custom']) || $qty < 1) {
+            return [];
+        }
+
+        $product = Product::withoutGlobalScopes()->with(['specials', 'discounts'])->find($productId);
+        $variantId = (int) (($item['product_variant_id'] ?? null) ?: 0);
+        $variant = $variantId === 0 ? null : ProductVariant::where('product_id', $productId)->find($variantId);
+        if ($product === null || ($variantId !== 0 && $variant === null)) {
+            return [];
+        }
+
+        $resolved = app(PriceResolver::class)->resolve($product, $variant, $groupId, $qty);
+        if (round($price, 2) !== round((float) $resolved->price, 2)) {
+            return [];
+        }
+
+        return [
+            'regular_price' => $resolved->regularPrice,
+            'price_source' => $resolved->source,
+            'price_rule_id' => $resolved->ruleId(),
+        ];
     }
 
     /**

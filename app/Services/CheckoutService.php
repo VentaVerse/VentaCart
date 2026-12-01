@@ -590,7 +590,7 @@ class CheckoutService
         $order = Order::create($orderData);
 
         foreach ($items as $item) {
-            OrderProduct::create([
+            OrderProduct::create(self::priceSource($item, $customer->customer_group_id) + [
                 'order_id' => $order->id,
                 'product_id' => $item->product_id,
                 'product_variant_id' => $item->product_variant_id,
@@ -615,6 +615,28 @@ class CheckoutService
         \App\Services\OrderTotals\OrderTotals::confirm($order, $totalsCtx->lines);
 
         return $order;
+    }
+
+    /**
+     * The rule a line was priced by, for the order line. The line's price
+     * was checked against the resolver just before, so the two agree; a line
+     * that does not (a price changed in between) records nothing rather than
+     * a rule it was not charged by.
+     *
+     * @return array{regular_price?: string, price_source?: ?string, price_rule_id?: ?int}
+     */
+    private static function priceSource(\App\Models\CartItem $item, ?int $customerGroupId): array
+    {
+        $resolved = CartService::currentLineResolution($item, $customerGroupId);
+        if ($resolved === null || ! CartService::samePrice((float) $item->price, (float) $resolved->price)) {
+            return [];
+        }
+
+        return [
+            'regular_price' => $resolved->regularPrice,
+            'price_source' => $resolved->source,
+            'price_rule_id' => $resolved->ruleId(),
+        ];
     }
 
     /**

@@ -51,6 +51,10 @@ class StoreGroupUsageTest extends TestCase
     {
         return [
             'discounts' => ['Resellers is used by 1 discount.', fn (int $id) => CustomerRows::discount($id)],
+            'specials' => ['Resellers is used by 1 special.', fn (int $id) => DB::table('product_specials')->insert([
+                'product_id' => DB::table('products')->insertGetId(['store_id' => 1, 'name' => 'Demo Special', 'slug' => 'demo-special', 'price' => 100, 'created_at' => now(), 'updated_at' => now()]),
+                'customer_group_id' => $id, 'price_type' => 'fixed', 'value' => 80, 'ends_at' => '2099-12-31 23:59:59',
+            ])],
             'visibility' => ['Resellers is used by 1 product limited to it.', fn (int $id) => CustomerRows::visibility($id)],
             'customers' => ['Resellers is used by 1 customer.', fn (int $id) => CustomerRows::customer(['customer_group_id' => $id])],
             'orders' => ['Resellers is used by 1 order.', fn (int $id) => CustomerRows::order(CustomerRows::customer(), $id, '100.00', '2026-03-01 10:00:00')],
@@ -107,7 +111,7 @@ class StoreGroupUsageTest extends TestCase
     public function test_the_store_registers_every_kind(): void
     {
         $this->assertSame([
-            'discounts', 'visibility', 'customers', 'orders', 'coupons', 'flat_shipping_rates', 'weight_based_shipping',
+            'discounts', 'specials', 'visibility', 'customers', 'orders', 'coupons', 'flat_shipping_rates', 'weight_based_shipping',
             'abandoned_cart_rules', 'free_shipping_rules', 'payment_restrictions', 'review_requests',
         ], array_keys(app(CustomerGroupUsage::class)->kinds()));
     }

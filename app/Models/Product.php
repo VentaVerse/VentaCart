@@ -206,32 +206,50 @@ class Product extends Model
     }
 
     /**
-     * Products on sale: those with an active special that charges less than
-     * the regular price for one unit. A discount alone is a standing group
-     * price, not a sale, so it never lists a product here (the card still
-     * shows it slashed, see DisplayPrice::isSale()).
+     * Products on sale for a customer group: those with a running special,
+     * for every group or for this one, that charges less than the regular
+     * price for one unit on the product's own row or on a variant that can
+     * be bought. A discount alone is a standing group price, not a sale, so
+     * it never lists a product here (the card still shows it slashed, see
+     * DisplayPrice::isSale()). A null group means no group: only the
+     * specials for every group count.
      *
-     * Specials apply to every customer group, so $customerGroupId does not
-     * change the result; it stays so callers need not know that.
-     *
-     * The rule is written in SQL so a paginated listing can filter by it. A
-     * fixed special is compared with the product's own price; a percentage
-     * off is below it whenever it takes anything off a price above zero.
+     * The SQL form of the shared resolver's onSale(), written in SQL so a
+     * paginated listing can filter by it. A fixed special for every variant
+     * keeps each variant's difference from the product's price, so it saves
+     * whenever its value is below the product's own price; a variant's own
+     * fixed special is compared with that variant's price. A percentage off
+     * saves whenever it takes something off a price above zero.
      */
     public function scopeOnSaleFor(Builder $query, ?int $customerGroupId): Builder
     {
-        $regularPrice = $query->qualifyColumn('price');
+        $productPrice = $query->qualifyColumn('price');
+        $productId = $query->qualifyColumn('id');
 
-        return $query->whereHas('specials', fn (Builder $special) => $special
-            ->runningAt()
-            ->where(fn (Builder $saves) => $saves
-                ->where(fn (Builder $fixed) => $fixed
-                    ->where($special->qualifyColumn('price_type'), 'fixed')
-                    ->whereColumn($special->qualifyColumn('value'), '<', $regularPrice))
-                ->orWhere(fn (Builder $percent) => $percent
-                    ->where($special->qualifyColumn('price_type'), 'percent')
-                    ->where($special->qualifyColumn('value'), '>', 0)
-                    ->where($regularPrice, '>', 0))));
+        return $query->whereHas('specials', function (Builder $special) use ($customerGroupId, $productPrice, $productId) {
+            $type = $special->qualifyColumn('price_type');
+            $value = $special->qualifyColumn('value');
+            $variation = $special->qualifyColumn('variation_id');
+            $buyable = fn (\Illuminate\Database\Query\Builder $variants) => $variants->selectRaw('1')->from('product_variants as sale_variants')
+                ->where('sale_variants.is_active', true);
+
+            $special->runningAt()->forGroup($customerGroupId)->where(fn (Builder $saves) => $saves
+                ->where(fn (Builder $every) => $every
+                    ->whereNull($variation)
+                    ->where(fn (Builder $kind) => $kind
+                        ->where(fn (Builder $fixed) => $fixed->where($type, 'fixed')->whereColumn($value, '<', $productPrice))
+                        ->orWhere(fn (Builder $percent) => $percent->where($type, 'percent')->where($value, '>', 0)
+                            ->where(fn (Builder $priced) => $priced->where($productPrice, '>', 0)
+                                ->orWhereExists(fn ($variants) => $buyable($variants)
+                                    ->whereColumn('sale_variants.product_id', $productId)
+                                    ->where('sale_variants.price', '>', 0))))))
+                ->orWhereExists(fn ($variants) => $buyable($variants)
+                    ->whereColumn('sale_variants.id', $variation)
+                    ->where(fn ($kind) => $kind
+                        ->where(fn ($fixed) => $fixed->where($type, 'fixed')->whereColumn($value, '<', 'sale_variants.price'))
+                        ->orWhere(fn ($percent) => $percent->where($type, 'percent')->where($value, '>', 0)
+                            ->where('sale_variants.price', '>', 0)))));
+        });
     }
 
     /** Fields themes print as HTML (see App\Support\RichText). */

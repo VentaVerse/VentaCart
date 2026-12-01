@@ -62,6 +62,11 @@ class CustomerGroup extends BaseCustomerGroup
         return $this->belongsTo(Store::class);
     }
 
+    public function specials(): HasMany
+    {
+        return $this->hasMany(ProductSpecial::class);
+    }
+
     public function discounts(): HasMany
     {
         return $this->hasMany(ProductDiscount::class);
