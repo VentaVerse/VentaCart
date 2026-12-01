@@ -214,7 +214,7 @@ Products carry attributes (Catalog > Attributes): named facts in groups, one val
 
 ### 5.2 Prices
 
-A theme never picks a special itself. `App\Support\Pricing::display(Product $product, ?int $variantId = null, int $quantity = 1)` answers what the cart will charge and why, using the cart's own rule (`CartService::winningSpecial()`): among the specials that apply now to the shopper's customer group (the default group for guests), the deepest quantity tier at or below the quantity wins, then the lower priority value, then the lower price. A variant's price carries the product's special through its difference from the product price, as the cart does.
+A theme never picks a special itself. `App\Support\Pricing::display(Product $product, ?int $variantId = null, int $quantity = 1)` answers what the cart will charge and why, through the same shared resolver the cart uses (`App\Support\Pricing\PriceResolver`): the lowest of the regular price, every special running now for the shopper's customer group (the default group for guests) and every quantity discount the group and quantity reach; a special wins a tie. Specials and discounts may be for every customer group or one, and for every Variation or one: a Variation's own rows apply to that variant only. A fixed rule for every variant keeps the variant's difference from the product price, as the cart does. A variant that is switched off prices as the product.
 
 It returns an `App\Support\DisplayPrice`:
 
@@ -222,11 +222,12 @@ It returns an `App\Support\DisplayPrice`:
 |---|---|
 | `price` (float) | what the cart charges for one unit |
 | `regularPrice` (float) | the product's or variant's own price, before any special |
-| `special` (`ProductSpecial` or null) | the special the cart applies |
-| `displayMode` (`'sale'`, `'override'` or null) | how the special asks to be shown |
+| `special` (`ProductSpecial` or null) | the special that set the price |
+| `source` (`'special'`, `'discount'` or null) | which rule set the price |
 | `endsAt` (Carbon or null) | the special's last moment, inclusive, in the store's time zone: count down to this, never to the end of its day |
 | `endsAtIso()` | `endsAt` as ISO 8601 with the store's offset (`2026-10-31T21:30:00+08:00`), for a countdown script |
 | `isSale()` | true when the regular price should be struck through beside `price` |
+| `isSpecial()` | true when a running special set the price below the regular price (the Sale badge follows this) |
 | `savingPercent()` | the saving as a whole percentage, 0 when none |
 | `toArray()` | the same as plain values, for JSON and script data (`ends_at` is `endsAtIso()`) |
 
@@ -241,9 +242,11 @@ Format amounts with `money()`. A card draws:
 @endif
 ```
 
-A special runs from `date_start` to `date_end` (both datetimes, store time, either may be empty). A special saved with a date and no time covers that whole day: it starts at 00:00:00 and ends at 23:59:59. To ask whether a special applies, use `$special->isActiveAt()` or the `ProductSpecial::activeAt()` query scope rather than comparing the dates in a view.
+`Pricing::tierQuantities(Product $product, ?int $customerGroupId)` lists every minimum quantity above 1 that a discount for the group names (its variants' own included), and `Pricing::tiers(Product $product, ?int $customerGroupId, ?int $variantId = null)` the "buy more, pay less" steps of the product (or one variant) as `[['qty' => 5, 'price' => 900.0], …]`. A page that shows several variants prices each with `display()` at those quantities.
 
-Core's listings eager load `specials`, so a grid costs no extra query. The product page also publishes the result as `$displayPrice` (and in `PageContext`), with `$activeSpecial` set when it is a sale and `$overrideSpecial` for any other special.
+A special runs from `starts_at` to `ends_at` (both store time, either may be empty). A special saved with a date and no time covers that whole day: it starts at 00:00:00 and ends at 23:59:59. To ask whether a special applies, use `$special->isRunningAt()` or the `ProductSpecial::runningAt()` and `forGroup()` query scopes rather than comparing the dates in a view. A discount's minimum quantity is `min_quantity`.
+
+Core's listings eager load `specials`, so a grid costs no extra query. The product page also publishes the result as `$displayPrice` (and in `PageContext`), with `$activeSpecial` set when the price is below the regular price and a special set it.
 
 ### 5.3 Wishlist
 

@@ -7,9 +7,12 @@
 - Customers and customer groups use one shared module, so the same pages and rules work in every app that carries it. A store keeps exactly one default customer group, a group that anything still uses (customers, orders, discounts, products limited to it, coupons, shipping and payment rules) cannot be deleted, and every order records the customer group it was placed under.
 - The admin's customer pages are rebuilt with the admin UI kit. Each address is added and changed on its own page, the customer page lists the latest orders, and the customer list searches every word of a name. The list's query values are now `q`, `group` and `enabled`.
 - A customer's and an address's phone number is now `telephone`, and a customer's `is_active` is now `enabled`.
+- Specials and quantity discounts use one shared module. A special or a discount can now be set for one customer group and for one Variation, the cart, product pages and order screens charge them alike, and every price is worked out with exact money arithmetic. The product page's Specials & Discounts tab is rebuilt with the admin UI kit and shows what each customer group pays now from the saved rules. An order line records the rule it was priced by, and a customer group that a special names can no longer be deleted.
+- `php artisan pricing:check` reports pricing data the store's own screens would refuse, such as overlapping specials.
 
 ### Theme contract
 
+- A special's dates are now `starts_at` and `ends_at`, and a discount's minimum quantity is `min_quantity`. Ask `isRunningAt()` or the `runningAt()` scope instead of `isActiveAt()` and `activeAt()`. `App\Support\Pricing::tierQuantities()` and `tiers()` replace the store's own price resolver. See docs/theme-contract.md.
 - `extension.address` hands a theme a `CustomerAddress` whose number is `telephone`, with `telephone_display` (the number with its dialling code) in place of `phone` and `phone_display`. A theme's address form posts the number as `telephone`. See docs/theme-contract.md.
 
 ## [Unreleased](https://github.com/laravel/laravel/compare/v12.11.1...12.x)
