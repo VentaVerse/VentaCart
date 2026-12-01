@@ -571,7 +571,7 @@ class ReskinWaveTest extends TestCase
             'city' => 'Quezon City',
             'country_id' => $country->id,
             'is_default' => '1',
-        ])->assertRedirect(route('admin.customers.edit', $customer));
+        ])->assertRedirect(route('admin.customers.edit', [$customer, 'tab' => 'addresses']));
         $this->post(route('admin.customers.addresses.store', $customer), [
             'first_name' => 'Janet',
             'last_name' => 'Doe',
@@ -579,7 +579,7 @@ class ReskinWaveTest extends TestCase
             'city' => 'Makati',
             'country_id' => $country->id,
             'is_default' => '0',
-        ])->assertRedirect(route('admin.customers.edit', $customer));
+        ])->assertRedirect(route('admin.customers.edit', [$customer, 'tab' => 'addresses']));
 
         $this->assertDatabaseHas('customer_addresses', [
             'id' => $existingAddress->id,
@@ -613,7 +613,7 @@ class ReskinWaveTest extends TestCase
 
         // Deleting an address is its own door; the others stay.
         $second = $customer->addresses()->where('address_1', '789 Second Address')->value('id');
-        $this->delete(route('admin.customers.addresses.destroy', [$customer, $second]))->assertRedirect(route('admin.customers.edit', $customer));
+        $this->delete(route('admin.customers.addresses.destroy', [$customer, $second]))->assertRedirect(route('admin.customers.edit', [$customer, 'tab' => 'addresses']));
         $this->assertEquals([$existingAddress->id], $customer->addresses()->pluck('id')->all());
     }
 

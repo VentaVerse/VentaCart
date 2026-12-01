@@ -195,9 +195,9 @@ class CustomerWritesTest extends TestCase
         $this->assertSame(2, $customer->addresses()->count());
 
         $this->put(route('admin.customers.addresses.update', [$customer, $kept]), $this->manila(['address_1' => 'New Street']))
-            ->assertRedirect(route('admin.customers.edit', $customer));
+            ->assertRedirect(route('admin.customers.edit', [$customer, 'tab' => 'addresses']));
         $this->delete(route('admin.customers.addresses.destroy', [$customer, $dropped]))
-            ->assertRedirect(route('admin.customers.edit', $customer));
+            ->assertRedirect(route('admin.customers.edit', [$customer, 'tab' => 'addresses']));
 
         $this->assertSame([$kept->id], $customer->addresses()->pluck('id')->all());
         $this->assertSame('New Street', $kept->fresh()->address_1);

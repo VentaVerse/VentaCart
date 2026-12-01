@@ -48,8 +48,6 @@ return [
         'address_fields' => 'admin.customers.app.address-fields',
         // Newsletter and Password, after the shared details.
         'details_extra' => 'admin.customers.app.details-extra',
-        // Activity, and Store credit while that extension is on.
-        'record_panels' => 'admin.customers.app.record-panels',
         // Sign in as, in the page header.
         'record_actions' => 'admin.customers.app.record-actions',
     ],

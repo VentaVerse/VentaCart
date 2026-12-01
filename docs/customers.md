@@ -66,7 +66,7 @@ The shape is shared; the values are each app's own.
 | `routes.enabled`, `routes.prefix`, `routes.middleware`, `routes.name` | Where the customer pages are mounted, and the route name prefix. |
 | `guard` | The guard the signed-in admin is read from; null is the default guard. |
 | `layout` | The component the pages extend. |
-| `views.address_fields`, `views.details_extra`, `views.record_panels`, `views.record_actions` | The app's own partials drawn inside the shared pages; null draws nothing. |
+| `views.address_fields`, `views.details_extra`, `views.record_actions` | The app's own partials drawn inside the shared pages; null draws nothing. |
 | `per_page.customers`, `per_page.groups` | Page sizes of the two lists. |
 
 `Customers::model('customer')` (and `customer_address`, `customer_group`, `order`) gives the mapped class; the shared code never names an app class.
@@ -124,6 +124,7 @@ $this->app->extend(CustomerGroupUsage::class, fn (CustomerGroupUsage $usage) => 
 |---|---|---|
 | `Contracts\CustomerAppFields` | `NoAppFields` | Its own customer and address fields: the rules for each, and how they are put on the row. `fillCustomer()` and `fillAddress()` run inside the writer's transaction before the row is saved and may refuse with a ValidationException. |
 | `Contracts\CustomerOrders` | `NoCustomerOrders` | `visibleTo($user)` and `forCustomer($customer, $perPage, $page)`: one page of the customer's orders, newest first, as `CustomerOrderRow` values (number, placed at, status and its tone, formatted total, link). No single-store assumption: each app finds the orders its own way. |
+| `Contracts\CustomerRecordTabs` | `NoRecordTabs` | `tabs($customer, $mayEdit)`: the app's own tabs on a saved customer's page, after Details, Addresses and Orders, by key, each with a label, a view drawn with `$customer` and `$mayEdit`, and an optional count. A key the page already has is ignored. |
 | `Contracts\GroupUsageSource` | none | A kind of thing that names a group, beyond the two shared source classes. |
 
 `CustomersServiceProvider` binds the defaults with `bindIf`, so an app's binding always wins.
@@ -160,7 +161,7 @@ The pages are mounted by `CustomersServiceProvider` from `Http/routes.php` when 
 | `customers.index` | GET `customers` | The customer list. |
 | `customers.create` | GET `customers/create` | A new customer. |
 | `customers.store` | POST `customers` | Adds a customer, then opens it. |
-| `customers.edit` | GET `customers/{customer}/edit` | One customer. |
+| `customers.edit` | GET `customers/{customer}/edit` | One customer, in tabs: Details, Addresses, Orders, then the app's own. `?tab=` names the open one; a form that came back with errors opens Details. |
 | `customers.update` | PUT or PATCH `customers/{customer}` | Saves the posted fields only. |
 | `customers.destroy` | DELETE `customers/{customer}` | Deletes the customer and its addresses; its orders stay. |
 | `customers.addresses.create` | GET `customers/{customer}/addresses/create` | A new address of the customer. |
@@ -184,7 +185,7 @@ An address is always looked up under the customer in its path, so another custom
 - The customer pages need `customers.view`; the new customer page, the address pages and every customer door need `customers.edit`.
 - The group pages need `customer-groups.view`; the new group page and every group door need `customer-groups.edit`.
 - Without the edit ability a page shows its values read only, with no form, no Save, and no default or delete control.
-- The orders panel shows only when the app's `CustomerOrders::visibleTo()` allows the signed-in admin.
+- The Orders tab shows only when the app's `CustomerOrders::visibleTo()` allows the signed-in admin.
 
 ### What the forms post
 
@@ -192,7 +193,7 @@ An address is always looked up under the customer in its path, so another custom
 - Address: the fields of the address partial and `is_default`.
 - Group: `name`, `description`, and `is_default` only when it is on. An unticked or absent box changes nothing: the default is moved by making another group the default.
 
-A door that saves goes back with the message flashed as `status`. A refusal comes back as validation errors under the writer's own keys: a field, or `customer` or `group` for a delete, which the pages show as a banner.
+A door that saves goes back with the message flashed as `status`; an address door goes back to the customer's Addresses tab. A refusal comes back as validation errors under the writer's own keys: a field, or `customer` or `group` for a delete, which the pages show as a banner.
 
 ### Lists
 
@@ -214,7 +215,6 @@ Each `views.*` key names a view of the app's, or null for none.
 |---|---|---|
 | `address_fields` | The address page's fields, in place of the shared ones (every shared column as plain text). Default follows it. | `$customer`, `$address` (null on a new address) |
 | `details_extra` | After the shared details: inside the form's grid, or with `$readonly` true among the read-only rows (`.kv`). | `$customer` (null on a new customer), `$readonly` |
-| `record_panels` | Under the orders panel of a saved customer. Its forms are its own, outside the page form. | `$customer`, `$mayEdit` |
 | `record_actions` | First in the header of a saved customer, for every reader; the partial decides who sees what. | `$customer`, `$mayEdit` |
 
 ## Searching names

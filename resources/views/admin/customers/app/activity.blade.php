@@ -1,8 +1,6 @@
-{{-- The store's own panels on the customer page, under the orders: the customer's activity, and
-     their store credit while the store credit extension is on. --}}
+{{-- The customer's activity, on the customer page's Activity tab. --}}
 @php
     $activities = $customer->activities()->limit(100)->get();
-    $hasCredit = Route::has('admin.store-credit.adjust') && View::exists('store-credit::customer-panel');
 @endphp
 <section class="sheet" aria-labelledby="customer-activity-title" data-activity>
     <div class="sheet__head"><h2 class="sheet__title" id="customer-activity-title">Activity</h2></div>
@@ -21,6 +19,3 @@
         </ol>
     @endif
 </section>
-@if ($hasCredit)
-    @include('store-credit::customer-panel', ['customer' => $customer, 'mayEdit' => $mayEdit])
-@endif

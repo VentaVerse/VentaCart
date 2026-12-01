@@ -6,8 +6,10 @@ use App\Models\CustomerGroup;
 use App\Models\User;
 use App\Support\CustomerAdapters\StoreCustomerFields;
 use App\Support\CustomerAdapters\StoreCustomerOrders;
+use App\Support\CustomerAdapters\StoreCustomerTabs;
 use App\Support\Customers\Contracts\CustomerAppFields;
 use App\Support\Customers\Contracts\CustomerOrders;
+use App\Support\Customers\Contracts\CustomerRecordTabs;
 use App\Support\Customers\CustomerGroupUsage;
 use App\Support\Customers\Events\CustomerGroupsChanged;
 use App\Support\Customers\Usage\ColumnUsage;
@@ -42,6 +44,7 @@ class CustomerAdaptersServiceProvider extends ServiceProvider
     {
         $this->app->bind(CustomerAppFields::class, StoreCustomerFields::class);
         $this->app->bind(CustomerOrders::class, StoreCustomerOrders::class);
+        $this->app->bind(CustomerRecordTabs::class, StoreCustomerTabs::class);
 
         $this->app->extend(CustomerGroupUsage::class, function (CustomerGroupUsage $usage): CustomerGroupUsage {
             foreach (self::usageSources() as $source) {
