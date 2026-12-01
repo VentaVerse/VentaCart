@@ -5,7 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Services\CronExpressionBuilder;
 use Illuminate\Foundation\Http\FormRequest;
 
-class AutomationUpdateRequest extends FormRequest
+class ScheduledTaskUpdateRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -19,8 +19,8 @@ class AutomationUpdateRequest extends FormRequest
 
     /**
      * The schedule rules, keyed under $prefix, so the same rules validate the
-     * global Automations page (no prefix) and an extension's own settings
-     * form, where the fields ride under automation[<key>][...].
+     * global Scheduled tasks page (no prefix) and an extension's own settings
+     * form, where the fields ride under scheduled_task[<key>][...].
      *
      * @return array<string, array<int, string>>
      */

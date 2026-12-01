@@ -173,11 +173,11 @@ adminLegacyRedirect('pages', 'admin.pages.index');
 adminLegacyRedirect('pages/create', 'admin.pages.create');
 adminLegacyRedirect('pages/{page}/edit', 'admin.pages.edit');
 
-// Settings — key-value section pages, automations, api logs, modules
+// Settings: key-value section pages, scheduled tasks, api logs, modules
 // (the bare '/settings' hub itself did not move — its URI is unchanged,
 // so it needs no redirect entry)
 adminLegacyRedirect('settings/section/{section}', 'admin.settings.section');
-adminLegacyRedirect('automations', 'admin.automations.index');
+adminLegacyRedirect('automations', 'admin.scheduled-tasks.index');
 adminLegacyRedirect('api-sync-logs', 'admin.api-sync-logs.index');
 adminLegacyRedirect('modules', 'admin.extensions.index');
 

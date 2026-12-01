@@ -1,8 +1,8 @@
-<x-admin.settings-shell :title="$emailTemplate->name" active="email-templates">
+<x-admin.settings-shell :title="$emailTemplate->name" active="email-templates" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <div class="v-head__trail">
-                <a href="{{ route('admin.email-templates.index') }}">Email Templates</a>
+                <a href="{{ route('admin.email-templates.index') }}">Email templates</a>
                 <span aria-hidden="true">/</span>
                 <span>{{ $emailTemplate->name }}</span>
             </div>

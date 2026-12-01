@@ -1,4 +1,4 @@
-<x-admin.settings-shell title="Localization" active="localization">
+<x-admin.settings-shell title="Localization" active="localization" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <h1 class="v-head__title">Localization</h1>

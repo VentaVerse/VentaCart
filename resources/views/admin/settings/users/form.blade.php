@@ -1,4 +1,4 @@
-<x-admin.settings-shell :title="$user ? 'Edit user' : 'Add user'" active="users">
+<x-admin.settings-shell :title="$user ? 'Edit user' : 'Add user'" active="users" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <div class="v-head__trail">

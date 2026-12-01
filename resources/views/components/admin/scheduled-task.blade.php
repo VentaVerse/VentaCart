@@ -1,23 +1,23 @@
 @props(['key', 'title', 'note' => null])
 @php
-    // One automation's switch and schedule, on the page of the feature that
-    // owns it. The row is the same one Settings, Automations lists and the
+    // One scheduled task's switch and schedule, on the page of the feature that
+    // owns it. The row is the same one Settings, Scheduled tasks lists and the
     // schedule:run heartbeat reads; this is a second door, never a copy.
     // The owning extension seeds the row; a missing row renders nothing
     // rather than inventing one here.
-    $automation = \App\Models\Automation::where('key', $key)->first();
-    $heartbeatMissing = $automation ? \App\Models\Automation::heartbeatMissing() : false;
+    $scheduledTask = \App\Models\ScheduledTask::where('key', $key)->first();
+    $heartbeatMissing = $scheduledTask ? \App\Models\ScheduledTask::heartbeatMissing() : false;
     $crontabLine = '* * * * * cd ' . base_path() . ' && php artisan schedule:run >> /dev/null 2>&1';
     $tz = config('app.timezone');
-    $field = fn (string $name) => 'automation[' . $key . '][' . $name . ']';
-    $param = fn (string $name) => 'automation[' . $key . '][schedule_params][' . $name . ']';
+    $field = fn (string $name) => 'scheduled_task[' . $key . '][' . $name . ']';
+    $param = fn (string $name) => 'scheduled_task[' . $key . '][schedule_params][' . $name . ']';
 @endphp
-@if ($automation)
+@if ($scheduledTask)
     <x-admin.panel :title="$title" :note="$note"
-        x-data="vAutomation({{ \Illuminate\Support\Js::from([
-            'preset' => $automation->schedule_preset,
-            'params' => $automation->schedule_params ?: (object) [],
-            'runUrl' => route('admin.automations.runNow', $automation),
+        x-data="vScheduledTask({{ \Illuminate\Support\Js::from([
+            'preset' => $scheduledTask->schedule_preset,
+            'params' => $scheduledTask->schedule_params ?: (object) [],
+            'runUrl' => route('admin.scheduled-tasks.runNow', $scheduledTask),
         ]) }})">
         <x-slot:acts>
             <button type="button" class="v-btn v-btn--secondary v-btn--sm" @click="run()" :disabled="running"
@@ -39,9 +39,9 @@
 
         <label class="v-toggle">
             <input type="hidden" name="{{ $field('enabled') }}" value="0">
-            <input type="checkbox" name="{{ $field('enabled') }}" value="1" @checked($automation->enabled)>
+            <input type="checkbox" name="{{ $field('enabled') }}" value="1" @checked($scheduledTask->enabled)>
             <span class="v-toggle__track" aria-hidden="true"></span>
-            {{ $automation->name }}
+            {{ $scheduledTask->name }}
         </label>
 
         <div class="v-gap v-grid v-grid--2">
@@ -116,21 +116,21 @@
         </p>
 
         <p class="v-subnote v-cell-quiet">
-            @if ($automation->last_run_at)
-                Last run {{ $automation->last_run_at->timezone($tz)->format('M j, Y H:i') }}
-                @if ($automation->last_run_status === 'failed')
+            @if ($scheduledTask->last_run_at)
+                Last run {{ $scheduledTask->last_run_at->timezone($tz)->format('M j, Y H:i') }}
+                @if ($scheduledTask->last_run_status === 'failed')
                     <span class="v-badge v-badge--bad">failed</span>
-                @elseif ($automation->enabled && $automation->isUnhealthy())
+                @elseif ($scheduledTask->enabled && $scheduledTask->isUnhealthy())
                     <span class="v-badge v-badge--warn">overdue</span>
                 @else
-                    <span class="v-badge v-badge--good">{{ $automation->last_run_status ?: 'ran' }}</span>
+                    <span class="v-badge v-badge--good">{{ $scheduledTask->last_run_status ?: 'ran' }}</span>
                 @endif
             @else
                 Never run
             @endif
             <span x-show="ran" x-cloak x-text="ran"></span>
         </p>
-        @error('automation.' . $key . '.schedule_params.minute')
+        @error('scheduled_task.' . $key . '.schedule_params.minute')
             <p class="v-field__error">{{ $message }}</p>
         @enderror
     </x-admin.panel>

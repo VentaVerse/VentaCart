@@ -127,7 +127,7 @@ return [
         'admin.localization.*' => 'settings',
         'admin.order-statuses.*' => 'settings',
         'admin.email-templates.*' => 'settings',
-        'admin.automations.*' => 'settings',
+        'admin.scheduled-tasks.*' => 'settings',
         'admin.api-sync-logs.*' => 'settings',
 
         // Users and user groups. Reading needs users.view; every write is

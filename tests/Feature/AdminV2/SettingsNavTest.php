@@ -14,10 +14,10 @@ class SettingsNavTest extends TestCase
     {
         // Payments, shipping and fulfillment settings live in the Extensions area.
         $labels = collect(SettingsNav::groups(null))->pluck('label')->all();
-        $this->assertSame(['Store', 'Commerce', 'Communication', 'System'], $labels);
+        $this->assertSame(['Store', 'Selling', 'Access', 'System', 'Set elsewhere'], $labels);
     }
 
-    /** One list drives the hub, the sub-menu, the palette and the section pages. */
+    /** One list drives the settings list, its search, the palette and the section pages. */
     public function test_there_is_one_settings_registry(): void
     {
         $this->assertFileDoesNotExist(config_path('settings-nav.php'));
@@ -29,16 +29,21 @@ class SettingsNavTest extends TestCase
     {
         $this->actingAs(\App\Models\User::factory()->create());
 
-        foreach (['general', 'currencies', 'catalog', 'checkout', 'mail', 'security', 'automations'] as $section) {
+        foreach (['general', 'branding', 'catalog', 'checkout', 'mail', 'security', 'scheduled-tasks', 'logs'] as $section) {
             $item = SettingsNav::find($section);
             $this->assertNotNull($item, "No settings item for {$section}");
             $html = $this->get(SettingsNav::url($item))->assertOk()->getContent();
-            $this->assertStringContainsString('<h1 class="v-head__title">' . $item['label'] . '</h1>', html_entity_decode($html));
+            $this->assertStringContainsString('<h1 class="phead__title">' . $item['label'] . '</h1>', html_entity_decode($html));
         }
+
+        // Currencies is still drawn with the earlier styles, under its own heading.
+        $item = SettingsNav::find('currencies');
+        $html = $this->get(SettingsNav::url($item))->assertOk()->getContent();
+        $this->assertStringContainsString('<h1 class="v-head__title">' . $item['label'] . '</h1>', html_entity_decode($html));
 
         $this->get(route('admin.settings.index'))->assertOk()
             ->assertSee('href="' . route('admin.settings.section', 'catalog') . '"', false)
-            ->assertSee('Products per page, sorting, filters, and badges.');
+            ->assertSee('How products list on the storefront.');
     }
 
     public function test_every_item_resolves_to_a_real_route(): void
@@ -57,8 +62,9 @@ class SettingsNavTest extends TestCase
     {
         $item = SettingsNav::find('mail');
         $this->assertNotNull($item);
-        $this->assertSame('Communication', $item['group']);
-        $this->assertSame('Notifications', $item['label']);
+        // The label is Email; the key, route and settings group stay mail.
+        $this->assertSame('Store', $item['group']);
+        $this->assertSame('Email', $item['label']);
         $this->assertSame('mail', $item['section']);
         $this->assertNull(SettingsNav::find('nonexistent'));
     }
@@ -66,6 +72,8 @@ class SettingsNavTest extends TestCase
     public function test_palette_entries_are_prefixed_and_flat(): void
     {
         $entries = SettingsNav::paletteEntries(null);
+        // Rows kept elsewhere are found under their own area, not as settings.
+        $this->assertNotContains('Settings: Payments', array_column($entries, 'label'));
         $this->assertNotEmpty($entries);
         foreach ($entries as $e) {
             $this->assertStringStartsWith('Settings: ', $e['label']);

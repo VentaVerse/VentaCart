@@ -3,7 +3,7 @@
 namespace Extensions\Seo\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use Extensions\Blog\Models\BlogPost;
 use App\Models\Brand;
 use App\Models\Category;
@@ -51,9 +51,9 @@ class SeoExtensionController extends Controller
         $gsc = new GoogleSearchConsoleService();
         $topQueries = $gsc->isConfigured() ? $gsc->getSearchPerformance(28, 5) : [];
 
-        // Cron visibility for the dashboard's Automation status card — the
-        // schedule itself is edited in Settings > Automations, this is read-only.
-        $seoAutomation = Automation::where('key', 'seo_generate')->first();
+        // Cron visibility for the dashboard's Scheduled task status card: the
+        // schedule itself is edited in Settings > Scheduled tasks, this is read-only.
+        $seoTask = ScheduledTask::where('key', 'seo_generate')->first();
 
         // Traffic stats for the dashboard's stat row.
         $redirectsLive = Redirect::where('is_active', true)->count();
@@ -63,7 +63,7 @@ class SeoExtensionController extends Controller
 
         return view('seo::dashboard', compact(
             'healthScores', 'pendingCount', 'recentSuggestions', 'topQueries',
-            'seoAutomation', 'redirectsLive', 'notFoundThisMonth'
+            'seoTask', 'redirectsLive', 'notFoundThisMonth'
         ));
     }
 
@@ -505,9 +505,9 @@ class SeoExtensionController extends Controller
 
         $totalPending = array_sum($counts);
 
-        $seoAutomation = Automation::where('key', 'seo_generate')->first();
+        $seoTask = ScheduledTask::where('key', 'seo_generate')->first();
 
-        return view('seo::review', compact('suggestions', 'counts', 'totalPending', 'filter', 'seoAutomation'));
+        return view('seo::review', compact('suggestions', 'counts', 'totalPending', 'filter', 'seoTask'));
     }
 
     /**

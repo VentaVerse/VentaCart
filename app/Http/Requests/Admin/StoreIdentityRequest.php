@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Validator;
 
 /**
- * The store's name, marks and contact details, as submitted by the General
- * page.
+ * The store's name, marks and contact details. The General page sends the
+ * name and contact details; the Branding page sends the marks alone.
  *
  * Size and presence are handled by rules; what the file IS is settled by
  * reading its bytes, because the browser's filename and Content-Type are
@@ -38,7 +38,8 @@ class StoreIdentityRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'site_name' => ['required', 'string', 'max:120'],
+            // Required wherever it is sent; the Branding page does not send it.
+            'site_name' => ['sometimes', 'required', 'string', 'max:120'],
             'logo' => ['nullable', 'file', 'max:'.IdentityAsset::LOGO_MAX_KB],
             'favicon' => ['nullable', 'file', 'max:'.IdentityAsset::FAVICON_MAX_KB],
             // A mark chosen from the media library. It is copied into the

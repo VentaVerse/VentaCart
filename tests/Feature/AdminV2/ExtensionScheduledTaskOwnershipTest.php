@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\AdminV2;
 
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use App\Models\Extension;
 use App\Models\User;
 use App\Services\ExtensionManager;
@@ -15,7 +15,7 @@ use Tests\TestCase;
  * 2026-08-30: "if I uninstall fulfilment, will the polling be removed?").
  * Core's own jobs carry no owner and are untouched by any of this.
  */
-class ExtensionAutomationOwnershipTest extends TestCase
+class ExtensionScheduledTaskOwnershipTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -23,17 +23,17 @@ class ExtensionAutomationOwnershipTest extends TestCase
     {
         app(ExtensionManager::class)->install('courier-fulfillment');
         app(ExtensionManager::class)->bootEnabled();
-        (new \Extensions\CourierFulfillment\Database\Seeders\CourierFulfillmentAutomationSeeder())->run();
+        (new \Extensions\CourierFulfillment\Database\Seeders\CourierFulfillmentScheduledTaskSeeder())->run();
     }
 
     public function test_the_seeder_claims_its_row_even_one_seeded_before_ownership_existed(): void
     {
-        Automation::create(['key' => 'courier_poll_status', 'name' => 'Courier Status Polling', 'command' => 'courier:poll-status',
+        ScheduledTask::create(['key' => 'courier_poll_status', 'name' => 'Courier Status Polling', 'command' => 'courier:poll-status',
             'schedule_preset' => 'every_n_minutes', 'schedule_params' => ['minute' => 30], 'cron_expression' => '*/30 * * * *', 'enabled' => false]);
 
         $this->installAndSeed();
 
-        $row = Automation::where('key', 'courier_poll_status')->firstOrFail();
+        $row = ScheduledTask::where('key', 'courier_poll_status')->firstOrFail();
         $this->assertSame('courier-fulfillment', $row->extension);
         // Claiming ownership touched nothing the merchant had edited.
         $this->assertSame('*/30 * * * *', $row->cron_expression);
@@ -43,19 +43,19 @@ class ExtensionAutomationOwnershipTest extends TestCase
     public function test_a_disabled_extensions_job_is_not_runnable_and_the_page_says_so(): void
     {
         $this->installAndSeed();
-        Automation::create(['key' => 'sitemap_generate', 'name' => 'Sitemap', 'command' => 'sitemap:generate',
+        ScheduledTask::create(['key' => 'sitemap_generate', 'name' => 'Sitemap', 'command' => 'sitemap:generate',
             'schedule_preset' => 'daily', 'schedule_params' => ['hour' => 4, 'minute' => 0], 'cron_expression' => '0 4 * * *', 'enabled' => true]);
 
-        $this->assertContains('courier_poll_status', Automation::runnable()->pluck('key')->all());
+        $this->assertContains('courier_poll_status', ScheduledTask::runnable()->pluck('key')->all());
 
         Extension::where('name', 'courier-fulfillment')->update(['enabled' => false]);
 
-        $runnable = Automation::runnable()->pluck('key')->all();
+        $runnable = ScheduledTask::runnable()->pluck('key')->all();
         $this->assertNotContains('courier_poll_status', $runnable, 'A disabled module\'s job must not be scheduled.');
         $this->assertContains('sitemap_generate', $runnable, 'Core jobs carry no owner and keep running.');
 
         $this->actingAs(User::factory()->create())
-            ->get('/' . config('admin.prefix', 'admin') . '/settings/automations')
+            ->get('/' . config('admin.prefix', 'admin') . '/settings/scheduled-tasks')
             ->assertOk()
             ->assertSee('Off with courier-fulfillment');
     }
@@ -63,12 +63,12 @@ class ExtensionAutomationOwnershipTest extends TestCase
     public function test_uninstalling_the_extension_removes_its_job_and_nothing_else(): void
     {
         $this->installAndSeed();
-        Automation::create(['key' => 'sitemap_generate', 'name' => 'Sitemap', 'command' => 'sitemap:generate',
+        ScheduledTask::create(['key' => 'sitemap_generate', 'name' => 'Sitemap', 'command' => 'sitemap:generate',
             'schedule_preset' => 'daily', 'schedule_params' => ['hour' => 4, 'minute' => 0], 'cron_expression' => '0 4 * * *', 'enabled' => true]);
 
         app(ExtensionManager::class)->uninstall('courier-fulfillment');
 
-        $this->assertDatabaseMissing('automations', ['key' => 'courier_poll_status']);
-        $this->assertDatabaseHas('automations', ['key' => 'sitemap_generate']);
+        $this->assertDatabaseMissing('scheduled_tasks', ['key' => 'courier_poll_status']);
+        $this->assertDatabaseHas('scheduled_tasks', ['key' => 'sitemap_generate']);
     }
 }

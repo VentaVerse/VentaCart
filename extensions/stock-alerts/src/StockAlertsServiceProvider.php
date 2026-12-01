@@ -16,9 +16,9 @@ class StockAlertsServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'stock-alerts');
 
         // stock:notify and stock:check-low exist only while this extension
-        // is enabled. Their Automations rows keep the schedule; while the
+        // is enabled. Their scheduled task rows keep the schedule; while the
         // extension is disabled the scheduled run fails fast ("command not
-        // found") and the Automations page shows it, which is the honest
+        // found") and the Scheduled tasks page shows it, which is the honest
         // state for a paused extension's job (same as fulfillment's poll).
         if ($this->app->runningInConsole()) {
             $this->commands([NotifyStockSubscribers::class, CheckLowStock::class]);

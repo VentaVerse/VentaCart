@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use App\Models\Cart;
 use App\Models\Currency;
 use App\Models\CustomerActivity;
@@ -43,7 +43,7 @@ use Throwable;
  *   4  running accounts what has been selling, and how it was paid for
  *   5  latest orders   the day's orders as ledger lines, filled to seven
  *                      with the most recent when today runs short
- *   6  the rail        outstanding counts, automation health, and the
+ *   6  the rail        outstanding counts, scheduled task health, and the
  *                      customer activity feed
  *
  * A STORE THAT HAS NEVER TRADED IS NOT AN EDGE CASE. It is the first thing
@@ -106,7 +106,7 @@ class DashboardController extends Controller
             'url'   => route('admin.products.index', ['stock' => 'low']),
         ]]);
 
-        $automationHealth = $this->automationHealth();
+        $scheduledTaskHealth = $this->scheduledTaskHealth();
 
         $cartsRecoverable = Cart::whereHas('items')
             ->where('updated_at', '<', $now->copy()->subHour())
@@ -119,7 +119,7 @@ class DashboardController extends Controller
             'currency'         => $currency,
             'workLines'        => $workLines,
             'standingLines'    => $standingLines,
-            'automationHealth' => $automationHealth,
+            'scheduledTaskHealth' => $scheduledTaskHealth,
         ];
 
         // One shape, always. A store with nothing to show reports zeros
@@ -666,30 +666,30 @@ class DashboardController extends Controller
     }
 
     /**
-     * Every enabled automation, divided into the ones that need a look and
+     * Every enabled scheduled task, divided into the ones that need a look and
      * a count of the ones that do not. The unhealthy list is ordered worst
      * first: a failed run outranks a run that never happened, which outranks
      * a run that is merely late, and among the late ones the stalest leads.
      *
      * @return array{total:int, unhealthy:\Illuminate\Support\Collection, healthy:int}
      */
-    private function automationHealth(): array
+    private function scheduledTaskHealth(): array
     {
-        $automations = Automation::enabled()->orderBy('name')->get();
+        $scheduledTasks = ScheduledTask::enabled()->orderBy('name')->get();
 
-        $unhealthy = $automations
-            ->filter(fn (Automation $automation) => $this->isAutomationUnhealthy($automation))
-            ->sortBy(fn (Automation $automation) => match (true) {
-                $automation->last_run_status === 'failed' => -2,
-                $automation->last_run_at === null => -1,
-                default => $automation->last_run_at->getTimestamp(),
+        $unhealthy = $scheduledTasks
+            ->filter(fn (ScheduledTask $scheduledTask) => $this->isScheduledTaskUnhealthy($scheduledTask))
+            ->sortBy(fn (ScheduledTask $scheduledTask) => match (true) {
+                $scheduledTask->last_run_status === 'failed' => -2,
+                $scheduledTask->last_run_at === null => -1,
+                default => $scheduledTask->last_run_at->getTimestamp(),
             })
             ->values();
 
         return [
-            'total' => $automations->count(),
+            'total' => $scheduledTasks->count(),
             'unhealthy' => $unhealthy,
-            'healthy' => $automations->count() - $unhealthy->count(),
+            'healthy' => $scheduledTasks->count() - $unhealthy->count(),
         ];
     }
 
@@ -830,12 +830,12 @@ class DashboardController extends Controller
     }
 
     /**
-     * An enabled automation is unhealthy if its last run failed, or if it
+     * An enabled scheduled task is unhealthy if its last run failed, or if it
      * missed the run the cron expression says should already have happened
      * (never run, or last run predates that expected run time).
      */
-    private function isAutomationUnhealthy(Automation $automation): bool
+    private function isScheduledTaskUnhealthy(ScheduledTask $scheduledTask): bool
     {
-        return $automation->isUnhealthy();
+        return $scheduledTask->isUnhealthy();
     }
 }

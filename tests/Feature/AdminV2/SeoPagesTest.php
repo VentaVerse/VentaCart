@@ -28,7 +28,7 @@ class SeoPagesTest extends TestCase
         $this->get(route('admin.extensions.seo.dashboard'))
             ->assertOk()->assertSee('v-embed', false)
             ->assertSeeInOrder(['Work', 'Content', 'Traffic', 'Setup'])
-            ->assertSee('Automation');
+            ->assertSee('Scheduled task');
     }
 
     public function test_review_queue_shows_diff_and_bulk_bar(): void

@@ -149,11 +149,11 @@ export function registerV(Alpine) {
     // The masked-secret field. A closure holds the component root: the
     // buttons live inside x-if clones that die on mode switches, so any
     // deferred $root/$el reference would point at a detached node.
-    // x-admin.automation: one automation's switch and schedule, living on
+    // x-admin.scheduled-task: one scheduled task's switch and schedule, living on
     // an extension's own settings page inside that page's doctrine form.
-    // The state here mirrors the global Automations editor's; the server
+    // The state here mirrors the global Scheduled tasks editor's; the server
     // recomputes the cron expression on save, so preview() is display only.
-    Alpine.data('vAutomation', (cfg) => ({
+    Alpine.data('vScheduledTask', (cfg) => ({
         preset: cfg.preset || 'every_n_minutes',
         params: {
             minute: typeof cfg.params?.minute === 'number' ? cfg.params.minute : ((cfg.preset || 'every_n_minutes') === 'every_n_minutes' ? 15 : 0),

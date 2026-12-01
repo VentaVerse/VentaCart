@@ -5,7 +5,7 @@ namespace Tests\Feature\AdminV2;
 use Extensions\AbandonedCarts\Models\AbandonedCartNotification;
 use Extensions\AbandonedCarts\Models\AbandonedCartRule;
 use App\Models\ApiSyncLog;
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use Extensions\PaymentBankTransfer\Models\BankAccount;
 use Extensions\Blog\Models\BlogCategory;
 use Extensions\Blog\Models\BlogPost;
@@ -802,12 +802,11 @@ class ReskinWaveTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Geo zone edit migrated to the v shell (first v exemplar);
-        // it renders under the v marker, asserted separately below.
+        // The settings pages still drawn with the earlier styles sit in the
+        // settings shell, inside the wrapper those styles are scoped to.
         $this->get(route('admin.localization.edit-geo-zone', $geoZone))
-            ->assertOk()->assertSee('v-embed', false);
+            ->assertOk()->assertSee('data-settings-shell', false)->assertSee('class="v-admin"', false);
 
-        // Migrated to the v settings shell.
         $vRoutes = [
             route('admin.localization.index'),
             route('admin.localization.index', ['tab' => 'zones', 'country' => $country->id]),
@@ -822,7 +821,7 @@ class ReskinWaveTest extends TestCase
         ];
 
         foreach ($vRoutes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-embed', false);
+            $this->get($url)->assertOk()->assertSee('data-settings-shell', false)->assertSee('class="v-admin"', false);
         }
     }
 
@@ -1081,10 +1080,10 @@ class ReskinWaveTest extends TestCase
             'created_at' => now(),
         ]);
 
-        // Enabled, daily-at-16:00 automation last run 10 days ago is always
+        // Enabled, daily-at-16:00 scheduled task last run 10 days ago is always
         // overdue regardless of when the test runs — exercises the danger
-        // branch of the automation health strip.
-        Automation::create([
+        // branch of the scheduled task health strip.
+        ScheduledTask::create([
             'key' => 'currency_update',
             'name' => 'Currency Exchange Rates',
             'command' => 'currency:update',
@@ -1098,8 +1097,8 @@ class ReskinWaveTest extends TestCase
 
         // The dashboard is the day sheet now (see DaySheetTest for what it
         // promises): the figures are named for the ledger they belong to,
-        // and automation health is a rail panel that names each stalled
-        // automation with an Overdue or Failed chip.
+        // and scheduled task health is a rail panel that names each stalled
+        // scheduled task with an Overdue or Failed chip.
         $this->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('v-admin', false)
@@ -1146,15 +1145,12 @@ class ReskinWaveTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        // Users index is a representative "external" Settings-hub destination
-        // (not a registry section) — it must now carry the same persistent
-        // sub-sidebar + "All Settings" back link as the 7 registry sections.
-        // Users migrated to the v settings shell: the persistent settings
-        // nav is now the v context nav, which still lists sibling sections.
+        // Users is a settings page of its own, not a section: it carries the
+        // same settings list as every section, with its sibling settings.
         $this->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('v-embed', false)
-            ->assertSee('Payments'); // context nav lists sibling sections
+            ->assertSee('data-settings-shell', false)
+            ->assertSee('Payments');
 
         // Bank Transfer ships NOT installed (owner ruling 2026-08-19), so a
         // test that asserts on its row installs it first, the same way the
@@ -1175,11 +1171,11 @@ class ReskinWaveTest extends TestCase
             ->assertSee('Availability');
     }
 
-    public function test_automations_section_renders_without_raw_palette_classes(): void
+    public function test_scheduled_tasks_section_renders_without_raw_palette_classes(): void
     {
         $this->actingAs(User::factory()->create());
 
-        Automation::create([
+        ScheduledTask::create([
             'key' => 'currency_update',
             'name' => 'Currency Exchange Rates',
             'command' => 'currency:update',
@@ -1191,9 +1187,9 @@ class ReskinWaveTest extends TestCase
             'last_run_status' => 'success',
         ]);
 
-        $this->get(route('admin.settings.section', 'automations'))
+        $this->get(route('admin.settings.section', 'scheduled-tasks'))
             ->assertOk()
-            ->assertSee('v-embed', false)
+            ->assertSee('data-settings-shell', false)
             ->assertSee('Currency Exchange Rates')
             ->assertDontSee('bg-gray-50', false)
             ->assertDontSee('bg-indigo-600', false)
@@ -1249,37 +1245,18 @@ class ReskinWaveTest extends TestCase
     }
 
     /**
-     * Owner report, round one: "Make global length of contents 1400. There
-     * are some that are squeezed. Such as Automations." Automations' schedule
-     * table was rendering inside settings-shell's narrow (672px) mode.
-     *
-     * Owner report, round two: "/general width is not uniform with other
-     * pages, it is narrower. Same on other settings pages." The `wide` prop
-     * that fixed automations was opt-in, and seven of the thirty-four
-     * settings screens never opted in, so a person moving between them
-     * watched the work column jump 229px at 1440. The prop is gone: settings
-     * is one workspace with one column width, and the measure cap stays on
-     * x-admin.workspace for callers that genuinely want it.
-     *
-     * So this pins the whole set, in both directions: every settings screen
-     * renders the work column, and none of them caps it.
+     * Every settings page shares one column width: the settings shell's
+     * pane. None of them caps it on its own.
      */
     public function test_every_settings_section_renders_one_column_width(): void
     {
         $this->actingAs(User::factory()->create());
 
-        // general/mail/checkout/security migrated to the v settings shell;
-        // they render its marker instead of the v2 workspace column.
-        foreach (['general', 'mail', 'checkout', 'security', 'currencies'] as $section) {
+        foreach (['general', 'branding', 'mail', 'checkout', 'security', 'currencies', 'scheduled-tasks', 'logs'] as $section) {
             $this->get(route('admin.settings.section', $section))
                 ->assertOk()
-                ->assertSee('v-settings__main', false);
+                ->assertSee('set-shell__pane', false);
         }
-
-        // Automations migrated to the v settings shell.
-        $this->get(route('admin.settings.section', 'automations'))
-            ->assertOk()
-            ->assertSee('v-settings__main', false);
 
         // The two settings screens outside the section controller, one a
         // table and one a column of fields: same column either way.

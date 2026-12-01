@@ -39,7 +39,7 @@
             <x-admin.panel>
                 <div class="v-empty">
                     <p class="v-empty__title">Queue clear</p>
-                    <p class="v-empty__line">Next generation run: {{ $seoAutomation?->schedule_description ?? 'not scheduled.' }}</p>
+                    <p class="v-empty__line">Next generation run: {{ $seoTask?->schedule_description ?? 'not scheduled.' }}</p>
                 </div>
             </x-admin.panel>
         @else

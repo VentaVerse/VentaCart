@@ -1,15 +1,14 @@
-{{-- No settings-nav item claims this page (Settings > API retired with
-     the erp-sync extension move; ERP Sync's own settings page links
-     here), so nothing in the rail is lit. --}}
-<x-admin.settings-shell title="API Sync Logs">
+{{-- The full ERP sync log, with its filters. It belongs to Logs in the
+     settings list, whose page shows the latest calls and links here. --}}
+<x-admin.settings-shell title="ERP sync log" active="logs" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <div class="v-head__trail">
-                <a href="{{ route('admin.settings.index') }}">Settings</a>
+                <a href="{{ route('admin.settings.section', 'logs') }}">Logs</a>
                 <span aria-hidden="true">/</span>
-                <span>API Sync Logs</span>
+                <span>ERP sync log</span>
             </div>
-            <h1 class="v-head__title">API Sync Logs</h1>
+            <h1 class="v-head__title">ERP sync log</h1>
         </div>
         <div class="v-head__actions">
             <button type="button" class="v-btn v-btn--danger" @click="$dispatch('v-confirm', 'destroy-all-logs')">Delete all logs</button>

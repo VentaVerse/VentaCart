@@ -1,7 +1,7 @@
-<x-admin.settings-shell title="Email Templates" active="email-templates">
+<x-admin.settings-shell title="Email templates" active="email-templates" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
-            <h1 class="v-head__title">Email Templates</h1>
+            <h1 class="v-head__title">Email templates</h1>
             <p class="v-head__standing">The content of every email the store sends. A switched-off template falls back to the built-in wording.</p>
         </div>
     </div>

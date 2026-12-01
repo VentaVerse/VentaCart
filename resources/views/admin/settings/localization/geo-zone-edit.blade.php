@@ -1,4 +1,4 @@
-<x-admin.settings-shell :title="'Edit geo zone: ' . $geoZone->name" active="localization">
+<x-admin.settings-shell :title="'Edit geo zone: ' . $geoZone->name" active="localization" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <div class="v-head__trail">

@@ -16,8 +16,8 @@ class AbandonedCartsServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Blade::anonymousComponentPath(__DIR__ . '/../resources/views/components', 'abandoned-carts');
 
         // cart:notify exists only while this extension is enabled. Its
-        // Automations row keeps the schedule; while disabled the scheduled
-        // run fails fast and the Automations page shows it (the honest
+        // scheduled task row keeps the schedule; while disabled the scheduled
+        // run fails fast and the Scheduled tasks page shows it (the honest
         // state for a paused extension's job). The recovery sequence's own
         // on/off (abandoned_cart.enabled) stays a setting INSIDE the
         // feature, checked by the command itself.

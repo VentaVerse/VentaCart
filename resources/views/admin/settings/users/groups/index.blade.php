@@ -1,7 +1,7 @@
-<x-admin.settings-shell title="User Groups" active="user-groups">
+<x-admin.settings-shell title="User groups" active="user-groups" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
-            <h1 class="v-head__title">User Groups</h1>
+            <h1 class="v-head__title">User groups</h1>
             <p class="v-head__standing">What each group of admin accounts may touch.</p>
         </div>
         <div class="v-head__actions">

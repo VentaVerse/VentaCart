@@ -514,8 +514,8 @@ class ExtensionManager
         // An extension's scheduled jobs leave with it: their commands are
         // gone, and a row the heartbeat can no longer run is not a setting
         // worth keeping.
-        if (\Illuminate\Support\Facades\Schema::hasTable('automations') && \Illuminate\Support\Facades\Schema::hasColumn('automations', 'extension')) {
-            \App\Models\Automation::where('extension', $name)->delete();
+        if (\Illuminate\Support\Facades\Schema::hasTable('scheduled_tasks') && \Illuminate\Support\Facades\Schema::hasColumn('scheduled_tasks', 'extension')) {
+            \App\Models\ScheduledTask::where('extension', $name)->delete();
         }
 
         $this->invalidateRegistryCache();

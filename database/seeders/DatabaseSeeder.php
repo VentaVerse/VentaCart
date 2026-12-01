@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder
             WorldGeographicSeeder::class,
             ThemeSeeder::class,
             EmailTemplateSeeder::class,
-            AutomationSeeder::class,
+            ScheduledTaskSeeder::class,
             // Last of the core set: installing an extension runs its own
             // migrations, so everything core owns should already be in place.
             // A no-op on any store that has been set up before.

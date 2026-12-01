@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin\Settings;
 
 use App\Http\Controllers\Controller;
-use App\Models\Automation;
+use App\Models\ApiSyncLog;
 use App\Models\Currency;
+use App\Models\ScheduledTask;
 use App\Models\Setting;
 use App\Support\SettingsNav;
 use Illuminate\Support\Facades\Crypt;
@@ -14,15 +15,29 @@ class SettingsSectionController extends Controller
     /** section key => settings groups to load */
     private const SECTION_GROUPS = [
         'general' => ['general', 'identity'],
+        'branding' => ['identity'],
         'mail' => ['mail'],
         'catalog' => ['category_page', 'filters', 'badges'],
         'checkout' => ['checkout', 'stock'],
         'currencies' => [],
         'security' => ['security'],
-        'automations' => [],
+        'scheduled-tasks' => [],
+        'logs' => [],
     ];
 
+    /** How many of the latest ERP sync calls the Logs page lists. */
+    private const LOG_PREVIEW = 10;
+
     public function show(string $section)
+    {
+        return $this->page($section, false);
+    }
+
+    /**
+     * A settings section's page. landing: the page is the settings list's
+     * own address, which shows the list with this section beside it.
+     */
+    public function page(string $section, bool $landing)
     {
         $item = SettingsNav::find($section);
         abort_if($item === null || $item['section'] === null || ! isset(self::SECTION_GROUPS[$section]), 404);
@@ -32,13 +47,18 @@ class SettingsSectionController extends Controller
             $settings[$group] = Setting::where('group', $group)->pluck('value', 'key')->all();
         }
 
-        $data = ['item' => $item, 'settings' => $settings];
+        $data = ['item' => $item, 'settings' => $settings, 'landing' => $landing];
 
         if ($section === 'currencies') {
             $data['currencies'] = Currency::orderBy('is_default', 'desc')->orderBy('code')->get();
         }
-        if ($section === 'automations') {
-            $data['automations'] = Automation::orderBy('id')->get();
+        if ($section === 'scheduled-tasks') {
+            $data['scheduledTasks'] = ScheduledTask::orderBy('id')->get();
+        }
+        if ($section === 'logs') {
+            $data['syncLogs'] = ApiSyncLog::query()->latest('created_at')->latest('id')->limit(self::LOG_PREVIEW)->get();
+            $data['syncLogCount'] = ApiSyncLog::count();
+            $data['scheduledTasks'] = ScheduledTask::orderBy('name')->get();
         }
         return view("admin.settings.sections.{$section}", $data);
     }

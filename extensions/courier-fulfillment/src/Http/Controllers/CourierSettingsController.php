@@ -7,12 +7,12 @@ use App\Models\Setting;
 use Extensions\CourierFulfillment\Contracts\CourierFulfillmentInterface;
 use Extensions\CourierFulfillment\CourierManager;
 use Extensions\CourierFulfillment\FulfillmentService;
-use Extensions\CourierFulfillment\Database\Seeders\CourierFulfillmentAutomationSeeder;
+use Extensions\CourierFulfillment\Database\Seeders\CourierFulfillmentScheduledTaskSeeder;
 use Extensions\CourierFulfillment\Http\Requests\RevealCourierSecretRequest;
 use Extensions\CourierFulfillment\Http\Requests\UpdateCourierSettingsRequest;
 use Extensions\CourierFulfillment\PlacementMap;
 use Extensions\CourierFulfillment\Support\CourierSecrets;
-use App\Services\AutomationInput;
+use App\Services\ScheduledTaskInput;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -144,11 +144,11 @@ class CourierSettingsController extends Controller
      */
     public function index()
     {
-        // The poll's automation row is seeded by db:seed, which a store that
+        // The poll's scheduled task row is seeded by db:seed, which a store that
         // installed this module and never seeded again does not have, and
         // then nothing polls no matter what the crontab says. firstOrCreate,
         // so a store that has the row keeps every edit it made.
-        (new CourierFulfillmentAutomationSeeder())->run();
+        (new CourierFulfillmentScheduledTaskSeeder())->run();
 
         $settings = Setting::where('group', 'courier')->pluck('value', 'key')->toArray();
 
@@ -575,10 +575,10 @@ class CourierSettingsController extends Controller
         ]);
 
         // The poll's switch and schedule ride this same form and land on the
-        // automations row the global page and the heartbeat read. Validated
+        // scheduled_tasks row the global page and the heartbeat read. Validated
         // and written before the module keys, so a bad interval saves
         // nothing at all.
-        AutomationInput::apply('courier_poll_status', $request->all());
+        ScheduledTaskInput::apply('courier_poll_status', $request->all());
 
         $data = array_intersect_key(
             $request->input('settings', []),

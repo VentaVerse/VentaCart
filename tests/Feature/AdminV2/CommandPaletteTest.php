@@ -35,7 +35,7 @@ class CommandPaletteTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $this->blade('<x-admin.command-palette />')
-            ->assertSee('Settings: Notifications')
+            ->assertSee('Settings: Email')
             ->assertSee('smtp', false)
             ->assertSee('Settings: Catalog')
             ->assertDontSee('Settings: Mail');

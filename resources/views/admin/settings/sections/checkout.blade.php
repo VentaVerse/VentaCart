@@ -1,97 +1,41 @@
-<x-admin.settings-shell title="Checkout & Stock" active="checkout">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Checkout & Stock</h1>
-            <p class="v-head__standing">Who may check out, and what happens when stock runs low.</p>
-        </div>
-    </div>
+{{-- Checkout and stock: who may check out, the two messages a shopper may leave with an order,
+     and the low stock alert. --}}
+@php
+    $formId = 'checkout-form';
+    $checkout = $settings['checkout'] ?? [];
+    $stock = $settings['stock'] ?? [];
+@endphp
+<x-admin.settings-shell active="checkout">
+    <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
+    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
-    <x-admin.form :action="route('admin.settings.update')" class="v-settle">
+    <x-ui.form :id="$formId" :action="route('admin.settings.update')" autocomplete="off">
         <input type="hidden" name="_redirect" value="{{ route('admin.settings.section', 'checkout') }}">
 
-        <x-admin.panel title="Checkout">
-            <label class="v-toggle">
-                <input type="hidden" name="groups[checkout][guest_allowed]" value="0">
-                <input type="checkbox" name="groups[checkout][guest_allowed]" value="1"
-                       @checked(($settings['checkout']['guest_allowed'] ?? '0') === '1')>
-                <span class="v-toggle__track" aria-hidden="true"></span>
-                Allow guest checkout
-            </label>
-            <div class="v-gap">
-                <x-admin.field name="groups.checkout.block_out_of_stock">
-                    <label class="v-toggle">
-                        <input type="hidden" name="groups[checkout][block_out_of_stock]" value="0">
-                        <input type="checkbox" name="groups[checkout][block_out_of_stock]" value="1"
-                               @checked(($settings['checkout']['block_out_of_stock'] ?? '1') === '1')>
-                        <span class="v-toggle__track" aria-hidden="true"></span>
-                        Block checkout for out-of-stock items
-                        <x-admin.help text="A cart that went out of stock after the item was added is blocked too." />
-                    </label>
-                </x-admin.field>
-            </div>
-        </x-admin.panel>
+        <x-ui.settings-sheet title="Checkout" line="Who may check out, and with what in the cart.">
+            <x-ui.switch name="groups[checkout][guest_allowed]" label="Allow guest checkout" :checked="($checkout['guest_allowed'] ?? '0') === '1'" />
+            <x-ui.switch name="groups[checkout][block_out_of_stock]" label="Block checkout for out-of-stock items" :checked="($checkout['block_out_of_stock'] ?? '1') === '1'" />
+            <div class="set-sheet__pad"><p class="note">A cart that went out of stock after the item was added is blocked too.</p></div>
+        </x-ui.settings-sheet>
 
-        {{-- Two purpose-named checkout messages. The message to the store
-             is the classic order comment; the message to the courier is what
-             fulfillment hands the rider at booking. Labels follow the
-             settings-as-fallback pattern: blank uses the default. --}}
-        <x-admin.panel title="Order messages">
-            <label class="v-toggle">
-                <input type="hidden" name="groups[checkout][comment_store_enabled]" value="0">
-                <input type="checkbox" name="groups[checkout][comment_store_enabled]" value="1"
-                       @checked(($settings['checkout']['comment_store_enabled'] ?? '1') === '1')>
-                <span class="v-toggle__track" aria-hidden="true"></span>
-                Message to Store
-                <x-admin.help text="A note for whoever packs the order (please pack carefully). Stored on the order and shown in admin and order emails." />
-            </label>
-            <div class="v-gap-sm">
-                <x-admin.field name="groups.checkout.comment_store_label" label="Field label"
-                    hint="What the shopper sees above the box. Blank uses the default.">
-                    <input type="text" name="groups[checkout][comment_store_label]" class="v-control v-w-name"
-                           placeholder="Message to Store"
-                           value="{{ $settings['checkout']['comment_store_label'] ?? '' }}">
-                </x-admin.field>
-            </div>
+        {{-- Two messages, each for its reader. The message to the store is the order comment;
+             the message to the courier is what fulfillment hands the rider when booking. A blank
+             label uses the default. --}}
+        <x-ui.settings-sheet title="Order messages" line="Boxes the shopper may fill in at checkout. A blank label uses the default.">
+            <x-ui.switch name="groups[checkout][comment_store_enabled]" label="Message to Store" :checked="($checkout['comment_store_enabled'] ?? '1') === '1'" />
+            <x-ui.input name="groups[checkout][comment_store_label]" label="Its label" :value="$checkout['comment_store_label'] ?? ''" placeholder="Message to Store"
+                help="A note for whoever packs the order. Stored on the order and shown in the admin and the order emails." />
+            <x-ui.switch name="groups[checkout][comment_courier_enabled]" label="Message to Courier" :checked="($checkout['comment_courier_enabled'] ?? '0') === '1'" />
+            <x-ui.input name="groups[checkout][comment_courier_label]" label="Its label" :value="$checkout['comment_courier_label'] ?? ''" placeholder="Message to Courier"
+                help="A note for the rider. Stored on the order; a fulfillment module passes it to the courier when booking." />
+        </x-ui.settings-sheet>
 
-            <div class="v-gap">
-                <label class="v-toggle">
-                    <input type="hidden" name="groups[checkout][comment_courier_enabled]" value="0">
-                    <input type="checkbox" name="groups[checkout][comment_courier_enabled]" value="1"
-                           @checked(($settings['checkout']['comment_courier_enabled'] ?? '0') === '1')>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    Message to Courier
-                    <x-admin.help text="A note for the rider (deliver on these dates). Stored on the order; a fulfillment module passes it to the courier when booking." />
-                </label>
-            </div>
-            <div class="v-gap-sm">
-                <x-admin.field name="groups.checkout.comment_courier_label" label="Field label"
-                    hint="What the shopper sees above the box. Blank uses the default.">
-                    <input type="text" name="groups[checkout][comment_courier_label]" class="v-control v-w-name"
-                           placeholder="Message to Courier"
-                           value="{{ $settings['checkout']['comment_courier_label'] ?? '' }}">
-                </x-admin.field>
-            </div>
-        </x-admin.panel>
-
-        <x-admin.panel title="Low-stock alerts">
-            <label class="v-toggle">
-                <input type="hidden" name="groups[stock][low_stock_alert_enabled]" value="0">
-                <input type="checkbox" name="groups[stock][low_stock_alert_enabled]" value="1"
-                       @checked(($settings['stock']['low_stock_alert_enabled'] ?? '0') === '1')>
-                <span class="v-toggle__track" aria-hidden="true"></span>
-                Email an alert when stock runs low
-            </label>
-            <div class="v-grid v-grid--2 v-gap">
-                <x-admin.field name="groups.stock.low_stock_threshold" label="Stock threshold" hint="Alert when a product's stock drops to or below this number.">
-                    <input type="number" name="groups[stock][low_stock_threshold]" min="1" max="100" class="v-control v-mono"
-                           value="{{ $settings['stock']['low_stock_threshold'] ?? 5 }}">
-                </x-admin.field>
-                <x-admin.field name="groups.stock.low_stock_alert_email" label="Send alerts to" hint="Blank sends to the admin email.">
-                    <input type="email" name="groups[stock][low_stock_alert_email]" class="v-control"
-                           placeholder="{{ auth()->user()->email }}"
-                           value="{{ $settings['stock']['low_stock_alert_email'] ?? '' }}">
-                </x-admin.field>
-            </div>
-        </x-admin.panel>
-    </x-admin.form>
+        <x-ui.settings-sheet title="Low stock alerts" line="An email when a product's stock runs low.">
+            <x-ui.switch name="groups[stock][low_stock_alert_enabled]" label="Email an alert when stock runs low" :checked="($stock['low_stock_alert_enabled'] ?? '0') === '1'" />
+            <x-ui.input name="groups[stock][low_stock_threshold]" type="number" label="Stock threshold" mono min="1" max="100" :value="$stock['low_stock_threshold'] ?? 5"
+                help="Alert when a product's stock drops to or below this number." />
+            <x-ui.input name="groups[stock][low_stock_alert_email]" type="email" label="Send alerts to" :value="$stock['low_stock_alert_email'] ?? ''"
+                :placeholder="auth()->user()->email" help="Blank sends to the admin email." />
+        </x-ui.settings-sheet>
+    </x-ui.form>
 </x-admin.settings-shell>

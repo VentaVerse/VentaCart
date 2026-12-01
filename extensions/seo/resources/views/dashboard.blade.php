@@ -40,21 +40,21 @@
             </a>
         </div>
 
-        <x-admin.panel title="Automation">
+        <x-admin.panel title="Scheduled task">
             <x-slot:acts>
-                <a href="{{ route('admin.settings.section', 'automations') }}" class="v-btn v-btn--ghost v-btn--sm">Open Automations</a>
+                <a href="{{ route('admin.scheduled-tasks.index') }}" class="v-btn v-btn--ghost v-btn--sm">Open scheduled tasks</a>
             </x-slot:acts>
-            @if ($seoAutomation)
+            @if ($seoTask)
                 <dl class="v-facts">
                     <dt>Status</dt>
-                    <dd><span class="v-badge {{ $seoAutomation->enabled ? 'v-badge--good' : 'v-badge--quiet' }}">{{ $seoAutomation->enabled ? 'Enabled' : 'Disabled' }}</span></dd>
+                    <dd><span class="v-badge {{ $seoTask->enabled ? 'v-badge--good' : 'v-badge--quiet' }}">{{ $seoTask->enabled ? 'Enabled' : 'Disabled' }}</span></dd>
                     <dt>Schedule</dt>
-                    <dd>{{ $seoAutomation->schedule_description }}</dd>
+                    <dd>{{ $seoTask->schedule_description }}</dd>
                     <dt>Last run</dt>
                     <dd>
-                        @if ($seoAutomation->last_run_at)
-                            {{ $seoAutomation->last_run_at->diffForHumans() }}
-                            <span class="v-badge {{ $statusTones[$seoAutomation->last_run_status] ?? 'v-badge--quiet' }}">{{ ucfirst($seoAutomation->last_run_status ?? 'unknown') }}</span>
+                        @if ($seoTask->last_run_at)
+                            {{ $seoTask->last_run_at->diffForHumans() }}
+                            <span class="v-badge {{ $statusTones[$seoTask->last_run_status] ?? 'v-badge--quiet' }}">{{ ucfirst($seoTask->last_run_status ?? 'unknown') }}</span>
                         @else
                             <span class="v-cell-quiet">Never run</span>
                         @endif
@@ -62,8 +62,8 @@
                 </dl>
             @else
                 <div class="v-empty">
-                    <p class="v-empty__title">Automation not configured</p>
-                    <p class="v-empty__line">The seo_generate automation row has not been seeded yet.</p>
+                    <p class="v-empty__title">Scheduled task not configured</p>
+                    <p class="v-empty__line">The seo_generate scheduled task row has not been seeded yet.</p>
                 </div>
             @endif
         </x-admin.panel>

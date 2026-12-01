@@ -380,7 +380,7 @@ class FulfillmentController extends Controller
 
     /**
      * Command-bar "Refresh from couriers" — runs the same courier:poll-status
-     * command the scheduled automation runs, on demand. Registered into the
+     * command the scheduled task runs, on demand. Registered into the
      * console kernel explicitly first: the extension's ServiceProvider only
      * registers its command when runningInConsole(), so an HTTP-triggered
      * Artisan::call() would otherwise hit "command not found".
@@ -390,7 +390,7 @@ class FulfillmentController extends Controller
         app(\Illuminate\Contracts\Console\Kernel::class)
             ->registerCommand(new \Extensions\CourierFulfillment\Console\Commands\PollCourierStatus());
 
-        @set_time_limit(300); // same cap the Automations "Run now" applies
+        @set_time_limit(300); // same cap the Scheduled tasks "Run now" applies
 
         try {
             \Illuminate\Support\Facades\Artisan::call('courier:poll-status');

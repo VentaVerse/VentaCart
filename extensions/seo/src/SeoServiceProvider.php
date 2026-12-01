@@ -15,7 +15,7 @@ class SeoServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'seo');
 
         // seo:generate and sitemap:generate exist only while this
-        // extension is enabled; their Automations rows keep the schedule
+        // extension is enabled; their scheduled task rows keep the schedule
         // and fail visibly while it is off (the honest state).
         if ($this->app->runningInConsole()) {
             $this->commands([GenerateSeoSuggestions::class, GenerateSitemap::class]);

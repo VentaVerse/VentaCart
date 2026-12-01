@@ -129,6 +129,19 @@ class IdentityFromLibraryTest extends TestCase
         Storage::disk('public')->assertExists('media/branding/demo-icon.png');
     }
 
+    /** The Branding page sends the marks alone; saving them leaves the name as it is. */
+    public function test_saving_branding_without_a_name_keeps_the_name(): void
+    {
+        $this->post(route('admin.settings.identity.update'), ['site_name' => 'Demo Store']);
+
+        $this->post(route('admin.settings.identity.update'), [
+            'logo_media' => '',
+            'favicon_media' => '',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.section', 'branding'));
+
+        $this->assertSame('Demo Store', $this->setting('site_name'));
+    }
+
     public function test_saving_general_settings_without_a_logo_still_works(): void
     {
         $this->post(route('admin.settings.identity.update'), [
@@ -141,9 +154,9 @@ class IdentityFromLibraryTest extends TestCase
         $this->assertNull($this->setting('logo'));
     }
 
-    public function test_the_general_page_offers_the_library_and_an_icon_upload(): void
+    public function test_the_branding_page_offers_the_library_and_an_icon_upload(): void
     {
-        $html = $this->get(route('admin.settings.section', 'general'))->assertOk()->getContent();
+        $html = $this->get(route('admin.settings.section', 'branding'))->assertOk()->getContent();
 
         $this->assertStringContainsString('data-media-picker="logo_media"', $html);
         $this->assertStringContainsString('data-media-picker="favicon_media"', $html);

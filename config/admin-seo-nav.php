@@ -34,7 +34,7 @@ return [
         'label' => 'Setup',
         'items' => [
             ['key' => 'strategy', 'line' => 'Tone and keyword guidance for the engine.', 'label' => 'Strategy', 'icon' => 'theme', 'route' => 'admin.extensions.seo.strategy'],
-            ['key' => 'settings', 'line' => 'API key, model, and automation.', 'label' => 'Engine settings', 'icon' => 'settings', 'route' => 'admin.extensions.seo.settings'],
+            ['key' => 'settings', 'line' => 'API key, model, and scheduled task.', 'label' => 'Engine settings', 'icon' => 'settings', 'route' => 'admin.extensions.seo.settings'],
         ],
     ],
 ];

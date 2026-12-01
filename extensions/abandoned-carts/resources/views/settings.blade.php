@@ -40,7 +40,7 @@
 
             <x-admin.panel title="Scheduling">
                 <div class="v-actrow">
-                    <a href="{{ route('admin.settings.section', 'automations') }}" class="v-btn v-btn--secondary v-btn--sm">Open Automations</a>
+                    <a href="{{ route('admin.scheduled-tasks.index') }}" class="v-btn v-btn--secondary v-btn--sm">Open scheduled tasks</a>
                     <x-admin.help text="Notifications fire through the Venta scheduler (cart:notify). If your crontab still runs cart:notify directly, remove that line or every cart is notified twice." />
                 </div>
             </x-admin.panel>

@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Admin\AutomationController;
+use App\Http\Controllers\Admin\ScheduledTaskController;
 use App\Http\Controllers\Admin\Settings\ApiSyncLogController;
 use App\Http\Controllers\Admin\Settings\CurrencyController;
 use App\Http\Controllers\Admin\Settings\EmailTemplateController;
@@ -32,16 +32,21 @@ Route::prefix('settings')->group(function () {
         ->whereIn('asset', ['logo', 'favicon'])
         ->name('settings.identity.destroy');
 
-    // Automations (Settings > Automations section — DB-managed scheduled
-    // tasks). AutomationController::index is a legacy stub that redirects
-    // into the old tabbed settings page; it is nested one level deeper
-    // than the section's own GET (settings/automations, handled by the
-    // settings/{section} catch-all below) so the two don't collide.
-    Route::get('/automations/index', [AutomationController::class, 'index'])->name('automations.index');
-    Route::put('/automations', [AutomationController::class, 'updateAll'])->name('automations.update-all');
-    Route::patch('/automations/{automation}', [AutomationController::class, 'update'])->name('automations.update');
-    Route::post('/automations/{automation}/toggle', [AutomationController::class, 'toggle'])->name('automations.toggle');
-    Route::post('/automations/{automation}/run', [AutomationController::class, 'runNow'])->name('automations.runNow');
+    // Scheduled tasks. The page itself is the scheduled-tasks settings
+    // section; it is named here too so links and redirects can use one
+    // name for it. Literal routes, so they register before the
+    // settings/{section} catch-all below.
+    Route::get('/scheduled-tasks', [SettingsSectionController::class, 'show'])
+        ->defaults('section', 'scheduled-tasks')
+        ->name('scheduled-tasks.index');
+    Route::put('/scheduled-tasks', [ScheduledTaskController::class, 'updateAll'])->name('scheduled-tasks.update-all');
+    Route::patch('/scheduled-tasks/{scheduledTask}', [ScheduledTaskController::class, 'update'])->name('scheduled-tasks.update');
+    Route::post('/scheduled-tasks/{scheduledTask}/toggle', [ScheduledTaskController::class, 'toggle'])->name('scheduled-tasks.toggle');
+    Route::post('/scheduled-tasks/{scheduledTask}/run', [ScheduledTaskController::class, 'runNow'])->name('scheduled-tasks.runNow');
+
+    // The page's earlier addresses.
+    Route::get('/automations', fn () => redirect(route('admin.scheduled-tasks.index'), 301));
+    Route::get('/automations/index', fn () => redirect(route('admin.scheduled-tasks.index'), 301));
 
     // API Sync Logs
     Route::get('/api-logs', [ApiSyncLogController::class, 'index'])->name('api-sync-logs.index');
@@ -111,8 +116,8 @@ Route::prefix('settings')->group(function () {
 
 
 
-    // Key-value settings pages (general, mail, checkout, currencies, api,
-    // security, automations). MUST be registered last in this file: it's a
+    // Key-value settings pages (general, branding, mail, checkout,
+    // currencies, security, scheduled tasks, logs). MUST be registered last in this file: it's a
     // Moved subtrees (wave 0): their roots must 301 to the Extensions
     // area BEFORE the {section} wildcard below swallows them. The
     // path-preserving deep redirects live in redirects.php; these two

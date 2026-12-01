@@ -432,7 +432,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
                     @include('admin.partials.day-sheet-outstanding')
 
-                    @include('admin.partials.day-sheet-automations')
+                    @include('admin.partials.day-sheet-scheduled-tasks')
 
                     @include('admin.partials.day-sheet-activity')
                 </div>

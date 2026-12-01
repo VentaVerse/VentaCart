@@ -60,7 +60,7 @@ class ThemeSeeder extends Seeder
         // name, blank the logo and favicon, and throw away its answers every
         // time somebody deployed. A key the store genuinely lacks is still
         // filled, which is the whole job. Same contract the blocks below have
-        // always had, and the one AutomationSeeder documents.
+        // always had, and the one ScheduledTaskSeeder documents.
         // A brand new store opens wearing VentaCart's own logo and favicon.
         // The upload screen deletes the file it replaces, so the store gets a
         // copy on the public disk and the shipped original stays untouched.

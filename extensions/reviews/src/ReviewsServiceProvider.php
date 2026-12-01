@@ -16,7 +16,7 @@ class ReviewsServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Blade::anonymousComponentPath(__DIR__ . '/../resources/views/components', 'reviews');
 
         // review:send exists only while this extension is enabled; its
-        // Automations row keeps the schedule and fails visibly while it
+        // scheduled task row keeps the schedule and fails visibly while it
         // is off (the honest state).
         if ($this->app->runningInConsole()) {
             $this->commands([SendReviewRequests::class]);

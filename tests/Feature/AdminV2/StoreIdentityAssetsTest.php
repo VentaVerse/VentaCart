@@ -146,7 +146,7 @@ class StoreIdentityAssetsTest extends TestCase
         $favicon = (string) $this->setting('favicon');
 
         $this->delete(route('admin.settings.identity.destroy', 'logo'))
-            ->assertRedirect(route('admin.settings.section', 'general'));
+            ->assertRedirect(route('admin.settings.section', 'branding'));
 
         $this->assertNull($this->setting('logo'));
         Storage::disk('public')->assertMissing($logo);
@@ -297,9 +297,9 @@ class StoreIdentityAssetsTest extends TestCase
 
     // ------------------------------------------------------------- the screen
 
-    public function test_the_general_screen_offers_both_controls_and_drops_the_theme_pointer(): void
+    public function test_the_branding_screen_offers_both_controls_and_drops_the_theme_pointer(): void
     {
-        $response = $this->get(route('admin.settings.section', 'general'));
+        $response = $this->get(route('admin.settings.section', 'branding'));
 
         $response->assertOk()
             ->assertSee('data-media-picker="logo_media"', false)
@@ -312,7 +312,7 @@ class StoreIdentityAssetsTest extends TestCase
     {
         $this->putSetting('logo', 'identity/gone.png');
 
-        $response = $this->get(route('admin.settings.section', 'general'));
+        $response = $this->get(route('admin.settings.section', 'branding'));
 
         $response->assertOk()
             ->assertSee('None set')
@@ -324,9 +324,9 @@ class StoreIdentityAssetsTest extends TestCase
         Storage::disk('public')->put('identity/logo-x.png', 'binary');
         $this->putSetting('logo', 'identity/logo-x.png');
 
-        $response = $this->get(route('admin.settings.section', 'general'));
+        $response = $this->get(route('admin.settings.section', 'branding'));
 
-        // The v mark row binds the URL through Alpine's @js, which escapes
+        // The mark row binds the URL through Alpine's @js, which escapes
         // slashes; assert the filename, which survives the encoding.
         $response->assertOk()
             ->assertSee('logo-x.png', false)

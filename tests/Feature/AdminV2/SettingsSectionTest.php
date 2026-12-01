@@ -28,26 +28,21 @@ class SettingsSectionTest extends TestCase
             ->assertRedirect(route('admin.payment-settings.index'));
     }
 
-    public function test_mail_section_renders_in_shell_with_sub_sidebar(): void
+    public function test_mail_section_renders_in_the_settings_shell(): void
     {
         $this->actingAs(User::factory()->create());
 
-        // Migrated to the v settings shell: one form, one save, its own
-        // full-screen nav.
-        // One-chrome repin: the space's own "Back to admin" band is gone;
-        // the classic shell's sidebar is the way back, and the settings
-        // menu rides beside it (the context nav marks the page).
         $this->get(route('admin.settings.section', 'mail'))
             ->assertOk()
-            ->assertSee('v-embed', false)
-            ->assertSee('v-settings__main', false)
+            ->assertSee('data-settings-shell', false)
+            ->assertSee('<h1 class="phead__title">Email</h1>', false)
             ->assertSee('Mail server');
     }
 
     /**
-     * Owner feature (2026-08-17): two purpose-named checkout messages, each
-     * with its own toggle and admin-editable label, configured on the
-     * Checkout tab. Core owns the fields; fulfillment reads courier_comment.
+     * Two purpose-named checkout messages, each with its own switch and
+     * label, set on the Checkout and stock page. Core owns the fields;
+     * fulfillment reads the courier message.
      */
     public function test_checkout_section_offers_the_two_order_message_settings(): void
     {
@@ -67,7 +62,7 @@ class SettingsSectionTest extends TestCase
     public function test_every_section_renders(): void
     {
         $this->actingAs(User::factory()->create());
-        foreach (['general', 'mail', 'checkout', 'currencies', 'security', 'automations'] as $section) {
+        foreach (['general', 'branding', 'mail', 'catalog', 'checkout', 'currencies', 'security', 'scheduled-tasks', 'logs'] as $section) {
             $this->get(route('admin.settings.section', $section))->assertOk();
         }
     }

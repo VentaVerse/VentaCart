@@ -121,6 +121,9 @@ class AppServiceProvider extends ServiceProvider
                 }
             },
         );
+        // The admin's icons beyond the kit's own set (the settings list's
+        // tiles), which the kit's icon component reads first.
+        View::share('uiIcons', \App\Support\AdminIcons::MARKUP);
         // The kit's specimen hands the layout its props from one $shell, so
         // it shows badges on the real menu.
         View::composer('ui.specimen', function (\Illuminate\View\View $view) {

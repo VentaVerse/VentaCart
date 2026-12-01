@@ -6,7 +6,7 @@ use InvalidArgumentException;
 
 /**
  * Translates (preset + params) tuples into canonical cron expressions and
- * human-readable descriptions. Used by both the AutomationSeeder and the
+ * human-readable descriptions. Used by both the ScheduledTaskSeeder and the
  * admin edit flow — single source of truth for schedule shape.
  *
  * All methods are pure / stateless — safe to call from anywhere.

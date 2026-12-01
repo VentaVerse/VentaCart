@@ -13,7 +13,7 @@ use Extensions\CourierFulfillment\Console\Commands\LbcTrack;
 use Extensions\CourierFulfillment\Console\Commands\LbcWaybill;
 use Extensions\CourierFulfillment\Console\Commands\MigrateLbcKeysToModes;
 use Extensions\CourierFulfillment\Console\Commands\SpxLocationsCompile;
-use Extensions\CourierFulfillment\Database\Seeders\CourierFulfillmentAutomationSeeder;
+use Extensions\CourierFulfillment\Database\Seeders\CourierFulfillmentScheduledTaskSeeder;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -67,11 +67,11 @@ class CourierFulfillmentServiceProvider extends ServiceProvider
         CourierManager::register(LbcFulfillment::class);
 
         // Status updates use the pull/fetch model. The poll runs as a managed
-        // automation (Settings > Automations), driven by the global schedule:run
+        // scheduled task (Settings > Scheduled tasks), driven by the global schedule:run
         // cron, deliberately NOT a hardcoded schedule here.
         //
         // Registered unconditionally, not behind runningInConsole(). The
-        // Automations page's Run now calls Artisan::call() inside an HTTP
+        // Scheduled tasks page's Run now calls Artisan::call() inside an HTTP
         // request, where that check is false, so gating on it left the command
         // unresolvable from the one screen built to run it. commands() is
         // already lazy: it defers to Artisan::starting(), so a web request that
@@ -104,7 +104,7 @@ class CourierFulfillmentServiceProvider extends ServiceProvider
 
             return $permission === null || $user->hasPermission($permission);
         });
-        $this->registerSeeder(CourierFulfillmentAutomationSeeder::class);
+        $this->registerSeeder(CourierFulfillmentScheduledTaskSeeder::class);
 
         // NOTE: this provider used to also register a
         // View::composer('layouts.admin', ...) here, feeding fulfillmentEnabled/

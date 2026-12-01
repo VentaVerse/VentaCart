@@ -16,8 +16,9 @@ use Illuminate\Support\Str;
 
 /**
  * The store's name, logo and favicon: the identity every surface wears.
- * The same save carries the store's contact details (email, phone and
- * address), which live on the store record rather than in settings.
+ * The General page saves the name with the store's contact details (email,
+ * phone and address), which live on the store record rather than in
+ * settings; the Branding page saves the logo and favicon.
  *
  * Marks are uploaded or chosen from the media library. Either way the file
  * is copied under one stable directory on the public disk and the settings
@@ -49,10 +50,16 @@ class StoreIdentityController extends Controller
 
         $store?->update($contact);
 
-        Setting::updateOrCreate(
-            ['group' => 'identity', 'key' => 'site_name'],
-            ['value' => trim((string) $request->input('site_name'))]
-        );
+        // The General page sends the name; the Branding page sends only the
+        // marks, and saving them must leave the name alone.
+        $fromGeneral = $request->exists('site_name');
+
+        if ($fromGeneral) {
+            Setting::updateOrCreate(
+                ['group' => 'identity', 'key' => 'site_name'],
+                ['value' => trim((string) $request->input('site_name'))]
+            );
+        }
 
         foreach (self::ASSETS as $asset) {
             $source = $request->sourceFor($asset);
@@ -84,7 +91,9 @@ class StoreIdentityController extends Controller
             return $this->done('General settings saved.');
         }
 
-        return $this->done('Identity updated.');
+        return $fromGeneral
+            ? $this->done('Identity updated.')
+            : $this->done('Branding saved.', 'branding');
     }
 
     public function destroy(Request $request, string $asset)
@@ -103,7 +112,7 @@ class StoreIdentityController extends Controller
             return response()->json(['ok' => true, 'message' => ucfirst($asset).' removed.']);
         }
 
-        return $this->done(ucfirst($asset).' removed.');
+        return $this->done(ucfirst($asset).' removed.', 'branding');
     }
 
     /**
@@ -169,13 +178,13 @@ class StoreIdentityController extends Controller
         Storage::disk('public')->delete($path);
     }
 
-    private function done(string $message): RedirectResponse
+    private function done(string $message, string $section = 'general'): RedirectResponse
     {
         app(ThemeService::class)->clearCache();
         StoreIdentity::flush();
 
         return redirect()
-            ->route('admin.settings.section', 'general')
+            ->route('admin.settings.section', $section)
             ->with('success', $message);
     }
 }

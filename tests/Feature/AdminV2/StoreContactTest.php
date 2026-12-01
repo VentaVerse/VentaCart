@@ -82,7 +82,7 @@ class StoreContactTest extends TestCase
 
         $this->get(route('admin.settings.section', 'general'))
             ->assertOk()
-            ->assertSee('Store contact')
+            ->assertSee('how they reach you', false)
             ->assertSee('value="hello@example.com"', false)
             ->assertSee('value="+63 912 345 6789"', false)
             ->assertSee('Makati City, Metro Manila');
@@ -132,7 +132,7 @@ class StoreContactTest extends TestCase
         $this->saveGeneral(['email' => 'not-an-email']);
         $this->get(route('admin.settings.section', 'general'))
             ->assertOk()
-            ->assertSee('v-field__error', false)
+            ->assertSee('field__error', false)
             ->assertSee('value="not-an-email"', false);
     }
 
@@ -173,9 +173,9 @@ class StoreContactTest extends TestCase
         $this->assertNull(StoreIdentity::address());
     }
 
-    // ------------------------------------------------- Notifications page
+    // --------------------------------------------------------- Email page
 
-    public function test_notifications_no_longer_shows_the_sender_and_points_to_general(): void
+    public function test_the_email_page_does_not_set_the_sender_and_points_to_general(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -186,7 +186,7 @@ class StoreContactTest extends TestCase
             ->assertDontSee('From address')
             ->assertDontSee('From name')
             ->assertDontSee('from_address', false)
-            ->assertSee('Emails are sent from the store email in')
+            ->assertSee('Change in General')
             ->assertSee('href="'.route('admin.settings.section', 'general').'"', false);
     }
 

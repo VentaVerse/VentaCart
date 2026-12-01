@@ -350,7 +350,7 @@
                 <div class="v-smslog__waiting" role="status">
                     <strong>{{ $waiting['count'] }} {{ \Illuminate\Support\Str::plural('text', $waiting['count']) }} waiting to send</strong>,
                     oldest queued {{ $waiting['oldest']?->diffForHumans() }}.
-                    <a href="{{ route('admin.automations.index') }}">Automations</a>
+                    <a href="{{ route('admin.scheduled-tasks.index') }}">Scheduled tasks</a>
                 </div>
             @endif
 

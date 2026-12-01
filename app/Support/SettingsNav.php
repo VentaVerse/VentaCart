@@ -23,7 +23,7 @@ class SettingsNav
     {
         $permissions = app(AdminPermissions::class);
 
-        return collect(config('admin-settings-nav'))
+        $groups = collect(config('admin-settings-nav'))
             ->map(function (array $group) use ($user, $permissions) {
                 $group['items'] = array_values(array_filter(
                     $group['items'],
@@ -34,8 +34,14 @@ class SettingsNav
                 return $group;
             })
             ->filter(fn (array $group) => $group['items'] !== [])
-            ->values()
-            ->all();
+            ->values();
+
+        // Rows kept elsewhere only point out of Settings. Someone who may
+        // open no setting of its own has no settings list at all.
+        $ownSettings = $groups->contains(fn (array $group) => collect($group['items'])
+            ->contains(fn (array $item) => empty($item['elsewhere'])));
+
+        return $ownSettings ? $groups->all() : [];
     }
 
     /** Item by key, with its group label attached. */
@@ -77,12 +83,40 @@ class SettingsNav
         return $segments[1] ?? null;
     }
 
+    /**
+     * The groups in the shape the UI kit's settings shell takes: each item
+     * with its url, its keywords, whether it is the current page, and for
+     * an item kept in another part of the admin the note naming where.
+     *
+     * @return list<array{label: string, items: list<array<string, mixed>>}>
+     */
+    public static function shellGroups(?User $user, ?string $currentKey): array
+    {
+        return array_map(fn (array $group) => [
+            'label' => $group['label'],
+            'items' => array_map(fn (array $item) => [
+                'key' => $item['key'],
+                'label' => $item['label'],
+                'line' => $item['line'],
+                'icon' => $item['icon'],
+                'keywords' => $item['keywords'] ?? [],
+                'url' => static::url($item),
+                'current' => $currentKey !== null && $item['key'] === $currentKey,
+                'elsewhere' => $item['elsewhere'] ?? null,
+            ], $group['items']),
+        ], static::groups($user));
+    }
+
     /** Flat entries for the command palette, namespaced under "Settings". */
     public static function paletteEntries(?User $user = null): array
     {
         $entries = [];
         foreach (static::groups($user) as $group) {
             foreach ($group['items'] as $item) {
+                // Kept elsewhere: the palette finds it under its own area.
+                if (isset($item['elsewhere'])) {
+                    continue;
+                }
                 $entries[] = [
                     'label' => 'Settings: ' . $item['label'],
                     'url' => static::url($item),

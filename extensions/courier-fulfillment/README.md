@@ -78,7 +78,7 @@ Blade views, not the poll command — references a courier by name.
   `trackingLinks()` and its raw statuses are humanized via the cached
   `{key}_status_labels`.
 - **Poll coverage**: `courier:poll-status` (scheduled via Settings >
-  Automations) loops every `CourierManager::enabled()` courier and refreshes
+  Scheduled tasks) loops every `CourierManager::enabled()` courier and refreshes
   its in-flight, non-terminal bookings — no per-courier wiring needed.
 - **ERP booking endpoint** (`POST /api/erp/fulfillment/orders/{id}/book`):
   accepts any registered courier's key in its `courier` field; defaults to

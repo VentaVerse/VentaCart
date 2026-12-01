@@ -1,4 +1,4 @@
-<x-admin.settings-shell title="Order statuses" active="order-statuses">
+<x-admin.settings-shell title="Order statuses" active="order-statuses" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <h1 class="v-head__title">Order statuses</h1>

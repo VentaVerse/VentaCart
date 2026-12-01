@@ -3,7 +3,7 @@
 namespace Tests\Feature\Notifications;
 
 use App\Jobs\SendOrderStatusNotification;
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Models\Setting;
@@ -206,7 +206,7 @@ class SmsLogAndSwitchTest extends TestCase
 
     public function test_a_store_with_no_worker_gets_a_cron_job_that_empties_the_queue(): void
     {
-        $row = Automation::where('key', 'queue_work')->first();
+        $row = ScheduledTask::where('key', 'queue_work')->first();
 
         $this->assertNotNull($row, 'Added by migration, so stores installed earlier get it too.');
         $this->assertTrue($row->enabled);

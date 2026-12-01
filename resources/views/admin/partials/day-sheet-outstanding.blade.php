@@ -10,7 +10,7 @@
     Every line is a count with a destination, which is this page's whole
     vocabulary, and a count carries one line of specificity when a single
     cheap read can name the newest thing behind it. It reads $standingLines,
-    which the controller shares with either composition; automation health
+    which the controller shares with either composition; scheduled task health
     has its own panel now, with the per-row detail a bare count could not
     hold.
 --}}

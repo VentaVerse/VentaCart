@@ -242,7 +242,7 @@ ONE saving process everywhere (owner ruling, same day, superseding
 the earlier directory exception): every STATE control on a page,
 toggles included, rides that page's doctrine form and save bar.
 Nothing auto-saves. Payments and shipping directories, the payment
-method pages' header toggles, email templates, automations, and
+method pages' header toggles, email templates, scheduled tasks, and
 localization's three tabs all converted; bulk row endpoints
 (update-all) carry tables, and the shared settings.update endpoint
 carries grouped keys. Only true one-shot ACTIONS stay instant:
@@ -259,7 +259,7 @@ x-admin.form, no exceptions and no inline Save buttons. Swept in this
 round: the payment availability rule (was a plain form with Save rule),
 and the theme page's per-section, footer bulk, and theme-options forms.
 Still legitimately OUTSIDE the bar: Add-row create forms (verbs), the
-automations schedule modal, slug/redirect/localization editors gated
+scheduled tasks schedule modal, slug/redirect/localization editors gated
 behind an Edit press, and module Install/Enable verbs.
 
 Multiple doctrine forms per page each carry their own fixed savebar;
@@ -294,33 +294,49 @@ schema type: the page carries the mask, never the value.
 
 Still v2, waiting for its own wave: the reviews pages (Sales area).
 
-## Extension automations (owner ruling, 2026-08-30)
+## Extension scheduled tasks
 
 One heartbeat for the whole store: a single `* * * * * php artisan
-schedule:run` crontab line, and a row in `automations` per job carrying
-its own on/off switch and schedule. An extension that needs a scheduled
-job seeds its row (firstOrCreate, so a merchant's edits survive) and
-drops `<x-admin.automation key="..." title="..." />` into its own
-settings page, INSIDE that page's doctrine form. The component renders
-the switch, the frequency editor, the last run, and a Run now verb, and
-posts under `automation[<key>][...]`; the extension's controller hands
-the request to `AutomationInput::apply($key, $request->all())`. The
-global Settings, Automations page still lists every row: same data, a
-second door. When the heartbeat has not fired in an hour the component
-says so and shows the crontab line, because "this job is off" and
-"nothing on this server runs any job" are fixed in different places.
-The fulfillment module's Status updates panel is the first consumer and
-heals its own missing row on every hub load.
+schedule:run` crontab line, and a row in `scheduled_tasks` per job
+carrying its own on/off switch and schedule. An extension that needs a
+scheduled job seeds its row (firstOrCreate, so a merchant's edits
+survive) and drops `<x-admin.scheduled-task key="..." title="..." />`
+into its own settings page, INSIDE that page's form. The component
+renders the switch, the frequency editor, the last run, and a Run now
+verb, and posts under `scheduled_task[<key>][...]`; the extension's
+controller hands the request to
+`ScheduledTaskInput::apply($key, $request->all())`. The global Settings,
+Scheduled tasks page still lists every row: same data, a second door.
+When the heartbeat has not fired in an hour the component says so and
+shows the cron line, because "this job is off" and "nothing on this
+server runs any job" are fixed in different places. Each run's output is
+written to `storage/logs/scheduled-tasks/<key>.log`, and Settings, Logs
+shows the end of each file.
+
+## The settings shell
+
+Every settings page sits in the UI kit's settings shell
+(`<x-ui.settings-shell>`): the list of settings on the left, from
+`config/admin-settings-nav.php`, with a search over every item's name,
+line and keywords, and the page's own content in the pane on the right,
+in sheets (`<x-ui.settings-sheet>`). Each setting stays its own page at
+its own address, with its own form and save route. `/settings` shows the
+list with General beside it; on a phone it shows the list alone, and
+every other settings page shows its pane under a back link to the list.
+A row kept in another area (Payments, Shipping, Couriers) is a plain link
+out, with a note naming where. VentaCart's wrapper is
+`<x-admin.settings-shell>`; pages still written with the earlier styles
+pass `:kit="false"` and keep their own head.
 
 ## Migrated so far
 
-- Settings landing (`admin/settings/hub.blade.php`): grouped
-  reading-density rows with search and a zero-match empty state.
 - Geo zone editor (`admin/settings/localization/geo-zone-edit`): the
   doctrine's proof page; one form saves zone and entries in one
   transaction (`LocalizationController::updateGeoZone`).
-- General (`sections/general`): identity, marks, and defaults in one
-  save (`StoreIdentityController::update` carries the groups payload).
+- General (`sections/general`): name, contact and defaults in one save
+  (`StoreIdentityController::update` carries the groups payload). The
+  marks moved to Branding (`sections/branding`), which saves through the
+  same endpoint without the name.
 - Notifications (`sections/mail`): server + sender in one save, the
   password masked, and a test that never navigates.
 - Checkout & Stock (`sections/checkout`): two setting groups, one save.

@@ -8,7 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\Store;
-use Database\Seeders\AutomationSeeder;
+use Database\Seeders\ScheduledTaskSeeder;
 use Database\Seeders\EmailTemplateSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\StoreSeeder;
@@ -164,21 +164,21 @@ class SeedersAreIdempotentTest extends TestCase
     }
 
     /**
-     * The control. AutomationSeeder already documents this contract in a
+     * The control. ScheduledTaskSeeder already documents this contract in a
      * comment and honours it, so this passes before any fix and proves the
      * tests above are measuring the seeder rather than the harness.
      */
-    public function test_reseeding_keeps_an_edited_automation_schedule(): void
+    public function test_reseeding_keeps_an_edited_scheduled_task_schedule(): void
     {
-        $this->seed(AutomationSeeder::class);
+        $this->seed(ScheduledTaskSeeder::class);
 
-        $automation = \App\Models\Automation::query()->firstOrFail();
-        $automation->update(['enabled' => false, 'cron_expression' => '0 4 * * *']);
+        $scheduledTask = \App\Models\ScheduledTask::query()->firstOrFail();
+        $scheduledTask->update(['enabled' => false, 'cron_expression' => '0 4 * * *']);
 
-        $this->seed(AutomationSeeder::class);
+        $this->seed(ScheduledTaskSeeder::class);
 
-        $automation->refresh();
-        $this->assertFalse((bool) $automation->enabled, 'Re-seeding re-enabled a disabled automation.');
-        $this->assertSame('0 4 * * *', $automation->cron_expression, 'Re-seeding overwrote an edited schedule.');
+        $scheduledTask->refresh();
+        $this->assertFalse((bool) $scheduledTask->enabled, 'Re-seeding re-enabled a disabled scheduled task.');
+        $this->assertSame('0 4 * * *', $scheduledTask->cron_expression, 'Re-seeding overwrote an edited schedule.');
     }
 }

@@ -2,126 +2,129 @@
     $tz = config('app.timezone', 'UTC');
     $daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     $crontabLine = '* * * * * cd ' . base_path() . ' && php artisan schedule:run >> /dev/null 2>&1';
+    $lastRun = $scheduledTasks->max('last_run_at');
+    $heartbeatMissing = \App\Models\ScheduledTask::heartbeatMissing();
 @endphp
-<x-admin.settings-shell title="Automations" active="automations">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Automations</h1>
-            <p class="v-head__standing">Scheduled jobs, their timetables, and manual runs. Times are in {{ $tz }}.</p>
-        </div>
-    </div>
-
-    <div class="v-settle"
-         x-data="automationsTab({
-             updateUrlTemplate: @js(route('admin.automations.update', ['automation' => '__ID__'])),
-             runUrlTemplate: @js(route('admin.automations.runNow', ['automation' => '__ID__'])),
-         })">
-        {{-- None of the schedules below fire at all unless this line is in
-             the server's crontab. --}}
-        <div class="v-notice"
-             x-data="{ copied: false, async copy() {
-                 if (!await window.vCopy($refs.crontab.value)) return;
-                 this.copied = true;
-                 setTimeout(() => this.copied = false, 2000);
-             } }">
-            <p class="v-notice__title">Server crontab
-                <x-admin.help text="The schedules below only fire while this line is installed on the server." /></p>
-            <div class="v-noticerow">
-                <input type="text" x-ref="crontab" readonly value="{{ $crontabLine }}" onclick="this.select()"
-                       aria-label="Crontab line" class="v-control v-mono">
-                <button type="button" class="v-btn v-btn--secondary" @click="copy()" x-text="copied ? 'Copied' : 'Copy'">Copy</button>
+{{-- Scheduled tasks: the one line the server's cron runs, and the tasks it starts, each with its
+     timetable, its on switch and a Run now. The task list keeps the admin's earlier styles, in
+     their own wrapper, until it is redrawn with the kit. --}}
+<x-admin.settings-shell active="scheduled-tasks">
+    {{-- None of the tasks run at all unless this line is in the server's crontab. --}}
+    <x-ui.settings-sheet title="Cron line" line="Add this line to your hosting panel once. Every scheduled task runs from it.">
+        <div class="set-sheet__pad">
+            <div class="set-code">
+                <textarea id="cron-line" class="set-code__text" rows="1" readonly aria-label="Cron line" spellcheck="false" data-select-all>{{ $crontabLine }}</textarea>
+                <x-ui.button size="row" icon="copy" data-copy="cron-line">Copy</x-ui.button>
             </div>
+            <p class="note">
+                @if ($heartbeatMissing)
+                    <span class="badge badge--warn">Not running</span>
+                    {{ $lastRun ? 'No task has run since '.\Illuminate\Support\Carbon::parse($lastRun)->timezone($tz)->format('M j, Y H:i').'.' : 'No task has run yet.' }}
+                    Check that the line is in the server's crontab.
+                @else
+                    <span class="badge badge--good">Running</span>
+                    Last run {{ \Illuminate\Support\Carbon::parse($lastRun)->timezone($tz)->format('M j, Y H:i') }}.
+                @endif
+            </p>
         </div>
+    </x-ui.settings-sheet>
 
-        <x-admin.form :action="route('admin.automations.update-all')" method="PUT">
-        <x-admin.panel title="Automations" flush class="v-gap">
+    <x-ui.settings-sheet title="Tasks" :line="'Each task runs on its own timetable. Times are in '.$tz.'.'">
+    <div class="v-admin set-tasks"
+         x-data="scheduledTasksTab({
+             updateUrlTemplate: @js(route('admin.scheduled-tasks.update', ['scheduledTask' => '__ID__'])),
+             runUrlTemplate: @js(route('admin.scheduled-tasks.runNow', ['scheduledTask' => '__ID__'])),
+         })" data-confirm-own>
+        <x-admin.form :action="route('admin.scheduled-tasks.update-all')" method="PUT" id="tasks-form" :acts="false">
             <div class="v-tablewrap">
                 <table class="v-table">
                     <thead>
                         <tr>
-                            <th>Automation</th><th>Command</th><th>Schedule</th><th>Enabled</th><th>Last run</th>
+                            <th>Task</th><th>Command</th><th>Schedule</th><th>Enabled</th><th>Last run</th>
                             <th class="v-cell-act"><span class="v-sr">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($automations as $automation)
+                        @forelse ($scheduledTasks as $scheduledTask)
                             @php
                                 // Built as a plain PHP array and handed to @js():
                                 // the one path that escapes correctly for a JS
                                 // expression position.
                                 $editPayload = [
-                                    'id' => $automation->id,
-                                    'name' => $automation->name,
-                                    'command' => $automation->command,
-                                    'schedule_preset' => $automation->schedule_preset,
-                                    'schedule_params' => $automation->schedule_params ?: (object) [],
-                                    'cron_expression' => $automation->cron_expression,
+                                    'id' => $scheduledTask->id,
+                                    'name' => $scheduledTask->name,
+                                    'command' => $scheduledTask->command,
+                                    'schedule_preset' => $scheduledTask->schedule_preset,
+                                    'schedule_params' => $scheduledTask->schedule_params ?: (object) [],
+                                    'cron_expression' => $scheduledTask->cron_expression,
                                 ];
                             @endphp
-                            <tr x-data="{ enabled: @js((bool) $automation->enabled), running: false }" :class="{ 'v-row-dim': !enabled }">
+                            <tr x-data="{ enabled: @js((bool) $scheduledTask->enabled), running: false }" :class="{ 'v-row-dim': !enabled }">
                                 <td>
-                                    {{ $automation->name }}
-                                    @if ($automation->description)
-                                        <x-admin.help :text="$automation->description" />
+                                    {{ $scheduledTask->name }}
+                                    @if ($scheduledTask->description)
+                                        <x-admin.help :text="$scheduledTask->description" />
                                     @endif
                                 </td>
-                                <td><code class="v-mono">{{ $automation->command }}</code></td>
+                                <td><code class="v-mono">{{ $scheduledTask->command }}</code></td>
                                 <td>
-                                    <div>{{ $automation->schedule_description }}</div>
-                                    <code class="v-mono v-cell-quiet">{{ $automation->cron_expression }}</code>
+                                    <div>{{ $scheduledTask->schedule_description }}</div>
+                                    <code class="v-mono v-cell-quiet">{{ $scheduledTask->cron_expression }}</code>
                                 </td>
                                 <td>
                                     <label class="v-toggle">
-                                        <input type="hidden" name="rows[{{ $automation->id }}][enabled]" value="0">
-                                        <input type="checkbox" name="rows[{{ $automation->id }}][enabled]" value="1"
-                                               x-model="enabled" aria-label="{{ $automation->name }} enabled">
+                                        <input type="hidden" name="rows[{{ $scheduledTask->id }}][enabled]" value="0">
+                                        <input type="checkbox" name="rows[{{ $scheduledTask->id }}][enabled]" value="1"
+                                               x-model="enabled" aria-label="{{ $scheduledTask->name }} enabled">
                                         <span class="v-toggle__track" aria-hidden="true"></span>
                                     </label>
                                 </td>
                                 <td>
-                                    @if ($held = $automation->heldByDisabledExtension())
+                                    @if ($held = $scheduledTask->heldByDisabledExtension())
                                         <span class="v-badge v-badge--quiet" title="Runs again when the {{ $held }} extension is enabled">Off with {{ $held }}</span>
-                                    @elseif ($automation->last_run_status === 'success')
+                                    @elseif ($scheduledTask->last_run_status === 'success')
                                         <span class="v-badge v-badge--good">Success</span>
-                                    @elseif ($automation->last_run_status === 'failed')
+                                    @elseif ($scheduledTask->last_run_status === 'failed')
                                         <span class="v-badge v-badge--bad">Failed</span>
-                                    @elseif ($automation->last_run_status === 'running')
+                                    @elseif ($scheduledTask->last_run_status === 'running')
                                         <span class="v-badge v-badge--warn">Running</span>
                                     @else
                                         <span class="v-badge v-badge--quiet">Never run</span>
                                     @endif
-                                    @if ($automation->last_run_at)
-                                        <div class="v-cell-quiet">{{ $automation->last_run_at->timezone($tz)->format('M j, Y H:i') }}</div>
+                                    @if ($scheduledTask->last_run_at)
+                                        <div class="v-cell-quiet">{{ $scheduledTask->last_run_at->timezone($tz)->format('M j, Y H:i') }}</div>
                                     @endif
                                 </td>
                                 <td class="v-cell-act">
                                     <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="openEditor(@js($editPayload))">Edit</button>
                                     <button type="button" class="v-btn v-btn--primary v-btn--sm"
                                             :disabled="!enabled || running"
-                                            :title="enabled ? '' : 'Enable this automation to run it manually'"
-                                            @click="askRun({{ $automation->id }}, @js($automation->command), $event)"
+                                            :title="enabled ? '' : 'Enable this scheduled task to run it manually'"
+                                            @click="askRun({{ $scheduledTask->id }}, @js($scheduledTask->command), $event)"
                                             x-text="running ? 'Running…' : 'Run now'">Run now</button>
                                 </td>
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="6">
-                                    <div class="v-empty"><p class="v-empty__title">No automations configured</p></div>
+                                    <div class="v-empty"><p class="v-empty__title">No scheduled tasks yet</p></div>
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </x-admin.panel>
+            <div class="set-tasks__acts" x-show="dirty || saving" x-cloak>
+                <x-admin.form-acts form-id="tasks-form" :only-when-dirty="true" />
+            </div>
         </x-admin.form>
 
         {{-- Schedule editor. Hand-rolled on the v modal primitives because
-             its body reads automationsTab's own editor state. --}}
+             its body reads scheduledTasksTab's own editor state. --}}
         <template x-if="editor.open">
             <div class="v-overlay" @click.self="closeEditor()" @keydown.escape.window="closeEditor()">
-                <div class="v-modal" role="dialog" aria-modal="true" aria-labelledby="automation-editor-title">
-                    <h2 class="v-modal__title" id="automation-editor-title" x-text="editor.name"></h2>
+                <div class="v-modal" role="dialog" aria-modal="true" aria-labelledby="task-editor-title">
+                    <h2 class="v-modal__title" id="task-editor-title" x-text="editor.name"></h2>
                     <p class="v-modal__body v-mono" x-text="editor.command"></p>
 
                     <x-admin.field name="schedule_preset" label="Frequency">
@@ -209,8 +212,8 @@
              (runNow) rather than a form action. --}}
         <template x-if="pendingRun">
             <div class="v-overlay" @click.self="pendingRun = null" @keydown.escape.window="pendingRun = null">
-                <div class="v-modal" role="dialog" aria-modal="true" aria-labelledby="run-automation-title">
-                    <h2 class="v-modal__title" id="run-automation-title">Run this automation now?</h2>
+                <div class="v-modal" role="dialog" aria-modal="true" aria-labelledby="run-task-title">
+                    <h2 class="v-modal__title" id="run-task-title">Run this scheduled task now?</h2>
                     <p class="v-modal__body">
                         <span class="v-mono" x-text="pendingRun.command"></span>
                         runs immediately, on top of its schedule. It can take up to five minutes and does everything
@@ -224,10 +227,11 @@
             </div>
         </template>
     </div>
+    </x-ui.settings-sheet>
 
     @push('scripts')
     <script>
-        window.automationsTab = function (config) {
+        window.scheduledTasksTab = function (config) {
             return {
                 updateUrlTemplate: config.updateUrlTemplate,
                 runUrlTemplate: config.runUrlTemplate,
@@ -295,16 +299,16 @@
                     }
                 },
 
-                openEditor(automation) {
-                    this.editor.id = automation.id;
-                    this.editor.name = automation.name;
-                    this.editor.command = automation.command;
-                    this.editor.preset = automation.schedule_preset;
+                openEditor(task) {
+                    this.editor.id = task.id;
+                    this.editor.name = task.name;
+                    this.editor.command = task.command;
+                    this.editor.preset = task.schedule_preset;
                     this.editor.error = null;
 
-                    const p = automation.schedule_params || {};
+                    const p = task.schedule_params || {};
                     this.editor.params = {
-                        minute: typeof p.minute === 'number' ? p.minute : (automation.schedule_preset === 'every_n_minutes' ? 15 : 0),
+                        minute: typeof p.minute === 'number' ? p.minute : (task.schedule_preset === 'every_n_minutes' ? 15 : 0),
                         hour: typeof p.hour === 'number' ? p.hour : 0,
                         day_of_week: typeof p.day_of_week === 'number' ? p.day_of_week : 0,
                         day_of_month: typeof p.day_of_month === 'number' ? p.day_of_month : 1,

@@ -732,9 +732,9 @@ class DaySheetTest extends TestCase
             ->assertSee('Outstanding')
             ->assertSee('Reviews awaiting approval')
             ->assertSee('Carts recoverable')
-            // Automation health is its own panel now, not a line here.
-            ->assertDontSee('Automations overdue')
-            ->assertSee('Automations');
+            // Scheduled task health is its own panel now, not a line here.
+            ->assertDontSee('Scheduled tasks overdue')
+            ->assertSee('Scheduled tasks');
     }
 
     /**
@@ -762,39 +762,39 @@ class DaySheetTest extends TestCase
     }
 
     // ---------------------------------------------------------------
-    // Automation health
+    // Scheduled task health
     // ---------------------------------------------------------------
 
     /**
-     * Each unhealthy automation is a row with its name, when it last ran,
+     * Each unhealthy scheduled task is a row with its name, when it last ran,
      * and a Failed or Overdue chip, worst first: failed, then never run,
      * then the stalest of the merely late. The healthy ones are one quiet
      * line, never a roster.
      */
-    public function test_unhealthy_automations_are_rows_worst_first_and_healthy_ones_one_line(): void
+    public function test_unhealthy_scheduled_tasks_are_rows_worst_first_and_healthy_ones_one_line(): void
     {
         $this->actingAs($this->admin());
         $this->tradedBefore();
         // Only this test's own rows: the migration-added queue task has
         // never run in a fresh database and would read as unhealthy.
-        \App\Models\Automation::where('key', 'queue_work')->delete();
+        \App\Models\ScheduledTask::where('key', 'queue_work')->delete();
 
-        \App\Models\Automation::create([
+        \App\Models\ScheduledTask::create([
             'key' => 'a_overdue', 'name' => 'Sitemap Refresh', 'command' => 'sitemap:generate',
             'schedule_preset' => 'daily', 'schedule_params' => [], 'cron_expression' => '0 4 * * *',
             'enabled' => true, 'last_run_at' => now()->subDays(3), 'last_run_status' => 'success',
         ]);
-        \App\Models\Automation::create([
+        \App\Models\ScheduledTask::create([
             'key' => 'b_failed', 'name' => 'Currency Update', 'command' => 'currency:update',
             'schedule_preset' => 'daily', 'schedule_params' => [], 'cron_expression' => '0 16 * * *',
             'enabled' => true, 'last_run_at' => now()->subHours(2), 'last_run_status' => 'failed',
         ]);
-        \App\Models\Automation::create([
+        \App\Models\ScheduledTask::create([
             'key' => 'c_never', 'name' => 'Review Requests', 'command' => 'review:send',
             'schedule_preset' => 'daily', 'schedule_params' => [], 'cron_expression' => '0 10 * * *',
             'enabled' => true, 'last_run_at' => null, 'last_run_status' => null,
         ]);
-        \App\Models\Automation::create([
+        \App\Models\ScheduledTask::create([
             'key' => 'd_fine', 'name' => 'Quiet Task', 'command' => 'stock:notify',
             'schedule_preset' => 'daily', 'schedule_params' => [], 'cron_expression' => '* * * * *',
             'enabled' => true, 'last_run_at' => now(), 'last_run_status' => 'success',
@@ -802,7 +802,7 @@ class DaySheetTest extends TestCase
 
         $response = $this->get(route('admin.dashboard'))->assertOk();
 
-        $health = $response->viewData('automationHealth');
+        $health = $response->viewData('scheduledTaskHealth');
         $this->assertSame(4, $health['total']);
         $this->assertSame(
             ['Currency Update', 'Review Requests', 'Sitemap Refresh'],
@@ -815,15 +815,15 @@ class DaySheetTest extends TestCase
             ->assertDontSee('Quiet Task');
     }
 
-    public function test_healthy_automations_read_as_one_quiet_line(): void
+    public function test_healthy_scheduled_tasks_read_as_one_quiet_line(): void
     {
         $this->actingAs($this->admin());
         $this->tradedBefore();
         // Only this test's own rows: the migration-added queue task has
         // never run in a fresh database and would read as unhealthy.
-        \App\Models\Automation::where('key', 'queue_work')->delete();
+        \App\Models\ScheduledTask::where('key', 'queue_work')->delete();
 
-        \App\Models\Automation::create([
+        \App\Models\ScheduledTask::create([
             'key' => 'fine', 'name' => 'Quiet Task', 'command' => 'stock:notify',
             'schedule_preset' => 'daily', 'schedule_params' => [], 'cron_expression' => '* * * * *',
             'enabled' => true, 'last_run_at' => now(), 'last_run_status' => 'success',

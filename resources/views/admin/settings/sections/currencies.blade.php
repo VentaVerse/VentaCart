@@ -1,5 +1,5 @@
 @php $defaultCurrency = $currencies->firstWhere('is_default', true); @endphp
-<x-admin.settings-shell title="Currencies" active="currencies">
+<x-admin.settings-shell title="Currencies" active="currencies" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <h1 class="v-head__title">Currencies</h1>

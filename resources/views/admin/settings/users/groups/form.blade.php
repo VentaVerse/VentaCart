@@ -1,8 +1,8 @@
-<x-admin.settings-shell :title="$group ? 'Edit user group' : 'Add user group'" active="user-groups">
+<x-admin.settings-shell :title="$group ? 'Edit user group' : 'Add user group'" active="user-groups" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <div class="v-head__trail">
-                <a href="{{ route('admin.user-groups.index') }}">User Groups</a>
+                <a href="{{ route('admin.user-groups.index') }}">User groups</a>
                 <span aria-hidden="true">/</span>
                 <span>{{ $group->name ?? 'New' }}</span>
             </div>

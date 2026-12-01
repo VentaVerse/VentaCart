@@ -1,4 +1,4 @@
-<x-admin.settings-shell title="Users" active="users">
+<x-admin.settings-shell title="Users" active="users" :kit="false">
     <div class="v-head">
         <div class="v-head__body">
             <h1 class="v-head__title">Users</h1>

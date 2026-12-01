@@ -48,9 +48,14 @@ class CouriersHomeTest extends TestCase
         $this->assertContains('couriers', $keys);
         $this->assertContains('orders', $keys);
 
-        // And nothing in the Settings space still claims it.
+        // The settings list only points at it, as a row kept elsewhere.
         foreach (config('admin-settings-nav') as $group) {
-            $this->assertNotContains('couriers', collect($group['items'])->pluck('key')->all());
+            foreach ($group['items'] as $item) {
+                if ($item['key'] === 'couriers') {
+                    $this->assertSame('admin.shipping-couriers.index', $item['route']);
+                    $this->assertNotEmpty($item['elsewhere'] ?? null);
+                }
+            }
         }
     }
 

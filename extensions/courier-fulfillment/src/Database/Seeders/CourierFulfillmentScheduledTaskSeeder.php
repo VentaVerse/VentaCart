@@ -2,26 +2,26 @@
 
 namespace Extensions\CourierFulfillment\Database\Seeders;
 
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use App\Services\CronExpressionBuilder;
 use Illuminate\Database\Seeder;
 
 /**
- * Registers the courier status-poll as a managed automation so it appears in
- * Settings > Automations and is driven by the global schedule:run cron — rather
+ * Registers the courier status-poll as a managed scheduled task so it appears in
+ * Settings > Scheduled tasks and is driven by the global schedule:run cron, rather
  * than a schedule hardcoded in the service provider.
  *
- * firstOrCreate (like core's AutomationSeeder): once the row exists the admin
+ * firstOrCreate (like core's ScheduledTaskSeeder): once the row exists the admin
  * owns its schedule/enabled flag; re-seeding never overwrites their edits.
  */
-class CourierFulfillmentAutomationSeeder extends Seeder
+class CourierFulfillmentScheduledTaskSeeder extends Seeder
 {
     public function run(): void
     {
         $preset = 'every_n_minutes';
         $params = ['minute' => 10];
 
-        $automation = Automation::firstOrCreate(
+        $scheduledTask = ScheduledTask::firstOrCreate(
             ['key' => 'courier_poll_status'],
             [
                 'extension' => 'courier-fulfillment',
@@ -35,8 +35,8 @@ class CourierFulfillmentAutomationSeeder extends Seeder
             ]
         );
         // A row seeded before ownership existed: claim it, touching nothing else.
-        if ($automation->extension === null) {
-            $automation->update(['extension' => 'courier-fulfillment']);
+        if ($scheduledTask->extension === null) {
+            $scheduledTask->update(['extension' => 'courier-fulfillment']);
         }
     }
 }

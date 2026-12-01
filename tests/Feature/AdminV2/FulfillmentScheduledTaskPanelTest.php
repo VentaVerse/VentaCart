@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\AdminV2;
 
-use App\Models\Automation;
+use App\Models\ScheduledTask;
 use App\Models\User;
 use App\Services\ExtensionManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,12 +11,12 @@ use Tests\TestCase;
 /**
  * The courier status poll is controlled where the feature lives (owner
  * ruling, 2026-08-30): the Fulfillment hub carries the switch and schedule
- * of the SAME automations row the global Settings, Automations page lists
- * and the schedule:run heartbeat reads. x-admin.automation is the reusable
- * door; AutomationInput::apply() is the reusable saver; both are what a
+ * of the SAME scheduled_tasks row the global Settings, Scheduled tasks page lists
+ * and the schedule:run heartbeat reads. x-admin.scheduled-task is the reusable
+ * door; ScheduledTaskInput::apply() is the reusable saver; both are what a
  * third-party extension drops into its own settings page.
  */
-class FulfillmentAutomationPanelTest extends TestCase
+class FulfillmentScheduledTaskPanelTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -35,25 +35,25 @@ class FulfillmentAutomationPanelTest extends TestCase
         return '/' . config('admin.prefix', 'admin') . '/extensions/courier-fulfillment/settings';
     }
 
-    private function row(): Automation
+    private function row(): ScheduledTask
     {
-        return Automation::where('key', self::KEY)->firstOrFail();
+        return ScheduledTask::where('key', self::KEY)->firstOrFail();
     }
 
     public function test_the_hub_heals_a_missing_row_then_carries_its_switch_and_schedule(): void
     {
         // A store that installed the module and never ran db:seed has no row,
         // and then nothing polls whatever the crontab says.
-        Automation::where('key', self::KEY)->delete();
+        ScheduledTask::where('key', self::KEY)->delete();
 
         $this->get($this->hub())
             ->assertOk()
             ->assertSee('Status updates')
             ->assertSee('Courier Status Polling')
-            ->assertSee('name="automation[courier_poll_status][schedule_preset]"', false)
-            ->assertSee('name="automation[courier_poll_status][enabled]"', false);
+            ->assertSee('name="scheduled_task[courier_poll_status][schedule_preset]"', false)
+            ->assertSee('name="scheduled_task[courier_poll_status][enabled]"', false);
 
-        $this->assertDatabaseHas('automations', ['key' => self::KEY, 'command' => 'courier:poll-status']);
+        $this->assertDatabaseHas('scheduled_tasks', ['key' => self::KEY, 'command' => 'courier:poll-status']);
     }
 
     public function test_saving_the_hub_saves_the_schedule_and_the_switch_on_the_shared_row(): void
@@ -63,7 +63,7 @@ class FulfillmentAutomationPanelTest extends TestCase
 
         $this->post($this->hub(), [
             'settings' => ['fulfillment_enabled' => '1'],
-            'automation' => [self::KEY => [
+            'scheduled_task' => [self::KEY => [
                 'enabled' => '0',
                 'schedule_preset' => 'every_n_minutes',
                 'schedule_params' => ['minute' => '5'],
@@ -82,7 +82,7 @@ class FulfillmentAutomationPanelTest extends TestCase
 
         $this->post($this->hub(), [
             'settings' => ['fulfillment_enabled' => '1'],
-            'automation' => [self::KEY => [
+            'scheduled_task' => [self::KEY => [
                 'enabled' => '1',
                 'schedule_preset' => 'daily',
                 'schedule_params' => ['hour' => '8', 'minute' => '30'],
@@ -101,12 +101,12 @@ class FulfillmentAutomationPanelTest extends TestCase
 
         $this->post($this->hub(), [
             'settings' => ['fulfillment_enabled' => '0'],
-            'automation' => [self::KEY => [
+            'scheduled_task' => [self::KEY => [
                 'enabled' => '1',
                 'schedule_preset' => 'every_n_minutes',
                 'schedule_params' => ['minute' => '7'],
             ]],
-        ])->assertSessionHasErrors('automation.courier_poll_status.schedule_params.minute');
+        ])->assertSessionHasErrors('scheduled_task.courier_poll_status.schedule_params.minute');
 
         $this->assertSame('*/10 * * * *', $this->row()->cron_expression);
         // The module keys after it were not written either.
@@ -127,24 +127,24 @@ class FulfillmentAutomationPanelTest extends TestCase
     public function test_the_hub_says_when_the_heartbeat_has_not_fired(): void
     {
         $this->get($this->hub());
-        Automation::query()->update(['last_run_at' => null]);
+        ScheduledTask::query()->update(['last_run_at' => null]);
 
         $this->get($this->hub())
             ->assertOk()
             ->assertSee('schedule:run', false);
 
-        Automation::query()->update(['last_run_at' => now()->subMinutes(5), 'last_run_status' => 'success']);
+        ScheduledTask::query()->update(['last_run_at' => now()->subMinutes(5), 'last_run_status' => 'success']);
 
         $this->get($this->hub())
             ->assertOk()
             ->assertDontSee('is not running on this server');
     }
 
-    public function test_the_global_automations_page_still_lists_the_same_row(): void
+    public function test_the_global_scheduled_tasks_page_still_lists_the_same_row(): void
     {
         $this->get($this->hub());
 
-        $this->get('/' . config('admin.prefix', 'admin') . '/settings/automations')
+        $this->get('/' . config('admin.prefix', 'admin') . '/settings/scheduled-tasks')
             ->assertOk()
             ->assertSee('Courier Status Polling');
     }
