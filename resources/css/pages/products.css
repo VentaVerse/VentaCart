@@ -29,9 +29,6 @@
 .pmod__total { color: var(--ink-2); padding-left: var(--space-1); }
 .vrow-error { margin-top: var(--space-1); white-space: normal; max-width: 220px; }
 
-.plist__errors { padding: 0 var(--sheet-pad) var(--space-3); }
-.plist__errors .field__error + .field__error { margin-top: var(--space-1); }
-.ptable .pdate .note--under { white-space: normal; }
 
 .pvrows .input--row.w-sku { width: 152px; }
 .pvrows .input--row.w-mod { width: 88px; }

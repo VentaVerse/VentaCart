@@ -224,31 +224,40 @@ class SpecialDateWindowTest extends TestCase
         $this->assertFalse(ProductSpecial::runningAt(Carbon::parse('2026-10-31 13:31:00', 'UTC'))->exists());
     }
 
+    /** The stored rows' digest the product page draws, which a save posts back. */
+    private function was(Product $product): string
+    {
+        $digests = app(\App\Support\Pricing\Http\PricingForm::class)->storedDigests($product->id);
+
+        return $digests['specials'].':'.$digests['discounts'];
+    }
+
     public function test_the_admin_form_saves_a_date_with_or_without_a_time(): void
     {
         $this->actingAs(User::factory()->create());
         $product = $this->product();
 
         $this->put(route('admin.products.update', $product), [
-            'store_id' => 1, 'name' => 'Demo Kettle', 'price' => 1000, 'is_active' => '1',
+            'store_id' => 1, 'name' => 'Demo Kettle', 'price' => 1000, 'is_active' => '1', '_pricing' => '1',
+            '_pricing_was' => $this->was($product),
             'specials' => [
                 ['price_type' => 'fixed', 'value' => '800',
-                    'date_start' => '2026-10-25', 'time_start' => '18:00', 'date_end' => '2026-10-31', 'time_end' => '21:30'],
-                ['price_type' => 'fixed', 'value' => '850',
-                    'date_start' => '2026-10-25', 'time_start' => '', 'date_end' => '2026-10-31', 'time_end' => ''],
+                    'starts_date' => '2026-10-25', 'starts_time' => '18:00', 'ends_date' => '2026-10-31', 'ends_time' => '21:30'],
+                ['price_type' => 'fixed', 'value' => '850', 'customer_group_id' => '',
+                    'starts_date' => '2026-11-01', 'starts_time' => '', 'ends_date' => '2026-11-07', 'ends_time' => ''],
             ],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $rows = DB::table('product_specials')->where('product_id', $product->id)->orderBy('id')->get(['starts_at', 'ends_at']);
         $this->assertSame(['2026-10-25 18:00:00', '2026-10-31 21:30:00'], [$rows[0]->starts_at, $rows[0]->ends_at]);
-        $this->assertSame(['2026-10-25 00:00:00', '2026-10-31 23:59:59'], [$rows[1]->starts_at, $rows[1]->ends_at]);
+        $this->assertSame(['2026-11-01 00:00:00', '2026-11-07 23:59:59'], [$rows[1]->starts_at, $rows[1]->ends_at]);
 
         // Editing again shows the set times, and leaves the whole-day ones empty
         // so a second save keeps them whole days.
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
-        $this->assertStringContainsString('"time_start":"18:00"', $html);
-        $this->assertStringContainsString('"time_end":"21:30"', $html);
-        $this->assertStringContainsString('"date_end":"2026-10-31","time_end":""', $html);
+        $this->assertMatchesRegularExpression('/name="specials\[0\]\[starts_time\]"[^>]*value="18:00"|value="18:00"[^>]*name="specials\[0\]\[starts_time\]"/', $html);
+        $this->assertMatchesRegularExpression('/name="specials\[0\]\[ends_time\]"[^>]*value="21:30"|value="21:30"[^>]*name="specials\[0\]\[ends_time\]"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="specials\[1\]\[ends_time\]"[^>]*value="\d/', $html);
         $this->assertStringContainsString(self::ZONE, $html, 'The form names the store time zone.');
     }
 
@@ -256,23 +265,23 @@ class SpecialDateWindowTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $product = $this->product();
-        $base = ['store_id' => 1, 'name' => 'Demo Kettle', 'price' => 1000, 'is_active' => '1'];
+        $base = ['store_id' => 1, 'name' => 'Demo Kettle', 'price' => 1000, 'is_active' => '1', '_pricing' => '1', '_pricing_was' => $this->was($product)];
 
         $this->put(route('admin.products.update', $product), $base + ['specials' => [
-            ['price_type' => 'fixed', 'value' => '800', 'date_start' => '2026-10-31', 'time_start' => '22:00', 'date_end' => '2026-10-31', 'time_end' => '21:30'],
-        ]])->assertSessionHasErrors('specials.0.date_end');
+            ['price_type' => 'fixed', 'value' => '800', 'starts_date' => '2026-10-31', 'starts_time' => '22:00', 'ends_date' => '2026-10-31', 'ends_time' => '21:30'],
+        ]])->assertSessionHasErrors('specials.0.ends_at');
 
         $this->put(route('admin.products.update', $product), $base + ['specials' => [
-            ['price_type' => 'fixed', 'value' => '800', 'date_end' => '2026-10-31', 'time_end' => '25:00'],
-        ]])->assertSessionHasErrors('specials.0.time_end');
+            ['price_type' => 'fixed', 'value' => '800', 'ends_date' => '2026-10-31', 'ends_time' => '25:00'],
+        ]])->assertSessionHasErrors('specials.0.ends_at');
 
         $this->put(route('admin.products.update', $product), $base + ['specials' => [
-            ['price_type' => 'fixed', 'value' => '800', 'time_end' => '21:30'],
-        ]])->assertSessionHasErrors('specials.0.date_end');
+            ['price_type' => 'fixed', 'value' => '800', 'ends_time' => '21:30'],
+        ]])->assertSessionHasErrors('specials.0.ends_at');
 
         // A sale on a single day, start and end dates the same, is fine.
         $this->put(route('admin.products.update', $product), $base + ['specials' => [
-            ['price_type' => 'fixed', 'value' => '800', 'date_start' => '2026-10-31', 'date_end' => '2026-10-31'],
+            ['price_type' => 'fixed', 'value' => '800', 'starts_date' => '2026-10-31', 'ends_date' => '2026-10-31'],
         ]])->assertSessionHasNoErrors();
 
         $this->assertSame(1, ProductSpecial::where('product_id', $product->id)->count());

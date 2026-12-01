@@ -34,7 +34,7 @@
         'images' => ['images_json'],
         'links' => ['category_ids', 'tag_ids', 'customer_group_ids'],
         'variations' => ['variants', 'variant_types'],
-        'pricing' => ['specials', 'discounts'],
+        'pricing' => ['pricing', 'specials', 'discounts', '_pricing'],
         'seo' => ['slug', 'meta_title', 'meta_description', 'meta_keywords'],
     ];
     $tabOf = function (string $key) use ($tabFields): ?string {
@@ -69,13 +69,6 @@
     $asked = $asked === 'variants' ? 'variations' : $asked;
     $open = $errorTabs[0] ?? (array_key_exists($asked, $tabs) ? $asked : 'general');
 
-    // The special price and discount rows as last submitted when the save was refused, so the
-    // merchant fixes their input instead of retyping it; otherwise the rows as stored. A submit
-    // with every row removed sends no key at all, so any old input means the rows were submitted:
-    // falling back to the stored rows would bring removed rows back.
-    $specialRows = session()->hasOldInput() ? array_values((array) old('specials', [])) : $existingSpecials;
-    $discountRows = session()->hasOldInput() ? array_values((array) old('discounts', [])) : $existingDiscounts;
-
     // Which Variation rows the server refused, so each one says so in its own row.
     $variationErrors = [];
     foreach ($errors->messages() as $key => $messages) {
@@ -100,17 +93,12 @@
     $allTags = ($tags ?? collect())->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()->all();
     $selectedTagIds = array_map('intval', (array) old('tag_ids', $product?->tags->pluck('id')->all() ?? []));
 
-    $storeZone = \App\Support\Pricing\DateWindow::timezone();
     $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
 
     $pageData = [
         'types' => $existingTypes,
         'variations' => $existingVariants,
-        'specials' => $specialRows,
-        'discounts' => $discountRows,
-        'priceGroups' => $priceGroups,
         'basePrice' => old('price', $product?->price ?? 0),
-        'storeZone' => $storeZone,
         'storeSymbol' => $storeSymbol,
         'rowErrors' => (object) $variationErrors,
         'brand' => ['id' => (string) ($brandId ?? ''), 'name' => $brandName, 'searchUrl' => route('admin.brands.search')],
@@ -188,7 +176,11 @@
                 <div class="pform__main">
                     @foreach (array_keys($tabs) as $key)
                         <div class="pform__panel" role="tabpanel" id="product-panel-{{ $key }}" aria-labelledby="product-tab-{{ $key }}" @if ($open !== $key) hidden @endif>
-                            @include('admin.catalog.products.'.$key)
+                            @if ($key === 'pricing')
+                                @include('pricing::tab', ['pricing' => $pricing, 'editable' => $pricingEditable, 'cameBack' => $pricingCameBack, 'symbol' => $pricingSymbol])
+                            @else
+                                @include('admin.catalog.products.'.$key)
+                            @endif
                         </div>
                     @endforeach
                 </div>

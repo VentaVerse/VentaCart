@@ -101,11 +101,12 @@ class ProductCreateFormTest extends TestCase
                 ['sku' => 'DEMO-001-R', 'value_keys' => ['0_0'], 'modifier_sign' => '+', 'modifier_amount' => '0.00', 'quantity' => 2, 'is_active' => '1'],
                 ['sku' => 'DEMO-001-B', 'value_keys' => ['0_1'], 'modifier_sign' => '+', 'modifier_amount' => '5.00', 'quantity' => 3, 'is_active' => '1'],
             ],
+            '_pricing' => '1',
             'specials' => [
-                ['price_type' => 'fixed', 'value' => '90', 'date_start' => now()->toDateString(), 'date_end' => now()->addWeek()->toDateString()],
+                ['price_type' => 'fixed', 'value' => '90', 'starts_date' => now()->toDateString(), 'ends_date' => now()->addWeek()->toDateString()],
             ],
             'discounts' => [
-                ['customer_group_id' => '', 'quantity' => 5, 'price_type' => 'percent', 'value' => '10'],
+                ['customer_group_id' => '', 'min_quantity' => 5, 'price_type' => 'percent', 'value' => '10'],
             ],
         ]);
 

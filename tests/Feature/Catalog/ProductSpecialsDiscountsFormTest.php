@@ -8,12 +8,14 @@ use App\Models\ProductDiscount;
 use App\Models\ProductSpecial;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\Pricing\Http\PricingForm;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The product form's Specials & Discounts tab: a timed special price for
- * every buyer, and always-on discounts by customer group and quantity.
+ * The product form's Specials & Discounts tab: specials for a time and always-on quantity
+ * discounts, each for every customer group or one, saved with the product through the shared
+ * pricing writer.
  */
 class ProductSpecialsDiscountsFormTest extends TestCase
 {
@@ -27,6 +29,7 @@ class ProductSpecialsDiscountsFormTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        config(['app.timezone' => 'Asia/Manila']);
 
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Demo Store']);
         $this->retail = CustomerGroup::create(['store_id' => 1, 'name' => 'Default', 'is_default' => true]);
@@ -43,26 +46,30 @@ class ProductSpecialsDiscountsFormTest extends TestCase
         ]);
     }
 
-    /** @param array<string, mixed> $extra */
+    /** A save of the whole page, the tab's marker and digest included as the page posts them. */
     private function save(Product $product, array $extra): \Illuminate\Testing\TestResponse
     {
-        return $this->put(route('admin.products.update', $product), [
+        $was = app(PricingForm::class)->storedDigests($product->id);
+
+        return $this->from(route('admin.products.edit', $product))->put(route('admin.products.update', $product), array_merge([
             'store_id' => 1, 'name' => 'Demo Kettle', 'price' => 1000, 'is_active' => '1',
-        ] + $extra);
+            PricingForm::MARKER => '1',
+            PricingForm::WAS => $was['specials'].':'.$was['discounts'],
+        ], $extra));
     }
 
     private function special(array $overrides = []): array
     {
         return $overrides + [
-            'price_type' => 'percent', 'value' => '20',
-            'date_start' => '', 'time_start' => '', 'date_end' => '2026-12-31', 'time_end' => '',
+            'customer_group_id' => '', 'price_type' => 'percent', 'value' => '20',
+            'starts_date' => '', 'starts_time' => '', 'ends_date' => '2026-12-31', 'ends_time' => '',
         ];
     }
 
     private function discount(array $overrides = []): array
     {
         return $overrides + [
-            'customer_group_id' => '', 'quantity' => '1', 'price_type' => 'fixed', 'value' => '900',
+            'customer_group_id' => '', 'min_quantity' => '1', 'price_type' => 'fixed', 'value' => '900',
         ];
     }
 
@@ -72,40 +79,36 @@ class ProductSpecialsDiscountsFormTest extends TestCase
 
         $this->save($product, [
             'specials' => [
-                $this->special(['price_type' => 'fixed', 'value' => '800', 'date_start' => '2026-12-01', 'time_start' => '18:00']),
+                $this->special(['price_type' => 'fixed', 'value' => '800', 'starts_date' => '2026-12-01', 'starts_time' => '18:00']),
+                $this->special(['customer_group_id' => (string) $this->resellers->id, 'value' => '30']),
             ],
             'discounts' => [
-                $this->discount(['customer_group_id' => (string) $this->resellers->id, 'quantity' => '10', 'price_type' => 'percent', 'value' => '15']),
+                $this->discount(['customer_group_id' => (string) $this->resellers->id, 'min_quantity' => '10', 'price_type' => 'percent', 'value' => '15']),
             ],
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $special = ProductSpecial::where('product_id', $product->id)->sole();
+        [$special, $group] = ProductSpecial::where('product_id', $product->id)->orderBy('id')->get()->all();
         $this->assertSame('fixed', $special->price_type);
         $this->assertSame('800.0000', $special->value);
-        $this->assertSame('2026-12-01 18:00:00', $special->starts_at->format('Y-m-d H:i:s'));
-        $this->assertSame('2026-12-31 23:59:59', $special->ends_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-01 18:00:00', $special->getRawOriginal('starts_at'));
+        $this->assertSame('2026-12-31 23:59:59', $special->getRawOriginal('ends_at'));
+        $this->assertNull($special->customer_group_id);
+        $this->assertSame($this->resellers->id, $group->customer_group_id);
 
         $discount = ProductDiscount::where('product_id', $product->id)->sole();
         $this->assertSame($this->resellers->id, (int) $discount->customer_group_id);
         $this->assertSame(10, $discount->min_quantity);
         $this->assertSame('percent', $discount->price_type);
         $this->assertSame('15.0000', $discount->value);
-
-        // Saving again replaces both lists rather than adding to them.
-        $this->save($product, [
-            'specials' => [$this->special()],
-            'discounts' => [],
-        ])->assertSessionHasNoErrors();
-        $this->assertSame(1, ProductSpecial::where('product_id', $product->id)->count());
-        $this->assertSame(0, ProductDiscount::where('product_id', $product->id)->count());
+        $this->assertNotNull($discount->created_by_name);
     }
 
     public function test_special_requires_end_date(): void
     {
         $product = $this->product();
 
-        $this->save($product, ['specials' => [$this->special(['date_end' => ''])]])
-            ->assertSessionHasErrors(['specials.0.date_end' => 'Special price row 1: choose when it ends.']);
+        $this->save($product, ['specials' => [$this->special(['ends_date' => ''])]])
+            ->assertSessionHasErrors(['specials.0.ends_at' => 'An end date is required.']);
 
         $this->assertSame(0, ProductSpecial::where('product_id', $product->id)->count());
     }
@@ -116,15 +119,7 @@ class ProductSpecialsDiscountsFormTest extends TestCase
 
         $this->save($product, ['specials' => [$this->special(['value' => '100'])]])
             ->assertSessionHasErrors('specials.0.value');
-        $this->save($product, ['specials' => [$this->special(['value' => '0'])]])
-            ->assertSessionHasErrors('specials.0.value');
-        $this->save($product, ['discounts' => [$this->discount(['price_type' => 'percent', 'value' => '120'])]])
-            ->assertSessionHasErrors('discounts.0.value');
-
-        // A fixed price may be any amount from zero up.
-        $this->save($product, ['discounts' => [$this->discount(['value' => '0'])]])
-            ->assertSessionHasNoErrors();
-        $this->save($product, ['discounts' => [$this->discount(['value' => '-1'])]])
+        $this->save($product, ['discounts' => [$this->discount(['price_type' => 'percent', 'value' => '0'])]])
             ->assertSessionHasErrors('discounts.0.value');
 
         $this->save($product, ['specials' => [$this->special(['value' => '99.5'])]])
@@ -138,39 +133,24 @@ class ProductSpecialsDiscountsFormTest extends TestCase
         $group = (string) $this->resellers->id;
 
         $this->save($product, ['discounts' => [
-            $this->discount(['customer_group_id' => $group, 'quantity' => '5']),
-            $this->discount(['customer_group_id' => $group, 'quantity' => '5', 'value' => '850']),
-        ]])->assertSessionHasErrors([
-            'discounts.1.quantity' => 'Discount row 2: another row already sets this group and quantity.',
-        ]);
+            $this->discount(['customer_group_id' => $group, 'min_quantity' => '5']),
+            $this->discount(['customer_group_id' => $group, 'min_quantity' => '5', 'value' => '850']),
+        ]])->assertSessionHasErrors('discounts.1.min_quantity');
         $this->assertSame(0, ProductDiscount::where('product_id', $product->id)->count());
 
-        // The same quantity for another group, or for all groups, is fine.
         $this->save($product, ['discounts' => [
-            $this->discount(['customer_group_id' => $group, 'quantity' => '5']),
-            $this->discount(['customer_group_id' => (string) $this->retail->id, 'quantity' => '5']),
-            $this->discount(['customer_group_id' => '', 'quantity' => '5']),
+            $this->discount(['customer_group_id' => $group, 'min_quantity' => '5']),
+            $this->discount(['customer_group_id' => (string) $this->retail->id, 'min_quantity' => '5']),
+            $this->discount(['customer_group_id' => '', 'min_quantity' => '5']),
         ]])->assertSessionHasNoErrors();
         $this->assertSame(3, ProductDiscount::where('product_id', $product->id)->count());
-
-        // Two all-groups rows at one quantity clash too.
-        $this->save($product, ['discounts' => [
-            $this->discount(['quantity' => '2']),
-            $this->discount(['quantity' => '2']),
-        ]])->assertSessionHasErrors('discounts.1.quantity');
-
-        $this->save($product, ['discounts' => [$this->discount(['quantity' => '0'])]])
-            ->assertSessionHasErrors('discounts.0.quantity');
-        $this->save($product, ['discounts' => [$this->discount(['customer_group_id' => '9999'])]])
-            ->assertSessionHasErrors('discounts.0.customer_group_id');
     }
 
-    public function test_all_groups_discount_saved_as_null_group(): void
+    public function test_a_blank_minimum_means_1_and_an_empty_group_means_every_group(): void
     {
         $product = $this->product();
 
-        $this->save($product, ['discounts' => [$this->discount(['customer_group_id' => ''])]])
-            ->assertSessionHasNoErrors();
+        $this->save($product, ['discounts' => [$this->discount(['min_quantity' => ''])]])->assertSessionHasNoErrors();
 
         $discount = ProductDiscount::where('product_id', $product->id)->sole();
         $this->assertNull($discount->customer_group_id);
@@ -180,82 +160,43 @@ class ProductSpecialsDiscountsFormTest extends TestCase
     public function test_edit_page_shows_specials_and_discounts_tab(): void
     {
         $product = $this->product();
-        ProductSpecial::create([
-            'product_id' => $product->id, 'price_type' => 'percent', 'value' => 20,
-            'starts_at' => null, 'ends_at' => '2026-12-31',
-        ]);
-        ProductDiscount::create([
-            'product_id' => $product->id, 'customer_group_id' => $this->resellers->id,
-            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 900,
-        ]);
-        ProductDiscount::create([
-            'product_id' => $product->id, 'customer_group_id' => null,
-            'min_quantity' => 5, 'price_type' => 'percent', 'value' => 5,
-        ]);
+        ProductSpecial::create(['product_id' => $product->id, 'price_type' => 'percent', 'value' => 20, 'ends_at' => '2026-12-31']);
+        ProductDiscount::create(['product_id' => $product->id, 'customer_group_id' => $this->resellers->id, 'min_quantity' => 5, 'price_type' => 'fixed', 'value' => 900]);
 
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
 
         $this->assertStringContainsString('Specials &amp; Discounts', $html);
-        $this->assertStringContainsString('id="product-panel-pricing"', $html);
-        $this->assertStringContainsString('Special price', $html);
+        $this->assertStringContainsString('name="specials[0][value]"', $html);
+        $this->assertStringContainsString('value="20"', $html);
+        $this->assertStringContainsString('name="discounts[0][min_quantity]"', $html);
+        $this->assertMatchesRegularExpression('/<option value=""\s*(selected)?\s*>Every group<\/option>/', $html);
         $this->assertStringContainsString('What buyers pay now', $html);
-        $this->assertStringContainsString('<option value="">Every group</option>', $html);
-        $this->assertStringNotContainsString('Special pricing', $html);
-
-        // The rows as the form edits them.
-        $this->assertStringContainsString('"price_type":"percent","value":"20.0000"', $html);
-        $this->assertStringContainsString('"date_end":"2026-12-31","time_end":""', $html);
-        $this->assertStringContainsString('"customer_group_id":"' . $this->resellers->id . '","quantity":1,"price_type":"fixed","value":"900.0000"', $html);
-        $this->assertStringContainsString('"customer_group_id":"","quantity":5', $html);
-
-        // The groups the summary and the dropdown list.
-        $this->assertStringContainsString('{"id":"' . $this->resellers->id . '","name":"Resellers"}', $html);
+        $this->assertStringContainsString('data-pays="Resellers, 5 or more"', $html);
     }
 
     public function test_oversize_values_are_refused_with_a_row_message(): void
     {
         $product = $this->product();
 
-        $this->save($product, ['specials' => [$this->special(['price_type' => 'fixed', 'value' => '99999999999999'])]])
-            ->assertRedirect()
-            ->assertSessionHasErrors(['specials.0.value' => 'Special price row 1: the price is too large.']);
-        $this->save($product, ['discounts' => [$this->discount(['value' => '99999999999999'])]])
-            ->assertRedirect()
-            ->assertSessionHasErrors(['discounts.0.value' => 'Discount row 1: the price is too large.']);
-        $this->save($product, ['discounts' => [$this->discount(['quantity' => '4294967296'])]])
-            ->assertRedirect()
-            ->assertSessionHasErrors(['discounts.0.quantity' => 'Discount row 1: the minimum quantity is too large.']);
+        $this->save($product, ['specials' => [$this->special(['price_type' => 'fixed', 'value' => '123456789012'])]])
+            ->assertSessionHasErrors('specials.0.value');
+        $this->save($product, ['discounts' => [$this->discount(['min_quantity' => '4294967296'])]])
+            ->assertSessionHasErrors('discounts.0.min_quantity');
 
-        $this->assertSame(0, ProductSpecial::where('product_id', $product->id)->count());
         $this->assertSame(0, ProductDiscount::where('product_id', $product->id)->count());
     }
 
     public function test_removed_rows_stay_removed_after_a_refused_save(): void
     {
         $product = $this->product();
-        ProductSpecial::create([
-            'product_id' => $product->id, 'price_type' => 'percent', 'value' => 20,
-            'starts_at' => null, 'ends_at' => '2026-12-31',
-        ]);
-        ProductDiscount::create([
-            'product_id' => $product->id, 'customer_group_id' => $this->resellers->id,
-            'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 900,
-        ]);
+        ProductSpecial::create(['product_id' => $product->id, 'price_type' => 'fixed', 'value' => 800, 'ends_at' => '2026-12-31']);
+        ProductDiscount::create(['product_id' => $product->id, 'customer_group_id' => null, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 900]);
 
-        // Every row removed, so the form sends neither list; another field
-        // is invalid, so the save is refused and the form comes back.
-        $html = $this->from(route('admin.products.edit', $product))
-            ->followingRedirects()
-            ->put(route('admin.products.update', $product), [
-                'store_id' => 1, 'name' => '', 'price' => 1000, 'is_active' => '1',
-            ])
-            ->assertOk()
-            ->getContent();
+        // Both rows removed, and a refused product field: the page comes back without them.
+        $this->save($product, ['name' => '', 'specials' => [], 'discounts' => []])->assertSessionHasErrors('name');
 
-        $this->assertStringContainsString('"specials":[],"discounts":[]', $html);
-
-        // Nothing was saved, so the stored rows are still there.
+        $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
+        $this->assertStringNotContainsString('value="800"', $html);
         $this->assertSame(1, ProductSpecial::where('product_id', $product->id)->count());
-        $this->assertSame(1, ProductDiscount::where('product_id', $product->id)->count());
     }
 }

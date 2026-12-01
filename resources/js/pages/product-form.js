@@ -1,7 +1,10 @@
 // The product page (create and edit). Its fields are Alpine components, which this script
-// defines before Alpine starts: productForm (the Variations, the specials and discounts and what
-// buyers pay now), brandSearch, chipPicker (categories and tags) and imageManager. The page's
-// starting values come from the product-form-data block. The description editor is TinyMCE.
+// defines before Alpine starts: productForm (the Variations), brandSearch, chipPicker (categories
+// and tags) and imageManager. The page's starting values come from the product-form-data block.
+// The description editor is TinyMCE. The Specials & Discounts tab is drawn by the server and its
+// rows are worked by the shared price-rows script.
+
+import { initPriceRows } from '../admin/price-rows.js';
 //
 // The kit's save pattern watches the form's input and change events. A control Alpine changes
 // without such an event (a chip added, a row removed) calls touch(), which raises one after the
@@ -27,39 +30,6 @@ function raiseInput() {
     productFormElement()?.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/*
- * What one special price or discount charges, by the same rule as
- * App\Services\PriceResolver::apply(), so the "What buyers pay now" summary matches the
- * storefront and the cart. A fixed price keeps the Variation's difference from the product's own
- * price; a percentage comes off the Variation's own price. Never below zero.
- */
-function priceAfterRule(priceType, value, regularPrice, productPrice) {
-    const price = priceType === 'percent'
-        ? regularPrice * (1 - value / 100)
-        : value + (regularPrice - productPrice);
-    return Math.max(0, Math.round(price * 100) / 100);
-}
-
-/*
- * The store's wall-clock time now, as "YYYY-MM-DD HH:MM:SS". Special dates are store time, so the
- * status a row shows must not depend on the zone of the browser that is looking at it.
- */
-function storeClock(zone) {
-    const now = new Date();
-    try {
-        const parts = {};
-        new Intl.DateTimeFormat('en-CA', {
-            timeZone: zone, hourCycle: 'h23',
-            year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', second: '2-digit',
-        }).formatToParts(now).forEach((p) => { parts[p.type] = p.value; });
-        return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
-    } catch (e) {
-        const pad = (n) => String(n).padStart(2, '0');
-        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-    }
-}
-
 function cartesian(arrays) {
     if (arrays.length === 0) return [];
     return arrays.reduce((acc, curr) => {
@@ -71,20 +41,12 @@ function cartesian(arrays) {
 
 function productForm() {
     const d = data || {};
-    const storeZone = d.storeZone || 'UTC';
 
     return {
         variationTypes: d.types || [],
         variations: d.variations || [],
-        specials: d.specials || [],
-        discounts: d.discounts || [],
-        priceGroups: d.priceGroups || [],
         rowErrors: d.rowErrors || {},
-        storeSymbol: d.storeSymbol || '',
         basePrice: parseFloat(d.basePrice) || 0,
-        // Refreshed every half minute, so a special that starts or ends while the form is open
-        // changes its status and the summary without a reload.
-        storeNow: storeClock(storeZone),
 
         // Two types with a dozen values each is 144 rows of six controls: a table nobody fills
         // by hand.
@@ -95,7 +57,6 @@ function productForm() {
         pickingFor: null,
 
         init() {
-            setInterval(() => { this.storeNow = storeClock(storeZone); }, 30000);
             if (this.variationTypes.length > 0) {
                 this.generateCombinations();
             }
@@ -220,111 +181,6 @@ function productForm() {
             const sign = variation.modifier_sign === '-' ? -1 : 1;
             const amount = parseFloat(variation.modifier_amount) || 0;
             return Math.max(0, (this.basePrice || 0) + (sign * amount));
-        },
-
-        /* ---- Specials & Discounts ---- */
-
-        addSpecial() {
-            this.specials.push({ price_type: 'percent', value: '', date_start: '', time_start: '', date_end: '', time_end: '' });
-        },
-
-        addDiscount() {
-            this.discounts.push({ customer_group_id: '', quantity: 1, price_type: 'percent', value: '' });
-        },
-
-        money(amount) {
-            return this.storeSymbol + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        },
-
-        // The amount as a number when the server would accept it, otherwise null; an unfinished
-        // row is left out of the summary.
-        ruleValue(row) {
-            if (row.value === '' || row.value === null || row.value === undefined) return null;
-            const value = parseFloat(row.value);
-            if (isNaN(value)) return null;
-            if (row.price_type === 'percent') return value > 0 && value < 100 ? value : null;
-            return value >= 0 ? value : null;
-        },
-
-        // A rule that does not lower the price is saved but never applies, which is worth saying
-        // while the merchant types.
-        notBelowRegular(row) {
-            const value = this.ruleValue(row);
-            if (value === null) return false;
-            const regular = this.basePrice || 0;
-            return priceAfterRule(row.price_type, value, regular, regular) >= regular;
-        },
-
-        // Store-time moments compare as strings in this fixed format. An empty time is the start
-        // or the end of the day, as on save.
-        moment(date, time, endOfDay) {
-            if (!date) return null;
-            if (!time) return date + (endOfDay ? ' 23:59:59' : ' 00:00:00');
-            return date + ' ' + (time.length === 5 ? time + ':00' : time);
-        },
-
-        // Scheduled, On now or Ended; empty while the dates are incomplete or the end comes
-        // before the start.
-        specialStatus(special) {
-            const end = this.moment(special.date_end, special.time_end, true);
-            if (!end) return '';
-            const start = this.moment(special.date_start, special.time_start, false);
-            if (start && end < start) return '';
-            if (end < this.storeNow) return 'Ended';
-            if (start && start > this.storeNow) return 'Scheduled';
-            return 'On now';
-        },
-
-        ruleName(rule) {
-            return rule === 'special' ? 'Special' : (rule === 'discount' ? 'Discount' : '');
-        },
-
-        isForSale(variation) {
-            return variation.is_active !== false && variation.is_active !== 0 && variation.is_active !== '0';
-        },
-
-        // One column per Variation for sale, or the product's own price.
-        get payColumns() {
-            const live = this.variations.filter((v) => this.isForSale(v));
-            if (live.length === 0) {
-                return [{ name: 'Base price', regular: Math.round((this.basePrice || 0) * 100) / 100 }];
-            }
-            return live.map((v) => ({ name: v.label, regular: Math.round(this.variationTotalPrice(v) * 100) / 100 }));
-        },
-
-        // One row per customer group buying one item: the lowest of the regular price, every
-        // special that is on now, and the lowest discount for the group or for all groups. A
-        // special wins a tie, as in PriceResolver::resolve().
-        get payRows() {
-            const product = this.basePrice || 0;
-            const columns = this.payColumns;
-            const specials = this.specials.filter((s) => this.ruleValue(s) !== null && this.specialStatus(s) === 'On now');
-            const discounts = this.discounts.filter((x) => this.ruleValue(x) !== null && parseInt(x.quantity, 10) === 1);
-
-            const lowest = (rows, regular) => rows.reduce((best, row) => {
-                const price = priceAfterRule(row.price_type, this.ruleValue(row), regular, product);
-                return best === null || price < best ? price : best;
-            }, null);
-
-            return this.priceGroups.map((group) => {
-                const mine = discounts.filter((x) => String(x.customer_group_id ?? '') === '' || String(x.customer_group_id) === group.id);
-                const cells = columns.map((col) => {
-                    const special = lowest(specials, col.regular);
-                    const discount = lowest(mine, col.regular);
-                    if (special !== null && special < col.regular && (discount === null || special <= discount)) {
-                        return { price: special, regular: col.regular, rule: 'special' };
-                    }
-                    if (discount !== null && discount < col.regular) {
-                        return { price: discount, regular: col.regular, rule: 'discount' };
-                    }
-                    return { price: col.regular, regular: col.regular, rule: '' };
-                });
-                // The rule is named once under the group when one rule lowered every price in
-                // the row, otherwise under each price.
-                const rules = [...new Set(cells.map((c) => c.rule))];
-                const rule = rules.length === 1 ? rules[0] : '';
-                return { id: group.id, name: group.name, cells, rule };
-            });
         },
     };
 }
@@ -528,8 +384,25 @@ window.brandSearch = brandSearch;
 window.chipPicker = chipPicker;
 window.imageManager = imageManager;
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startDescriptionEditor);
-} else {
+// The Specials & Discounts lists; the summary's Edit Variations opens the Variations tab.
+function startPriceRows() {
+    initPriceRows(productFormElement(), {
+        onVariations() {
+            const tab = document.getElementById('product-tab-variations');
+            if (!tab) return;
+            tab.click();
+            tab.focus();
+        },
+    });
+}
+
+function start() {
     startDescriptionEditor();
+    startPriceRows();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+} else {
+    start();
 }

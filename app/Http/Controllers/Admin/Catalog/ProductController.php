@@ -12,17 +12,24 @@ use App\Models\Tag;
 use App\Models\VariantType;
 use App\Models\VariantTypeValue;
 use App\Support\Media\MediaImage;
-use App\Support\Pricing\DateWindow;
+use App\Support\Pricing\Http\PricingForm;
 use App\Support\LowStock;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
-    /** HH:MM, or HH:MM:SS, on a 24-hour clock. */
-    private const TIME_OF_DAY = '/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/';
+    /** The writer's warnings of the last save, by list and stored row id, flashed for the tab. */
+    private array $pricingWarnings = [];
+
+    public function __construct(private PricingForm $pricing)
+    {
+    }
 
     public function index(Request $request)
     {
@@ -119,9 +126,7 @@ class ProductController extends Controller
             'tags' => $tags,
             'existingTypes' => [],
             'existingVariants' => [],
-            'existingSpecials' => [],
-            'existingDiscounts' => [],
-            'priceGroups' => $this->priceGroups($customerGroups),
+            ...$this->pricingView(null),
             'existingImages' => [],
             'pimToken' => (string) Str::uuid(),
         ]);
@@ -129,11 +134,12 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $this->validateProduct($request);
+        $lists = $this->pricingLists($request, null);
+        $validated = $this->validateWithPricing($request, $lists);
 
         // The new product is returned from the transaction: a variable
         // assigned inside the closure does not exist after it.
-        $product = DB::transaction(function () use ($request, $validated) {
+        $product = DB::transaction(function () use ($request, $validated, $lists) {
             $validated['slug'] = !empty($validated['slug'])
                 ? $validated['slug']
                 : $this->generateUniqueSlug($validated['name'], $validated['store_id']);
@@ -155,20 +161,20 @@ class ProductController extends Controller
 
             $this->syncVariants($product, $request);
             $this->syncQuantityFromVariants($product);
-            $this->syncSpecialsAndDiscounts($product, $request);
             $this->syncImagesFromJson($product, $request);
             $this->syncAttributes($product, $request);
+            $this->savePricing($product, $request, $lists, null);
 
             return $product;
         });
 
-        return redirect()->route('admin.products.edit', $product)
-            ->with('success', 'Product created successfully.');
+        return $this->withPricingWarnings(redirect()->route('admin.products.edit', $product)
+            ->with('success', 'Product created successfully.'));
     }
 
     public function edit(Product $product)
     {
-        $product->load(['brand', 'categories', 'customerGroups', 'tags', 'specials', 'discounts', 'images', 'variantTypes.values', 'variants.values']);
+        $product->load(['brand', 'categories', 'customerGroups', 'tags', 'images', 'variantTypes.values', 'variants.values']);
         $categories = Category::where('store_id', $product->store_id)->orderBy('name')->get();
         $customerGroups = CustomerGroup::orderBy('name')->get();
         $tags = Tag::orderBy('name')->get();
@@ -232,38 +238,34 @@ class ProductController extends Controller
             // If $mainIdx === 0, it's already in the right position
         }
 
-        $existingSpecials = $product->specials->sortBy('id')->map(function ($s) {
-            return [
-                'price_type' => $s->price_type,
-                'value' => $s->value,
-                ...$this->specialWindowFields($s),
-            ];
-        })->values()->toArray();
-
-        // Group ids as strings, because the form's select compares option
-        // values strictly and an option value is always a string.
-        $existingDiscounts = $product->discounts->sortBy('id')->map(fn ($d) => [
-            'customer_group_id' => $d->customer_group_id === null ? '' : (string) $d->customer_group_id,
-            'quantity' => $d->min_quantity,
-            'price_type' => $d->price_type,
-            'value' => $d->value,
-        ])->values()->toArray();
-
-        $priceGroups = $this->priceGroups($customerGroups);
-
         $pimToken = (string) Str::uuid();
 
         $attributeGroups = \App\Models\AttributeGroup::with('attributes')->orderBy('sort_order')->orderBy('name')->get();
         $attributeValues = $product->productAttributes()->pluck('value', 'attribute_id')->all();
 
-        return view('admin.catalog.products.form', compact('product', 'categories', 'customerGroups', 'tags', 'existingTypes', 'existingVariants', 'existingSpecials', 'existingDiscounts', 'priceGroups', 'existingImages', 'pimToken', 'attributeGroups', 'attributeValues'));
+        return view('admin.catalog.products.form', [
+            ...compact('product', 'categories', 'customerGroups', 'tags', 'existingTypes', 'existingVariants', 'existingImages', 'pimToken', 'attributeGroups', 'attributeValues'),
+            ...$this->pricingView($product),
+        ]);
     }
 
     public function update(Request $request, Product $product)
     {
-        $validated = $this->validateProduct($request, $product->id);
+        $lists = $this->pricingLists($request, $product->id);
+        $validated = $this->validateWithPricing($request, $lists, $product->id);
 
-        DB::transaction(function () use ($request, $product, $validated) {
+        DB::transaction(function () use ($request, $product, $validated, $lists) {
+            // Every pricing write locks the product first; a save that replaces a list checks it
+            // under that lock against the rows the page was drawn from.
+            if ($lists !== null) {
+                Product::withoutGlobalScopes()->whereKey($product->id)->lockForUpdate()->first();
+                if (! $this->pricing->stillCurrent($request, $product->id, $lists)) {
+                    throw new HttpResponseException(back()
+                        ->withInput($request->except(['_token', '_method', PricingForm::MARKER, PricingForm::WAS, ...PricingForm::KINDS]))
+                        ->withErrors(['pricing' => PricingForm::STALE]));
+                }
+            }
+
             if (!empty($validated['slug']) && $validated['slug'] !== $product->slug) {
                 // User explicitly set a slug
             } elseif ($validated['name'] !== $product->name || $validated['store_id'] !== $product->store_id) {
@@ -291,13 +293,13 @@ class ProductController extends Controller
 
             $this->syncVariants($product, $request);
             $this->syncQuantityFromVariants($product);
-            $this->syncSpecialsAndDiscounts($product, $request);
             $this->syncImagesFromJson($product, $request);
             $this->syncAttributes($product, $request);
+            $this->savePricing($product, $request, $lists, $product->id);
         });
 
-        return redirect()->route('admin.products.edit', $product)
-            ->with('success', 'Product updated successfully.');
+        return $this->withPricingWarnings(redirect()->route('admin.products.edit', $product)
+            ->with('success', 'Product updated successfully.'));
     }
 
     /**
@@ -387,6 +389,96 @@ class ProductController extends Controller
         }
     }
 
+    /**
+     * What the Specials & Discounts tab draws: its rows (as posted when the form came back, else
+     * as stored), whether this admin may change them, and the currency symbol.
+     *
+     * @return array{pricing: array<string, mixed>, pricingEditable: bool, pricingCameBack: bool, pricingSymbol: string}
+     */
+    private function pricingView(?Product $product): array
+    {
+        $editable = PricingForm::mayEdit(request()->user(), $product === null);
+        $cameBack = session()->hasOldInput();
+
+        return [
+            'pricing' => $this->pricing->build($product, $cameBack && $editable ? (array) session()->getOldInput() : null),
+            'pricingEditable' => $editable,
+            'pricingCameBack' => $cameBack,
+            'pricingSymbol' => (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol,
+        ];
+    }
+
+    /**
+     * The Specials & Discounts lists a save replaces, or null when the post carries none of the
+     * tab or changes none of it. A post that carries the tab from an admin who may not write it
+     * is refused whole before anything is written, so its rows are never dropped quietly while
+     * the rest saves.
+     *
+     * @return array<'specials'|'discounts', mixed>|null
+     *
+     * @throws HttpResponseException
+     */
+    private function pricingLists(Request $request, ?int $productId): ?array
+    {
+        if (! PricingForm::posted($request)) {
+            return null;
+        }
+
+        if (! PricingForm::mayEdit($request->user(), $productId === null)) {
+            // Back without the refused rows, so the read-only tab shows the stored ones.
+            throw new HttpResponseException(back()
+                ->withInput($request->except(['_token', '_method', PricingForm::MARKER, PricingForm::WAS, ...PricingForm::KINDS]))
+                ->withErrors(['pricing' => PricingForm::REFUSED]));
+        }
+
+        return $this->pricing->changedLists($request, $productId);
+    }
+
+    /**
+     * The product's own rules, then the pricing rows' rules, reported together so a refused
+     * save marks every tab that needs a fix.
+     *
+     * @param  array<'specials'|'discounts', mixed>|null  $lists
+     *
+     * @throws ValidationException
+     */
+    private function validateWithPricing(Request $request, ?array $lists, ?int $productId = null): array
+    {
+        $pricingErrors = $lists === null ? [] : $this->pricing->check($lists, count((array) $request->input('variants', [])));
+
+        try {
+            $validated = $this->validateProduct($request, $productId);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages($e->errors() + $pricingErrors);
+        }
+
+        if ($pricingErrors !== []) {
+            throw ValidationException::withMessages($pricingErrors);
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Replaces the product's specials and discounts with the posted lists, after its Variations
+     * are saved, so a row naming a Variation removed in the same save is refused on its row.
+     *
+     * @param  array<'specials'|'discounts', mixed>|null  $lists
+     */
+    private function savePricing(Product $product, Request $request, ?array $lists, ?int $productId): void
+    {
+        if ($lists === null) {
+            return;
+        }
+
+        $this->pricingWarnings = $this->pricing->save($product, $lists, $request->user());
+    }
+
+    private function withPricingWarnings(RedirectResponse $response): RedirectResponse
+    {
+        return $this->pricingWarnings === [] ? $response : $response->with('pricing_warnings', $this->pricingWarnings);
+    }
+
     protected function validateProduct(Request $request, ?int $productId = null): array
     {
         $storeId = $request->input('store_id');
@@ -445,55 +537,14 @@ class ProductController extends Controller
             'variants.*.is_active' => ['nullable', 'boolean'],
             'variants.*.image' => ['nullable', 'string', 'max:2048', new MediaImage($variantImages)],
             'variants.*.value_keys' => ['nullable', 'array'],
-
-            // Special price rows: a sale for every buyer between a start
-            // and a required end. A start or end is a date with an optional
-            // time; a date with no time covers the whole day. The range of a
-            // percentage is checked in validatePriceRows().
-            'specials' => ['nullable', 'array'],
-            'specials.*.price_type' => ['required', 'in:fixed,percent'],
-            'specials.*.value' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
-            'specials.*.date_start' => ['nullable', 'date_format:Y-m-d'],
-            'specials.*.time_start' => ['nullable', 'regex:' . self::TIME_OF_DAY],
-            'specials.*.date_end' => ['required', 'date_format:Y-m-d'],
-            'specials.*.time_end' => ['nullable', 'regex:' . self::TIME_OF_DAY],
-
-            // Discount rows: always on, for one customer group (empty means
-            // every group) from a minimum quantity.
-            'discounts' => ['nullable', 'array'],
-            'discounts.*.customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
-            'discounts.*.quantity' => ['required', 'integer', 'min:1', 'max:4294967295'],
-            'discounts.*.price_type' => ['required', 'in:fixed,percent'],
-            'discounts.*.value' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
         ], [
             // Named by row, because the generic message points at the General
             // tab and leaves a merchant hunting thirty-six rows for the one
             // that is empty.
             'variants.*.sku.required' => 'Every variant needs its own SKU. Row :position has none.',
-            'specials.*.price_type.*' => 'Special price row :position: choose % off or Fixed price.',
-            'specials.*.value.required' => 'Special price row :position: enter a price.',
-            'specials.*.value.numeric' => 'Special price row :position: the price must be a number.',
-            'specials.*.value.min' => 'Special price row :position: the price cannot be below 0.',
-            'specials.*.value.max' => 'Special price row :position: the price is too large.',
-            'specials.*.date_start.date_format' => 'Special price row :position: the start date is not a date.',
-            'specials.*.date_end.required' => 'Special price row :position: choose when it ends.',
-            'specials.*.date_end.date_format' => 'Special price row :position: the end date is not a date.',
-            'specials.*.time_start.regex' => 'Special price row :position: the start time must be a time of day, such as 18:00.',
-            'specials.*.time_end.regex' => 'Special price row :position: the end time must be a time of day, such as 21:30.',
-            'discounts.*.customer_group_id.*' => 'Discount row :position: choose a customer group from the list.',
-            // Listed before the catch-all below, which would otherwise win.
-            'discounts.*.quantity.max' => 'Discount row :position: the minimum quantity is too large.',
-            'discounts.*.quantity.*' => 'Discount row :position: the minimum quantity must be a whole number, 1 or more.',
-            'discounts.*.price_type.*' => 'Discount row :position: choose % off or Fixed price.',
-            'discounts.*.value.required' => 'Discount row :position: enter a price.',
-            'discounts.*.value.numeric' => 'Discount row :position: the price must be a number.',
-            'discounts.*.value.min' => 'Discount row :position: the price cannot be below 0.',
-            'discounts.*.value.max' => 'Discount row :position: the price is too large.',
         ]);
 
         $this->validateGalleryImages($request, $current);
-        $this->validateSpecialWindows($request);
-        $this->validatePriceRows($request);
 
         // Validate SKU uniqueness across products + variants in this store
         $this->validateSkuUniqueness($request, $storeId, $productId);
@@ -741,152 +792,6 @@ class ProductController extends Controller
     protected function syncQuantityFromVariants(Product $product): void
     {
         $product->syncStockFromVariants();
-    }
-
-    /**
-     * The form holds every row of both lists, so a save replaces them.
-     * Validation has already refused any incomplete row.
-     */
-    protected function syncSpecialsAndDiscounts(Product $product, Request $request): void
-    {
-        $product->specials()->delete();
-
-        foreach ((array) $request->input('specials', []) as $data) {
-            // A date with no time is passed as the date alone, which the
-            // model reads as the start (00:00) or the end (23:59:59) of
-            // that day.
-            $product->specials()->create([
-                'price_type' => $data['price_type'],
-                'value' => $data['value'],
-                'starts_at' => DateWindow::combine($data['date_start'] ?? null, $data['time_start'] ?? null),
-                'ends_at' => DateWindow::combine($data['date_end'] ?? null, $data['time_end'] ?? null),
-            ]);
-        }
-
-        $product->discounts()->delete();
-
-        foreach ((array) $request->input('discounts', []) as $data) {
-            $product->discounts()->create([
-                'customer_group_id' => ($data['customer_group_id'] ?? null) ?: null,
-                'min_quantity' => (int) $data['quantity'],
-                'price_type' => $data['price_type'],
-                'value' => $data['value'],
-            ]);
-        }
-    }
-
-    /**
-     * The customer groups a discount can name, and the rows of the form's
-     * "What buyers pay now" summary. Ids are strings to match the select's
-     * option values.
-     *
-     * @return array<int, array{id: string, name: string}>
-     */
-    private function priceGroups(\Illuminate\Support\Collection $customerGroups): array
-    {
-        return $customerGroups
-            ->map(fn (CustomerGroup $g) => ['id' => (string) $g->id, 'name' => $g->name])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * What the field rules cannot say alone: a percentage off must leave
-     * something to pay and take something off, and two discount rows for
-     * the same group and quantity would leave the price to row order.
-     * Runs after the field rules, so every value here is already a number.
-     */
-    private function validatePriceRows(Request $request): void
-    {
-        $errors = [];
-
-        foreach (['specials' => 'Special price', 'discounts' => 'Discount'] as $list => $label) {
-            foreach ((array) $request->input($list, []) as $index => $row) {
-                if (is_array($row) && ($row['price_type'] ?? null) === 'percent') {
-                    $value = (float) $row['value'];
-                    if ($value <= 0 || $value >= 100) {
-                        $position = (int) $index + 1;
-                        $errors[$list . '.' . $index . '.value'] = "{$label} row {$position}: % off must be more than 0 and less than 100.";
-                    }
-                }
-            }
-        }
-
-        $seen = [];
-        foreach ((array) $request->input('discounts', []) as $index => $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $key = ((string) ($row['customer_group_id'] ?? '')) . '|' . (int) $row['quantity'];
-            if (isset($seen[$key])) {
-                $position = (int) $index + 1;
-                $errors['discounts.' . $index . '.quantity'] ??= "Discount row {$position}: another row already sets this group and quantity.";
-            }
-            $seen[$key] = true;
-        }
-
-        if ($errors !== []) {
-            throw \Illuminate\Validation\ValidationException::withMessages($errors);
-        }
-    }
-
-    /**
-     * A special's start and end as the form edits them: a date, and a time
-     * that stays empty when the value is the start (00:00:00) or the end
-     * (23:59:59) of its day, so saving the form again keeps the whole day.
-     *
-     * @return array{date_start: string, time_start: string, date_end: string, time_end: string}
-     */
-    private function specialWindowFields(\App\Models\ProductSpecial $special): array
-    {
-        $time = function (?\Carbon\CarbonInterface $moment, string $wholeDay): string {
-            if ($moment === null || $moment->format('H:i:s') === $wholeDay) {
-                return '';
-            }
-
-            return $moment->format($moment->second === 0 ? 'H:i' : 'H:i:s');
-        };
-
-        return [
-            'date_start' => $special->starts_at?->format('Y-m-d') ?? '',
-            'time_start' => $time($special->starts_at, '00:00:00'),
-            'date_end' => $special->ends_at?->format('Y-m-d') ?? '',
-            'time_end' => $time($special->ends_at, '23:59:59'),
-        ];
-    }
-
-    /**
-     * Each special row's time needs a date, and its end must not come
-     * before its start. Runs after the field rules, so every value here is
-     * already a valid date or time.
-     */
-    private function validateSpecialWindows(Request $request): void
-    {
-        $errors = [];
-
-        foreach ((array) $request->input('specials', []) as $index => $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $position = (int) $index + 1;
-
-            foreach (['start', 'end'] as $side) {
-                if (! empty($row['time_' . $side]) && empty($row['date_' . $side])) {
-                    $errors['specials.' . $index . '.date_' . $side] = "Special price row {$position}: pick a {$side} date for the {$side} time.";
-                }
-            }
-
-            $start = DateWindow::start(DateWindow::combine($row['date_start'] ?? null, $row['time_start'] ?? null));
-            $end = DateWindow::end(DateWindow::combine($row['date_end'] ?? null, $row['time_end'] ?? null));
-
-            if ($start !== null && $end !== null && $end->lessThan($start)) {
-                $errors['specials.' . $index . '.date_end'] = "Special price row {$position}: the end is before the start.";
-            }
-        }
-
-        if ($errors !== []) {
-            throw \Illuminate\Validation\ValidationException::withMessages($errors);
-        }
     }
 
     /**
