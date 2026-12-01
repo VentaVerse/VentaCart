@@ -119,7 +119,7 @@ class OrderVariantPhotoTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.orders.show', $order))
             ->assertOk()
-            ->assertSee('v-thumb--blank', false);
+            ->assertSee('thumb thumb--none', false);
     }
 
     // ------------------------------------------------- order add and edit

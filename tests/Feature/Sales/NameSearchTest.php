@@ -127,21 +127,23 @@ class NameSearchTest extends TestCase
     public function test_the_orders_list_finds_an_order_by_full_name(): void
     {
         $status = OrderStatus::create(['store_id' => 1, 'name' => 'Pending', 'sort_order' => 1]);
-        Order::create([
+        $order = Order::create([
             'store_id' => 1, 'first_name' => 'Paolo Andres', 'last_name' => 'Reyes',
             'email' => 'paolo@example.test', 'order_status_id' => $status->id,
         ]);
 
         // Assert on something ONLY the matched row carries. The search box
         // echoes the typed term, so asserting "Reyes" passes even when the
-        // search finds nothing at all.
+        // search finds nothing at all. The list shows no email, so the row's
+        // own mark is what proves the match.
+        $row = 'data-order="' . $order->id . '"';
         $this->get(route('admin.orders.index', ['search' => 'Paolo Reyes']))
             ->assertOk()
-            ->assertSee('paolo@example.test');
+            ->assertSee($row, false);
 
         $this->get(route('admin.orders.index', ['search' => 'Paolo Santos']))
             ->assertOk()
-            ->assertDontSee('paolo@example.test');
+            ->assertDontSee($row, false);
     }
 
     /** The customers list, through the screen rather than the query. */

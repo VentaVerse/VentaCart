@@ -99,7 +99,7 @@ class OrderPagePreTickTest extends TestCase
     {
         $html = $this->get(route('admin.orders.show', $this->order()))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('~<input type="checkbox" name="notify_customer" value="1"\s+aria-label~', $html,
+        $this->assertMatchesRegularExpression('~<input class="check" type="checkbox" name="notify_customer" value="1">~', $html,
             'The email box carries no checked binding, whatever the automatic list says.');
     }
 }

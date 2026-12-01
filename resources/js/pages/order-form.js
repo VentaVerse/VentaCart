@@ -1,0 +1,473 @@
+// The order form (new order and edit). One Alpine component, orderForm, which this script defines
+// before Alpine starts. The page's starting values come from the order-form-data block.
+//
+// It picks the customer (or starts a new one), adds catalog and custom lines priced for the
+// customer's group, fills the address lists from the country's address provider or its zones,
+// asks the server which shipping methods reach the address for these lines and this group, and
+// then which payment methods the chosen shipping method allows. The coupon is checked by the
+// coupons extension's endpoint, when that extension is on.
+
+function pageData() {
+    const block = document.getElementById('order-form-data');
+    if (!block) return {};
+    try {
+        return JSON.parse(block.textContent || '{}');
+    } catch (e) {
+        return {};
+    }
+}
+
+function emptyAddress() {
+    return { first_name: '', last_name: '', country_id: '', state: '', city: '', district: '', barangay: '', address_1: '', postcode: '', phone: '' };
+}
+
+function emptyLists() {
+    return { zones: [], provinces: [], cities: [], districts: [], barangays: [], hasProvider: false };
+}
+
+function csrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.content || '';
+}
+
+async function postJson(url, body) {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': csrfToken(), Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    return res.json();
+}
+
+async function getJson(url) {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    return res.json();
+}
+
+function orderForm() {
+    const data = pageData();
+    const customer = data.customer || {};
+    const urls = data.urls || {};
+    const symbol = data.storeSymbol || '';
+    const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    return {
+        storeId: '1',
+        items: Array.isArray(data.items) ? data.items : [],
+        shippingCost: Number(data.shippingCost) || 0,
+        kept: Number(data.kept) || 0,
+
+        // Customer
+        customerId: customer.id || '',
+        customerFirstName: customer.firstName || '',
+        customerLastName: customer.lastName || '',
+        customerEmail: customer.email || '',
+        customerPhone: customer.phone || '',
+        customerSearch: '',
+        customerResults: [],
+        customerDropdownOpen: false,
+        isNewCustomer: !!customer.isNew,
+        customerAddresses: [],
+        customerGroupId: customer.groupId ?? null,
+        customerGroupName: customer.groupName ?? null,
+
+        // Addresses
+        shipping: Object.assign(emptyAddress(), data.shipping || {}),
+        billing: Object.assign(emptyAddress(), data.billing || {}),
+        differentBilling: !!data.differentBilling,
+        phoneCode: data.phoneCode || '63',
+        countriesPhoneCodes: data.countriesPhoneCodes || {},
+        providers: data.providers || {},
+        shippingDropdowns: emptyLists(),
+        billingDropdowns: emptyLists(),
+
+        // Shipping and payment methods. Each starts empty, so its select shows its prompt while
+        // the options load; the saved value is put back once they have.
+        paymentMethod: '',
+        paymentMethodCustom: '',
+        shippingMethod: '',
+        shippingMethodCustom: '',
+        availableShippingMethods: [],
+        availablePaymentMethods: [],
+        loadingShipping: false,
+        loadingPayments: false,
+        initialShippingMethod: data.initialShippingMethod || '',
+        initialPaymentMethod: data.initialPaymentMethod || '',
+
+        // Product lookup
+        productSearch: '',
+        productResults: [],
+        productDropdownOpen: false,
+
+        // Coupon
+        couponCode: (data.coupon && data.coupon.code) || '',
+        couponDiscount: Number(data.coupon && data.coupon.discount) || 0,
+        couponInput: '',
+        couponLoading: false,
+        couponError: '',
+
+        money(value) {
+            return symbol + amount.format(parseFloat(value || 0) || 0);
+        },
+
+        lineTotal(item) {
+            return parseFloat(item.price || 0) * (item.quantity || 1);
+        },
+
+        overStock(item) {
+            return !item.is_custom && item.stock !== undefined && item.quantity > item.stock;
+        },
+
+        get subtotal() {
+            return this.items.reduce((sum, i) => sum + this.lineTotal(i), 0);
+        },
+
+        get orderTotal() {
+            return Math.max(0, this.subtotal + (this.shippingCost || 0) - (this.couponDiscount || 0) + this.kept);
+        },
+
+        // The kit's save pattern listens for input and change events; a line added or removed
+        // here changes the form without one, so it is raised once the change is on the page.
+        touch() {
+            this.$nextTick(() => document.getElementById('order-form')?.dispatchEvent(new Event('input', { bubbles: true })));
+        },
+
+        async searchCustomers() {
+            if (!this.storeId || this.customerSearch.length < 2) {
+                this.customerResults = [];
+                return;
+            }
+            this.customerResults = await getJson(`${urls.customers}?store_id=${this.storeId}&q=${encodeURIComponent(this.customerSearch)}`);
+            this.customerDropdownOpen = true;
+        },
+
+        clearCustomer() {
+            this.customerId = '';
+            this.customerFirstName = '';
+            this.customerLastName = '';
+            this.customerEmail = '';
+            this.customerPhone = '';
+            this.customerSearch = '';
+            this.customerAddresses = [];
+            this.customerGroupId = null;
+            this.customerGroupName = null;
+            this.isNewCustomer = false;
+            this.items = [];
+            this.availableShippingMethods = [];
+            this.availablePaymentMethods = [];
+            this.shippingMethod = '';
+            this.paymentMethod = '';
+            this.shipping = emptyAddress();
+            this.shippingDropdowns = emptyLists();
+            this.phoneCode = '63';
+            this.touch();
+        },
+
+        selectCustomer(c) {
+            this.customerId = c.id;
+            this.customerFirstName = c.first_name;
+            this.customerLastName = c.last_name;
+            this.customerEmail = c.email;
+            this.customerPhone = c.phone || '';
+            this.customerSearch = c.name;
+            this.customerDropdownOpen = false;
+            this.customerAddresses = c.addresses || [];
+            this.customerGroupId = c.customer_group_id || null;
+            this.customerGroupName = c.customer_group_name || null;
+            this.isNewCustomer = false;
+            // The group decides which shipping and payment methods apply.
+            this.$nextTick(() => this.refreshMethods());
+            this.touch();
+        },
+
+        loadCustomerAddress(addrId) {
+            const addr = this.customerAddresses.find((a) => a.id == addrId);
+            if (addr) this.applyAddress(addr);
+        },
+
+        applyAddress(addr) {
+            this.shipping.first_name = addr.first_name || '';
+            this.shipping.last_name = addr.last_name || '';
+            this.shipping.country_id = String(addr.country_id || '');
+            this.shipping.state = addr.state || '';
+            this.shipping.city = addr.city || '';
+            this.shipping.district = addr.district || '';
+            this.shipping.barangay = addr.barangay || '';
+            this.shipping.address_1 = addr.address_1 || '';
+            this.shipping.postcode = addr.postcode || '';
+            this.shipping.phone = addr.phone || '';
+            this.phoneCode = this.countriesPhoneCodes[addr.country_id] || '63';
+            this.onShippingCountryChange(true);
+            this.touch();
+        },
+
+        async searchProducts() {
+            if (!this.storeId || this.productSearch.length < 2) {
+                this.productResults = [];
+                return;
+            }
+            let url = `${urls.products}?store_id=${this.storeId}&q=${encodeURIComponent(this.productSearch)}`;
+            if (this.customerGroupId) url += `&customer_group_id=${this.customerGroupId}`;
+            this.productResults = await getJson(url);
+            this.productDropdownOpen = true;
+        },
+
+        addProduct(p) {
+            this.items.push({
+                product_id: p.product_id,
+                product_variant_id: p.product_variant_id,
+                name: p.name,
+                sku: p.sku || '',
+                variant_label: p.variant_label || '',
+                price: p.price,
+                quantity: 1,
+                stock: p.stock ?? 0,
+                is_custom: false,
+                image: p.image || null,
+                group_price: p.group_price ?? null,
+                group_price_mode: p.group_price_mode || 'regular',
+                base_price: p.base_price || p.price,
+            });
+            this.productSearch = '';
+            this.productResults = [];
+            this.productDropdownOpen = false;
+            this.refreshMethods();
+            this.touch();
+        },
+
+        addCustomItem() {
+            this.items.push({
+                product_id: '',
+                product_variant_id: '',
+                name: '',
+                sku: '',
+                variant_label: '',
+                price: 0,
+                quantity: 1,
+                is_custom: true,
+                image: null,
+                group_price: null,
+                group_price_mode: 'regular',
+                base_price: 0,
+            });
+            this.$nextTick(() => this.refreshMethods());
+            this.touch();
+        },
+
+        removeLine(index) {
+            this.items.splice(index, 1);
+            this.$nextTick(() => this.refreshMethods());
+            this.touch();
+        },
+
+        // A select bound with x-model does not pick up a value whose option was added later, so
+        // the value is cleared and set again once the options are on the page.
+        async syncSelect(obj, prop) {
+            const saved = obj[prop];
+            if (!saved) return;
+            obj[prop] = '';
+            await this.$nextTick();
+            obj[prop] = saved;
+        },
+
+        // The address lists, the same for the shipping and the billing address.
+        async _onCountryChange(addr, lists, preserve) {
+            this.phoneCode = this.countriesPhoneCodes[addr.country_id] || '63';
+            if (!preserve) { addr.state = ''; addr.city = ''; addr.district = ''; addr.barangay = ''; }
+            Object.assign(lists, emptyLists());
+            if (!addr.country_id) return;
+
+            const provider = this.providers[addr.country_id];
+            if (provider) {
+                lists.hasProvider = true;
+                const rootField = provider.fields.find((f) => !f.paramFrom);
+                if (rootField) {
+                    lists.provinces = await getJson(rootField.endpoint);
+                    if (preserve && addr.state) {
+                        await this.$nextTick();
+                        await this.syncSelect(addr, 'state');
+                        await this._onProvinceChange(addr, lists, true);
+                    }
+                }
+            } else {
+                lists.zones = await getJson(`${urls.zones}?country_id=${addr.country_id}`);
+                if (preserve && addr.state) { await this.$nextTick(); await this.syncSelect(addr, 'state'); }
+            }
+        },
+
+        async _onProvinceChange(addr, lists, preserve) {
+            if (!preserve) { addr.city = ''; addr.district = ''; addr.barangay = ''; }
+            Object.assign(lists, { cities: [], districts: [], barangays: [] });
+            const province = (lists.provinces || []).find((p) => p.name === addr.state);
+            if (!province) return;
+            const provider = this.providers[addr.country_id];
+            const cityField = provider?.fields.find((f) => f.key === 'city');
+            if (!cityField) return;
+            lists.cities = await getJson(`${cityField.endpoint}?${cityField.paramName}=${province.id}`);
+            if (preserve && addr.city) { await this.$nextTick(); await this.syncSelect(addr, 'city'); await this._onCityChange(addr, lists, true); }
+        },
+
+        async _onCityChange(addr, lists, preserve) {
+            if (!preserve) { addr.district = ''; addr.barangay = ''; }
+            Object.assign(lists, { districts: [], barangays: [] });
+            const city = (lists.cities || []).find((c) => c.name === addr.city);
+            if (!city) return;
+            const provider = this.providers[addr.country_id];
+            const distField = provider?.fields.find((f) => f.key === 'district');
+            if (distField) {
+                lists.districts = await getJson(`${distField.endpoint}?${distField.paramName}=${city.id}`);
+                if (lists.districts.length > 0) {
+                    if (preserve && addr.district) { await this.$nextTick(); await this.syncSelect(addr, 'district'); await this._onDistrictChange(addr, lists, true); }
+                    return;
+                }
+            }
+            const brgyField = provider?.fields.find((f) => f.key === 'barangay');
+            if (brgyField) {
+                lists.barangays = await getJson(`${brgyField.endpoint}?${brgyField.paramName}=${city.id}`);
+                if (preserve && addr.barangay) { await this.$nextTick(); await this.syncSelect(addr, 'barangay'); }
+            }
+        },
+
+        async _onDistrictChange(addr, lists, preserve) {
+            if (!preserve) { addr.barangay = ''; }
+            lists.barangays = [];
+            const district = (lists.districts || []).find((d) => d.name === addr.district);
+            if (!district) return;
+            const provider = this.providers[addr.country_id];
+            const brgyField = provider?.fields.find((f) => f.key === 'barangay');
+            if (!brgyField) return;
+            lists.barangays = await getJson(`${brgyField.endpoint}?${brgyField.paramName}=${district.id}`);
+            if (preserve && addr.barangay) { await this.$nextTick(); await this.syncSelect(addr, 'barangay'); }
+        },
+
+        onShippingCountryChange(preserve) { this._onCountryChange(this.shipping, this.shippingDropdowns, preserve); this.$nextTick(() => this.refreshMethods()); },
+        onShippingProvinceChange(preserve) { this._onProvinceChange(this.shipping, this.shippingDropdowns, preserve); this.$nextTick(() => this.refreshMethods()); },
+        onShippingCityChange(preserve) { this._onCityChange(this.shipping, this.shippingDropdowns, preserve); this.$nextTick(() => this.refreshMethods()); },
+        onShippingDistrictChange(preserve) { return this._onDistrictChange(this.shipping, this.shippingDropdowns, preserve); },
+
+        onBillingCountryChange(preserve) { return this._onCountryChange(this.billing, this.billingDropdowns, preserve); },
+        onBillingProvinceChange(preserve) { return this._onProvinceChange(this.billing, this.billingDropdowns, preserve); },
+        onBillingCityChange(preserve) { return this._onCityChange(this.billing, this.billingDropdowns, preserve); },
+        onBillingDistrictChange(preserve) { return this._onDistrictChange(this.billing, this.billingDropdowns, preserve); },
+
+        onShippingMethodChange() {
+            const selected = this.availableShippingMethods.find((sm) => sm.name === this.shippingMethod);
+            if (selected) this.shippingCost = parseFloat(selected.cost) || 0;
+            this.fetchPaymentMethods();
+        },
+
+        refreshMethods() {
+            if (this.items.length > 0 && this.shipping.country_id) {
+                this.fetchShippingMethods().then(() => this.fetchPaymentMethods());
+            }
+        },
+
+        async fetchShippingMethods() {
+            if (!this.shipping.country_id || this.items.length === 0) {
+                this.availableShippingMethods = [];
+                return;
+            }
+            this.loadingShipping = true;
+            try {
+                const answer = await postJson(urls.shipping, {
+                    country_id: this.shipping.country_id,
+                    state: this.shipping.state,
+                    city: this.shipping.city,
+                    barangay: this.shipping.barangay,
+                    postcode: this.shipping.postcode,
+                    items: this.items.map((i) => ({ product_id: i.product_id, product_variant_id: i.product_variant_id, quantity: i.quantity, price: i.price })),
+                    customer_group_id: this.customerGroupId,
+                });
+                this.availableShippingMethods = answer.methods || [];
+                if (this.initialShippingMethod) {
+                    const saved = this.initialShippingMethod;
+                    this.initialShippingMethod = '';
+                    const match = this.availableShippingMethods.find((sm) => sm.name === saved);
+                    this.$nextTick(() => { this.shippingMethod = match ? match.name : saved; });
+                }
+            } catch (e) {
+                this.availableShippingMethods = [];
+            }
+            this.loadingShipping = false;
+        },
+
+        async fetchPaymentMethods() {
+            if (this.items.length === 0) {
+                this.availablePaymentMethods = [];
+                return;
+            }
+            this.loadingPayments = true;
+            try {
+                const weight = this.items.reduce((sum, i) => sum + (parseFloat(i.weight) || 0) * (i.quantity || 1), 0);
+                const quantity = this.items.reduce((sum, i) => sum + (i.quantity || 1), 0);
+                const answer = await postJson(urls.payments, {
+                    country_id: this.shipping.country_id,
+                    state: this.shipping.state,
+                    city: this.shipping.city,
+                    barangay: this.shipping.barangay,
+                    postcode: this.shipping.postcode,
+                    subtotal: this.subtotal,
+                    weight,
+                    quantity,
+                    customer_group_id: this.customerGroupId,
+                    shipping_method_key: this.shippingMethod !== 'custom' ? this.shippingMethod : null,
+                });
+                this.availablePaymentMethods = answer.methods || [];
+                if (this.initialPaymentMethod) {
+                    const saved = this.initialPaymentMethod;
+                    this.initialPaymentMethod = '';
+                    const match = this.availablePaymentMethods.find((pm) => pm.key === saved);
+                    this.$nextTick(() => { this.paymentMethod = match ? match.key : saved; });
+                }
+            } catch (e) {
+                this.availablePaymentMethods = [];
+            }
+            this.loadingPayments = false;
+        },
+
+        async applyCoupon() {
+            const code = this.couponInput.trim();
+            if (!code || !urls.coupon) return;
+            this.couponLoading = true;
+            this.couponError = '';
+            try {
+                const answer = await postJson(urls.coupon, {
+                    code,
+                    subtotal: this.subtotal,
+                    shipping_cost: this.shippingCost || 0,
+                    customer_id: this.customerId || null,
+                });
+                if (answer.success) {
+                    this.couponCode = answer.coupon_code;
+                    this.couponDiscount = answer.discount;
+                    this.couponInput = '';
+                    this.touch();
+                } else {
+                    this.couponError = answer.message || 'This coupon cannot be used.';
+                }
+            } catch (e) {
+                this.couponError = 'The coupon could not be checked. Try again.';
+            }
+            this.couponLoading = false;
+        },
+
+        removeCoupon() {
+            this.couponCode = '';
+            this.couponDiscount = 0;
+            this.couponInput = '';
+            this.couponError = '';
+            this.touch();
+        },
+
+        // The saved address lists, then the methods that depend on them.
+        async init() {
+            if (this.shipping.country_id) await this._onCountryChange(this.shipping, this.shippingDropdowns, true);
+            if (this.billing.country_id) await this._onCountryChange(this.billing, this.billingDropdowns, true);
+            if (this.items.length > 0 && this.shipping.country_id) {
+                await this.fetchShippingMethods();
+                await this.fetchPaymentMethods();
+            }
+        },
+    };
+}
+
+window.orderForm = orderForm;

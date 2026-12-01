@@ -209,7 +209,7 @@ class OrderHistoricalRecordTest extends TestCase
 
     public function test_history_still_names_who_made_the_change_after_the_user_is_deleted(): void
     {
-        $staff = User::factory()->create(['name' => 'Paolo Reyes']);
+        $staff = User::factory()->create(['name' => 'Maria Santos']);
         $status = $this->makeStatus('Refunded');
         $order = $this->order(['order_status_id' => $status->id, 'created_by' => $staff->id]);
 
@@ -226,13 +226,13 @@ class OrderHistoricalRecordTest extends TestCase
         $order->refresh();
 
         $this->assertNull($history->created_by);
-        $this->assertSame('Paolo Reyes', $history->created_by_name);
-        $this->assertSame('Paolo Reyes', $order->created_by_name);
+        $this->assertSame('Maria Santos', $history->created_by_name);
+        $this->assertSame('Maria Santos', $order->created_by_name);
 
         $this->actingAs(User::factory()->create())
             ->get(route('admin.orders.show', $order))
             ->assertOk()
-            ->assertSee('by Paolo Reyes');
+            ->assertSee('<span class="note">Maria Santos</span>', false);
     }
 
     // ----------------------------------------------------- deleting a courier
@@ -337,7 +337,7 @@ class OrderHistoricalRecordTest extends TestCase
 
     public function test_admin_order_creation_writes_every_snapshot_column(): void
     {
-        $staff = User::factory()->create(['name' => 'Paolo Reyes']);
+        $staff = User::factory()->create(['name' => 'Maria Santos']);
         $group = CustomerGroup::create(['store_id' => 1, 'name' => 'Salfini']);
         $customer = Customer::create([
             'store_id' => 1,
@@ -381,12 +381,12 @@ class OrderHistoricalRecordTest extends TestCase
         $this->assertSame('Pending', $order->order_status_name);
         $this->assertSame('Salfini', $order->customer_group_name);
         $this->assertSame('J&T Express', $order->shipping_courier_name);
-        $this->assertSame('Paolo Reyes', $order->created_by_name);
+        $this->assertSame('Maria Santos', $order->created_by_name);
 
         $this->assertDatabaseHas('order_histories', [
             'order_id' => $order->id,
             'order_status_name' => 'Pending',
-            'created_by_name' => 'Paolo Reyes',
+            'created_by_name' => 'Maria Santos',
         ]);
     }
 
@@ -534,7 +534,7 @@ class OrderHistoricalRecordTest extends TestCase
 
         $this->get(route('admin.orders.show', $order))
             ->assertOk()
-            ->assertSee('No Status');
+            ->assertSee('No status');
     }
 
     private function countryId(): int

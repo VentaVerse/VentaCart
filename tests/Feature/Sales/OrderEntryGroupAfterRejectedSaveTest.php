@@ -42,8 +42,8 @@ class OrderEntryGroupAfterRejectedSaveTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('customerGroupId: '.$customer->customer_group_id.',', $html);
-        $this->assertStringContainsString("customerGroupName: 'Resellers'", $html);
+        $this->assertSame($customer->customer_group_id, $this->customerData($html)['groupId']);
+        $this->assertSame('Resellers', $this->customerData($html)['groupName']);
     }
 
     public function test_a_fresh_create_page_has_no_group(): void
@@ -53,7 +53,7 @@ class OrderEntryGroupAfterRejectedSaveTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('customerGroupId: null,', $html);
+        $this->assertNull($this->customerData($html)['groupId']);
     }
 
     public function test_the_edit_page_follows_the_customer_picked_before_the_rejected_save(): void
@@ -75,7 +75,15 @@ class OrderEntryGroupAfterRejectedSaveTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('customerGroupId: '.$reseller->customer_group_id.',', $html);
-        $this->assertStringContainsString("customerGroupName: 'Resellers'", $html);
+        $this->assertSame($reseller->customer_group_id, $this->customerData($html)['groupId']);
+        $this->assertSame('Resellers', $this->customerData($html)['groupName']);
+    }
+
+    /** The customer the order form starts from, as its page-data block hands it to the page script. */
+    private function customerData(string $html): array
+    {
+        $this->assertSame(1, preg_match('~<script type="application/json" id="order-form-data">(.*?)</script>~s', $html, $m));
+
+        return json_decode($m[1], true, flags: JSON_THROW_ON_ERROR)['customer'];
     }
 }

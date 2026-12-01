@@ -1,0 +1,79 @@
+/* The order pages: the list, one order, and the order form for a new order and an edit. The
+   parts and the record shape are the kit's; this holds the few layout rules they add. */
+
+/* The list: From and To named on the date boxes, and where each order came from under its
+   number. On a phone the row opens the order, so the row menu leaves and the customer takes
+   its room. */
+.lfilter--date { display: inline-flex; align-items: center; gap: var(--space-2); }
+.lfilter--date .lfilter__label { font-size: var(--text-small); font-weight: var(--w-label); color: var(--ink-2); white-space: nowrap; }
+.lfilter--date .input { width: auto; min-width: 0; }
+.osource { display: block; font-size: var(--text-small); color: var(--ink-3); }
+@media (max-width: 719px) {
+  .lfilter--date .input { flex: 1 1 auto; width: 100%; }
+  .table-orders .col-menu { display: none; }
+  .table-orders td.col-status { width: 1%; white-space: nowrap; }
+  .table-orders td.num { white-space: nowrap; }
+}
+
+/* One order. A line leads with the photo it was sold with; the name and its SKU sit beside it. */
+.oitem { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
+.oitem__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.oitem .oname { overflow-wrap: anywhere; }
+.note--ink { color: var(--ink); font-weight: var(--w-label); }
+
+/* The status change: the ticks stacked, the button at its own width. */
+.checks { display: flex; flex-direction: column; gap: var(--space-1); }
+[data-status-form] > .btn { align-self: flex-start; }
+
+/* A history entry's delete sits at the end of its first line. */
+.hist__del { flex: none; margin: 0; }
+
+/* The order form. Lines: the price and quantity boxes at a working width; a custom line's name
+   and SKU side by side; a sale price in the bad color after the struck regular one. */
+.otable .affix--row { width: 8.5rem; margin-left: auto; }
+.otable .input--row.w-qty { width: 4.5rem; }
+.oitem__custom { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.oitem__custom .input--row { width: 12rem; min-width: 0; }
+.oitem__custom .input--row.mono { width: 8rem; }
+.oprice--sale { color: var(--bad); }
+.otable td .field__error { justify-content: flex-end; white-space: nowrap; }
+
+/* Under the lines: a note when there are none or no customer yet, and the lookup with its
+   Custom line button. */
+.olines__none, .olines__wait { padding: var(--space-4) var(--sheet-pad) 0; }
+.olines__wait { padding-bottom: var(--space-4); }
+.olookup { display: flex; gap: var(--space-2); }
+.olookup .input { flex: 1 1 auto; min-width: 0; }
+.olookup__item { display: flex; align-items: flex-start; gap: var(--space-3); }
+
+/* Totals: the coupon box takes the code and its Apply button in the amount column. */
+.mrows > .field.ocoupon { grid-template-columns: minmax(0, 1fr) auto; }
+.ocoupon__row { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.ocoupon__row .input { width: 11rem; }
+.ocoupon__code { font-weight: var(--w-label); }
+.ofigs-preview { max-width: 26rem; margin: var(--space-4) 0 0 auto; padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.ofigs-preview [data-total="total"] { padding-top: var(--space-2); border-top: 1px solid var(--line-2); font-weight: var(--w-title); }
+.ofigs-preview [data-total="total"] dt { color: var(--ink); }
+
+/* Customer: the lookup, then New customer under it. */
+.ocustomer { margin-top: 0; }
+.ocustomer__new { margin-top: var(--space-2); }
+.opick__name .osource { font-weight: var(--w-text); }
+
+/* The address grid's own Fill from the customer's addresses, and a method still loading. */
+.oaddr__pick { margin-bottom: var(--space-4); }
+.checkline + .oaddr { margin-top: var(--space-4); }
+.oload { display: flex; align-items: center; gap: var(--space-2); height: var(--control-h); }
+.oload__spin { width: 14px; height: 14px; animation: spin 700ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .oload__spin { animation-duration: 2s; } }
+
+.obanner__list { margin: var(--space-1) 0 0; padding-left: 1.2em; }
+.input.textarea.textarea--short { min-height: 88px; }
+
+@media (max-width: 719px) {
+  .mrows > .field.ocoupon { grid-template-columns: minmax(0, 1fr); }
+  .ocoupon__row { justify-content: stretch; }
+  .ocoupon__row .input { width: auto; flex: 1 1 auto; min-width: 0; }
+  .ofigs-preview { max-width: none; }
+  .oitem__custom .input--row, .oitem__custom .input--row.mono { width: 100%; }
+}
