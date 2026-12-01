@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AttributeRequest;
 use App\Models\Attribute;
 use App\Models\AttributeGroup;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,12 +16,34 @@ use Illuminate\Support\Facades\DB;
  */
 class AttributeController extends Controller
 {
-    public function index()
+    /**
+     * One page of attributes in group order, each with its group (and the group's attribute
+     * count, for its heading row) and the number of products that carry a value for it. A search
+     * matches the attribute's name or its group's name.
+     */
+    public function index(Request $request)
     {
-        $groups = AttributeGroup::with(['attributes' => fn ($q) => $q->withCount('values')])
-            ->orderBy('sort_order')->orderBy('name')->get();
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
 
-        return view('admin.catalog.attributes.index', compact('groups'));
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 20);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
+
+        $attributes = Attribute::query()
+            ->select('attributes.*')
+            ->join('attribute_groups', 'attribute_groups.id', '=', 'attributes.attribute_group_id')
+            ->with(['group' => fn ($q) => $q->withCount('attributes')])
+            ->withCount('values')
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('attributes.name', 'like', "%{$search}%")
+                ->orWhere('attribute_groups.name', 'like', "%{$search}%")))
+            ->orderBy('attribute_groups.sort_order')->orderBy('attribute_groups.name')->orderBy('attribute_groups.id')
+            ->orderBy('attributes.sort_order')->orderBy('attributes.name')->orderBy('attributes.id')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        return view('admin.catalog.attributes.index', compact('attributes', 'search'));
     }
 
     public function create()
@@ -37,7 +60,7 @@ class AttributeController extends Controller
 
     public function edit(Attribute $attribute)
     {
-        return view('admin.catalog.attributes.form', ['attribute' => $attribute->load('group'), 'groupNames' => $this->groupNames()]);
+        return view('admin.catalog.attributes.form', ['attribute' => $attribute->load('group')->loadCount('values'), 'groupNames' => $this->groupNames()]);
     }
 
     public function update(AttributeRequest $request, Attribute $attribute)
