@@ -9,6 +9,14 @@
 - A customer's and an address's phone number is now `telephone`, and a customer's `is_active` is now `enabled`.
 - Specials and quantity discounts use one shared module. A special or a discount can now be set for one customer group and for one Variation, the cart, product pages and order screens charge them alike, and every price is worked out with exact money arithmetic. The product page's Specials & Discounts tab is rebuilt with the admin UI kit and shows what each customer group pays now from the saved rules. An order line records the rule it was priced by, and a customer group that a special names can no longer be deleted.
 - `php artisan pricing:check` reports pricing data the store's own screens would refuse, such as overlapping specials.
+- Product costs are kept as a Cost, a Cost % (a share of the price) and an Additional cost, with the unit cost worked out from them, and the product page saves them; before, the Cost box was never saved. The Price sheet shows the unit cost, profit, margin and markup under them. A blank box and a 0 both mean no cost.
+- A product with Variations holds no cost of its own: each Variation row has its own Cost and Additional cost. When this release is installed, a product with Variations that held a cost passes it to each of its Variations that had none, and every stored cost of 0 becomes no cost.
+- New order lines record what one unit cost the store when they were written; editing an order keeps that. Older lines have none.
+- `php artisan costs:check` lists unit costs that no longer match their inputs, and `--fix` works them out again.
+
+### ERP API (version 1)
+
+- A product's or Variation's `cost` is its unit cost. Sending it sets the cost and clears any Cost % and Additional cost, so the unit cost is exactly what was sent; a `cost` of 0 or null means no cost. Reading it gives the unit cost at 2 places, `"0.00"` when there is none. A product-level `cost` sent for a product with Variations is ignored and logged. A Variation pushed without `cost` keeps its stored cost.
 
 ### Theme contract
 

@@ -39,7 +39,7 @@ class CostFiguresTest extends TestCase
             ['unit' => '$1,250.00', 'profit' => '-$250.00', 'margin' => '-25.0%', 'markup' => '-20.0%'],
             CostFigures::figures('1000.00', '1250.0000', '$'),
         );
-        $this->assertSame('₱1,234,567.89', CostFigures::money(12345678900, '₱'));
+        $this->assertSame('₱1,234,567.89', CostFigures::asMoney(12345678900, '₱'));
     }
 
     public function test_percents_round_half_away_from_zero(): void

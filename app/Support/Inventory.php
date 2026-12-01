@@ -12,14 +12,13 @@ use App\Models\ProductVariant;
  * there is, how much of it has run out, and what the whole of it is worth
  * on the shelf. Each is a sum the store can actually stand behind.
  *
- * AT SALE PRICE, NEVER AT COST. The ERP this page mirrors states its
- * inventory at cost and prints a margin beside it, and Venta deliberately
- * does not: `products.cost` is populated on 307 of 1,881 rows here and on 0
- * of 92 variants, so a cost figure would be the value of a third of the
- * catalogue presented as the value of all of it, and a margin computed from
- * it would be worse. The sale price is on every row, so that is what is
- * summed. When cost becomes a figure a merchant maintains, this is the one
- * place that has to change.
+ * AT SALE PRICE, NEVER AT COST. A unit cost is optional: a store may enter
+ * it on some products and Variations and not on others, and many never do.
+ * A value at cost would then be the value of part of the catalog presented
+ * as the value of all of it, and a margin worked out from it would be
+ * worse. The sale price is on every row, so that is what is summed. If
+ * inventory at cost is ever shown, it has to say which share of the stock
+ * has a unit cost, and this is the one place that has to change.
  *
  * COUNTED WHERE THE QUANTITY LIVES. A product carrying variants keeps no
  * quantity of its own, so it is counted through its variants and never

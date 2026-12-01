@@ -34,13 +34,13 @@ final class CostFigures
         }
 
         $sold = self::units($price) ?? 0;
-        $figures = ['unit' => self::money($unit, $symbol), 'profit' => self::DASH, 'margin' => self::DASH, 'markup' => self::DASH];
+        $figures = ['unit' => self::asMoney($unit, $symbol), 'profit' => self::DASH, 'margin' => self::DASH, 'markup' => self::DASH];
         if ($sold === 0) {
             return $figures;
         }
 
         $profit = $sold - $unit;
-        $figures['profit'] = self::money($profit, $symbol);
+        $figures['profit'] = self::asMoney($profit, $symbol);
         $figures['margin'] = self::percent($profit, $sold);
         if ($unit !== 0) {
             $figures['markup'] = self::percent($profit, $unit);
@@ -95,7 +95,7 @@ final class CostFigures
     }
 
     /** Units as money: the symbol, grouped digits and 2 places, with a minus sign before both. */
-    public static function money(int $units, string $symbol = ''): string
+    public static function asMoney(int $units, string $symbol = ''): string
     {
         $text = PriceMath::format(PriceMath::cents($units));
         $negative = str_starts_with($text, '-');
