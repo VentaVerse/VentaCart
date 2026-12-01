@@ -9,7 +9,7 @@
     "configure_route": "admin.fulfillment.settings",
     "admin_nav": [
         {
-            "after": "dashboard",
+            "after": "sales",
             "key": "fulfillment",
             "label": "Fulfillment",
             "route": "admin.fulfillment.index",

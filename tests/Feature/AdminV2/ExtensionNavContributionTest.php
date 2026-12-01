@@ -39,13 +39,15 @@ class ExtensionNavContributionTest extends TestCase
     /** The ungrouped block at the top of the sidebar, where Dashboard lives. */
     protected function topLevelLabels(): array
     {
+        $labels = [];
+
+        // The sidebar's own order: an ungrouped block's entries, or a group's label.
         foreach (AdminNav::groups(User::factory()->create()) as $group) {
-            if (($group['label'] ?? null) === null) {
-                return array_column($group['items'], 'label');
-            }
+            $label = $group['label'] ?? null;
+            array_push($labels, ...($label === null ? array_column($group['items'], 'label') : [$label]));
         }
 
-        return [];
+        return $labels;
     }
 
     protected function salesLabels(): array
@@ -67,24 +69,24 @@ class ExtensionNavContributionTest extends TestCase
     }
 
     /**
-     * Owner ruling 2026-09-03: Fulfillment stands on its own above Sales.
+     * Fulfillment stands on its own, directly below the Sales group.
      *
      * It is the queue the store works out of all day, so it is not something
-     * to go looking for behind a collapsed group. It joins the ungrouped
-     * block at the top rather than creating a group of its own, because an
-     * extension never creates groups (AdminNav::registry()).
+     * to go looking for behind a collapsed group, and it follows the orders
+     * it ships. Its manifest's 'after' names the Sales segment, which places
+     * it as a top-level entry right after that whole group.
      */
-    public function test_enabled_extension_stands_above_sales_not_inside_it(): void
+    public function test_enabled_extension_stands_below_sales_not_inside_it(): void
     {
         $this->installAndBoot();
 
         $top = $this->topLevelLabels();
 
         $this->assertContains('Fulfillment', $top);
-        // 'after: dashboard' places it directly beneath Dashboard.
-        $this->assertSame('Fulfillment', $top[array_search('Dashboard', $top, true) + 1]);
+        $this->assertSame('Sales', $top[array_search('Fulfillment', $top, true) - 1]);
+        $this->assertSame('Dashboard', $top[0]);
 
-        // And it is no longer buried in Sales.
+        // And it is not buried in Sales.
         $this->assertNotContains('Fulfillment', $this->salesLabels());
     }
 

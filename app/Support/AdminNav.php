@@ -41,6 +41,19 @@ class AdminNav
 
             $entry += ['icon' => 'modules', 'permission' => null, 'keywords' => []];
 
+            // An ungrouped entry whose 'after' names a group (its segment)
+            // stands on its own directly below that whole group.
+            if ($groupLabel === null && $after !== null) {
+                $segments = array_map(fn (array $group) => $group['segment'] ?? null, $registry);
+                $gi = array_search($after, $segments, true);
+
+                if ($gi !== false) {
+                    array_splice($registry, $gi + 1, 0, [['label' => null, 'items' => [$entry]]]);
+
+                    continue;
+                }
+            }
+
             foreach ($registry as $gi => $group) {
                 if (($group['label'] ?? null) !== $groupLabel) {
                     continue;
