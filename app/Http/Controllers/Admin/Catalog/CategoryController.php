@@ -17,7 +17,7 @@ class CategoryController extends Controller
     {
         $filtered = $request->filled('search') || $request->filled('status');
 
-        $categories = Category::withCount('products')
+        $categories = Category::withCount(['products', 'children'])
             ->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%' . $request->input('search') . '%'))
             ->when($request->input('status') === 'active', fn ($q) => $q->where('is_active', true))
             ->when($request->input('status') === 'inactive', fn ($q) => $q->where('is_active', false))

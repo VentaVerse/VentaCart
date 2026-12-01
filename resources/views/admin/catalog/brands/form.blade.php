@@ -1,79 +1,102 @@
-<x-admin.shell :title="$brand ? 'Edit Brand' : 'New Brand'" active="catalog">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.brands.index') }}">Brands</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $brand->name ?? 'New' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $brand ? $brand->name : 'New brand' }}</h1>
-        </div>
-    </div>
+{{-- The brand page, one view for adding a brand ($brand null) and for one brand. A record editor:
+     Save in the header and in the save bar, which says Discard on edit and Cancel on create. The
+     main column holds Details and SEO; the side panel holds Status and the image, picked from the
+     media library. Delete sits in the header's overflow menu, behind the kit's confirm. --}}
+@php
+    $creating = $brand === null;
+    $formId = 'brand-form';
+    $list = route('admin.brands.index');
+    $title = $creating ? 'New brand' : $brand->name;
+    $saveLabel = $creating ? 'Create brand' : 'Save';
+    $failed = $errors->any();
+    $stamp = $creating ? null : new \Illuminate\Support\HtmlString('<span>ID <span class="mono">'.e((string) $brand->id).'</span></span>');
+    $descError = $errors->first('description') ?: null;
+    $metaError = $errors->first('meta_description') ?: null;
+@endphp
+<x-admin.page :title="$title" :stamp="$stamp" :trail="[['Brands', $list]]" :styles="['resources/css/pages/catalog.css']">
+    <x-slot:actions>
+        @unless ($creating)
+            <x-ui.row-menu :label="'More actions for '.$brand->name" id="brand-more">
+                <form method="POST" action="{{ route('admin.brands.destroy', $brand) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        :data-confirm="'Delete '.$brand->name.'?'"
+                        data-confirm-text="This cannot be undone. Its products stay and lose the brand link."
+                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        @endunless
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($failed)
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-    <x-admin.form :action="$brand ? route('admin.brands.update', $brand) : route('admin.brands.store')"
-                   :method="$brand ? 'PUT' : 'POST'" class="v-settle">
+    <form id="{{ $formId }}" method="POST" novalidate autocomplete="off"
+          action="{{ $creating ? route('admin.brands.store') : route('admin.brands.update', $brand) }}"
+          data-save-mode="page" @if ($failed) data-start-dirty @endif>
+        @csrf
+        @unless ($creating)
+            @method('PUT')
+        @endunless
         <input type="hidden" name="store_id" value="1">
 
-        <x-admin.panel title="Brand">
-            <x-admin.field name="name" label="Brand name" required>
-                <input type="text" name="name" required class="v-control" value="{{ old('name', $brand?->name) }}">
-            </x-admin.field>
-            <div class="v-gap">
-                <x-media-picker name="image" :value="$brand?->image"
-                                      root="brands" kind="brands" label="Logo / image"
-                                      help="Recommended: transparent PNG, square or horizontal." />
-                @error('image') <span class="v-field__error">{{ $message }}</span> @enderror
-            </div>
-            <div class="v-gap">
-                <x-admin.field name="description" label="Description" hint="Shown on the storefront brand page.">
-                    <textarea name="description" rows="4" class="v-control">{{ old('description', $brand?->description) }}</textarea>
-                </x-admin.field>
-            </div>
-            <div class="v-gap v-actrow">
-                <label class="v-toggle">
-                    <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $brand?->is_active ?? true))>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    <span>Active</span>
-                    <x-admin.help text="An inactive brand is hidden from the storefront." />
-                </label>
-                <x-admin.field name="sort_order" label="Sort order" hint="Lower numbers appear first.">
-                    <input type="number" name="sort_order" min="0" class="v-control v-mono v-w-sort" value="{{ old('sort_order', $brand?->sort_order ?? 0) }}">
-                </x-admin.field>
-            </div>
-        </x-admin.panel>
+        <div class="pform pform--record">
+            <div class="pform__main">
+                <section class="sheet" aria-labelledby="brand-details-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="brand-details-title">Details</h2></div>
+                    <div class="grid grid--2">
+                        <div class="span-all">
+                            <x-ui.input name="name" label="Name" required maxlength="255" :value="$brand?->name" />
+                        </div>
+                        <x-ui.input name="slug" label="Slug" mono maxlength="255" :value="$brand?->slug"
+                            help="Leave blank to make it from the name. The brand's address is /brand/ and then the slug." />
+                        <x-ui.input name="sort_order" label="Sort order" type="number" min="0" step="1" mono num
+                            :value="(string) ($brand?->sort_order ?? 0)" help="Brands with a lower number come first." />
+                        <x-ui.field class="span-all" for="f-description" label="Description" :error="$descError" error-id="f-description-error"
+                            help="Shown on the brand's page in the store.">
+                            <textarea class="input textarea textarea--short" id="f-description" name="description" rows="4" maxlength="5000"
+                                @if ($descError) aria-invalid="true" aria-describedby="f-description-error" @endif>{{ old('description', $brand?->description) }}</textarea>
+                        </x-ui.field>
+                    </div>
+                </section>
 
-        <x-admin.panel title="SEO">
-            <x-admin.field name="slug" label="Slug" hint="Leave blank to auto-generate from the name. Public URL: /brand/{slug}">
-                <input type="text" name="slug" class="v-control v-mono" value="{{ old('slug', $brand?->slug) }}">
-            </x-admin.field>
-            <div class="v-gap v-grid v-grid--2">
-                <x-admin.field name="meta_title" label="Meta title" hint="Recommended: 50 to 60 characters.">
-                    <input type="text" name="meta_title" class="v-control" value="{{ old('meta_title', $brand?->meta_title) }}">
-                </x-admin.field>
-                <x-admin.field name="meta_keywords" label="Meta keywords">
-                    <input type="text" name="meta_keywords" class="v-control" value="{{ old('meta_keywords', $brand?->meta_keywords) }}">
-                </x-admin.field>
+                <section class="sheet" aria-labelledby="brand-seo-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="brand-seo-title">SEO</h2></div>
+                    <div class="grid grid--2">
+                        <x-ui.input name="meta_title" label="Meta title" maxlength="255" :value="$brand?->meta_title"
+                            help="50 to 60 characters reads best in search results." />
+                        <x-ui.input name="meta_keywords" label="Meta keywords" maxlength="500" :value="$brand?->meta_keywords" />
+                        <x-ui.field class="span-all" for="f-meta-description" label="Meta description" :error="$metaError" error-id="f-meta-description-error"
+                            help="120 to 160 characters reads best in search results.">
+                            <textarea class="input textarea textarea--short" id="f-meta-description" name="meta_description" rows="3" maxlength="1000"
+                                @if ($metaError) aria-invalid="true" aria-describedby="f-meta-description-error" @endif>{{ old('meta_description', $brand?->meta_description) }}</textarea>
+                        </x-ui.field>
+                    </div>
+                    @include('admin.partials.seo_optimizer', ['entityType' => 'brand', 'entityId' => $brand?->id, 'kit' => true])
+                </section>
             </div>
-            <div class="v-gap">
-                <x-admin.field name="meta_description" label="Meta description" hint="Recommended: 120 to 160 characters.">
-                    <textarea name="meta_description" rows="2" class="v-control">{{ old('meta_description', $brand?->meta_description) }}</textarea>
-                </x-admin.field>
-            </div>
-            @include('admin.partials.seo_optimizer', ['entityType' => 'brand', 'entityId' => $brand?->id])
-        </x-admin.panel>
 
-        @if ($brand)
-            <x-admin.panel title="Info">
-                <dl class="v-facts">
-                    <dt>Products</dt>
-                    <dd class="v-mono">{{ $brand->products()->count() }}</dd>
-                    <dt>Slug</dt>
-                    <dd class="v-mono">{{ $brand->slug }}</dd>
-                    <dt>Created</dt>
-                    <dd>{{ $brand->created_at->format('M d, Y') }}</dd>
-                </dl>
-            </x-admin.panel>
-        @endif
-    </x-admin.form>
-</x-admin.shell>
+            <aside class="pform__side" aria-label="Status and image">
+                <section class="sheet card" aria-labelledby="brand-status-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="brand-status-title">Status</h2></div>
+                    <x-ui.switch name="is_active" label="Enabled" :checked="$brand?->is_active ?? true" />
+                    <p class="note note--after">A disabled brand is hidden from the store.</p>
+                    @error('is_active')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                </section>
+                <section class="sheet card" aria-labelledby="brand-image-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="brand-image-title">Image</h2></div>
+                    <x-media-picker name="image" :value="old('image', $brand?->image)" root="brands" kind="brands" />
+                    <p class="note note--after">A transparent PNG, square or wide, reads best.</p>
+                    @error('image')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                </section>
+            </aside>
+        </div>
+    </form>
+</x-admin.page>

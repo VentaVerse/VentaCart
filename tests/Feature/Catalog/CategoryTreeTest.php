@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 /**
  * Categories nest as deep as the merchant needs: Guitars > Electric Guitars
- * > Strings > Phosphor Bronze. The parent is picked by searching full paths,
+ * > Strings > Phosphor Bronze. The parent is picked by its full path,
  * a category can never sit under itself, a category page holds its whole
  * branch, and the list enables, disables or deletes several at once.
  */
@@ -62,7 +62,9 @@ class CategoryTreeTest extends TestCase
         ], array_column(CategoryTree::parentOptions(), 'name'));
 
         $this->get(route('admin.categories.create'))->assertOk()
-            ->assertSee('role="combobox"', false)
+            ->assertSee('<select id="f-parent-id" name="parent_id" class="select">', false)
+            ->assertSee('<option value="">None (top level)</option>', false)
+            ->assertSee('Guitars &gt; Electric Guitars &gt; Strings</option>', false)
             ->assertViewHas('parentOptions', fn (array $options) => in_array('Guitars > Electric Guitars > Strings', array_column($options, 'name'), true));
     }
 
@@ -111,7 +113,9 @@ class CategoryTreeTest extends TestCase
 
         $this->get(route('admin.categories.index'))->assertOk()
             ->assertSee('Phosphor Bronze')
-            ->assertSee('x-model.number="selected"', false)
+            ->assertSee('Select every category on this page')
+            ->assertSee('aria-label="Select Phosphor Bronze"', false)
+            ->assertSee('data-row-check', false)
             ->assertSee(route('admin.categories.bulk-status'), false)
             ->assertSee(route('admin.categories.bulk-delete'), false);
     }
@@ -164,13 +168,15 @@ class CategoryTreeTest extends TestCase
         $this->get(route('admin.categories.index'))->assertOk();
     }
 
-    /** The list reads like products and brands: filters, a Sort column, the tree's order with depth. */
+    /** The list reads like products and brands: filters, the counts, the tree's order with depth. */
     public function test_the_list_filters_by_name_and_status_and_keeps_tree_order(): void
     {
         [$guitars, $electric, $strings] = $this->guitars();
         $strings->update(['is_active' => false]);
 
-        $page = $this->get(route('admin.categories.index'))->assertOk()->assertSee('<th class="v-cell-num">Sort</th>', false);
+        $page = $this->get(route('admin.categories.index'))->assertOk()
+            ->assertSee('<th class="num col-count hide-phone">Subcategories</th>', false)
+            ->assertDontSee('>Sort</th>', false);
         $this->assertSame([$guitars->id, $electric->id, $strings->id], array_slice(array_map(fn ($r) => $r['category']->id, $page->viewData('rows')), 0, 3));
         $this->assertSame([0, 1, 2], array_slice(array_column($page->viewData('rows'), 'depth'), 0, 3));
 
@@ -250,11 +256,11 @@ class CategoryTreeTest extends TestCase
         $this->guitars();
 
         $this->get(route('admin.categories.index'))->assertOk()
-            ->assertSee('data-handle', false)
+            ->assertSee('data-category-handle', false)
             ->assertSee(route('admin.categories.arrange'), false);
 
         $this->get(route('admin.categories.index', ['search' => 'Strings']))->assertOk()
-            ->assertDontSee('data-handle', false)
+            ->assertDontSee('data-category-handle', false)
             ->assertDontSee(route('admin.categories.arrange'), false);
     }
 }

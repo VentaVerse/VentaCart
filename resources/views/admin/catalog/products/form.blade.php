@@ -122,7 +122,7 @@
     ];
 @endphp
 <x-admin.page :title="$title" :trail="[['Products', $list]]" :stamp="$stamp"
-    :styles="['resources/css/pages/products.css', 'resources/js/pages/product-form.js']">
+    :styles="['resources/css/pages/products.css', 'resources/css/pages/catalog.css', 'resources/js/pages/product-form.js']">
     <x-slot:actions>
         @unless ($creating)
             <x-ui.row-menu :label="'More actions for '.$product->name" id="product-more">

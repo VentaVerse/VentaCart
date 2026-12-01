@@ -25,7 +25,11 @@ class BrandController extends Controller
             $query->where('name', 'like', "%{$search}%");
         }
 
-        $brands = $query->orderBy('name')->paginate(20)->withQueryString();
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 20);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
+
+        $brands = $query->orderBy('name')->paginate($perPage)->withQueryString();
 
         return view('admin.catalog.brands.index', compact('brands'));
     }

@@ -1,164 +1,178 @@
-<x-admin.shell title="Categories" active="catalog">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Categories</h1>
-        </div>
-        <div class="v-head__actions">
-            <a href="{{ route('admin.categories.create') }}" class="v-btn v-btn--primary">Add category</a>
-        </div>
-    </div>
+{{-- The category list: an indented tree in tree order, each category with its full path, product
+     and subcategory counts and status, its row menu and the bulk bar. Search and the status links
+     keep the matching categories, still in tree order, each with its full path.
 
-    @php
-        $vIds = [];
-        $vOrder = [];
-        foreach ($rows as $vRow) {
-            $vIds[] = (int) $vRow['category']->id;
-            $vOrder[] = [(int) $vRow['category']->id, (int) $vRow['depth']];
-        }
-        // The tree is arranged by hand only when every category is on the page.
-        $vArrange = ! $filtered && count($rows) > 1;
-    @endphp
+     On the whole list a category moves with its subcategories, by its handle: dragged, where it
+     is dropped sets its place and how far left or right its level; or with the arrow keys, Up
+     and Down among its siblings, Right under the sibling above, Left one level out. Nothing is
+     saved as it moves: the arranged order sits in the order form's one field, every category
+     with its level, and is saved from the header or the save bar like any edit. A filtered list
+     is not the whole tree, so it offers no arranging. The moves are worked by
+     resources/js/pages/categories.js. --}}
+@php
+    $list = route('admin.categories.index');
+    $bulkForm = 'categories-bulk';
+    $orderForm = 'category-order';
+    $status = in_array(request('status'), ['active', 'inactive'], true) ? request('status') : null;
+    $searched = request()->filled('search');
+    $firstUse = $rows === [] && ! $filtered;
+    $reorder = ! $filtered && count($rows) > 1;
+    $line = $filtered ? null : match (count($rows)) { 0 => null, 1 => '1 category.', default => number_format(count($rows)).' categories.' };
 
-    <div class="v-settle">
-        <form method="GET" action="{{ route('admin.categories.index') }}" class="v-filterbar">
-            <input type="search" name="search" value="{{ request('search') }}" placeholder="Category name…"
-                   aria-label="Search categories" class="v-control v-filterbar__grow">
-            <select name="status" aria-label="Filter by status" class="v-control v-w-name">
-                <option value="">All statuses</option>
-                <option value="active" @selected(request('status') === 'active')>Active</option>
-                <option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
-            </select>
-            <button type="submit" class="v-btn v-btn--secondary">Filter</button>
+    // The order as loaded: every category with its level.
+    $order = [];
+    foreach ($rows as $row) {
+        $order[] = [(int) $row['category']->id, (int) $row['depth']];
+    }
+
+    // The status choice is a set of links that keep the search.
+    $statusUrl = fn (?string $value): string => route('admin.categories.index', array_filter([
+        'search' => $searched ? (string) request('search') : null,
+        'status' => $value,
+    ]));
+@endphp
+<x-admin.page title="Categories" :line="$line" :styles="['resources/css/pages/catalog.css', 'resources/js/pages/categories.js']">
+    @unless ($firstUse)
+        <x-slot:actions>
+            @if ($reorder)
+                <x-ui.button type="submit" :form="$orderForm" class="order-save">Save order</x-ui.button>
+            @endif
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.categories.create')">New category</x-ui.button>
+        </x-slot:actions>
+    @endunless
+    @if ($reorder)
+        <x-slot:savebar>
+            <x-ui.savebar :form="$orderForm" save-label="Save order" />
+        </x-slot:savebar>
+    @endif
+    @if ($errors->has('ids') || $errors->has('ids.*') || $errors->has('active') || $errors->has('order'))
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-refusal><strong>{{ $errors->first('ids') ?: ($errors->first('ids.*') ?: ($errors->first('active') ?: $errors->first('order'))) }}</strong></x-ui.banner>
+        </x-slot:banners>
+    @elseif (is_string(session('error')) && session('error') !== '')
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-refusal><strong>{{ session('error') }}</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
+
+    @unless ($firstUse)
+        <div class="ltools">
+            <form class="ltools__search ltools__search--wide" method="GET" action="{{ $list }}" role="search" aria-label="Categories">
+                <label class="lsearch">
+                    <span class="sr-only">Search categories</span>
+                    <x-ui.icon name="search" />
+                    <input class="input" type="search" name="search" value="{{ request('search') }}" placeholder="Category name" maxlength="200">
+                </label>
+                @if ($status !== null)
+                    <input type="hidden" name="status" value="{{ $status }}">
+                @endif
+            </form>
+            <nav class="seg" aria-label="Status">
+                <a class="seg__opt" href="{{ $statusUrl(null) }}" @if ($status === null) aria-current="true" @endif>All</a>
+                <a class="seg__opt" href="{{ $statusUrl('active') }}" @if ($status === 'active') aria-current="true" @endif>Enabled</a>
+                <a class="seg__opt" href="{{ $statusUrl('inactive') }}" @if ($status === 'inactive') aria-current="true" @endif>Disabled</a>
+            </nav>
+            @if ($filtered && $rows !== [])
+                <x-ui.button variant="ghost" class="ltools__clear" :href="$list">{{ $status === null ? 'Clear search' : 'Clear filters' }}</x-ui.button>
+            @endif
+        </div>
+    @endunless
+
+    @if ($rows === [])
+        <section class="sheet" aria-label="Categories">
             @if ($filtered)
-                <a href="{{ route('admin.categories.index') }}" class="v-link">Clear</a>
+                @if ($status === null)
+                    <x-ui.empty icon="search" title="No categories match this search" line="Try another name.">
+                        <x-ui.button :href="$list">Clear search</x-ui.button>
+                    </x-ui.empty>
+                @else
+                    <x-ui.empty icon="search" title="No categories match these filters" line="Try another search or status.">
+                        <x-ui.button :href="$list">Clear filters</x-ui.button>
+                    </x-ui.empty>
+                @endif
+            @else
+                <x-ui.empty icon="box" title="No categories yet" line="Categories sort products into a tree.">
+                    <x-ui.button variant="primary" icon="plus" :href="route('admin.categories.create')">New category</x-ui.button>
+                </x-ui.empty>
             @endif
-        </form>
+        </section>
+    @else
+        <form id="{{ $bulkForm }}" method="POST" action="{{ route('admin.categories.bulk-status') }}">@csrf</form>
+        <x-ui.table caption="Categories">
+            <x-slot:bulk>
+                <x-ui.bulk-bar>
+                    <x-ui.button size="row" type="submit" :form="$bulkForm" :formaction="route('admin.categories.bulk-status')" name="active" value="1">Enable</x-ui.button>
+                    <x-ui.button size="row" type="submit" :form="$bulkForm" :formaction="route('admin.categories.bulk-status')" name="active" value="0">Disable</x-ui.button>
+                    <x-ui.button size="row" variant="danger" type="submit" :form="$bulkForm" :formaction="route('admin.categories.bulk-delete')"
+                        data-confirm="Delete the selected categories?"
+                        data-confirm-text="This cannot be undone. Their subcategories move up a level."
+                        data-confirm-label="Delete">Delete</x-ui.button>
+                </x-ui.bulk-bar>
+            </x-slot:bulk>
+            <x-slot:head>
+                <tr>
+                    <th class="col-check"><label class="checkcell"><x-ui.checkbox bare label="Select every category on this page" data-all-check /></label></th>
+                    @if ($reorder)
+                        <th class="col-grip"><span class="sr-only">Drag to reorder</span></th>
+                    @endif
+                    <th>Category</th>
+                    <th class="num col-count">Products</th>
+                    <th class="num col-count hide-phone">Subcategories</th>
+                    <th class="col-status">Status</th>
+                    <th class="col-menu"><span class="sr-only">Actions</span></th>
+                </tr>
+            </x-slot:head>
+            @foreach ($rows as $row)
+                @php
+                    $category = $row['category'];
+                    $id = (int) $category->id;
+                    $parent = (int) ($category->parent_id ?? 0);
+                    $edit = route('admin.categories.edit', $category);
+                    $enabled = (bool) $category->is_active;
+                @endphp
+                <tr data-category="{{ $id }}" data-depth="{{ (int) $row['depth'] }}" data-parent="{{ $parent }}">
+                    <td class="col-check"><label class="checkcell"><x-ui.checkbox bare :label="'Select '.\Illuminate\Support\Str::limit($category->name, 60)" name="ids[]" :value="$id" :form="$bulkForm" data-row-check /></label></td>
+                    @if ($reorder)
+                        <td class="col-grip"><button type="button" class="grip" data-category-handle
+                            aria-label="Move {{ \Illuminate\Support\Str::limit($category->name, 60) }}: drag, or use the arrow keys"
+                            title="Drag to move. Left and right change the level."><x-ui.icon name="grip" /></button></td>
+                    @endif
+                    <td class="who">
+                        <span class="tree-name">
+                            <a class="rowlink" href="{{ $edit }}" data-category-name>{{ $category->name }}</a>
+                            @if ($row['path'] !== $category->name)
+                                <span class="who__desc" data-path>{{ $row['path'] }}</span>
+                            @endif
+                        </span>
+                    </td>
+                    <td class="num"><span class="mono" data-products>{{ number_format((int) $category->products_count) }}</span></td>
+                    <td class="num hide-phone"><span class="mono" data-children>{{ number_format((int) $category->children_count) }}</span></td>
+                    <td class="col-status"><x-ui.badge :state="$enabled ? 'good' : 'neutral'">{{ $enabled ? 'Enabled' : 'Disabled' }}</x-ui.badge></td>
+                    <td class="col-menu">
+                        <x-ui.row-menu :label="'Actions for '.$category->name" :id="'category-menu-'.$id">
+                            <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>
+                            <hr class="menu__sep">
+                            <form method="POST" action="{{ route('admin.categories.destroy', $category) }}">
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.menu-item icon="trash" type="submit" danger
+                                    :data-confirm="'Delete '.$category->name.'?'"
+                                    data-confirm-text="This cannot be undone. Its subcategories move up a level."
+                                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+                            </form>
+                        </x-ui.row-menu>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
 
-        <x-admin.panel flush x-data="vCategoryList({ ids: {{ Js::from($vIds) }} })">
-            {{-- Ticked rows, and what to do with all of them at once. --}}
-            <div class="v-bulkbar" x-show="selected.length > 0" x-cloak role="region" aria-label="Actions for the selected categories">
-                <span><strong x-text="selected.length"></strong> selected</span>
-                <span class="v-bulkbar__acts">
-                    @foreach ([0 => 'Disable', 1 => 'Enable'] as $vActive => $vLabel)
-                        <form method="POST" action="{{ route('admin.categories.bulk-status') }}">
-                            @csrf
-                            <input type="hidden" name="active" value="{{ $vActive }}">
-                            <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-                            <button type="submit" class="v-btn v-btn--secondary v-btn--sm">{{ $vLabel }}</button>
-                        </form>
-                    @endforeach
-                    <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="$dispatch('v-confirm', 'bulk-delete-categories')">Delete</button>
-                    <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="selected = []">Clear</button>
-                </span>
-            </div>
-
-            <div class="v-tablewrap v-catwrap" x-ref="wrap">
-                <div class="v-catdrop" x-ref="drop" hidden></div>
-                <table class="v-table">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="v-cell-open">
-                                <label class="v-check">
-                                    <input type="checkbox" aria-label="Select every category on this page"
-                                           :checked="ids.length > 0 && selected.length === ids.length"
-                                           :indeterminate="selected.length > 0 && selected.length < ids.length"
-                                           @change="selected = $event.target.checked ? [...ids] : []">
-                                </label>
-                            </th>
-                            <th>Category</th>
-                            <th class="v-cell-num">Products</th>
-                            <th class="v-cell-num">Sort</th>
-                            <th>Status</th>
-                            <th class="v-cell-act"><span class="v-sr">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody x-ref="body">
-                        @forelse ($rows as $vRow)
-                            @php
-                                $category = $vRow['category'];
-                            @endphp
-                            <tr data-id="{{ $category->id }}" data-depth="{{ $vRow['depth'] }}"
-                                data-name="{{ Str::limit($category->name, 60) }}" style="--depth: {{ $vRow['depth'] }}">
-                                <td class="v-cell-open">
-                                    <label class="v-check">
-                                        <input type="checkbox" value="{{ $category->id }}" x-model.number="selected"
-                                               aria-label="Select {{ Str::limit($category->name, 60) }}">
-                                    </label>
-                                </td>
-                                <td>
-                                    {{-- Indented by its level in the tree; a filtered list shows the full path instead. --}}
-                                    <span class="v-actrow v-catname">
-                                        @if ($vArrange)
-                                            <button type="button" class="v-cathandle" data-handle
-                                                    aria-label="Move {{ Str::limit($category->name, 60) }}: drag, or use the arrow keys"
-                                                    title="Drag to move. Left and right change the level."
-                                                    @pointerdown="start($event, $el.closest('tr'))"
-                                                    @pointermove="move($event)"
-                                                    @pointerup="end()"
-                                                    @pointercancel="end()"
-                                                    @keydown="key($event, $el.closest('tr'))">
-                                                <svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/></svg>
-                                            </button>
-                                        @endif
-                                        @if ($category->image)
-                                            <img class="v-thumb" src="{{ storage_url($category->image) }}" alt="">
-                                        @endif
-                                        <span>
-                                            <a href="{{ route('admin.categories.edit', $category) }}" class="v-rowlink">{{ $category->name }}</a>
-                                            <span class="v-cell-quiet v-block v-mono">{{ $filtered && $vRow['path'] !== $category->name ? $vRow['path'] : $category->slug }}</span>
-                                        </span>
-                                    </span>
-                                </td>
-                                <td class="v-cell-num v-mono">{{ $category->products_count }}</td>
-                                <td class="v-cell-num v-mono" data-sort>{{ $category->sort_order }}</td>
-                                <td>
-                                    <span class="v-badge v-badge--{{ $category->is_active ? 'good' : 'quiet' }}">
-                                        {{ $category->is_active ? 'Active' : 'Inactive' }}
-                                    </span>
-                                </td>
-                                <td class="v-cell-act">
-                                    <a href="{{ route('admin.categories.edit', $category) }}" class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                    <button type="button" class="v-btn v-btn--danger v-btn--sm"
-                                            @click="$dispatch('v-confirm', 'delete-category-{{ $category->id }}')">Delete</button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6">
-                                    <div class="v-empty">
-                                        <p class="v-empty__title">No categories found</p>
-                                        @if ($filtered)
-                                            <p class="v-empty__line">Try adjusting the filters.</p>
-                                        @else
-                                            <a href="{{ route('admin.categories.create') }}" class="v-btn v-btn--primary v-btn--sm">Create your first category</a>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if ($vArrange)
-                {{-- The arranged order, saved from the page header like any edit. --}}
-                <x-admin.form :action="route('admin.categories.arrange')" :save-only-when-dirty="true">
-                    <input type="hidden" name="order" data-order value="{{ json_encode($vOrder) }}">
-                </x-admin.form>
-                <p class="v-sr" role="status" aria-live="polite" x-text="announcement"></p>
-            @endif
-
-            <x-admin.confirm name="bulk-delete-categories" title="Delete the selected categories?"
-                message="Their subcategories move up a level. This cannot be undone."
-                confirm="Delete" :action="route('admin.categories.bulk-delete')" method="POST">
-                <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            </x-admin.confirm>
-        </x-admin.panel>
-
-        @foreach ($rows as $vRow)
-            <x-admin.confirm name="delete-category-{{ $vRow['category']->id }}" title="Delete {{ $vRow['category']->name }}?"
-                message="Its subcategories move up a level. This cannot be undone."
-                confirm="Delete" :action="route('admin.categories.destroy', $vRow['category'])" method="DELETE" />
-        @endforeach
-    </div>
-</x-admin.shell>
+        @if ($reorder)
+            {{-- The arranged order: every category in display order with its level. --}}
+            <form id="{{ $orderForm }}" method="POST" action="{{ route('admin.categories.arrange') }}" data-save-mode="supplied" data-category-order hidden>
+                @csrf
+                <input type="hidden" name="order" value="{{ json_encode($order) }}">
+            </form>
+            <p class="sr-only" role="status" aria-live="polite" data-category-status></p>
+        @endif
+    @endif
+</x-admin.page>

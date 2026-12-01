@@ -33,11 +33,5 @@
 .plist__errors .field__error + .field__error { margin-top: var(--space-1); }
 .ptable .pdate .note--under { white-space: normal; }
 
-.input.textarea.textarea--short { min-height: 88px; }
-
-.seo-opt { margin-top: var(--space-4); }
-.seo-opt__well { margin-top: var(--space-4); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); }
-.seo-opt__item + .seo-opt__item { margin-top: var(--space-3); }
-.seo-opt__acts { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .pvrows .input--row.w-sku { width: 152px; }
 .pvrows .input--row.w-mod { width: 88px; }
