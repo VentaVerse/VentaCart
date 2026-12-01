@@ -256,11 +256,11 @@ class CategoryTreeTest extends TestCase
         $this->guitars();
 
         $this->get(route('admin.categories.index'))->assertOk()
-            ->assertSee('data-category-handle', false)
+            ->assertSee('data-tree-handle', false)
             ->assertSee(route('admin.categories.arrange'), false);
 
         $this->get(route('admin.categories.index', ['search' => 'Strings']))->assertOk()
-            ->assertDontSee('data-category-handle', false)
+            ->assertDontSee('data-tree-handle', false)
             ->assertDontSee(route('admin.categories.arrange'), false);
     }
 }

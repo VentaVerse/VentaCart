@@ -7,8 +7,8 @@
      and Down among its siblings, Right under the sibling above, Left one level out. Nothing is
      saved as it moves: the arranged order sits in the order form's one field, every category
      with its level, and is saved from the header or the save bar like any edit. A filtered list
-     is not the whole tree, so it offers no arranging. The moves are worked by
-     resources/js/pages/categories.js. --}}
+     is not the whole tree, so it offers no arranging. The moves are the kit's tree list
+     (data-tree), which keeps each row's path and subcategory count current as it moves. --}}
 @php
     $list = route('admin.categories.index');
     $bulkForm = 'categories-bulk';
@@ -31,7 +31,7 @@
         'status' => $value,
     ]));
 @endphp
-<x-admin.page title="Categories" :line="$line" :styles="['resources/css/pages/catalog.css', 'resources/js/pages/categories.js']">
+<x-admin.page title="Categories" :line="$line" :styles="['resources/css/pages/catalog.css']">
     @unless ($firstUse)
         <x-slot:actions>
             @if ($reorder)
@@ -98,7 +98,7 @@
         </section>
     @else
         <form id="{{ $bulkForm }}" method="POST" action="{{ route('admin.categories.bulk-status') }}">@csrf</form>
-        <x-ui.table caption="Categories">
+        <x-ui.table caption="Categories" class="table-categories" :data-tree="$reorder ? $orderForm.'-field' : null">
             <x-slot:bulk>
                 <x-ui.bulk-bar>
                     <x-ui.button size="row" type="submit" :form="$bulkForm" :formaction="route('admin.categories.bulk-status')" name="active" value="1">Enable</x-ui.button>
@@ -113,7 +113,7 @@
                 <tr>
                     <th class="col-check"><label class="checkcell"><x-ui.checkbox bare label="Select every category on this page" data-all-check /></label></th>
                     @if ($reorder)
-                        <th class="col-grip"><span class="sr-only">Drag to reorder</span></th>
+                        <th class="col-handle"><span class="sr-only">Move</span></th>
                     @endif
                     <th>Category</th>
                     <th class="num col-count">Products</th>
@@ -126,27 +126,26 @@
                 @php
                     $category = $row['category'];
                     $id = (int) $category->id;
-                    $parent = (int) ($category->parent_id ?? 0);
                     $edit = route('admin.categories.edit', $category);
                     $enabled = (bool) $category->is_active;
                 @endphp
-                <tr data-category="{{ $id }}" data-depth="{{ (int) $row['depth'] }}" data-parent="{{ $parent }}">
+                <tr data-category="{{ $id }}" data-depth="{{ (int) $row['depth'] }}" @if ($reorder) data-tree-id="{{ $id }}" @endif>
                     <td class="col-check"><label class="checkcell"><x-ui.checkbox bare :label="'Select '.\Illuminate\Support\Str::limit($category->name, 60)" name="ids[]" :value="$id" :form="$bulkForm" data-row-check /></label></td>
                     @if ($reorder)
-                        <td class="col-grip"><button type="button" class="grip" data-category-handle
-                            aria-label="Move {{ \Illuminate\Support\Str::limit($category->name, 60) }}: drag, or use the arrow keys"
-                            title="Drag to move. Left and right change the level."><x-ui.icon name="grip" /></button></td>
+                        <td class="col-handle">
+                            <button type="button" class="tree-handle" data-tree-handle
+                                aria-label="Move {{ \Illuminate\Support\Str::limit($category->name, 60) }}: drag, or use the arrow keys"
+                                title="Drag to move. Left and right change the level."><x-ui.icon name="grip" /></button>
+                        </td>
                     @endif
                     <td class="who">
                         <span class="tree-name">
-                            <a class="rowlink" href="{{ $edit }}" data-category-name>{{ $category->name }}</a>
-                            @if ($row['path'] !== $category->name)
-                                <span class="who__desc" data-path>{{ $row['path'] }}</span>
-                            @endif
+                            <a class="rowlink" href="{{ $edit }}" data-tree-name>{{ $category->name }}</a>
+                            <span class="who__desc" data-path data-tree-path @if ($row['path'] === $category->name) hidden @endif>{{ $row['path'] !== $category->name ? $row['path'] : '' }}</span>
                         </span>
                     </td>
                     <td class="num"><span class="mono" data-products>{{ number_format((int) $category->products_count) }}</span></td>
-                    <td class="num hide-phone"><span class="mono" data-children>{{ number_format((int) $category->children_count) }}</span></td>
+                    <td class="num hide-phone"><span class="mono" data-children data-tree-children>{{ number_format((int) $category->children_count) }}</span></td>
                     <td class="col-status"><x-ui.badge :state="$enabled ? 'good' : 'neutral'">{{ $enabled ? 'Enabled' : 'Disabled' }}</x-ui.badge></td>
                     <td class="col-menu">
                         <x-ui.row-menu :label="'Actions for '.$category->name" :id="'category-menu-'.$id">
@@ -168,11 +167,10 @@
 
         @if ($reorder)
             {{-- The arranged order: every category in display order with its level. --}}
-            <form id="{{ $orderForm }}" method="POST" action="{{ route('admin.categories.arrange') }}" data-save-mode="supplied" data-category-order hidden>
+            <form id="{{ $orderForm }}" method="POST" action="{{ route('admin.categories.arrange') }}" data-save-mode="supplied" hidden>
                 @csrf
-                <input type="hidden" name="order" value="{{ json_encode($order) }}">
+                <input type="hidden" name="order" id="{{ $orderForm }}-field" value="{{ json_encode($order) }}">
             </form>
-            <p class="sr-only" role="status" aria-live="polite" data-category-status></p>
         @endif
     @endif
 </x-admin.page>

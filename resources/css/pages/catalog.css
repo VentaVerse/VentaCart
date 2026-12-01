@@ -12,10 +12,6 @@
 
 /* The category list: the header's Save order shows only while the arranged order is unsaved. */
 body:not(.is-dirty) .order-save { display: none; }
-/* The handle is a button, so the arrow keys reach it; it keeps the kit grip's look. */
-.grip[data-category-handle] { padding: 0; border: 0; background: none; font: inherit; touch-action: none; border-radius: var(--radius-mark); }
-.grip[data-category-handle]:focus-visible { color: var(--ink); outline: 2px solid var(--focus); outline-offset: 2px; }
-.is-arranging, .is-arranging * { cursor: grabbing; user-select: none; }
 
 /* On a phone the counts take only their figures' width, so a name keeps whole words, and a
    name with no second line sits level with its picture. */

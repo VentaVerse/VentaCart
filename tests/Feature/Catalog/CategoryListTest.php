@@ -73,13 +73,13 @@ class CategoryListTest extends TestCase
         $this->assertStringContainsString('<h1 class="phead__title">Categories</h1>', $html);
         $this->assertStringContainsString('<p class="phead__line">4 categories.</p>', $html);
         $this->assertSame([$guitars->id, $electric->id, $acoustic->id, $drums->id], $this->rowIds($html));
-        $this->assertStringContainsString('<tr data-category="' . $electric->id . '" data-depth="1" data-parent="' . $guitars->id . '">', $html);
-        $this->assertStringContainsString('<tr data-category="' . $drums->id . '" data-depth="0" data-parent="0">', $html);
-        $this->assertStringContainsString('<span class="who__desc" data-path>Guitars &gt; Electric Guitars</span>', $html);
-        // A top-level row's path is its name, so it says it once.
-        $this->assertMatchesRegularExpression('/data-category-name>Drums<\/a>\s*<\/span>/', $html);
+        $this->assertStringContainsString('<tr data-category="' . $electric->id . '" data-depth="1"  data-tree-id="' . $electric->id . '" >', $html);
+        $this->assertStringContainsString('<tr data-category="' . $drums->id . '" data-depth="0"  data-tree-id="' . $drums->id . '" >', $html);
+        $this->assertStringContainsString('<span class="who__desc" data-path data-tree-path >Guitars &gt; Electric Guitars</span>', $html);
+        // A top-level row's path is its name, so it says it once: its path line stays hidden.
+        $this->assertMatchesRegularExpression('/data-tree-name>Drums<\/a>\s*<span class="who__desc" data-path data-tree-path\s+hidden\s*><\/span>/', $html);
         // Guitars has two subcategories; Electric Guitars holds the product.
-        $this->assertMatchesRegularExpression('/<tr data-category="' . $guitars->id . '".*?<span class="mono" data-children>2<\/span>/s', $html);
+        $this->assertMatchesRegularExpression('/<tr data-category="' . $guitars->id . '".*?<span class="mono" data-children data-tree-children>2<\/span>/s', $html);
         $this->assertMatchesRegularExpression('/<tr data-category="' . $electric->id . '".*?<span class="mono" data-products>1<\/span>/s', $html);
         $this->assertStringContainsString('<th class="num col-count hide-phone">Subcategories</th>', $html);
     }
@@ -90,14 +90,16 @@ class CategoryListTest extends TestCase
 
         $html = $this->get(route('admin.categories.index'))->assertOk()->getContent();
 
-        $this->assertSame(4, substr_count($html, 'data-category-handle'));
-        $this->assertStringContainsString('<th class="col-grip">', $html);
+        $this->assertSame(4, substr_count($html, 'data-tree-handle'));
+        $this->assertStringContainsString('<th class="col-handle">', $html);
+        // The table is the kit's tree list, naming its order field.
+        $this->assertStringContainsString('data-tree="category-order-field"', $html);
         // Checkbox, then grip, then the name.
-        $this->assertMatchesRegularExpression('/<tr data-category="' . $guitars->id . '"[^>]*>\s*<td class="col-check">.*?<\/td>\s*<td class="col-grip"><button type="button" class="grip" data-category-handle\s+aria-label="Move Guitars: drag, or use the arrow keys"/s', $html);
+        $this->assertMatchesRegularExpression('/<tr data-category="' . $guitars->id . '"[^>]*>\s*<td class="col-check">.*?<\/td>\s*<td class="col-handle">\s*<button type="button" class="tree-handle" data-tree-handle\s+aria-label="Move Guitars: drag, or use the arrow keys"/s', $html);
         // The arranged order as loaded: every category with its level.
         $order = json_encode([[$guitars->id, 0], [$electric->id, 1], [$acoustic->id, 1], [$drums->id, 0]]);
-        $this->assertStringContainsString('<form id="category-order" method="POST" action="' . route('admin.categories.arrange') . '" data-save-mode="supplied" data-category-order hidden>', $html);
-        $this->assertStringContainsString('<input type="hidden" name="order" value="' . e($order) . '">', $html);
+        $this->assertStringContainsString('<form id="category-order" method="POST" action="' . route('admin.categories.arrange') . '" data-save-mode="supplied" hidden>', $html);
+        $this->assertStringContainsString('<input type="hidden" name="order" id="category-order-field" value="' . e($order) . '">', $html);
         // No row menu moves: the handle's arrow keys do that.
         $this->assertStringNotContainsString('Move up', $html);
         // Saved from the header and the save bar.
@@ -112,10 +114,12 @@ class CategoryListTest extends TestCase
         $html = $this->get(route('admin.categories.index', ['search' => 'Guitars']))->assertOk()->getContent();
 
         $this->assertSame([$guitars->id, $electric->id, $acoustic->id], $this->rowIds($html));
-        $this->assertStringContainsString('<span class="who__desc" data-path>Guitars &gt; Acoustic Guitars</span>', $html);
+        $this->assertStringContainsString('<span class="who__desc" data-path data-tree-path >Guitars &gt; Acoustic Guitars</span>', $html);
         $this->assertStringContainsString('Clear search', $html);
-        $this->assertStringNotContainsString('data-category-handle', $html);
-        $this->assertStringNotContainsString('col-grip', $html);
+        $this->assertStringNotContainsString('data-tree-handle', $html);
+        $this->assertStringNotContainsString('data-tree=', $html);
+        $this->assertStringNotContainsString('data-tree-id', $html);
+        $this->assertStringNotContainsString('col-handle', $html);
         $this->assertStringNotContainsString('name="order"', $html);
         $this->assertStringNotContainsString('Save order', $html);
     }
@@ -132,7 +136,7 @@ class CategoryListTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^"]*status=inactive"\s+aria-current="true"\s*>Disabled</', $html);
         $this->assertStringContainsString('href="' . e(route('admin.categories.index', ['search' => 'Electric', 'status' => 'active'])) . '"', $html);
         $this->assertStringContainsString('<input type="hidden" name="status" value="inactive">', $html);
-        $this->assertStringNotContainsString('data-category-handle', $html);
+        $this->assertStringNotContainsString('data-tree-handle', $html);
     }
 
     public function test_the_bulk_bar_and_the_row_menu(): void
