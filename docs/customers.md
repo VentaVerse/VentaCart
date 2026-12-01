@@ -53,7 +53,7 @@ There is no tax number (TIN) column: an app that needs one keeps it as its own f
 - `orders.customer_group_id`: bigint, nullable, foreign key to customer_groups, null on delete. The group an order was placed under.
 - A product limited to customer groups (`customer_group_product.customer_group_id`) restricts the delete, so a product shown to one group never becomes visible to everyone because its group went.
 
-A reference migration that creates the three tables on an empty database is kept with the copy list, for an app that starts fresh. An app that already has these tables converges them with a migration of its own.
+A reference migration that creates the three tables on an empty database is kept with the copy list (`create_customer_tables.reference.php`), for an app that starts fresh: copy it into your own migrations. An app that already has these tables converges them with a migration of its own.
 
 ## Configuration: config/customers.php
 
@@ -70,6 +70,8 @@ The shape is shared; the values are each app's own.
 | `per_page.customers`, `per_page.groups` | Page sizes of the two lists. |
 
 `Customers::model('customer')` (and `customer_address`, `customer_group`, `order`) gives the mapped class; the shared code never names an app class.
+
+`Customers::url('customers.edit', $id)` gives the address of a page by its name without the app's prefix (`routes.name`), `Customers::routeName()` the full route name, and `Customers::hasRoute()` whether it is mounted. The shared views and controllers reach every page through these, never through an app's route names.
 
 ## Writing
 
@@ -149,6 +151,82 @@ All fire after commit.
 
 An app that caches the default group forgets it on `CustomerGroupsChanged`.
 
+## Pages
+
+The pages are mounted by `CustomersServiceProvider` from `Http/routes.php` when `routes.enabled` is on, under `{routes.prefix}/customers`, with `routes.middleware` and every name prefixed with `routes.name`. They are read only through the controllers named here; every form posts to a door that makes one writer call.
+
+| Name | Method and path | What it is |
+|---|---|---|
+| `customers.index` | GET `customers` | The customer list. |
+| `customers.create` | GET `customers/create` | A new customer. |
+| `customers.store` | POST `customers` | Adds a customer, then opens it. |
+| `customers.edit` | GET `customers/{customer}/edit` | One customer. |
+| `customers.update` | PUT or PATCH `customers/{customer}` | Saves the posted fields only. |
+| `customers.destroy` | DELETE `customers/{customer}` | Deletes the customer and its addresses; its orders stay. |
+| `customers.addresses.create` | GET `customers/{customer}/addresses/create` | A new address of the customer. |
+| `customers.addresses.store` | POST `customers/{customer}/addresses` | Adds it. |
+| `customers.addresses.edit` | GET `customers/{customer}/addresses/{address}/edit` | One address. |
+| `customers.addresses.update` | PUT or PATCH `customers/{customer}/addresses/{address}` | Saves the posted fields only, keeping the id. |
+| `customers.addresses.destroy` | DELETE `customers/{customer}/addresses/{address}` | Deletes it; the lowest remaining id becomes the default. |
+| `customers.addresses.default` | POST `customers/{customer}/addresses/{address}/default` | Makes it the default. |
+| `customer-groups.index` | GET `groups` | The customer group list. |
+| `customer-groups.create` | GET `groups/create` | A new group. |
+| `customer-groups.store` | POST `groups` | Adds a group, then opens it. |
+| `customer-groups.edit` | GET `groups/{group}/edit` | One group. |
+| `customer-groups.update` | PUT or PATCH `groups/{group}` | Saves it. |
+| `customer-groups.destroy` | DELETE `groups/{group}` | Deletes it, unless it is the default or in use. |
+| `customer-groups.default` | POST `groups/{group}/default` | Makes it the default. |
+
+An address is always looked up under the customer in its path, so another customer's address is not found (404).
+
+### Who sees what
+
+- The customer pages need `customers.view`; the new customer page, the address pages and every customer door need `customers.edit`.
+- The group pages need `customer-groups.view`; the new group page and every group door need `customer-groups.edit`.
+- Without the edit ability a page shows its values read only, with no form, no Save, and no default or delete control.
+- The orders panel shows only when the app's `CustomerOrders::visibleTo()` allows the signed-in admin.
+
+### What the forms post
+
+- Customer: `first_name`, `last_name`, `email`, `telephone`, `customer_group_id`, `enabled` (a switch with a hidden 0), and the app's own fields from its `details_extra` partial. Any other key is refused by the writer ("Not allowed."). A field that is not posted is left as stored.
+- Address: the fields of the address partial and `is_default`.
+- Group: `name`, `description`, and `is_default` only when it is on. An unticked or absent box changes nothing: the default is moved by making another group the default.
+
+A door that saves goes back with the message flashed as `status`. A refusal comes back as validation errors under the writer's own keys: a field, or `customer` or `group` for a delete, which the pages show as a banner.
+
+### Lists
+
+- Customers: `q` (every word in the name, or the whole text in the email or telephone), `group` (a group id, or `none` for customers with no group), `enabled` (`1` or `0`), newest first.
+- Groups: `q` (part of the name), the default first, then by name. A column is drawn for each usage kind that a group on the page uses.
+- Both: `per_page` picks 20, 50 or 100 rows, or the list's own size from `per_page.customers` and `per_page.groups`.
+
+### Views and the layout
+
+The views live in `resources/views/admin/customers` and are read as `customers::customers.*` and `customers::customer-groups.*`. They use the admin UI kit's parts (`x-ui.*`) and `resources/css/pages/customers.css`.
+
+Each page renders `<x-dynamic-component :component="config('customers.layout')">` with `title`, `line`, `trail` (a list of `[label, url]`), `stamp`, `header` (true: the layout draws the page header) and `styles` (the page's Vite entries, here `resources/css/pages/customers.css`), and the slots `actions`, `banners` and `savebar`. The app's layout component accepts these.
+
+### The app's partials
+
+Each `views.*` key names a view of the app's, or null for none.
+
+| Key | Where it is drawn | Variables |
+|---|---|---|
+| `address_fields` | The address page's fields, in place of the shared ones (every shared column as plain text). Default follows it. | `$customer`, `$address` (null on a new address) |
+| `details_extra` | After the shared details: inside the form's grid, or with `$readonly` true among the read-only rows (`.kv`). | `$customer` (null on a new customer), `$readonly` |
+| `record_panels` | Under the orders panel of a saved customer. Its forms are its own, outside the page form. | `$customer`, `$mayEdit` |
+| `record_actions` | First in the header of a saved customer, for every reader; the partial decides who sees what. | `$customer`, `$mayEdit` |
+
 ## Searching names
 
 `App\Support\NameSearch::apply($query, $search, $wholeFields, $nameFields)` finds a person by every word typed, in any order, in any of the name columns, while the whole string may match columns such as email or telephone intact.
+
+## Tests
+
+The shared tests in `tests/Feature/Customers` reach the app only through three fixtures that each app writes for itself, at the same paths and with the same class names:
+
+- `Fixtures/CustomerRows.php`: `customer(array $core = [])`, `group(string $name, bool $default = false)`, `order(int $customer, ?int $group, string $total, string $placedAt)`, `discount(int $group)`, `visibility(int $group)` and `customerCount()`, each over the app's own tables.
+- `Fixtures/CustomerUser.php`: `make(string $name = 'Juan Dela Cruz')`, an admin holding all four abilities and whatever the app's routes need for them.
+- `Fixtures/BuildsCustomerAccess.php`: `customerUser(array $abilities, string $name = 'Maria Santos')`, an admin holding exactly those abilities.
+
+`CustomersParityTest` keeps the shared files free of anything app-specific: no app class, route name, permission or table in the code, and no app route, app class or app partial name in the views and the stylesheet.

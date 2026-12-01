@@ -9,7 +9,8 @@ use Tests\TestCase;
  * The shared customers files are copied byte for byte between apps, so they may name nothing
  * that belongs to one app: no app class, no admin route, no permission lookup, role or
  * permission table, no store column and no app table. They authorize only with the four Gate
- * abilities of the module.
+ * abilities of the module. The shared views and stylesheet reach pages through the Customers
+ * route helper and the app's partials through config('customers.views.*') only.
  */
 class CustomersParityTest extends TestCase
 {
@@ -40,6 +41,25 @@ class CustomersParityTest extends TestCase
         return $files;
     }
 
+    /** Names that belong to one app's own pages and partials, matched without case. */
+    private const APP_PAGE_NAMES = [
+        'customers::app', 'admin.customers.app', 'customers/app', 'details-extra', 'record-panels', 'record-actions',
+        'store_id', 'store-credit', 'store_money', 'impersonat', 'sign in as', 'newsletter', 'password', 'country_id',
+        'x-admin.', 'v-admin', 'admin.page',
+    ];
+
+    /** @return list<string> the shared views and stylesheet, relative to the app root */
+    public static function sharedPageFiles(): array
+    {
+        return collect(['customers', 'customer-groups'])
+            ->flatMap(fn (string $dir) => collect(File::allFiles(resource_path('views/admin/customers/'.$dir)))
+                ->map(fn ($file) => "resources/views/admin/customers/{$dir}/".str_replace('\\', '/', $file->getRelativePathname())))
+            ->push('resources/css/pages/customers.css')
+            ->sort()
+            ->values()
+            ->all();
+    }
+
     public function test_the_shared_set_is_present(): void
     {
         $files = self::sharedFiles();
@@ -65,9 +85,89 @@ class CustomersParityTest extends TestCase
             'app/Support/Customers/Models/CustomerAddress.php',
             'app/Support/Customers/Models/CustomerGroup.php',
             'app/Support/NameSearch.php',
+            'app/Support/Customers/Http/routes.php',
+            'app/Support/Customers/Http/CustomerPagesController.php',
+            'app/Support/Customers/Http/CustomerController.php',
+            'app/Support/Customers/Http/CustomerAddressController.php',
+            'app/Support/Customers/Http/CustomerGroupPagesController.php',
+            'app/Support/Customers/Http/CustomerGroupController.php',
         ] as $expected) {
             $this->assertContains($expected, $files);
         }
+
+        $pages = self::sharedPageFiles();
+        foreach (['index', 'edit', 'form', 'addresses', 'address', 'address-fields', 'orders'] as $view) {
+            $this->assertContains("resources/views/admin/customers/customers/{$view}.blade.php", $pages);
+        }
+        foreach (['index', 'edit'] as $view) {
+            $this->assertContains("resources/views/admin/customers/customer-groups/{$view}.blade.php", $pages);
+        }
+        $this->assertContains('resources/css/pages/customers.css', $pages);
+    }
+
+    public function test_the_shared_views_and_stylesheet_name_nothing_of_one_app(): void
+    {
+        foreach (self::sharedPageFiles() as $path) {
+            $source = File::get(base_path($path));
+
+            // Pages are reached through Customers::url(), never an app's route names.
+            $this->assertDoesNotMatchRegularExpression('/(?<![>:\w$])route\(/', $source, "{$path} calls route().");
+            $this->assertDoesNotMatchRegularExpression('/[\'"]admin\./', $source, "{$path} names an admin route or view.");
+
+            // No app class: only the module's own.
+            preg_match_all('/App\\\\[A-Za-z\\\\]+/', $source, $classes);
+            foreach ($classes[0] as $class) {
+                $this->assertTrue(
+                    str_starts_with($class, 'App\\Support\\Customers\\') || $class === 'App\\Support\\Customers',
+                    "{$path} names {$class}.",
+                );
+            }
+
+            foreach (self::APP_PAGE_NAMES as $name) {
+                $this->assertFalse(stripos($source, $name) !== false, "{$path} names {$name}.");
+            }
+
+            // Who sees what is decided by the controllers' abilities, handed in as $mayEdit.
+            $this->assertStringNotContainsString('@can', $source, "{$path} asks the Gate itself.");
+            $this->assertStringNotContainsString('Gate::', $source, "{$path} asks the Gate itself.");
+        }
+    }
+
+    public function test_the_app_partials_are_drawn_only_through_the_config(): void
+    {
+        foreach (self::sharedPageFiles() as $path) {
+            if (! str_ends_with($path, '.blade.php')) {
+                continue;
+            }
+            $source = File::get(base_path($path));
+
+            // Every include names a shared view or a views.* key of config/customers.php.
+            preg_match_all('/@include\(([^,)]+)/', $source, $includes);
+            foreach ($includes[1] as $target) {
+                $target = trim($target);
+                $this->assertTrue(
+                    str_starts_with($target, "'customers::customers.") || str_starts_with($target, "'customers::customer-groups.")
+                        || str_starts_with($target, "config('customers.views.") || str_starts_with($target, '$'),
+                    "{$path} includes {$target}.",
+                );
+            }
+        }
+
+        // The app's partials are views of its own, outside the shared folders.
+        foreach ((array) config('customers.views') as $key => $view) {
+            $this->assertContains($key, ['address_fields', 'details_extra', 'record_panels', 'record_actions']);
+        }
+    }
+
+    public function test_the_config_keeps_the_shared_shape(): void
+    {
+        $config = require config_path('customers.php');
+
+        $this->assertSame(['models', 'routes', 'guard', 'layout', 'views', 'per_page'], array_keys($config));
+        $this->assertSame(['customer', 'customer_address', 'customer_group', 'order'], array_keys($config['models']));
+        $this->assertSame(['enabled', 'prefix', 'middleware', 'name'], array_keys($config['routes']));
+        $this->assertSame(['address_fields', 'details_extra', 'record_panels', 'record_actions'], array_keys($config['views']));
+        $this->assertSame(['customers', 'groups'], array_keys($config['per_page']));
     }
 
     public function test_no_shared_file_names_app_code_or_app_data(): void

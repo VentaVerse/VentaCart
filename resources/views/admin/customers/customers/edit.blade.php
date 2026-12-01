@@ -59,8 +59,8 @@
 
     <div class="cstack">
         @if ($mayEdit)
-            {{-- autocomplete off: an email beside a password reads as a sign-in form to a browser,
-                 which would fill in the admin's own saved details. --}}
+            {{-- autocomplete off: a browser would otherwise fill the admin's own saved sign-in
+                 details into a customer's fields. --}}
             <x-ui.form :id="$formId" mode="page" autocomplete="off" :method="$creating ? 'POST' : 'PATCH'"
                 :action="$creating ? Customers::url('customers.store') : Customers::url('customers.update', $customer->getKey())">
                 @include('customers::customers.form')
