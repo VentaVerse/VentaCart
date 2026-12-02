@@ -531,7 +531,7 @@ class FulfillmentServiceabilityTest extends TestCase
         $response = $this->get($this->queueUrl())->assertOk();
 
         // Columns, not rows.
-        $response->assertSee('v-choicegrid', false);
+        $response->assertSee('class="fq-choices"', false);
 
         // One card per state, each gated on the verdict for that courier.
         $response->assertSee('data-courier-state="serviceable"', false)
@@ -544,7 +544,7 @@ class FulfillmentServiceabilityTest extends TestCase
 
         // The state is a WORD every time, carried by the same element that
         // is styled: grey alone never says which state a card is in.
-        $response->assertSee('v-choicecard__tag', false);
+        $response->assertSee('<span class="fq-chip">Could not check</span>', false);
 
         // The refusal genuinely cannot advance (no handler at all), and the
         // manual choice is still last and on the same footing.
@@ -568,7 +568,7 @@ class FulfillmentServiceabilityTest extends TestCase
         // a <div>: a network timeout is not a refusal, so the operator can
         // still go and ask the courier by booking.
         $response->assertSee(
-            '<button type="button" class="v-choicecard v-choicecard--caution" data-courier-card="quadx" data-courier-state="unknown" x-show="verdict(\'quadx\') === \'unknown\'" @click="chooseCourier(\'quadx\')">',
+            '<button type="button" class="fq-choice fq-choice--caution" data-courier-card="quadx" data-courier-state="unknown" x-show="verdict(\'quadx\') === \'unknown\'" @click="chooseCourier(\'quadx\')">',
             false
         );
     }
@@ -588,11 +588,11 @@ class FulfillmentServiceabilityTest extends TestCase
         // Not a bare spinner: who is being asked, and about where.
         // (Both payloads below are Js::from output, so the quotes around
         // each value are hex-escaped on the wire.)
-        $response->assertSee('v-choicewait', false)
+        $response->assertSee('class="fq-wait"', false)
             // The quiet pulse, not a spinner icon: a v3->v port once swapped
             // this for <x-admin.icon name="spinner">, which rendered unsized
             // and read as a stall. Pinned so the mark survives the next port.
-            ->assertSee('v-choicewait__mark', false)
+            ->assertSee('fq-wait__mark', false)
             ->assertSee('waitLine', false)
             ->assertSee('checkedCouriers', false)
             ->assertSee('QuadX', false)

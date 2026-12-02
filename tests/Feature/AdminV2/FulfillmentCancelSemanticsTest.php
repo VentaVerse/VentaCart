@@ -155,13 +155,13 @@ class FulfillmentCancelSemanticsTest extends TestCase
             // courier-booking Cancel - the spec's "exactly ONE action".
             ->assertDontSee('openBooking(JSON.parse(', false)
             ->assertDontSee('openDrawer(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee('cancel-fulfillment-' . $order->id, false);
 
         // Exactly one cancel-order opener on the page (one row, one button).
         $this->assertSame(
             1,
-            substr_count($response->getContent(), "\$dispatch('v-confirm', 'cancel-order-{$order->id}')")
+            substr_count($response->getContent(), "data-action=\"cancel-order-{$order->id}\"")
         );
     }
 
@@ -242,7 +242,7 @@ class FulfillmentCancelSemanticsTest extends TestCase
             ->assertSee('#' . $order->id, false)
             ->assertDontSee('openBooking(JSON.parse(', false)
             ->assertDontSee('openDrawer(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee("cancel-order-{$order->id}", false)
             ->assertDontSee('cancel-fulfillment-' . $order->id, false);
 

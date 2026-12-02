@@ -1,103 +1,205 @@
-/* Courier Fulfillment: what only the queue has.
-   -------------------------------------------------------------------
-   The queue's vocabulary lives in the admin's shared v layer: the
-   counted tab bar, the two-tier table, the drawer, the stepper, the
-   choice cards. This file carries only what is page-specific: two
-   column widths, the booking sheet's two widths, whose logo is whose,
-   and two pickup-page measurements. */
+/* Courier Fulfillment: what only the queue and its pages have, in the UI kit's tokens. The
+   lists, tables, badges, buttons, drawer and modal are the kit's own; this file carries the
+   queue's row shape, the tracking stepper, the booking modal's courier cards and two widths,
+   whose logo is whose, and the row image's hover preview. */
 
-.v-w-courier { width: 170px; }
-.v-w-status  { width: 170px; }
+/* ------------------------------------------------------------------ the toolbar */
+.fq-tools { margin-bottom: var(--space-3); }
+.fq-tools + .fq-tools { margin-bottom: var(--space-4); }
+.fq-seg { max-width: 100%; }
+.fq-count {
+  font-family: var(--font-mono); font-size: 11px; color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.seg__opt[aria-current="true"] .fq-count { color: var(--ink-2); }
 
-/* The picking row is read against the parcel on the bench, not against
-   a catalogue: the packer is matching a physical thing to a screen, so
-   the item's image is larger here than in any list where the name does
-   the identifying. Scoped to this module rather than raised into
-   .v-thumb, which nine other pages size by their own needs. */
-.v-fulfilitem { gap: 12px; }
-.v-fulfilitem .v-thumb { width: 56px; height: 56px; }
-.v-fulfilitem .v-thumb--blank svg { width: 24px; height: 24px; }
-/* Identifier then variation, each behind its own key (owner ruling
-   2026-08-19). The keys are scaffolding, so they sit quieter than the
-   values they introduce, and the rule between the two facts is quieter
-   still: it separates, it does not compete. Each fact keeps its key and
-   value together as one inline-flex so a narrow column wraps the pair
-   rather than orphaning a label. */
-.v-fulfilitem__meta {
-    display: flex; align-items: center; flex-wrap: wrap;
-    gap: 4px 8px; margin-top: 4px;
+/* The parcels waiting per courier, on To Handover. */
+.fq-tally {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4); font-size: var(--text-small); color: var(--ink-2);
 }
-/* Hover to check the picture against the parcel. The thumb says it is
-   worth hovering; the panel does the showing. */
-.v-zoomable { cursor: zoom-in; transition: border-color var(--v-base, .2s); }
-.v-zoomable:hover { border-color: var(--v-act-fill); }
-.v-zoom {
-    position: fixed;
-    z-index: 70;            /* over the sheet, under the booking overlay (80) */
-    width: 260px; height: 260px;
-    padding: 6px;
-    background: var(--v-surface);
-    border: 1px solid var(--v-line);
-    border-radius: var(--v-r-lg);
-    box-shadow: var(--v-lift-2);
-    pointer-events: none;
+.fq-tally__label { color: var(--ink-3); }
+.fq-tally__item .mono { color: var(--ink); font-weight: var(--w-label); }
+
+/* ------------------------------------------------------------------ the rows */
+.fq-table td { vertical-align: top; }
+.fq-table .fq-col-order { width: 200px; }
+.fq-table .fq-col-items { width: 38%; min-width: 260px; }
+.fq-table .fq-col-total { width: 120px; }
+.fq-table .fq-col-total .rowsub { white-space: nowrap; }
+.fq-table .fq-col-courier { width: 150px; min-width: 120px; }
+.fq-table .fq-col-status { width: 150px; min-width: 130px; }
+.fq-table .fq-col-act { width: 1%; white-space: nowrap; padding-left: 0; }
+.fq-table td.fq-col-courier { overflow-wrap: anywhere; }
+
+/* The whole row opens the order; the links and controls inside it sit above that. */
+.fq-table td a:not(.rowlink), .fq-table td button, .fq-table .fq-zoomable { position: relative; z-index: var(--z-raised); }
+
+.fq-who { margin-top: 2px; }
+.fq-link { color: var(--brand-text); border-radius: 4px; }
+.fq-link:hover { color: var(--brand-text-hover); text-decoration: underline; text-underline-offset: 3px; }
+.fq-courier { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-weight: var(--w-label); }
+.fq-courier + .fq-link { display: inline-block; margin-top: 2px; font-size: var(--text-small); }
+.fq-error { display: block; margin-top: 4px; font-size: 12px; color: var(--bad); }
+
+/* The store message: one line on the row, the drawer holds the rest. */
+.fq-note {
+  display: flex; flex-direction: column; gap: 1px; margin-top: var(--space-2);
+  padding: 6px 8px; border-radius: var(--radius-mark);
+  background: var(--warn-wash); font-size: 12px; max-width: 260px;
 }
-.v-zoom img {
-    width: 100%; height: 100%;
-    object-fit: contain;
-    border-radius: var(--v-r-md);
-    background: var(--v-plate);
+.fq-note__key { font-weight: var(--w-label); color: var(--warn); }
+.fq-note__text { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The picking list: read against the parcel on the bench, so the pictures are larger than in
+   a list where the name does the identifying. */
+.fq-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.fq-item { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
+.fq-item .thumb { width: 48px; height: 48px; }
+.fq-item__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.fq-item__name { line-height: 1.35; }
+.fq-item__meta { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+.fq-fact__key { color: var(--ink-3); }
+.fq-fact__sep { color: var(--line-2); user-select: none; }
+.fq-fact .mono { font-size: var(--text-caption); }
+.fq-item__qty { flex: none; font-weight: var(--w-label); padding-top: 1px; }
+
+.fq-chip {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px;
+  border-radius: var(--radius-tick); background: var(--sunken); border: 1px solid var(--line);
+  font-size: 11px; font-weight: var(--w-label); color: var(--ink-2); white-space: nowrap;
 }
-/* No hover to speak of: the preview would only ever be a tap fighting
-   the row's own controls. */
+
+/* One main button and the row menu, side by side; the menu keeps its place when there is
+   no button. */
+.fq-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+
+/* The row image's hover preview. */
+.fq-zoomable { cursor: zoom-in; transition: border-color var(--motion-fast) var(--ease); }
+.fq-zoomable:hover { border-color: var(--brand-mark); }
+.fq-zoom {
+  position: fixed; z-index: var(--z-popover);
+  width: 260px; height: 260px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line-2);
+  border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+.fq-zoom img { width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius-control); background: #FFFFFF; }
 @media (hover: none), (pointer: coarse) {
-    .v-zoom { display: none; }
-    .v-zoomable { cursor: default; }
+  .fq-zoom { display: none; }
+  .fq-zoomable { cursor: default; }
 }
 
-.v-metafact { display: inline-flex; align-items: center; gap: 5px; }
-.v-metakey { font-size: 11.5px; color: var(--v-ink-3); }
-.v-metasep { color: var(--v-line-2); user-select: none; }
-/* Narrow enough that the two facts always stack: the line break is the
-   separation, so the rule would only strand at the end of the first
-   line with nothing left to separate. */
 @media (max-width: 719px) {
-    .v-fulfilitem__meta { flex-direction: column; align-items: flex-start; gap: 2px; }
-    .v-metasep { display: none; }
+  .fq-table .fq-col-order, .fq-table .fq-col-items, .fq-table .fq-col-total,
+  .fq-table .fq-col-courier, .fq-table .fq-col-status { width: auto; min-width: 0; }
+  .fq-table .fq-col-act { width: auto; grid-column: 1 / -1; }
+  .fq-table .fq-col-act .fq-acts { justify-content: flex-start; }
+  .fq-table .fq-col-act .fq-acts .btn { flex: 1 1 auto; height: var(--hit-touch); }
+  /* The pick box sits in the card's corner, beside the order number. */
+  .fq-table td.col-check { position: absolute; top: 14px; right: 14px; width: auto; }
+  .fq-note { max-width: none; }
+  .fq-table td.fq-col-total { text-align: left; }
+  .fq-item__meta { flex-direction: column; gap: 0; }
+  .fq-fact__sep { display: none; }
 }
 
-/* The booking sheet holds two different shapes and needs two widths.
-   The courier step lays its options out as columns (up to four wide);
-   the chosen courier's form is a column of fields and reads worse
-   stretched. */
-.v-bookmodal {
-    width: 100%;
-    max-width: 28rem;
-    transition: max-width var(--v-base, .2s);
+/* ------------------------------------------------------------------ the drawer */
+.fq-steps { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fq-steps__stop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.fq-steps__stop + .fq-steps__stop::before {
+  content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px;
+  background: var(--line-2); z-index: 0;
 }
-.v-bookmodal--couriers { max-width: 54rem; }
+.fq-steps__stop.is-on::before { background: var(--brand-mark); }
+.fq-steps__dot {
+  position: relative; z-index: 1;
+  width: 28px; height: 28px; border-radius: var(--radius-round);
+  display: grid; place-items: center; font-size: 12px;
+  background: var(--surface); border: 2px solid var(--line-2); color: var(--ink-3);
+}
+.fq-steps__stop.is-on .fq-steps__dot { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--brand-on); }
+.fq-steps__stop.is-bad .fq-steps__dot { background: var(--bad); border-color: var(--bad); color: #FFFFFF; }
+.fq-steps__name { font-size: var(--text-caption); color: var(--ink-2); }
+.fq-phase { margin: var(--space-3) 0 0; }
+.fq-sec { margin: 0 0 var(--space-3); font-size: var(--text-small); font-weight: var(--w-label); color: var(--ink-2); }
+.fq-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.fq-events li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.fq-events__at { flex: none; font-size: var(--text-caption); color: var(--ink-3); }
+.fq-events__detail { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+.fq-drawer .drawer__body > section:not(:first-child) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+.fq-drawer .kv > span:last-child { flex: 0 1 auto; overflow-wrap: anywhere; }
+.fq-well {
+  margin: 0; padding: var(--space-3); border-radius: var(--radius-control);
+  background: var(--sunken); color: var(--ink-2); font-size: var(--text-small);
+}
+.fq-well.kvs .kv { padding: 0; border-top: 0; }
 
-/* The couriers' own marks. Referenced by url() from this stylesheet
-   so Vite fingerprints both images and emits them beside it. Both
-   plates state their own ground and do not flip with the theme: a
+/* ------------------------------------------------------------------ the booking modal */
+/* Two widths: the courier cards side by side, then a single column of fields. */
+.modal.fq-book { width: 520px; transition: width var(--motion-base) var(--ease); }
+.modal.fq-book.fq-book--couriers { width: 860px; }
+.fq-ask { margin-bottom: var(--space-3); }
+.fq-refused { margin-bottom: var(--space-3); }
+.fq-choices { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); }
+.fq-choice {
+  display: block; width: 100%; padding: var(--space-4); text-align: left;
+  border: 1px solid var(--line-2); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+button.fq-choice { cursor: pointer; transition: border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease); }
+button.fq-choice:hover { border-color: var(--brand-mark); background: var(--hover); }
+.fq-choice--off { background: var(--sunken); color: var(--ink-2); }
+.fq-choice--caution { background: var(--sunken); }
+.fq-choice__mark {
+  display: block; width: 44px; height: 44px; margin-bottom: var(--space-3);
+  border-radius: var(--radius-control); border: 1px solid var(--line);
+  background-size: 80% auto; background-position: center; background-repeat: no-repeat;
+}
+.fq-choice__mark--drawn { display: grid; place-items: center; color: var(--ink-3); background: var(--sunken); }
+/* The couriers' own marks. Each plate states its own ground and does not follow the theme: a
    mark brings the field it was drawn on. */
-.v-choicecard__mark--spx {
-    background-color: #EE4D2D;
-    background-image: url('../images/spx.png');
+.fq-choice__mark--spx { background-color: #EE4D2D; background-image: url('../images/spx.png'); }
+.fq-choice__mark--quadx { background-color: #FFFFFF; background-image: url('../images/gogo.png'); }
+.fq-choice__name { display: block; font-weight: var(--w-label); }
+.fq-choice__tags { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.fq-choice__fee { display: block; margin-top: 6px; font-size: var(--text-small); color: var(--ink-2); }
+.fq-choice__msg { display: block; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+.fq-wait { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; color: var(--ink-2); }
+.fq-wait__mark {
+  width: 10px; height: 10px; border-radius: var(--radius-round); background: var(--brand-mark); flex: none;
+  animation: fq-wait 1.4s cubic-bezier(.2, .7, .3, 1) infinite;
 }
-.v-choicecard__mark--quadx {
-    background-color: #FFFFFF;
-    background-image: url('../images/gogo.png');
+@keyframes fq-wait { 0% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } 100% { opacity: .25; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .fq-wait__mark { animation: none; } }
+
+.fq-insure { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.fq-locked { cursor: not-allowed; }
+.fq-locked .switch__track { opacity: .65; }
+.fq-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.fq-bad { margin: 0; font-size: var(--text-small); color: var(--bad); }
+.fq-estimate { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+/* The booking total: the one figure settled in cash, so its line carries the weight; the
+   parts beneath are there to make it checkable. */
+.fq-total__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-weight: var(--w-label); color: var(--ink); }
+.fq-total__sum { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.fq-total__parts { display: grid; gap: 4px; margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line-2); font-size: 12px; }
+.fq-total__parts > div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.fq-total__parts .mono { font-variant-numeric: tabular-nums; }
+
+.fq-notify { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.fq-modal-acts { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+@media (max-width: 719px) {
+  .modal.fq-book, .modal.fq-book.fq-book--couriers { width: 100%; }
+  .fq-modal-acts > .btn { flex: 1 1 0; height: var(--hit-touch); }
 }
 
-/* Pickup addresses: two column floors that keep the table scrolling
-   rather than crushing at 390, and one inert control. */
+/* ------------------------------------------------------------------ pages still drawn in the older style */
+/* Pickup addresses: two column floors that keep the table scrolling rather than crushing at
+   390, and one inert control. */
 .v-col-pickup  { min-width: 22rem; }
 .v-col-contact { min-width: 10rem; white-space: nowrap; }
-
-/* The country field's answer is fixed (every courier this module books
-   with collects in one country), so the box states it rather than
-   inviting a change. */
 .v-fixedvalue {
     display: flex;
     align-items: center;
@@ -108,67 +210,4 @@
     color: var(--v-ink-2);
     font-size: 13px;
     cursor: default;
-}
-
-.v-bookmodal { max-height: calc(100vh - 40px); overflow-y: auto; }
-
-/* Column floor: the product cell scrolls rather than crushing at 390 */
-.v-w-product { min-width: 16rem; }
-
-/* The booking total, sitting under "You pay shipping".
-
-   It is the only figure in the modal the operator settles in cash, so it
-   carries the weight of a sum rather than of another form row: the heading
-   line is the loud one, and the breakdown beneath it is deliberately quiet,
-   there to make the total checkable rather than to compete with it. The rule
-   between them is what separates a result from its parts. */
-.v-ridertotal__head {
-    align-items: baseline;
-    font-weight: 600;
-    color: var(--v-ink-1);
-}
-
-.v-ridertotal__sum {
-    font-size: 1.125rem;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-}
-
-.v-ridertotal__parts {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--v-line);
-    display: grid;
-    gap: 0.25rem;
-    font-size: 12px;
-    color: var(--v-ink-2);
-}
-
-/* Figures line up under each other so the parts visibly add to the sum. */
-.v-ridertotal__parts .v-mono,
-.v-ridertotal__sum {
-    font-variant-numeric: tabular-nums;
-}
-
-/* LBC's parcel size: three short numbers on one line at every width, since
-   each holds at most a few digits and reading L x W x H together is the
-   point. */
-.v-lbcdims {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-}
-
-/* The Insure tickbox when a courier insures every COD parcel: on, and
-   plainly not the operator's to change. */
-.v-toggle--locked { cursor: not-allowed; }
-.v-toggle--locked .v-toggle__track { opacity: .65; }
-
-/* The courier's own words under a timeline event, quieter than the status
-   they were read as. */
-.v-eventlist__detail {
-    display: block;
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--v-ink-3);
 }

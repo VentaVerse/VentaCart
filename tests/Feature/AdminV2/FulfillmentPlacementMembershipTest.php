@@ -281,7 +281,7 @@ class FulfillmentPlacementMembershipTest extends TestCase
         // no courier action renders.
         $deliveredTab->assertSee('Delivered')
             ->assertDontSee('openDrawer(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee('openBooking(JSON.parse(', false);
     }
 
@@ -374,7 +374,7 @@ class FulfillmentPlacementMembershipTest extends TestCase
             ->assertSee("cancel-order-{$order->id}", false)
             ->assertDontSee('openBooking(JSON.parse(', false)
             ->assertDontSee('openDrawer(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee("cancel-fulfillment-{$order->id}", false);
     }
 
@@ -433,7 +433,7 @@ class FulfillmentPlacementMembershipTest extends TestCase
             ->assertSee($this->rowMarker($order->id), false)
             ->assertSee('openBooking(JSON.parse(', false)
             ->assertSee("cancel-order-{$order->id}", false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee('openDrawer(JSON.parse(', false)
             ->assertDontSee("cancel-fulfillment-{$order->id}", false);
     }
@@ -470,7 +470,7 @@ class FulfillmentPlacementMembershipTest extends TestCase
         $response = $this->get($this->queueUrl() . '?filter=to_ship&sub=to_handover');
         $response->assertOk()
             ->assertSee($this->rowMarker($order->id), false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee('openDrawer(JSON.parse(', false)
             ->assertDontSee("cancel-fulfillment-{$order->id}", false)
             ->assertDontSee('openBooking(JSON.parse(', false)
@@ -594,7 +594,7 @@ class FulfillmentPlacementMembershipTest extends TestCase
             ->assertSee($this->rowMarker($order->id), false)
             ->assertDontSee('openBooking(JSON.parse(', false)
             ->assertDontSee('openDrawer(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             ->assertDontSee("cancel-order-{$order->id}", false)
             ->assertDontSee("cancel-fulfillment-{$order->id}", false);
     }

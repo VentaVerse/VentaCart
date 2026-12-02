@@ -573,7 +573,7 @@ class FulfillmentQueueTest extends TestCase
             // handler, and still nothing that says whether the courier is
             // configured (a prior draft added `data-courier-configured="true"`
             // here, which this exact-tag assertion caught).
-            ->assertSee('<button type="button" class="v-choicecard" data-courier-card="quadx" data-courier-state="serviceable" x-show="verdict(\'quadx\') === \'serviceable\'" @click="chooseCourier(\'quadx\')">', false);
+            ->assertSee('<button type="button" class="fq-choice" data-courier-card="quadx" data-courier-state="serviceable" x-show="verdict(\'quadx\') === \'serviceable\'" @click="chooseCourier(\'quadx\')">', false);
     }
 
     /**
@@ -749,7 +749,7 @@ class FulfillmentQueueTest extends TestCase
             ->assertDontSee('co-actions__hint', false)
             ->assertSee('openDrawer(JSON.parse(', false)
             ->assertDontSee('openBooking(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee(route('admin.fulfillment.label', $order), false)
             ->assertDontSee("cancel-order-{$order->id}", false)
             ->assertDontSee("cancel-fulfillment-{$order->id}", false);
     }
@@ -844,19 +844,19 @@ class FulfillmentQueueTest extends TestCase
         // the generated class="..." attribute (see button.blade.php), so
         // this pulls the whole rendered anchor out rather than asserting on
         // one brittle attribute ordering.
-        preg_match('/<a href="' . preg_quote(route('admin.fulfillment.label', $order), '/') . '"[^>]*>Print waybill<\/a>/', $content, $waybillMatch);
+        preg_match('/<a href="' . preg_quote(route('admin.fulfillment.label', $order), '/') . '"[^>]*>\s*Print waybill\s*<\/a>/', $content, $waybillMatch);
         $this->assertNotEmpty($waybillMatch, 'Expected a "Print waybill" anchor pointing at the label route.');
         $this->assertStringContainsString('target="_blank"', $waybillMatch[0]);
         $this->assertStringContainsString('rel="noopener"', $waybillMatch[0]);
 
-        // Drawer: "Print AWB" is bound to labelUrl via Alpine (:href), but
+        // Drawer: its Print waybill is bound to labelUrl via Alpine (:href), but
         // its target/rel are STATIC attributes on the same anchor markup,
         // present in the response regardless of which row opened it.
         $this->assertStringContainsString(
             ':href="labelUrl" target="_blank" rel="noopener"',
             $content
         );
-        $this->assertStringContainsString('>Print AWB<', $content);
+        $this->assertMatchesRegularExpression('/:href="labelUrl" target="_blank" rel="noopener" class="btn btn--secondary">Print waybill</', $content);
     }
 
     // ------------------------------------------------------------------
@@ -953,11 +953,12 @@ class FulfillmentQueueTest extends TestCase
 
         $this->get($this->queueUrl() . '?per_page=10')
             ->assertOk()
-            ->assertSee('1 to 10 of 12');
+            ->assertSee('Page 1 of 2')
+            ->assertSee('<option value="10" selected>10</option>', false);
 
         $this->get($this->queueUrl() . '?per_page=10&page=2')
             ->assertOk()
-            ->assertSee('11 to 12 of 12');
+            ->assertSee('Page 2 of 2');
     }
 
     // ------------------------------------------------------------------
@@ -996,8 +997,8 @@ class FulfillmentQueueTest extends TestCase
         $this->assertStringNotContainsString('&amp;amp;', $content);
 
         // Pull the Next anchor's href attribute out of the rendered page.
-        $this->assertMatchesRegularExpression('/Next<\/a>/', $content, 'Expected a real (non-disabled) Next anchor with two pages available.');
-        preg_match('/<a href="([^"]+)"[^>]*>Next<\/a>/', $content, $match);
+        $this->assertMatchesRegularExpression('/>\s*Next\s*<\/a>/', $content, 'Expected a real (non-disabled) Next anchor with two pages available.');
+        preg_match('/<a href="([^"]+)"[^>]*>\s*Next\s*<\/a>/', $content, $match);
         $this->assertNotEmpty($match, 'Could not find the Next pager anchor in the response.');
 
         // Exactly what a browser does with an href attribute: HTML-entity
@@ -1008,12 +1009,12 @@ class FulfillmentQueueTest extends TestCase
 
         $page2 = $this->get($nextHref);
         $page2->assertOk()
-            ->assertSee('11 to 12 of 12')
+            ->assertSee('Page 2 of 2')
             // filter/sub/q/per_page all survived the click.
             ->assertSee('name="filter" value="to_ship"', false)
             ->assertSee('name="sub" value="to_pack"', false)
             ->assertSee('value="Doe"', false)
-            ->assertSee('10 per page');
+            ->assertSee('<option value="10" selected>10</option>', false);
     }
 
     // ------------------------------------------------------------------
@@ -1278,11 +1279,14 @@ class FulfillmentQueueTest extends TestCase
         // admin3/components.css, so every confirm rendered inside the
         // nowrap action cell self-heals. The markup assertion pins the
         // card class the rule binds to.
+        // The cancel is a row menu item that asks through the kit's one confirm modal, which
+        // sits outside the table and so never inherits the action cell's nowrap.
         $this->assertMatchesRegularExpression(
-            '/<div class="v-modal" role="dialog"/',
+            '/data-action="cancel-fulfillment-' . $order->id . '"[^>]*data-confirm="/',
             $content,
-            'Expected the confirm dialog to render the shared .v-modal card (whose CSS carries white-space: normal).'
+            'Expected the Cancel booking item to ask through the kit confirm.'
         );
+        $this->assertStringContainsString('id="admin-confirm"', $content);
     }
 
     // ------------------------------------------------------------------

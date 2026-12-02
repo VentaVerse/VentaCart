@@ -176,7 +176,7 @@ class FulfillmentFinalFixesTest extends TestCase
             ->assertSee('SPEPH000000000CXL')
             // The dead booking does not block a fresh one.
             ->assertSee('openBooking(JSON.parse(', false)
-            ->assertDontSee('Print waybill')
+            ->assertDontSee('data-waybill=', false)
             // No Cancel affordance either - the booking is already cancelled.
             ->assertDontSee('cancel-fulfillment-' . $order->id, false);
     }
@@ -394,11 +394,14 @@ class FulfillmentFinalFixesTest extends TestCase
 
         // Following the redirect renders the queue with the flash still in
         // session (assertRedirect() alone doesn't follow it) - the banner's
-        // "Open AWB" button must be a real target="_blank" anchor pointing
+        // "Open waybill" button must be a real target="_blank" anchor pointing
         // at that exact URL, never a plain link a middle-click would miss.
         $queuePage = $this->get($this->queueUrl());
         $queuePage->assertOk();
-        $queuePage->assertSee('Open AWB');
-        $queuePage->assertSee('href="' . $expectedLabelUrl . '" target="_blank" rel="noopener"', false);
+        $queuePage->assertSee('Open waybill');
+        $this->assertMatchesRegularExpression(
+            '/<a href="' . preg_quote(e($expectedLabelUrl), '/') . '"[^>]* target="_blank" rel="noopener"/',
+            $queuePage->getContent()
+        );
     }
 }

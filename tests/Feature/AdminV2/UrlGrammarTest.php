@@ -519,8 +519,12 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/extensions/courier-fulfillment');
 
-        $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Sales', 'Fulfillment']);
+        // A kit page: the queue is a top-level menu entry, so its header is the title alone,
+        // with no trail above it.
+        $response->assertOk()
+            ->assertSee('<h1 class="phead__title">Fulfillment</h1>', false)
+            ->assertDontSee('phead__trail', false)
+            ->assertDontSee('phead__back', false);
     }
 
     /**

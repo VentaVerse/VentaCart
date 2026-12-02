@@ -990,11 +990,11 @@ class FulfillmentTest extends TestCase
 
         // The photo asks to be hovered, and both ends of the interaction
         // are wired.
-        $this->assertStringContainsString('v-zoomable', $html);
+        $this->assertStringContainsString('fq-zoomable', $html);
         $this->assertStringContainsString('showZoom(', $html);
         $this->assertStringContainsString('hideZoom()', $html);
         // The panel it opens into exists once, outside the clipped table.
-        $this->assertSame(1, substr_count($html, 'class="v-zoom"'));
+        $this->assertSame(1, substr_count($html, 'class="fq-zoom"'));
     }
 
     /**
@@ -1028,10 +1028,10 @@ class FulfillmentTest extends TestCase
         $this->assertStringContainsString('Variant:', $html);
         $this->assertStringContainsString('QB-SL-10', $html);
         // The variation keeps its chip; the key sits beside it, not inside.
-        $this->assertStringContainsString('v-variant', $html);
+        $this->assertStringContainsString('fq-variant', $html);
 
         // One separator for the one line that carries both facts.
-        $this->assertSame(1, substr_count($html, 'v-metasep'));
+        $this->assertSame(1, substr_count($html, 'fq-fact__sep'));
     }
 
     /**
