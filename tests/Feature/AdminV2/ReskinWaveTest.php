@@ -802,21 +802,6 @@ class ReskinWaveTest extends TestCase
             'is_active' => true,
         ]);
 
-        // The settings pages still drawn with the earlier styles sit in the
-        // settings shell, inside the wrapper those styles are scoped to.
-        $this->get(route('admin.localization.edit-geo-zone', $geoZone))
-            ->assertOk()->assertSee('data-settings-shell', false)->assertSee('class="v-admin"', false);
-
-        $vRoutes = [
-            route('admin.localization.index'),
-            route('admin.localization.index', ['tab' => 'zones', 'country' => $country->id]),
-            route('admin.localization.index', ['tab' => 'geo-zones']),
-        ];
-
-        foreach ($vRoutes as $url) {
-            $this->get($url)->assertOk()->assertSee('data-settings-shell', false)->assertSee('class="v-admin"', false);
-        }
-
         // The settings pages redrawn with the UI kit sit in the settings shell with no earlier
         // styles in the page itself (the command palette after it keeps its own wrapper).
         $kitRoutes = [
@@ -830,6 +815,10 @@ class ReskinWaveTest extends TestCase
             route('admin.order-statuses.index'),
             route('admin.email-templates.index'),
             route('admin.email-templates.edit', $template),
+            route('admin.localization.index'),
+            route('admin.localization.index', ['tab' => 'zones', 'country' => $country->id]),
+            route('admin.localization.index', ['tab' => 'geo-zones']),
+            route('admin.localization.edit-geo-zone', $geoZone),
         ];
 
         foreach ($kitRoutes as $url) {

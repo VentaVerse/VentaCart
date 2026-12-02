@@ -132,3 +132,33 @@
 .set-test__to .mono { color: var(--ink); }
 .set-sheet__body > .set-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .set-sheet__body > .set-chips > * + * { margin-top: 0; }
+
+/* Localization: the tabs and toolbars over each list, the count beside the search, a switched-off
+   row read quieter (drawn here, since the country list's rows carry no script), and the shared
+   editors' code fields in a row. */
+.set-shell__pane .tabs { --tabs-ground: var(--sunken); }
+.ltools__count { margin-left: auto; font-size: var(--text-small); color: var(--ink-2); white-space: nowrap; }
+.table-countries .col-code, .table-zones .col-code { width: 1%; white-space: nowrap; }
+.table-countries .col-sort, .table-geo-zones .col-sort { width: 1%; }
+.table-countries tr:has(.switch input[type="checkbox"]:not(:checked)) > td:not(.col-status):not(.col-menu),
+.table-zones tr:has(.switch input[type="checkbox"]:not(:checked)) > td:not(.col-status):not(.col-menu),
+.table-geo-zones tr:has(.switch input[type="checkbox"]:not(:checked)) > td:not(.col-status):not(.col-menu) { color: var(--ink-3); }
+.loc-edit { display: flex; flex-direction: column; gap: var(--field-gap); }
+.loc-edit__codes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 719px) {
+  .loc-edit__codes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+[role="tabpanel"] > form + form,
+[role="tabpanel"] > .sheet + form { margin-top: 26px; }
+/* Each tab's switches are their own form; the save bar shows only the one with changes. */
+body:not(:has(#countries-form.is-dirty)) .savebar [data-savebar-for="countries-form"],
+body:not(:has(#zones-form.is-dirty)) .savebar [data-savebar-for="zones-form"],
+body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-form"] { display: none; }
+
+/* A geo zone's entries: the country, its zone, and Remove, on one line. */
+.set-sheet__body > .gz-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
+.gz-entry .select { width: 100%; }
+@media (max-width: 719px) {
+  .set-sheet__body > .gz-entry { grid-template-columns: minmax(0, 1fr) auto; }
+  .gz-entry .select:nth-of-type(2) { grid-column: 1; }
+}
