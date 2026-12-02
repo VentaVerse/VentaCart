@@ -83,3 +83,17 @@
 @media (max-width: 719px) {
   .matrix__area { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name marks" "list list"; padding-bottom: 6px; }
 }
+
+/* Currencies: each row edits in place; the code column and the narrow boxes keep the name's box
+   wide. The add form sits under the list, its Add button under its sheet. */
+.table-currencies .who { width: 1%; white-space: nowrap; }
+.table-currencies .col-symbol { width: 96px; }
+.table-currencies .col-rate { width: 140px; }
+.table-currencies .field { margin: 0; }
+.set-shell__pane > form + form,
+.set-shell__pane > .sheet + form { margin-top: 26px; }
+.set-add > .form-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.input.set-upper { text-transform: uppercase; }
+@media (max-width: 719px) {
+  .table-currencies .who, .table-currencies .col-symbol, .table-currencies .col-rate { width: auto; }
+}
