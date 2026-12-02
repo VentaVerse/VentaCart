@@ -29,17 +29,12 @@ class SettingsNavTest extends TestCase
     {
         $this->actingAs(\App\Models\User::factory()->create());
 
-        foreach (['general', 'branding', 'catalog', 'checkout', 'mail', 'security', 'scheduled-tasks', 'logs'] as $section) {
+        foreach (['general', 'branding', 'catalog', 'checkout', 'mail', 'currencies', 'security', 'scheduled-tasks', 'logs'] as $section) {
             $item = SettingsNav::find($section);
             $this->assertNotNull($item, "No settings item for {$section}");
             $html = $this->get(SettingsNav::url($item))->assertOk()->getContent();
             $this->assertStringContainsString('<h1 class="phead__title">' . $item['label'] . '</h1>', html_entity_decode($html));
         }
-
-        // Currencies is still drawn with the earlier styles, under its own heading.
-        $item = SettingsNav::find('currencies');
-        $html = $this->get(SettingsNav::url($item))->assertOk()->getContent();
-        $this->assertStringContainsString('<h1 class="v-head__title">' . $item['label'] . '</h1>', html_entity_decode($html));
 
         $this->get(route('admin.settings.index'))->assertOk()
             ->assertSee('href="' . route('admin.settings.section', 'catalog') . '"', false)
