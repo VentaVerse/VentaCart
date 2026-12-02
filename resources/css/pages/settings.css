@@ -59,3 +59,27 @@
 /* A list in the pane: its toolbar and table take the pane's width. */
 .set-shell__pane > .ltools { margin-bottom: var(--space-4); }
 .table-users .col-added { width: 1%; white-space: nowrap; }
+
+/* User groups: on a group's page, each area is one line: its name, its permissions, and All and
+   None at the end. On a phone the name and the marks share a line over the permissions. */
+.table-user-groups td.num, .table-user-groups th.num { white-space: nowrap; }
+.matrix__area {
+  display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; grid-template-areas: "name list marks";
+  align-items: start; column-gap: 16px;
+  padding: 2px 0; border-top: 1px solid var(--line);
+}
+.matrix__list > .matrix__area:first-child { border-top: 0; }
+.matrix__group { grid-area: name; min-height: 36px; display: flex; align-items: center; font-weight: var(--w-label); }
+.matrix__marks { grid-area: marks; min-height: 36px; display: inline-flex; align-items: center; gap: 12px; }
+.matrix__marks .link { padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit; }
+.matrix__area > .matrix__list--inline { grid-area: list; margin: 0; padding: 0; border: 0; }
+.matrix__list--inline { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.matrix__list--inline > .matrix__item { min-width: 0; }
+.matrix__list--inline .matrix__row { margin: 0; padding: 0; }
+.matrix__list--inline .matrix__row:hover { background: none; }
+.matrix__list--inline > .matrix__item:has(.matrix__note) { flex-basis: 100%; }
+.matrix__note { margin: 0 0 6px; font-size: var(--text-small); color: var(--ink-2); max-width: 60ch; }
+
+@media (max-width: 719px) {
+  .matrix__area { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name marks" "list list"; padding-bottom: 6px; }
+}

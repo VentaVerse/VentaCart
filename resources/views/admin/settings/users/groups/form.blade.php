@@ -1,165 +1,149 @@
-<x-admin.settings-shell :title="$group ? 'Edit user group' : 'Add user group'" active="user-groups" :kit="false">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.user-groups.index') }}">User groups</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $group->name ?? 'New' }}</span>
-            </div>
-            <h1 class="v-head__title">
-                {{ $group ? $group->name : 'Add user group' }}
-                @if (($group?->slug ?? null) === 'super-admin')
-                    <span class="v-badge v-badge--warn">Full access</span>
+{{-- A user group's page, for adding a group ($group null) or for one group, in the settings pane.
+     One page form: the name and description, then the permissions, by the admin's sections and,
+     inside each, by what they gate. Save sits in the header and in the save bar; Duplicate and
+     Delete sit in the header's overflow menu (Delete only for a group no one is in, and never for
+     Super Admin). Super Admin always holds every permission, so its boxes are read only.
+
+     Saving fewer permissions for the group you are in yourself asks first, since you may lose
+     this page (resources/js/admin/user-group.js). --}}
+@php
+    $creating = $group === null;
+    $formId = 'group-form';
+    $list = route('admin.user-groups.index');
+    $title = $creating ? 'New user group' : $group->name;
+    $saveLabel = $creating ? 'Create user group' : 'Save';
+    $locked = ($group?->slug ?? null) === 'super-admin';
+    $users = $creating ? 0 : (int) $group->users_count;
+    $line = $creating ? '' : ($locked ? 'Full access. ' : '').match ($users) {
+        0 => 'No users hold this access yet.',
+        1 => '1 user holds this access.',
+        default => number_format($users).' users hold this access.',
+    };
+    $savedIds = $group?->permissions?->pluck('id')->all() ?? [];
+    // old() may only speak when a validation round-trip actually happened; otherwise it would
+    // put the stored ticks back over an edit that cleared every box (no permissions[] posted).
+    $checked = $errors->any() ? array_map('intval', (array) old('permissions', [])) : $savedIds;
+    $ownGroup = ! $creating && (int) auth()->user()->role_id === (int) $group->getKey() && ! $locked;
+    $permissionError = $errors->first('permissions') ?: ($errors->first('permissions.*') ?: null);
+    $total = 0;
+    $on = 0;
+    $sectionCounts = [];
+    foreach ($permissionSections as $section => $groupsOfSection) {
+        $all = $groupsOfSection->flatten(1);
+        $held = $locked ? $all->count() : $all->filter(fn ($p) => in_array($p->id, $checked))->count();
+        $sectionCounts[$section] = [$held, $all->count()];
+        $total += $all->count();
+        $on += $held;
+    }
+@endphp
+<x-admin.settings-shell :title="$title" active="user-groups" :heading="$title" :line="$line" :back="['User groups', $list]">
+    <x-slot:actions>
+        @unless ($creating)
+            <x-ui.row-menu :label="'More actions for '.$group->name" id="group-more">
+                <form method="POST" action="{{ route('admin.user-groups.duplicate', $group) }}">
+                    @csrf
+                    <x-ui.menu-item icon="copy" type="submit">Duplicate</x-ui.menu-item>
+                </form>
+                @if (! $locked && $users === 0)
+                    <hr class="menu__sep">
+                    <form method="POST" action="{{ route('admin.user-groups.destroy', $group) }}">
+                        @csrf
+                        @method('DELETE')
+                        <x-ui.menu-item icon="trash" type="submit" danger
+                            :data-confirm="'Delete '.$group->name.'?'"
+                            data-confirm-text="This cannot be undone."
+                            data-confirm-label="Delete">Delete</x-ui.menu-item>
+                    </form>
                 @endif
-            </h1>
-            @if ($group)
-                <p class="v-head__standing">
-                    @if ($group->users_count > 0)
-                        <a href="{{ route('admin.users.index', ['group' => $group->id]) }}" class="v-link">{{ $group->users_count }} {{ Str::plural('user', $group->users_count) }}</a> {{ $group->users_count === 1 ? 'holds' : 'hold' }} this access right now.
-                    @else
-                        No users hold this access yet.
-                    @endif
-                </p>
+            </x-ui.row-menu>
+        @endunless
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($errors->any())
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
+
+    <x-ui.form :id="$formId" mode="page" autocomplete="off" :method="$creating ? 'POST' : 'PUT'"
+        :action="$creating ? route('admin.user-groups.store') : route('admin.user-groups.update', $group)"
+        data-group-guard :data-own-group="$ownGroup ? 'true' : null" :data-held="json_encode(array_values($savedIds))">
+        <x-ui.settings-sheet title="Group" id="group-details-title">
+            <x-ui.input name="name" label="Name" :value="$group?->name" maxlength="255" autocomplete="off" required />
+            <x-ui.input name="description" label="Description" :value="$group?->description" maxlength="1000" autocomplete="off" />
+            @if ($users > 0)
+                <div class="set-sheet__row">
+                    <span>Users</span>
+                    <a class="link" href="{{ route('admin.users.index', ['group' => $group->getKey()]) }}">{{ number_format($users) }} {{ \Illuminate\Support\Str::plural('user', $users) }}</a>
+                </div>
             @endif
-        </div>
-    </div>
+        </x-ui.settings-sheet>
 
-    @php
-        $locked = ($group?->slug ?? null) === 'super-admin';
-        $savedIds = $group?->permissions?->pluck('id')->all() ?? [];
-        // old() may only speak when a validation round-trip actually
-        // happened; otherwise it silently resurrects DB state over an
-        // all-unchecked edit (no permissions[] key posted = fallback).
-        $checked = $errors->any() ? old('permissions', []) : $savedIds;
-        $ownGroup = $group && auth()->user()->role_id === $group->id;
-    @endphp
-
-    <div class="v-passthru" x-data="groupGuard({ own: @js($ownGroup && ! $locked), initial: @js($savedIds) })"
-         @keydown.escape.window="open = false">
-    <x-admin.form :action="$group ? route('admin.user-groups.update', $group) : route('admin.user-groups.store')"
-                   :method="$group ? 'PUT' : 'POST'" class="v-settle">
-        <x-admin.panel title="Group">
-            <div class="v-grid v-grid--2">
-                <x-admin.field name="name" label="Name" required>
-                    <input type="text" name="name" required class="v-control" value="{{ old('name', $group->name ?? '') }}">
-                </x-admin.field>
-                <x-admin.field name="description" label="Description">
-                    <input type="text" name="description" class="v-control" value="{{ old('description', $group->description ?? '') }}">
-                </x-admin.field>
-            </div>
-        </x-admin.panel>
-
-        <div class="v-gap">
-            <x-admin.panel title="Permissions"
-                :note="$locked ? 'Super Admin always holds every permission, including ones added later.' : null">
-                @unless ($locked)
-                    <x-slot:acts>
-                        <button type="button" class="v-link" @click="markAll(true)" aria-label="Grant every permission">Grant all</button>
-                        <button type="button" class="v-link" @click="markAll(false)" aria-label="Clear every permission">Clear all</button>
-                    </x-slot:acts>
-                @endunless
-
-                @error('permissions')
-                    <p class="v-field__error">{{ $message }}</p>
-                @enderror
-                @error('permissions.*')
-                    <p class="v-field__error">{{ $message }}</p>
-                @enderror
-
-                @foreach ($permissionSections as $section => $groups)
-                    <div class="v-permsection">
-                        <h3 class="v-permsection__title">{{ $section }}</h3>
-                        <div class="v-permgrid">
-                            @foreach ($groups as $groupKey => $perms)
-                                <fieldset class="v-permblock" x-data="{ mark(on) {
-                                        this.$root.querySelectorAll('input[type=checkbox]').forEach(i => {
-                                            if (i.checked !== on) { i.checked = on; i.dispatchEvent(new Event('change', { bubbles: true })); }
-                                        });
-                                    } }">
-                                    <legend class="v-field__label v-permblock__legend">{{ Str::headline($groupKey) }}</legend>
-                                    @unless ($locked)
-                                        <span class="v-permblock__marks">
-                                            <button type="button" class="v-link" @click="mark(true)" aria-label="All {{ Str::headline($groupKey) }} permissions">All</button>
-                                            <button type="button" class="v-link" @click="mark(false)" aria-label="No {{ Str::headline($groupKey) }} permissions">None</button>
-                                        </span>
-                                    @endunless
-                                    <div class="v-permblock__acts">
-                                        @foreach ($perms as $permission)
-                                            <label class="v-check">
-                                                <input type="checkbox" name="permissions[]" value="{{ $permission->id }}"
-                                                       @disabled($locked)
-                                                       @checked($locked || in_array($permission->id, $checked))>
-                                                {{ ucfirst(Str::afterLast($permission->slug, '.')) }}
-                                            </label>
-                                            @if ($permission->slug === 'extensions.upload')
-                                                <p class="v-field__hint">Installs a package's PHP code on the server; grant it only to people you would trust with the server itself.</p>
-                                            @endif
-                                        @endforeach
-                                    </div>
-                                </fieldset>
-                            @endforeach
-                        </div>
-                    </div>
-                @endforeach
-            </x-admin.panel>
-        </div>
-    </x-admin.form>
-
-    {{-- Self-lockout gate: saving a reduction of YOUR OWN group's access
-         deserves a breath before it happens. Capture-phase, registered
-         before vForm's listener, so a cancel never half-arms the bar. --}}
-    <template x-if="open">
-        <div class="v-overlay" @click.self="open = false">
-            <div class="v-modal" role="dialog" aria-modal="true" aria-labelledby="vc-own-access">
-                <h2 class="v-modal__title" id="vc-own-access">Reduce your own access?</h2>
-                <p class="v-modal__body">
-                    You are in this group. Saving removes <span x-text="removedCount"></span> <span x-text="removedCount === 1 ? 'permission' : 'permissions'"></span> from your own account, and you may not be able to return to this page.
-                </p>
-                <div class="v-modal__acts">
-                    <button type="button" class="v-btn v-btn--ghost" x-ref="cancel" @click="open = false">Cancel</button>
-                    <button type="button" class="v-btn v-btn--danger-fill" @click="proceed()">Save anyway</button>
+        <x-ui.settings-sheet title="Permissions" id="group-permissions-title"
+            :line="$locked ? 'Super Admin always holds every permission, including ones added later.' : 'What the admin accounts in this group may open and change.'">
+            @unless ($locked)
+                <x-slot:tools>
+                    <x-ui.button size="row" variant="ghost" data-mark="on" aria-label="Grant every permission">Grant all</x-ui.button>
+                    <x-ui.button size="row" variant="ghost" data-mark="off" aria-label="Clear every permission">Clear all</x-ui.button>
+                </x-slot:tools>
+            @endunless
+            <div class="set-sheet__pad" data-mark-scope>
+                <p class="matrix__lead"><span class="mono" data-matrix-count>{{ $on }} of {{ $total }}</span> granted</p>
+                @if ($permissionError)
+                    <p class="field__error" id="group-permissions-error"><x-ui.icon name="alert" />{{ $permissionError }}</p>
+                @endif
+                <div class="matrix" data-matrix>
+                    @foreach ($permissionSections as $section => $groupsOfSection)
+                        <fieldset class="matrix__section">
+                            <legend class="sheet__title">{{ $section }}</legend>
+                            <span class="matrix__count mono" data-section-count aria-hidden="true">{{ $sectionCounts[$section][0] }} of {{ $sectionCounts[$section][1] }}</span>
+                            <ul class="matrix__list">
+                                @foreach ($groupsOfSection as $groupKey => $perms)
+                                    @php $groupLabel = \Illuminate\Support\Str::headline($groupKey); @endphp
+                                    <li class="matrix__area" data-mark-scope>
+                                        <span class="matrix__group">{{ $groupLabel }}</span>
+                                        @unless ($locked)
+                                            <span class="matrix__marks">
+                                                <button type="button" class="link" data-mark="on" aria-label="All {{ $groupLabel }} permissions">All</button>
+                                                <button type="button" class="link" data-mark="off" aria-label="No {{ $groupLabel }} permissions">None</button>
+                                            </span>
+                                        @endunless
+                                        <ul class="matrix__list matrix__list--inline">
+                                            @foreach ($perms as $permission)
+                                                <li class="matrix__item">
+                                                    <div class="matrix__row">
+                                                        <x-ui.checkbox name="permissions[]" :value="$permission->id"
+                                                            :label="ucfirst(\Illuminate\Support\Str::afterLast($permission->slug, '.'))"
+                                                            :checked="$locked || in_array($permission->id, $checked)" :disabled="$locked"
+                                                            :aria-label="$groupLabel.': '.ucfirst(\Illuminate\Support\Str::afterLast($permission->slug, '.'))" />
+                                                        @if ($permission->slug === 'extensions.upload')
+                                                            <x-ui.badge state="warn">Sensitive</x-ui.badge>
+                                                        @endif
+                                                    </div>
+                                                    @if ($permission->slug === 'extensions.upload')
+                                                        <p class="note matrix__note">Installs a package's PHP code on the server; grant it only to people you would trust with the server itself.</p>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </fieldset>
+                    @endforeach
                 </div>
             </div>
-        </div>
-    </template>
-    </div>
+        </x-ui.settings-sheet>
+    </x-ui.form>
 
-    @push('scripts')
-    <script>
-        function groupGuard({ own, initial }) {
-            return {
-                open: false,
-                removedCount: 0,
-                confirmed: false,
-                init() {
-                    if (! own) return;
-                    const form = this.$el.querySelector('form');
-                    form.addEventListener('submit', (e) => {
-                        if (this.confirmed) return;
-                        const now = new Set(Array.from(form.querySelectorAll('input[name="permissions[]"]:checked'), i => i.value));
-                        const removed = initial.filter(id => ! now.has(String(id)));
-                        if (! removed.length) return;
-                        e.preventDefault();
-                        e.stopImmediatePropagation();
-                        this.removedCount = removed.length;
-                        this.open = true;
-                        this.$nextTick(() => this.$refs.cancel?.focus());
-                    }, true);
-                },
-                markAll(on) {
-                    // $root, not $el: called from a button expression,
-                    // where $el is the button itself.
-                    this.$root.closest('[x-data^=groupGuard]').querySelectorAll('input[name="permissions[]"]').forEach(i => {
-                        if (i.checked !== on) { i.checked = on; i.dispatchEvent(new Event('change', { bubbles: true })); }
-                    });
-                },
-                proceed() {
-                    this.confirmed = true;
-                    this.open = false;
-                    this.$root.closest('[x-data^=groupGuard]').querySelector('form').requestSubmit();
-                },
-            };
-        }
-    </script>
-    @endpush
+    @if ($ownGroup)
+        {{-- Opened through the kit's confirm by user-group.js, with the number filled in. --}}
+        <button type="button" hidden data-group-guard-ask form="{{ $formId }}"
+            data-confirm="Reduce your own access?"
+            data-confirm-text="You are in this group. Saving removes permissions from your own account, and you may not be able to return to this page."
+            data-confirm-label="Save anyway"></button>
+    @endif
 </x-admin.settings-shell>

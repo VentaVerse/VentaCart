@@ -6,6 +6,7 @@
 // and reads layout while it does, which is a job for one requestAnimationFrame
 // and not for reactivity.
 import './day-sheet-plot.js';
+import './user-group.js';
 
 // Turns a stored relative path into its public /storage/... address, one
 // name at a time, as the storefront's helper of the same name does. Admin
