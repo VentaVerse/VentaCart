@@ -91,7 +91,8 @@
 .table-currencies .col-rate { width: 140px; }
 .table-currencies .field { margin: 0; }
 .set-shell__pane > form + form,
-.set-shell__pane > .sheet + form { margin-top: 26px; }
+.set-shell__pane > .sheet + form,
+.set-shell__pane > form + .set-sheet { margin-top: 26px; }
 .set-add > .form-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .input.set-upper { text-transform: uppercase; }
 @media (max-width: 719px) {
@@ -123,3 +124,11 @@
   .table-statuses td:first-child, .table-statuses .col-sort { min-width: 0; width: auto; }
   .table-statuses .col-default { text-align: left; }
 }
+
+/* Email templates: the body editor takes the sheet's width; the test send names its address; the
+   placeholders are a wrapping row of copy buttons. */
+.set-editor { min-height: 320px; }
+.set-test__to { font-size: var(--text-small); color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.set-test__to .mono { color: var(--ink); }
+.set-sheet__body > .set-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-sheet__body > .set-chips > * + * { margin-top: 0; }

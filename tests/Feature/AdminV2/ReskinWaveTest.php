@@ -811,8 +811,6 @@ class ReskinWaveTest extends TestCase
             route('admin.localization.index'),
             route('admin.localization.index', ['tab' => 'zones', 'country' => $country->id]),
             route('admin.localization.index', ['tab' => 'geo-zones']),
-            route('admin.email-templates.index'),
-            route('admin.email-templates.edit', $template),
         ];
 
         foreach ($vRoutes as $url) {
@@ -830,6 +828,8 @@ class ReskinWaveTest extends TestCase
             route('admin.user-groups.edit', $role),
             route('admin.settings.section', 'currencies'),
             route('admin.order-statuses.index'),
+            route('admin.email-templates.index'),
+            route('admin.email-templates.edit', $template),
         ];
 
         foreach ($kitRoutes as $url) {
