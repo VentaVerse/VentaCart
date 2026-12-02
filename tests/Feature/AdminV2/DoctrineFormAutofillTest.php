@@ -77,21 +77,23 @@ class DoctrineFormAutofillTest extends TestCase
         $admin = User::factory()->create();
         $other = User::factory()->create();
 
-        $html = $this->pageContent($this->actingAs($admin)->get(route('admin.users.edit', $other))->assertOk()->getContent());
+        $page = $this->actingAs($admin)->get(route('admin.users.edit', $other))->assertOk()->getContent();
+        $html = $this->userForm($page);
         $this->assertStringContainsString('Change password', $html);
 
         $this->assertDoesNotMatchRegularExpression('/<input[^>]*type="password"/', preg_replace('/<template x-if="changing">.*?<\/template>/s', '', $html));
+        $this->assertMatchesRegularExpression('/<form[^>]*id="user-form"[^>]*autocomplete="off"|<form[^>]*autocomplete="off"[^>]*id="user-form"/', $page);
+        $this->assertMatchesRegularExpression('/<form[^>]*id="user-form"[^>]*data-save-mode="page"|<form[^>]*data-save-mode="page"[^>]*id="user-form"/', $page);
     }
 
     /**
-     * The page's own content, without the admin frame around it: the frame's
-     * account menu carries its own Change password dialog, which is not the
-     * page's form.
+     * The user form alone, without the admin frame around it: the frame's account menu carries
+     * its own Change password dialog, which is not the page's form.
      */
-    private function pageContent(string $html): string
+    private function userForm(string $html): string
     {
-        $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
+        $this->assertStringContainsString('<form id="user-form"', $html);
 
-        return \Illuminate\Support\Str::after($html, '<div class="v-admin" x-data data-confirm-own>');
+        return '<form'.\Illuminate\Support\Str::before(\Illuminate\Support\Str::after($html, '<form id="user-form"'), '</form>');
     }
 }

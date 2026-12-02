@@ -49,3 +49,13 @@
 @media (max-width: 719px) {
   .set-output__head { flex-wrap: wrap; }
 }
+
+/* A record inside a setting (one user, one template) opens with its own link back to that
+   setting's list; on a phone it takes the place of the link back to the settings list. */
+@media (max-width: 1023px) {
+  .set-shell--record .set-shell__back { display: none; }
+}
+
+/* A list in the pane: its toolbar and table take the pane's width. */
+.set-shell__pane > .ltools { margin-bottom: var(--space-4); }
+.table-users .col-added { width: 1%; white-space: nowrap; }

@@ -1,64 +1,73 @@
-<x-admin.settings-shell :title="$user ? 'Edit user' : 'Add user'" active="users" :kit="false">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.users.index') }}">Users</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $user->name ?? 'New' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $user ? $user->name : 'Add user' }}</h1>
-        </div>
-    </div>
+{{-- An admin user's page, for adding a user ($user null) or for one user, in the settings pane.
+     One page form; Save sits in the header and in the save bar, and Delete in the header's
+     overflow menu behind the kit's confirm (never on your own page). A saved user's page has no
+     password field until Change password is pressed, so a browser finds no sign-in form to fill
+     with the admin's own saved details. --}}
+@php
+    $creating = $user === null;
+    $formId = 'user-form';
+    $list = route('admin.users.index');
+    $title = $creating ? 'New user' : $user->name;
+    $saveLabel = $creating ? 'Create user' : 'Save';
+    $mayDelete = ! $creating && (int) $user->getKey() !== (int) auth()->id();
+    $roleOptions = $roles->pluck('name', 'id')->all();
+@endphp
+<x-admin.settings-shell :title="$title" active="users" :heading="$title" line="" :back="['Users', $list]">
+    <x-slot:actions>
+        @if ($mayDelete)
+            <x-ui.row-menu :label="'More actions for '.$user->name" id="user-more">
+                <form method="POST" action="{{ route('admin.users.destroy', $user) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        :data-confirm="'Delete '.$user->name.'?'"
+                        data-confirm-text="This cannot be undone. Their sessions end and their sign-in stops working immediately."
+                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        @endif
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($errors->any())
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-    <x-admin.form :action="$user ? route('admin.users.update', $user) : route('admin.users.store')"
-                   :method="$user ? 'PUT' : 'POST'" class="v-settle">
-        <x-admin.panel title="Account">
-            <div class="v-grid v-grid--2">
-                <x-admin.field name="name" label="Name" required>
-                    <input type="text" name="name" required class="v-control" value="{{ old('name', $user->name ?? '') }}">
-                </x-admin.field>
-                <x-admin.field name="username" label="Username" required>
-                    <input type="text" name="username" required autocomplete="username" class="v-control v-mono" value="{{ old('username', $user->username ?? '') }}">
-                </x-admin.field>
-                <x-admin.field name="email" label="Email" required>
-                    <input type="email" name="email" required class="v-control" value="{{ old('email', $user->email ?? '') }}">
-                </x-admin.field>
-                @if ($user)
-                    {{-- Same guard as the customer form: no password field in the DOM
-                         until asked, so the browser sees no login form to autofill. --}}
-                    <div x-data="{ changing: {{ old('password') ? 'true' : 'false' }} }">
-                        <div class="v-label v-gap-sm">Password</div>
-                        <button type="button" class="v-btn v-btn--ghost v-btn--sm" x-show="!changing" @click="changing = true">Change password</button>
-                        <template x-if="changing">
-                            <x-admin.field name="password" label="New password">
-                                <input type="password" name="password" autocomplete="new-password" class="v-control" x-init="$nextTick(() => { $el.focus(); $el.closest('form')?.dispatchEvent(new Event('v-rebaseline')); })">
-                            </x-admin.field>
-                        </template>
+    <x-ui.form :id="$formId" mode="page" autocomplete="off" :method="$creating ? 'POST' : 'PUT'"
+        :action="$creating ? route('admin.users.store') : route('admin.users.update', $user)">
+        <x-ui.settings-sheet title="Account" id="user-account-title">
+            <x-ui.input name="name" label="Name" :value="$user?->name" maxlength="255" autocomplete="off" required />
+            <x-ui.input name="username" label="Username" :value="$user?->username" maxlength="255" autocomplete="off" mono required
+                help="What they type to sign in. Letters, numbers, dashes and underscores." />
+            <x-ui.input name="email" type="email" label="Email" :value="$user?->email" maxlength="255" autocomplete="off" required />
+            @if ($creating)
+                <x-ui.input name="password" id="user-password" type="password" label="Password" autocomplete="new-password" minlength="8" required help="At least 8 characters." />
+            @else
+                @php $passwordError = $errors->first('password') ?: null; @endphp
+                <div class="field" x-data="{ changing: {{ $passwordError ? 'true' : 'false' }} }">
+                    <span class="label"><label for="user-password">Password</label></span>
+                    <div x-show="!changing">
+                        <x-ui.button size="row" x-on:click="changing = true">Change password</x-ui.button>
                     </div>
-                @else
-                    <x-admin.field name="password" label="Password" required>
-                        <input type="password" name="password" autocomplete="new-password" class="v-control" required>
-                    </x-admin.field>
-                @endif
-            </div>
-            <div class="v-gap">
-                <x-admin.field name="role_id" label="User group" required>
-                    <select name="role_id" required class="v-control">
-                        <option value="">Select group…</option>
-                        @foreach ($roles as $role)
-                            <option value="{{ $role->id }}" @selected(old('role_id', $user->role_id ?? '') == $role->id)>{{ $role->name }}</option>
-                        @endforeach
-                    </select>
-                </x-admin.field>
-            </div>
-            <div class="v-gap">
-                <label class="v-toggle">
-                    <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $user->is_active ?? true))>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    Active
-                </label>
-            </div>
-        </x-admin.panel>
-    </x-admin.form>
+                    <template x-if="changing">
+                        <input class="input" type="password" id="user-password" name="password" autocomplete="new-password" minlength="8"
+                            placeholder="At least 8 characters" x-init="$nextTick(() => $el.focus())"
+                            @if ($passwordError) aria-invalid="true" aria-describedby="user-password-error" @endif>
+                    </template>
+                    @if ($passwordError)
+                        <p class="field__error" id="user-password-error"><x-ui.icon name="alert" />{{ $passwordError }}</p>
+                    @endif
+                </div>
+            @endif
+        </x-ui.settings-sheet>
+
+        <x-ui.settings-sheet title="Access" id="user-access-title">
+            <x-ui.select name="role_id" label="User group" :options="$roleOptions" :value="$user?->role_id" placeholder="Choose a group" required />
+            <x-ui.switch name="is_active" label="Active" :checked="$user?->is_active ?? true" />
+        </x-ui.settings-sheet>
+    </x-ui.form>
 </x-admin.settings-shell>

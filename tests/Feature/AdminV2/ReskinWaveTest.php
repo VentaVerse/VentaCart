@@ -811,9 +811,6 @@ class ReskinWaveTest extends TestCase
             route('admin.localization.index'),
             route('admin.localization.index', ['tab' => 'zones', 'country' => $country->id]),
             route('admin.localization.index', ['tab' => 'geo-zones']),
-            route('admin.users.index'),
-            route('admin.users.create'),
-            route('admin.users.edit', $editableUser),
             route('admin.user-groups.index'),
             route('admin.user-groups.create'),
             route('admin.email-templates.index'),
@@ -823,6 +820,28 @@ class ReskinWaveTest extends TestCase
         foreach ($vRoutes as $url) {
             $this->get($url)->assertOk()->assertSee('data-settings-shell', false)->assertSee('class="v-admin"', false);
         }
+
+        // The settings pages redrawn with the UI kit sit in the settings shell with no earlier
+        // styles in the page itself (the command palette after it keeps its own wrapper).
+        $kitRoutes = [
+            route('admin.users.index'),
+            route('admin.users.create'),
+            route('admin.users.edit', $editableUser),
+        ];
+
+        foreach ($kitRoutes as $url) {
+            $this->assertKitSettingsPage($url);
+        }
+    }
+
+    /** A settings page drawn with the UI kit: in the settings shell, and no earlier styles in it. */
+    private function assertKitSettingsPage(string $url): void
+    {
+        $html = $this->get($url)->assertOk()->assertSee('data-settings-shell', false)->getContent();
+        $page = Str::before($html, 'id="admin-toasts"');
+
+        $this->assertStringContainsString('set-shell__pane', $page, $url);
+        $this->assertStringNotContainsString('class="v-admin"', $page, $url);
     }
 
     /**

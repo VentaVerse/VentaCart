@@ -16,15 +16,15 @@ class UserUsernameCrudTest extends TestCase
         return Role::create(['name' => 'Super Admin', 'slug' => 'super-admin']);
     }
 
-    public function test_users_index_lists_the_username_column(): void
+    public function test_users_index_shows_each_username_under_the_name(): void
     {
         $role = $this->role();
         $this->actingAs(User::factory()->create(['role_id' => $role->id, 'username' => 'admin-owner']));
 
         $this->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('Username')
-            ->assertSee('admin-owner');
+            ->assertSee('<span class="who__sub">', false)
+            ->assertSee('<span class="mono">admin-owner</span>', false);
     }
 
     public function test_a_user_can_be_created_with_a_username(): void
