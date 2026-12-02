@@ -12,7 +12,6 @@ use App\Support\NotifyChoice;
 use App\Support\SettingsNav;
 use Extensions\CourierFulfillment\CourierManager;
 use Extensions\CourierFulfillment\FulfillmentService;
-use Extensions\CourierFulfillment\Http\Requests\BulkCancelOrderRequest;
 use Extensions\CourierFulfillment\Http\Requests\ManualShipmentRequest;
 use Extensions\CourierFulfillment\Models\PickupAddress;
 use Extensions\CourierFulfillment\PlacementMap;
@@ -1045,67 +1044,6 @@ class FulfillmentController extends Controller
         });
 
         return back()->with('success', "Order #{$order->id} cancelled ({$status->name}).");
-    }
-
-    /**
-     * Cancel order for several queue rows at once, from the bulk bar. Each
-     * order goes through the same status change as the single Cancel order,
-     * in its own transaction, and only where the single action is offered:
-     * an order placed under Unpaid or To Pack with no live booking and no
-     * booking in flight. Each order is read again under a row lock, so a
-     * booking made in another tab since the page was drawn is never
-     * cancelled over. Orders that do not qualify are left as they are and
-     * named in the result.
-     */
-    public function bulkCancelOrder(BulkCancelOrderRequest $request)
-    {
-        $configuredId = Setting::where('group', 'courier')->where('key', 'cancel_order_status_id')->value('value');
-        $status = $configuredId ? OrderStatus::find((int) $configuredId) : null;
-        if (!$status) {
-            return back()->with('error', 'No cancel order status is selected. Choose one under Extensions, Fulfillment, Settings.');
-        }
-
-        $cancelled = [];
-        $skipped = [];
-        foreach ($request->ids() as $id) {
-            $done = \Illuminate\Support\Facades\DB::transaction(function () use ($id, $status) {
-                $order = Order::query()->lockForUpdate()->find($id);
-                if (!$order
-                    || !in_array(FulfillmentService::tabBucket($order), ['unpaid', 'to_pack'], true)
-                    || FulfillmentService::isActivelyBooked($order)
-                    || (string) $order->courier_status === 'creating') {
-                    return false;
-                }
-
-                \App\Services\OrderStatusChanger::apply(
-                    $order,
-                    $status->id,
-                    'Order cancelled from the fulfillment queue.',
-                    NotifyChoice::follow(),
-                    Auth::id(),
-                );
-
-                return true;
-            });
-
-            if ($done) {
-                $cancelled[] = $id;
-            } else {
-                $skipped[] = $id;
-            }
-        }
-
-        $names = fn (array $ids) => implode(', ', array_map(fn ($i) => '#' . $i, $ids));
-        if ($cancelled === []) {
-            return back()->with('error', 'No order was cancelled. Only Unpaid and To Pack orders with no live booking can be cancelled here.');
-        }
-
-        $message = (count($cancelled) === 1 ? 'Order ' : count($cancelled) . ' orders ') . 'cancelled (' . $status->name . '): ' . $names($cancelled) . '.';
-        if ($skipped !== []) {
-            $message .= ' Left as they were: ' . $names($skipped) . '.';
-        }
-
-        return back()->with('success', $message);
     }
 
     public function label(Request $request, Order $order)

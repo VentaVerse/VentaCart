@@ -96,8 +96,6 @@
   .fq-table .fq-col-act { width: auto; grid-column: 1 / -1; }
   .fq-table .fq-col-act .fq-acts { justify-content: flex-start; }
   .fq-table .fq-col-act .fq-acts .btn { flex: 1 1 auto; height: var(--hit-touch); }
-  /* The pick box sits in the card's corner, beside the order number. */
-  .fq-table td.col-check { position: absolute; top: 14px; right: 14px; width: auto; }
   .fq-note { max-width: none; }
   .fq-table td.fq-col-total { text-align: left; }
   .fq-item__meta { flex-direction: column; gap: 0; }
@@ -137,7 +135,7 @@
 
 /* ------------------------------------------------------------------ the booking modal */
 /* Two widths: the courier cards side by side, then a single column of fields. */
-.modal.fq-book { width: 520px; transition: width var(--motion-base) var(--ease); }
+.modal.fq-book { width: 520px; }
 .modal.fq-book.fq-book--couriers { width: 860px; }
 .fq-ask { margin-bottom: var(--space-3); }
 .fq-refused { margin-bottom: var(--space-3); }

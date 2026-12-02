@@ -1,6 +1,6 @@
 {{-- The fulfillment queue: the status filter (eight placements, To Ship split into To Pack and
      To Handover), the search, then one table row per order with its items, total, courier,
-     status, one main button and the row menu, the bulk bar and the pager. A row's actions come
+     status, one main button and the row menu, and the pager. A row's actions come
      from the tab its own order status is placed under, so the All view shows each row with the
      actions of the tab it really belongs to. The drawer shows a booked parcel's tracking; the
      booking modal is the courier-first two-step booking. Every action that changes an order asks
@@ -102,7 +102,6 @@
     $markFor = fn (string $courierKey) => in_array($courierKey, ['quadx', 'spx'], true) ? $courierKey : null;
 
     $canShip = ! empty($courierOptions) || ! empty($manualCouriers);
-    $bulkForm = 'fulfillment-bulk';
     $media = app(\App\Support\Media\MediaCache::class);
     $rows = [];
 
@@ -270,8 +269,6 @@
         );
     }
 
-    // The check column shows only while a row on this page has a bulk action to take.
-    $bulkable = collect($rows)->contains(fn ($row) => $row['offersCancelOrder']);
     $total = $orders->total();
 @endphp
 <x-admin.page title="Fulfillment" :styles="$styles">
@@ -379,25 +376,9 @@
                 @endif
             </section>
         @else
-            @if ($bulkable)
-                <form id="{{ $bulkForm }}" method="POST" action="{{ route('admin.fulfillment.bulk-cancel-order') }}">@csrf</form>
-            @endif
             <x-ui.table caption="Orders" phone="cards" class="fq-table">
-                @if ($bulkable)
-                    <x-slot:bulk>
-                        <x-ui.bulk-bar>
-                            <x-ui.button size="row" variant="danger" type="submit" :form="$bulkForm"
-                                data-confirm="Cancel the selected orders?"
-                                data-confirm-text="Each order moves to the cancel status chosen in Fulfillment settings, and its reserved stock is returned. No courier is contacted."
-                                data-confirm-label="Cancel orders" data-bulk-cancel>Cancel orders</x-ui.button>
-                        </x-ui.bulk-bar>
-                    </x-slot:bulk>
-                @endif
                 <x-slot:head>
                     <tr>
-                        @if ($bulkable)
-                            <th class="col-check"><label class="checkcell"><x-ui.checkbox bare label="Select every order on this page that can be cancelled" data-all-check /></label></th>
-                        @endif
                         <th class="fq-col-order">Order</th>
                         <th class="fq-col-items">Items</th>
                         <th class="num fq-col-total">Total</th>
@@ -417,13 +398,6 @@
                         $hasDanger = $row['offersCancelBooking'] || $row['offersCancelOrder'] || $row['offersClearManual'];
                     @endphp
                     <tr data-order="{{ $id }}">
-                        @if ($bulkable)
-                            <td class="col-check" data-label="">
-                                @if ($row['offersCancelOrder'])
-                                    <label class="checkcell"><x-ui.checkbox bare :label="'Select order #'.$id" name="ids[]" :value="$id" :form="$bulkForm" data-row-check /></label>
-                                @endif
-                            </td>
-                        @endif
                         <td class="fq-col-order is-wide" data-label="">
                             <a class="rowlink mono" href="{{ route('admin.orders.show', $order) }}">#{{ $id }}</a>
                             <span class="rowsub fq-who">

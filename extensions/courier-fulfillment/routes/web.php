@@ -59,7 +59,6 @@ Route::middleware(['web', 'auth', 'admin.session.cap'])
         // same history + stock path the order page uses) — distinct from
         // /cancel above, which cancels only the courier BOOKING.
         Route::post('/{order}/cancel-order', [FulfillmentController::class, 'cancelOrder'])->name('cancel-order')->whereNumber('order');
-        Route::post('/bulk/cancel-order', [FulfillmentController::class, 'bulkCancelOrder'])->name('bulk-cancel-order');
         Route::get('/{order}/label', [FulfillmentController::class, 'label'])->name('label')->whereNumber('order');
         // Task T3: authenticated, in-app streaming route for a courier
         // (SPX) whose own label link is perishable — printLabel() downloads
