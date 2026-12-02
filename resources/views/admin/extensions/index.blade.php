@@ -1,64 +1,127 @@
-<x-admin.shell :title="$heading">
-    <div class="v-head">
-        <div class="v-head__body">
-            @if ($heading !== 'Extensions')
-                <div class="v-head__trail">
-                    <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                    <span aria-hidden="true">/</span>
-                    <span>{{ $heading }}</span>
-                </div>
-            @endif
-            <h1 class="v-head__title">{{ $heading }}</h1>
-            <p class="v-head__standing">{{ $standing }}</p>
-        </div>
-        @if (auth()->user()?->isSuperAdmin() || auth()->user()?->hasPermission('extensions.upload'))
-            <div class="v-head__actions">
-                <a href="{{ route('admin.extensions.upload') }}" class="v-btn">Upload</a>
-            </div>
-        @endif
-    </div>
+{{-- The extensions list (and its Modules and Order Totals views, narrowed to one category): each
+     extension with its description under its name (a link to its own pages while it is on), its
+     category, version and status, one main button (Install or Update, Enable, or Disable) and the
+     row menu with Configure and Uninstall. Configure shows but is unavailable while an extension
+     is off, because its pages only exist while it is on. Uninstall rolls back its migrations, so
+     its confirm says the data goes with it. A required extension has no Disable or Uninstall.
+     On a phone the category, version and status sit under the name. --}}
+@php
+    $tones = ['success' => 'good', 'warning' => 'warn', 'danger' => 'bad', 'neutral' => 'neutral'];
+    $doors = [
+        'install' => 'admin.extensions.install',
+        'enable' => 'admin.extensions.enable',
+        'disable' => 'admin.extensions.disable',
+    ];
+    $trail = $heading !== 'Extensions' ? [['Extensions', route('admin.extensions.index')]] : [];
+    $mayUpload = auth()->user()?->isSuperAdmin() || auth()->user()?->hasPermission('extensions.upload');
+@endphp
+<x-admin.page :title="$heading" :line="$standing" :trail="$trail">
+    @if ($mayUpload)
+        <x-slot:actions>
+            <x-ui.button icon="upload" :href="route('admin.extensions.upload')">Upload</x-ui.button>
+        </x-slot:actions>
+    @endif
 
-    {{-- One list (owner ruling 2026-08-17), one standard button set per
-         row (owner ruling 2026-08-18): not installed shows Install and
-         nothing else; installed shows Uninstall, Enable/Disable, and
-         Configure. Configure is a dead button while disabled because the
-         extension's pages only exist while it is enabled. Uninstall rolls
-         back the extension's migrations, so its confirm says the data
-         goes with it. --}}
-    <div class="v-settle">
-        <div class="v-dir">
+    @if ($modules->isEmpty())
+        <section class="sheet" aria-label="{{ $heading }}">
+            <x-ui.empty icon="plug" title="No extensions" :line="$mayUpload ? 'Upload a package to add one.' : null">
+                @if ($mayUpload)
+                    <x-ui.button icon="upload" :href="route('admin.extensions.upload')">Upload</x-ui.button>
+                @endif
+            </x-ui.empty>
+        </section>
+    @else
+        <x-ui.table :caption="$heading" class="ex-list" data-extensions>
+            <x-slot:head>
+                <tr>
+                    <th>Extension</th>
+                    @if ($showCategory)<th class="hide-phone ex-col-kind">Category</th>@endif
+                    <th class="hide-phone ex-col-ver">Version</th>
+                    <th class="hide-phone ex-col-state">Status</th>
+                    <th class="ex-col-act"><span class="sr-only">Actions</span></th>
+                </tr>
+            </x-slot:head>
             @foreach ($modules as $module)
-                <div class="v-dir__card v-dir__card--static">
-                    <span class="v-dir__ico"><x-admin.icon name="modules" /></span>
-                    <span class="v-dir__body">
-                        <span class="v-dir__name">{{ $module['title'] }}
-                            @if (!empty($module['version']))<span class="v-mono v-cell-quiet"> v{{ $module['version'] }}</span>@endif
-                            @if (!empty($module['stats']))<span class="v-mono v-cell-quiet"> {{ $module['stats'] }}</span>@endif
-                            @if (!empty($module['description']))<x-admin.help :text="$module['description']" />@endif
-                        </span>
-                    </span>
-                    @if ($showCategory)
-                        <span class="v-dir__cat">{{ $module['category'] }}</span>
-                    @endif
-                    @if ($module['kind'] === 'extension')
-                        {{-- No state badge: the buttons say the state
-                             (Install means not installed, Disable means
-                             enabled). The exceptions are a broken state no
-                             button can express, and a pending update, whose
-                             badge names the version waiting on disk. --}}
-                        @if ($module['state'] === 'missing_files')
-                            <span class="v-dir__state">
-                                <span class="v-badge v-badge--bad">{{ $module['state_label'] }}</span>
-                            </span>
-                        @elseif ($module['state'] === 'needs_migration')
-                            <span class="v-dir__state">
-                                <span class="v-badge v-badge--warn">{{ $module['state_label'] }}@if (! empty($module['update_to'])): v{{ $module['update_to'] }}@endif</span>
+                @php
+                    $isExtension = $module['kind'] === 'extension';
+                    $acts = $module['actions'] ?? [];
+                    $main = collect(['install', 'enable', 'disable'])->first(fn ($a) => in_array($a, $acts, true));
+                    $mainLabel = match ($main) {
+                        'install' => $module['state'] === 'needs_migration' ? 'Update' : 'Install',
+                        'enable' => 'Enable',
+                        'disable' => 'Disable',
+                        default => null,
+                    };
+                    $mayUninstall = in_array('uninstall', $acts, true);
+                    $hasMenu = $module['configure'] || $module['state'] === 'disabled' || $mayUninstall;
+                    $version = filled($module['version'] ?? null) ? 'v'.$module['version'] : null;
+                    $badge = $tones[$module['state_tone'] ?? 'neutral'] ?? 'neutral';
+                    $stateLabel = $module['state_label'].($module['state'] === 'needs_migration' && filled($module['update_to'] ?? null) ? ': v'.$module['update_to'] : '');
+                @endphp
+                <tr data-extension="{{ $module['name'] }}" @class(['is-off' => in_array($module['state'], ['disabled', 'not_installed'], true)])>
+                    <td class="who ex-who">
+                        @if ($module['configure'])
+                            <a class="rowlink" href="{{ $module['configure'] }}">{{ $module['title'] }}</a>
+                        @else
+                            <span class="ex-name">{{ $module['title'] }}</span>
+                        @endif
+                        @if (filled($module['description'] ?? null))
+                            <span class="who__sub ex-desc">{{ $module['description'] }}</span>
+                        @endif
+                        @if (filled($module['stats'] ?? null) || filled($module['home'] ?? null))
+                            <span class="who__sub">
+                                @if (filled($module['home'] ?? null))<span data-home>{{ $module['home'] }}</span>@endif
+                                @if (filled($module['stats'] ?? null))<span class="mono">{{ $module['stats'] }}</span>@endif
                             </span>
                         @endif
-                        @include('admin.extensions.partials.lifecycle-actions')
-                    @endif
-                </div>
+                        <span class="who__sub ex-phone">
+                            @if ($showCategory)<span>{{ $module['category'] }}</span>@endif
+                            @if ($version)<span class="mono">{{ $version }}</span>@endif
+                        </span>
+                        @if ($isExtension)
+                            <span class="ex-phone ex-phone-badge"><x-ui.badge :state="$badge">{{ $stateLabel }}</x-ui.badge></span>
+                        @endif
+                    </td>
+                    @if ($showCategory)<td class="hide-phone ex-col-kind" data-category>{{ $module['category'] }}</td>@endif
+                    <td class="hide-phone ex-col-ver">@if ($version)<span class="mono">{{ $version }}</span>@endif</td>
+                    <td class="hide-phone ex-col-state">
+                        @if ($isExtension)<x-ui.badge :state="$badge">{{ $stateLabel }}</x-ui.badge>@endif
+                    </td>
+                    <td class="ex-col-act">
+                        @if ($isExtension)
+                            <div class="ex-acts">
+                                @if ($main !== null)
+                                    <form method="POST" action="{{ route($doors[$main], $module['name']) }}">
+                                        @csrf
+                                        <x-ui.button type="submit" size="row" class="ex-main" :data-ext-main="$main">{{ $mainLabel }}</x-ui.button>
+                                    </form>
+                                @endif
+                                @if ($hasMenu)
+                                    <x-ui.row-menu :label="'More for '.$module['title']" :id="'ext-menu-'.$module['name']">
+                                        @if ($module['configure'])
+                                            <x-ui.menu-item icon="settings" :href="$module['configure']">Configure</x-ui.menu-item>
+                                        @elseif ($module['state'] === 'disabled')
+                                            <x-ui.menu-item icon="settings" disabled>Configure</x-ui.menu-item>
+                                        @endif
+                                        @if ($mayUninstall)
+                                            @if ($module['configure'] || $module['state'] === 'disabled')<hr class="menu__sep">@endif
+                                            <form method="POST" action="{{ route('admin.extensions.uninstall', $module['name']) }}">
+                                                @csrf
+                                                <x-ui.menu-item icon="trash" type="submit" danger
+                                                    :data-confirm="'Uninstall '.$module['title'].'?'"
+                                                    data-confirm-text="Uninstalling removes its tables and everything in them. Its files stay, so it can be installed again, but the data does not come back."
+                                                    data-confirm-label="Uninstall">Uninstall</x-ui.menu-item>
+                                            </form>
+                                        @endif
+                                    </x-ui.row-menu>
+                                @else
+                                    <span class="ex-menu-gap" aria-hidden="true"></span>
+                                @endif
+                            </div>
+                        @endif
+                    </td>
+                </tr>
             @endforeach
-        </div>
-    </div>
-</x-admin.shell>
+        </x-ui.table>
+    @endif
+</x-admin.page>

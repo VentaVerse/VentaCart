@@ -248,21 +248,13 @@ class ExtensionLifecycleTest extends TestCase
 
         $response->assertOk();
 
-        // The Configure link (rendered per-card) must be the manifest's
-        // configure_route. Fulfillment is the owner's named exemption to
-        // the first-page default (ruling 2026-08-19, same day): its
-        // Configure opens the settings hub, not the queue. Scoped to the courier-fulfillment card's
-        // own HTML: the sidebar (rendered earlier in the document, in
-        // <aside>, well before <main>'s extension cards) legitimately links
-        // to the queue route too, on every admin page including this one —
-        // a page-wide assertDontSee() would false-positive on that.
+        // The Configure link (rendered on the extension's own row) must be the manifest's
+        // configure_route: Configure opens the fulfillment settings, not the queue. Scoped to
+        // the row's own HTML, since the sidebar legitimately links to the queue on every page.
         $html = $response->getContent();
-        // Scope past the sidebar: 'Fulfillment' now names the module, so
-        // its first occurrence is the Sales nav entry, not the card.
-        $mainPos = strpos($html, '<main');
-        $titlePos = strpos($html, 'Fulfillment', $mainPos ?: 0);
-        $this->assertNotFalse($titlePos, 'Fulfillment card title not found on the Extensions page.');
-        $card = substr($html, $titlePos, 1500);
+        $rowPos = strpos($html, '<tr data-extension="courier-fulfillment"');
+        $this->assertNotFalse($rowPos, 'Fulfillment row not found on the Extensions page.');
+        $card = substr($html, $rowPos, strpos($html, '</tr>', $rowPos) - $rowPos);
 
         $this->assertStringContainsString(route('admin.fulfillment.settings').'"', $card);
         $this->assertStringNotContainsString(route('admin.fulfillment.index').'"', $card);

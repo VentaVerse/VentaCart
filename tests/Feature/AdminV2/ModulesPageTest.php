@@ -23,7 +23,7 @@ class ModulesPageTest extends TestCase
 
         $this->get(route('admin.extensions.index'))
             ->assertOk()
-            ->assertSee('v-embed', false)   // v settings shell
+            ->assertSee('class="sheet sheet--table ex-list"', false)   // the kit's list
             ->assertSee('Stock Alerts')->assertSee('Abandoned Carts')->assertSee('SEO')
             ->assertSee('Configure');
     }
@@ -103,7 +103,7 @@ class ModulesPageTest extends TestCase
 
         $this->get(route('admin.extensions.index'))
             ->assertOk()
-            ->assertSee('v-dir__cat', false)
+            ->assertSee('data-category', false)
             ->assertSeeInOrder(['Fulfillment', 'Shipping'], false)
             ->assertSeeInOrder(['Stock Alerts', 'Modules'], false);
     }
