@@ -373,7 +373,7 @@ class OrderStatusesPageTest extends TestCase
         $this->assertSame('/admin/settings/order-statuses', parse_url(route('admin.order-statuses.index'), PHP_URL_PATH));
         $this->get(route('admin.order-statuses.index'))
             ->assertOk()
-            ->assertSee('<h1 class="v-head__title">Order statuses</h1>', false)
+            ->assertSee('<h1 class="phead__title">Order statuses</h1>', false)
             ->assertSee('Order statuses')
             ->assertDontSee('Order Status<', false);
 

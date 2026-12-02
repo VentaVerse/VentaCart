@@ -829,6 +829,7 @@ class ReskinWaveTest extends TestCase
             route('admin.user-groups.create'),
             route('admin.user-groups.edit', $role),
             route('admin.settings.section', 'currencies'),
+            route('admin.order-statuses.index'),
         ];
 
         foreach ($kitRoutes as $url) {

@@ -97,3 +97,29 @@
 @media (max-width: 719px) {
   .table-currencies .who, .table-currencies .col-symbol, .table-currencies .col-rate { width: auto; }
 }
+
+/* A wide editing table takes the whole pane rather than the column the settings sheets keep. */
+.set-shell__pane > .set-wide,
+.set-shell__pane:has(> .set-wide) > * { max-width: none; }
+
+/* Order statuses: each row edits in place; Customer may cancel opens Change to under its switch.
+   The default is a radio, drawn in the brand mark. */
+.table-statuses .table th { vertical-align: bottom; line-height: 1.3; white-space: normal; }
+.table-statuses .field { margin: 0; }
+.table-statuses td:first-child { min-width: 140px; }
+.table-statuses .col-flag { width: 80px; }
+.table-statuses .col-cancel { width: 150px; }
+.table-statuses .col-tone { width: 130px; }
+.table-statuses .col-tone .select { width: 100%; }
+.table-statuses .col-sort { width: 88px; }
+.table-statuses .col-sort .input { padding-inline: 8px; }
+.table-statuses .col-default { width: 1%; text-align: center; }
+.cancel-to { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.cancel-to[hidden] { display: none; }
+.cancel-to__label { font-size: var(--text-caption); color: var(--ink-3); }
+.cancel-to .select { width: 100%; }
+.radio { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-mark); cursor: pointer; }
+@media (max-width: 719px) {
+  .table-statuses td:first-child, .table-statuses .col-sort { min-width: 0; width: auto; }
+  .table-statuses .col-default { text-align: left; }
+}
