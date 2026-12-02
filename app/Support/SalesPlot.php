@@ -5,15 +5,14 @@ namespace App\Support;
 /**
  * One series from Standing, made drawable.
  *
- * The Blade partial and the sales-series endpoint MUST agree on every pixel
- * and every formatted figure, because with JavaScript the plot is rebuilt
- * from the endpoint's answer and without it the partial's render IS the
- * answer. So the geometry (viewBox positions, path strings), the money
- * strings, the axis thinning and the aria sentence are all computed here,
- * once, and both callers render the same payload. The client does no
- * arithmetic and no currency formatting: currency belongs to the store's
- * configuration, and a JS reimplementation of it would drift the first time
- * a second currency appeared.
+ * The dashboard and the sales-series endpoint MUST agree on every figure,
+ * because with JavaScript the sales chart is rebuilt from the endpoint's
+ * answer and without it the page's own render IS the answer. So the chart's
+ * labels and values (chart()), the money strings, the axis thinning and the
+ * aria sentence are all computed here, once, and both callers draw the same
+ * numbers. The client does no currency formatting: currency belongs to the
+ * store's configuration, and a JS reimplementation of it would drift the
+ * first time a second currency appeared.
  */
 class SalesPlot
 {
@@ -30,6 +29,23 @@ class SalesPlot
      * spaced selection that always keeps both ends.
      */
     private const AXIS_MAX = 8;
+
+    /**
+     * The series as the UI kit's chart takes it: a label per point, this period's revenue, and
+     * the same ground a year earlier when the range has one.
+     *
+     * @return array{labels: list<string>, series: list<array{label: string, values: list<float>}>}
+     */
+    public static function chart(array $series): array
+    {
+        $lines = [['label' => (string) $series['nowName'], 'values' => array_map('floatval', $series['current'])]];
+
+        if ($series['earlier'] !== null) {
+            $lines[] = ['label' => (string) $series['thenName'], 'values' => array_map('floatval', $series['earlier'])];
+        }
+
+        return ['labels' => array_map('strval', $series['labels']), 'series' => $lines];
+    }
 
     public static function payload(array $series, string $currency): array
     {
@@ -95,6 +111,7 @@ class SalesPlot
             'peakThen' => $hasEarlier ? $money((float) $series['earlierPeak']) : null,
             'nowRead' => $nowRead,
             'aria' => self::aria($series, $money, $nowRead),
+            'chart' => self::chart($series),
         ];
     }
 

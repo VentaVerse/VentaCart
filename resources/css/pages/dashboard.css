@@ -1,0 +1,88 @@
+/* The dashboard: VentaCart's own parts inside the UI kit's dashboard pattern (resources/css/ui/
+   pages.css has the figures, the two columns and the sheets). This holds the few rules the
+   store's own content adds: the figures as links, the latest orders' Bought column, the sales
+   comparison, the running accounts' bars and the customer activity feed. */
+
+/* The figures open the screen that resolves them. */
+a.fig { text-decoration: none; transition: box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease); }
+a.fig:hover { box-shadow: var(--shadow-float); }
+a.fig:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+
+.dgrid__main { display: flex; flex-direction: column; gap: var(--stack-gap); min-width: 0; }
+.dgrid__main > .sheet + .sheet { margin-top: 0; }
+
+/* A plain line in a sheet: an empty list, or where the rest of a list lives. */
+.dnote { margin: 0; padding: 12px var(--sheet-pad) 16px; font-size: var(--text-small); color: var(--ink-2); }
+.dnote--usual, .dnote--bare { padding: 0; margin-top: 16px; }
+.dnote--bare { margin-top: 0; }
+
+/* Latest orders: the time keeps to one line; what was bought is one line, then "and 2 more". */
+.table--dash .col-placed { width: 1%; white-space: nowrap; }
+.dbought { color: var(--ink-2); max-width: 260px; }
+.dbought__item { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbought__more { display: block; font-size: var(--text-caption); color: var(--ink-3); }
+
+/* Sales: the period picker scrolls on its own on a narrow screen; the period's own figure under
+   the chart; each comparison under a small heading, its change in the state's color. */
+.dseg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.dnow { margin: -8px 0 0; font-size: var(--text-small); color: var(--ink-2); }
+.dnow .mono { color: var(--ink); font-weight: var(--w-label); }
+.dband { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.dband__title { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: var(--text-small); font-weight: var(--w-label); color: var(--ink-2); }
+/* A comparison table runs the sheet's own width: no inset on its first and last columns. */
+.dgrid .table--cmp th:first-child, .dgrid .table--cmp td:first-child { padding-left: 0; }
+.dgrid .table--cmp th:last-child, .dgrid .table--cmp td:last-child { padding-right: 0; }
+.dband__table th[scope="row"] {
+  font-size: var(--text-body); font-weight: var(--w-text); color: var(--ink); white-space: nowrap; text-align: left;
+  border-bottom-color: var(--line); vertical-align: middle;
+}
+.dband__table tr:last-child th[scope="row"] { border-bottom: 0; }
+.dband__lead { font-weight: var(--w-label); color: var(--ink); }
+.chg { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-small); white-space: nowrap; }
+.chg .icon { width: 14px; height: 14px; }
+.chg--ahead { color: var(--good); }
+.chg--behind { color: var(--bad); }
+.chg--level { color: var(--ink-3); }
+.dnote--usual { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+/* Running accounts: three columns; each row its name and figure, with a bar against the leader. */
+.dacc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.dacc__title { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--text-small); font-weight: var(--w-label); color: var(--ink-2); }
+.drank { list-style: none; margin: 0; padding: 0; }
+.drank__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.drank__row:first-child { border-top: 0; padding-top: 0; }
+.drank__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drank__bar { grid-column: 1 / -1; display: block; width: 100%; height: 4px; }
+.drank__track { fill: var(--sunken); }
+.drank__fill { fill: var(--brand-mark); }
+.drank__fill--units { fill: var(--ink-3); }
+.dmix { display: inline-flex; gap: 16px; }
+
+/* Customer activity: a mark for the kind of act, the act, and when. */
+.dfeed { list-style: none; margin: 0; padding: 0; }
+.dfeed__row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.dfeed__row:first-child { border-top: 0; padding-top: 0; }
+.dfeed__ic {
+  flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-mark); background: var(--sunken); color: var(--ink-2);
+}
+.dfeed__ic .icon { width: 15px; height: 15px; }
+.dfeed__ic--act { background: var(--good-wash); color: var(--good); }
+.dfeed__ic--info { background: var(--info-wash); color: var(--info); }
+.dfeed__ic--warn { background: var(--warn-wash); color: var(--warn); }
+.dfeed__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--text-small); }
+.dfeed__who { font-weight: var(--w-label); color: var(--ink); }
+.dfeed__who:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dfeed__gone { font-weight: var(--w-label); color: var(--ink-2); }
+.dfeed__when { font-size: var(--text-caption); color: var(--ink-3); }
+
+@media (max-width: 1199px) {
+  .dacc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 719px) {
+  .dacc { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .dband__table th[scope="row"] { white-space: normal; }
+  .dband__table th, .dband__table td { padding-left: 6px; padding-right: 6px; font-size: var(--text-small); }
+  .dband__table .chg { white-space: normal; justify-content: flex-end; text-align: right; }
+  .dband__table thead th { white-space: normal; }
+}

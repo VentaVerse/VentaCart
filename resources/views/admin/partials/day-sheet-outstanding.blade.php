@@ -1,27 +1,14 @@
-{{--
-    What is waiting and is not about today.
-
-    Extracted because the sheet has two compositions and both end on this
-    panel: the trading store carries it in the rail beside the day's work,
-    and the store that has never traded carries it under its opening counts.
-    Two copies of the same list would have drifted the first time a line was
-    added to one of them.
-
-    Every line is a count with a destination, which is this page's whole
-    vocabulary, and a count carries one line of specificity when a single
-    cheap read can name the newest thing behind it. It reads $standingLines,
-    which the controller shares with either composition; scheduled task health
-    has its own panel now, with the per-row detail a bare count could not
-    hold.
---}}
-<x-admin.panel title="Outstanding" id="v-sheet-standing" flush>
-    <ul class="v-lines">
+{{-- What is waiting and is not about today, in the dashboard's side: each line a count with the
+     screen that resolves it, and, when one cheap read can name it, the newest thing behind the
+     count. It reads $standingLines from the dashboard. --}}
+<section class="sheet card" aria-labelledby="dash-standing-title">
+    <div class="sheet__head"><h2 class="sheet__title" id="dash-standing-title">Outstanding</h2></div>
+    <div class="kvs kvs--links">
         @foreach ($standingLines as $line)
-            <x-admin.line
-                :href="$line['url']"
-                :label="$line['label']"
-                :count="$line['count']"
-                :detail="$line['detail'] ?? null" />
+            <a class="kv" href="{{ $line['url'] }}">
+                <span>{{ $line['label'] }}@if (filled($line['detail'] ?? null))<small>{{ $line['detail'] }}</small>@endif</span>
+                <span @class(['mono', 'ink-3' => (int) $line['count'] === 0])>{{ number_format((int) $line['count']) }}</span>
+            </a>
         @endforeach
-    </ul>
-</x-admin.panel>
+    </div>
+</section>

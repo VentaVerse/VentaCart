@@ -1,25 +1,29 @@
-{{--
-    The last few things customers did: an order placed, something carted, a
-    login. Deleted from an earlier pass as noise and restored on the owner's
-    ruling, because "is anyone out there" is a question the morning read
-    answers. A feed capped to a glance, newest first; the customer's own
-    page carries their full history.
---}}
-<x-admin.panel title="Customer activity" id="v-sheet-activity" flush>
+{{-- The last few things customers did (an order placed, something carted, a sign-in), newest
+     first, in the dashboard's side: a glance at whether anyone is out there. The customer's own
+     page carries their full history. $feedIcons maps each kind of act to a kit icon. --}}
+<section class="sheet card" aria-labelledby="dash-activity-title">
+    <div class="sheet__head"><h2 class="sheet__title" id="dash-activity-title">Customer activity</h2></div>
     @if ($activities->isEmpty())
-        <p class="v-blankline">Nothing recorded yet.</p>
+        <p class="note">Nothing recorded yet.</p>
     @else
-        <ul class="v-dayfeed">
+        <ul class="dfeed">
             @foreach ($activities as $activity)
-                <x-admin.dayfeed-entry
-                    :icon="$activity->icon"
-                    :tone="$activity->color"
-                    :when="$activity->created_at->diffForHumans()"
-                    :who="$activity->customer ? $activity->customer->first_name . ' ' . $activity->customer->last_name : 'A deleted customer'"
-                    :who-href="$activity->customer ? route('admin.customers.edit', $activity->customer) : null">
-                    {{ lcfirst($activity->description) }}
-                </x-admin.dayfeed-entry>
+                @php $who = $activity->customer ? $activity->customer->first_name.' '.$activity->customer->last_name : null; @endphp
+                <li class="dfeed__row">
+                    <span class="dfeed__ic dfeed__ic--{{ $activity->color }}"><x-ui.icon :name="$feedIcons[$activity->icon] ?? 'info'" /></span>
+                    <span class="dfeed__body">
+                        <span class="dfeed__what">
+                            @if ($who !== null)
+                                <a class="dfeed__who" href="{{ route('admin.customers.edit', $activity->customer) }}">{{ $who }}</a>
+                            @else
+                                <span class="dfeed__gone">A deleted customer</span>
+                            @endif
+                            {{ lcfirst($activity->description) }}
+                        </span>
+                        <span class="dfeed__when">{{ $activity->created_at->diffForHumans() }}</span>
+                    </span>
+                </li>
             @endforeach
         </ul>
     @endif
-</x-admin.panel>
+</section>

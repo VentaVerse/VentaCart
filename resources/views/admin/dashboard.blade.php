@@ -1,3 +1,16 @@
+{{-- The admin's home: today's date and one sentence of standing, then the UI kit's dashboard
+     pattern. A row of filled figures leads (what came in today, how much, the month so far, the
+     work waiting and the stock about to run out), each linking to the screen that resolves it.
+     Their color says which measure it is, never how it is doing; the label carries the meaning.
+
+     Under them, two columns. The main one holds the latest orders, sales (a chart for the period
+     the picker holds, then this month against the same days a year back), the orders by what
+     divides them, and the running accounts of the last 30 days. The side holds what needs doing,
+     the inventory, what is outstanding, scheduled task health and the latest customer activity.
+
+     The period picker is a set of real links carrying ?range=, so it works without JavaScript;
+     with it, day-sheet-plot.js fetches the period from the sales-series endpoint and redraws
+     the chart in place. --}}
 @php
     use Illuminate\Support\Str;
 
@@ -6,436 +19,335 @@
         'Payment Received' => 'info', 'Shipped' => 'info', 'Order Being Shipped' => 'info',
         'Delivered' => 'good', 'Complete' => 'good',
         'Canceled' => 'bad', 'Failed' => 'bad',
-        'Refunded' => 'quiet', 'Expired' => 'quiet',
+        'Refunded' => 'neutral', 'Expired' => 'neutral',
     ];
+    // Each figure's color names its measure (the kit's six figure grounds).
+    $figGrounds = ['violet' => 'fig--1', 'cyan' => 'fig--2', 'green' => 'fig--3', 'amber' => 'fig--4', 'indigo' => 'fig--5', 'rose' => 'fig--6'];
+    $figIcons = ['banknote' => 'wallet', 'cart' => 'cart', 'trending-up' => 'trend', 'fulfillment' => 'truck', 'products' => 'box'];
+    $feedIcons = ['user' => 'users', 'user-plus' => 'users', 'orders' => 'receipt', 'cart' => 'cart', 'reviews' => 'megaphone'];
 
-    $money = function (float $amount) use ($currency) {
-        return ['mark' => $currency, 'amount' => number_format($amount, 2), 'zero' => $amount == 0.0];
-    };
+    $money = fn (float $amount): string => $currency.number_format($amount, 2);
 
-    // The band takes the two work figures a merchant acts on first, so the
-    // list underneath carries only what the band did not.
+    // The figures lead with the two work counts a merchant acts on first, so the list in the side
+    // carries only what they did not.
     $work = $workRemaining ?? [];
+    $chart = \App\Support\SalesPlot::chart($plot);
+    $nowRead = \App\Support\SalesPlot::payload($plot, $currency)['nowRead'];
 @endphp
-<x-admin.shell title="Today">
-    <div class="v-day v-settle">
-        <!--
-IMPECCABLE DIRECTION CONTRACT
-THESIS: The admin's home is today's page in the shop's daybook, and it now leads with five figures a merchant can read from across the room. It refuses the widget-scatter dashboard, but it also refuses the flat sheet that gave every figure the same voice.
-OWN-WORLD: The established Venta Blotter: Archivo on tinted paper, raised white sheets, hairline rules, tabular mono figures, azure slab, warm brass action. The six identity accents now also fill, on their own darker stop, because white text has to sit on them.
-STORY: The merchant opens the admin in the morning, takes the day's shape from the band in one glance, and then reads down for the detail behind it.
-FIRST VIEWPORT: The date, one plain sentence of standing, and the five filled blocks: what came in today, how much, the month so far, what is waiting to be packed and what is about to run out.
-FORM: The ERP's dashboard layout, mirrored. Same regions in the same order; Venta's own data and Venta's own identity in them.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and dashboard-v5.md
--->
+<x-admin.page :title="$sheetDate->format('l, j F Y')" :line="$standing ?: null" :styles="['resources/css/pages/dashboard.css']">
+    <x-slot:actions>
+        <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create')">New order</x-ui.button>
+    </x-slot:actions>
 
-        {{-- 1. The head ------------------------------------------------
-             On the paper rather than inside a sheet, so the page reads as
-             a titled thing containing panels instead of one slab with a
-             heading printed on it. The head band is the day sheet's own
-             render, so the other 96 views wear it too. --}}
-        <header class="v-day__head">
-            <div class="v-day__headtext">
-                <h1 class="v-day__title">{{ $sheetDate->format('l, j F Y') }}</h1>
-                @if ($standing)<p class="v-day__standing">{{ $standing }}</p>@endif
-            </div>
-            <div class="v-day__actions">
-                <a href="{{ route('admin.orders.create') }}" class="v-btn v-btn--primary">New order</a>
-            </div>
-        </header>
+    <section class="figs-row" aria-label="Today">
+        @foreach ($stats as $stat)
+            <a class="fig {{ $figGrounds[$stat['accent']] ?? 'fig--5' }}" href="{{ $stat['url'] }}" data-stat="{{ $stat['key'] }}">
+                <span class="fig__top">
+                    <span class="fig__label">{{ $stat['label'] }}</span>
+                    <span class="fig__icon"><x-ui.icon :name="$figIcons[$stat['icon']] ?? 'chart'" /></span>
+                </span>
+                <span class="fig__value mono">{{ $stat['money'] ? $money((float) $stat['value']) : number_format((int) $stat['value']) }}</span>
+                @if ($stat['note'])<span class="fig__line">{{ $stat['note'] }}</span>@endif
+            </a>
+        @endforeach
+    </section>
 
-            {{-- 2. The band ---------------------------------------------
-                 Colour here says WHICH measure, never how it is doing, and
-                 the written label is beside it in every case. Every block
-                 keeps its fill whatever the figure: a zero block dropped to
-                 white was tried in the ERP and removed, because "nothing
-                 yet today" is the normal state of a morning and a row where
-                 two of five have gone pale reads as unfinished rather than
-                 as calm. --}}
-            <div class="v-statband">
-                @foreach ($stats as $stat)
-                    @php $m = $stat['money'] ? $money((float) $stat['value']) : null; @endphp
-                    <x-admin.figure
-                        :label="$stat['label']"
-                        :value="$m ? $m['amount'] : number_format((int) $stat['value'])"
-                        :mark="$m ? $m['mark'] : null"
-                        :note="$stat['note']"
-                        :accent="$stat['accent']"
-                        :icon="$stat['icon']"
-                        :href="$stat['url']" />
-                @endforeach
-            </div>
-
-            {{-- 4. The split ---------------------------------------------
-                 Two thirds to the work and its history, one third to the
-                 standing counts beside it. --}}
-            <div class="v-daysplit">
-                <div class="v-daysplit__main v-settle v-settle">
-
-                    {{-- 4a. Latest orders --------------------------------
-                         Today's first, newest at the top; when today runs
-                         short, the most recent earlier orders fill the
-                         ledger to seven, so a quiet morning still reads as
-                         a shop with trade in its book rather than as a
-                         blank line. Today's rows print a time and earlier
-                         rows print their date, which is what keeps the
-                         panel honest about what it holds. --}}
-                    <x-admin.panel title="Latest orders" id="v-sheet-entries" flush>
-                        <x-slot:acts>
-                            @if ($entriesTodayCount > 0)<span class="v-cell-quiet">{{ $entriesTodayCount }} today</span>@endif
-                            <a href="{{ route('admin.orders.index') }}" class="v-link">All orders</a>
-                        </x-slot:acts>
-                        @if ($entries->isEmpty())
-                            <p class="v-blankline">Nothing on the books yet.</p>
-                        @else
-                            <div class="v-tablewrap">
-                                <table class="v-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Placed</th>
-                                            <th>Customer</th>
-                                            <th class="v-col-bought">Bought</th>
-                                            <th class="v-cell-num">Amount</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+    <div class="dgrid">
+        <div class="dgrid__main">
+            {{-- Latest orders. Today's first, newest at the top; when today runs short, the most
+                 recent earlier orders fill the list to seven, so a quiet morning still shows a
+                 shop with trade in its book. Today's rows print a time and earlier rows their
+                 date, which keeps the list honest about what it holds. --}}
+            <section class="sheet sheet--flush" aria-labelledby="dash-entries-title">
+                <div class="sheet__head">
+                    <h2 class="sheet__title" id="dash-entries-title">Latest orders</h2>
+                    <div class="sheet__tools">
+                        @if ($entriesTodayCount > 0)<span class="sheet__meta">{{ $entriesTodayCount }} today</span>@endif
+                        <a class="link" href="{{ route('admin.orders.index') }}">All orders</a>
+                    </div>
+                </div>
+                @if ($entries->isEmpty())
+                    <p class="dnote">Nothing on the books yet.</p>
+                @else
+                    <div class="tscroll">
+                        <table class="table table--dash table--phone-columns">
+                            <caption class="sr-only">Latest orders</caption>
+                            <thead>
+                                <tr>
+                                    <th class="col-placed">Placed</th>
+                                    <th>Customer</th>
+                                    <th class="hide-phone">Bought</th>
+                                    <th class="num">Amount</th>
+                                    <th class="col-status hide-phone">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
                                 @foreach ($entries as $entry)
                                     @php
                                         $items = $entry->products;
                                         $lead = $items->first();
                                         $extra = max($items->count() - 1, 0);
-                                        $m = $money((float) $entry->total);
                                         $entryToday = $entry->created_at->gte($sheetDate);
                                         $when = $entryToday
                                             ? $entry->created_at->format('g:i a')
                                             : $entry->created_at->format($entry->created_at->year === $sheetDate->year ? 'j M' : 'j M Y');
                                     @endphp
                                     <tr>
-                                        <td class="v-mono {{ $entryToday ? '' : 'v-cell-quiet' }}">{{ $when }}</td>
+                                        <td class="col-placed"><span @class(['mono', 'ink-3' => ! $entryToday])>{{ $when }}</span></td>
                                         <td>
-                                            {{-- The row opens on a click, but a pointer convenience is
-                                                 not a control: this is the named link the keyboard and
-                                                 the screen reader use to reach the order. --}}
-                                            <a href="{{ route('admin.orders.show', $entry) }}" class="v-quietlink">{{ $entry->full_name }}</a>
+                                            {{-- The whole row opens the order; this is the named link a
+                                                 keyboard and a screen reader reach it by. --}}
+                                            <a class="olink" href="{{ route('admin.orders.show', $entry) }}">{{ $entry->full_name }}</a>
                                         </td>
-                                        <td class="v-col-bought v-cell-quiet">
+                                        <td class="hide-phone dbought">
                                             @if ($lead)
-                                                <span class="v-entry__item">{{ $lead->name }}@if ($lead->variant_label), {{ $lead->variant_label }}@endif</span>
-                                                @if ($extra > 0)<span class="v-entry__more">and {{ $extra }} more</span>@endif
+                                                <span class="dbought__item">{{ $lead->name }}@if ($lead->variant_label), {{ $lead->variant_label }}@endif</span>
+                                                @if ($extra > 0)<span class="dbought__more">and {{ $extra }} more</span>@endif
                                             @else
-                                                <span class="v-entry__more">No line items</span>
+                                                <span class="dbought__more">No line items</span>
                                             @endif
                                         </td>
-                                        <td class="v-cell-num">
-                                            <x-admin.money :mark="$m['mark']" :amount="$m['amount']" :zero="$m['zero']" />
-                                        </td>
-                                        <td>
-                                            <span class="v-badge v-badge--{{ $statusTones[$entry->order_status_name] ?? 'quiet' }}">{{ $entry->order_status_name }}</span>
-                                        </td>
+                                        <td class="num"><span @class(['mono', 'ink-3' => (float) $entry->total == 0.0])>{{ $money((float) $entry->total) }}</span></td>
+                                        <td class="col-status hide-phone"><x-ui.badge :state="$statusTones[$entry->order_status_name] ?? 'neutral'">{{ $entry->order_status_name }}</x-ui.badge></td>
                                     </tr>
                                 @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                            @if ($entriesTruncated)
-                                <p class="v-blankline">The rest of today is on the orders screen.</p>
-                            @endif
-                        @endif
-                    </x-admin.panel>
+                            </tbody>
+                        </table>
+                    </div>
+                    @if ($entriesTruncated)
+                        <p class="dnote">The rest of today is on the orders screen.</p>
+                    @endif
+                @endif
+            </section>
 
-                    {{-- 4b. Sales ----------------------------------------
-                         The plot answers for whichever period the picker
-                         holds. The seven controls are real links carrying
-                         ?range=, so the section works without JavaScript;
-                         with it, day-sheet-plot.js intercepts, fetches the
-                         series from the sales-series endpoint and rebuilds
-                         the plot in place. The comparison table beneath is
-                         the MONTH'S table and deliberately does not follow
-                         the picker. --}}
-                    <x-admin.panel title="Sales" id="v-sheet-pulse">
-                        <x-slot:acts>
-                            <span class="v-cell-quiet" data-sales-period>{{ $plot['title'] }}</span>
-                        </x-slot:acts>
+            {{-- Sales. The chart answers for whichever period the picker holds; the comparison
+                 under it is the month's own and does not follow the picker. --}}
+            <section class="sheet" aria-labelledby="dash-sales-title">
+                <div class="sheet__head">
+                    <h2 class="sheet__title" id="dash-sales-title">Sales</h2>
+                    <div class="sheet__tools"><span class="sheet__meta" data-sales-period>{{ $plot['title'] }}</span></div>
+                </div>
+                <nav class="seg dseg" aria-label="Sales period" data-range-picker data-range-endpoint="{{ route('admin.dashboard.sales-series') }}">
+                    @foreach ($salesRanges as $rangeKey => $rangeLabel)
+                        <a class="seg__opt" href="{{ route('admin.dashboard', ['range' => $rangeKey]) }}" data-range="{{ $rangeKey }}"
+                            @if ($salesRange === $rangeKey) aria-current="page" @endif>{{ $rangeLabel }}</a>
+                    @endforeach
+                </nav>
+                <div data-sales-chart>
+                    <x-ui.chart :caption="'Revenue, '.$plot['title']" :labels="$chart['labels']" :series="$chart['series']" :prefix="$currency" :decimals="2" :height="200" />
+                </div>
+                <p class="dnow"><span data-sales-now-label>{{ $nowRead['label'] }}</span> <span class="mono" data-sales-now-value>{{ $nowRead['value'] }}</span></p>
 
-                        <x-admin.segment inline label="Sales period"
-                                         data-range-picker
-                                         data-range-endpoint="{{ route('admin.dashboard.sales-series') }}">
-                            @foreach ($salesRanges as $rangeKey => $rangeLabel)
-                                <x-admin.segment-item
-                                    :href="route('admin.dashboard', ['range' => $rangeKey])"
-                                    :active="$salesRange === $rangeKey"
-                                    data-range="{{ $rangeKey }}">{{ $rangeLabel }}</x-admin.segment-item>
-                            @endforeach
-                        </x-admin.segment>
-
-                        @include('admin.partials.pulse-plot', ['plot' => $plot, 'currency' => $currency])
-
-                        @foreach ($bands as $band)
-                            <div class="v-bandblock">
-                                <h3 class="v-flabel v-bandblock__title">
-                                    {{ $band['title'] }}
-                                    @if ($band['hint'])<x-admin.help :text="$band['hint']" />@endif
-                                </h3>
-
-                                <div class="v-band v-band--pulse">
-                                    <div class="v-fig v-fig--head" aria-hidden="true">
-                                        <span class="v-fig__name"></span>
+                @foreach ($bands as $band)
+                    <div class="dband">
+                        <h3 class="dband__title">
+                            {{ $band['title'] }}
+                            @if ($band['hint'])<button type="button" class="help" data-tip="{{ $band['hint'] }}" aria-label="About {{ $band['title'] }}: {{ $band['hint'] }}">?</button>@endif
+                        </h3>
+                        <div class="tscroll">
+                            <table class="table table--cmp dband__table">
+                                <caption class="sr-only">{{ $band['title'] }}</caption>
+                                <thead>
+                                    <tr>
+                                        <th><span class="sr-only">Measure</span></th>
                                         @foreach ($band['columns'] as $column)
-                                            <span class="v-fig__cell v-flabel">{{ $column['label'] }}</span>
+                                            <th class="num">{{ $column['label'] }}</th>
                                         @endforeach
-                                        <span class="v-fig__cell v-flabel">Change</span>
-                                    </div>
-
+                                        <th class="num">Change</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
                                     @foreach ($band['rows'] as $row)
-                                        <div class="v-fig">
-                                            <span class="v-fig__name">
+                                        <tr>
+                                            <th scope="row" class="dband__name">
                                                 {{ $row['label'] }}
-                                                @if ($row['hint'])<x-admin.help :text="$row['hint']" />@endif
-                                            </span>
-
+                                                @if ($row['hint'])<button type="button" class="help" data-tip="{{ $row['hint'] }}" aria-label="About {{ $row['label'] }}: {{ $row['hint'] }}">?</button>@endif
+                                            </th>
                                             @foreach ($band['columns'] as $column)
                                                 @php
                                                     $blank = $column['key'] === 'ref' && $band['referenceMissing'];
                                                     $raw = $row['values'][$column['key']] ?? 0;
-                                                    $m = $row['money'] ? $money((float) $raw) : null;
-                                                    $isZero = $row['money'] ? $m['zero'] : ((int) $raw === 0);
+                                                    $isZero = $row['money'] ? (float) $raw == 0.0 : (int) $raw === 0;
                                                 @endphp
-                                                <span class="v-fig__cell {{ $column['lead'] ? 'v-fig__cell--now' : '' }}">
-                                                    <span class="v-fig__when">{{ $column['label'] }}</span>
+                                                <td class="num">
                                                     @if ($blank)
-                                                        <span class="v-fig__plain v-fig__plain--zero">No record</span>
-                                                    @elseif ($row['money'])
-                                                        <x-admin.money :mark="$m['mark']" :amount="$m['amount']" :zero="$isZero" />
+                                                        <span class="ink-3">No record</span>
                                                     @else
-                                                        <span class="v-num v-fig__plain {{ $isZero ? 'v-fig__plain--zero' : '' }}">{{ number_format((int) $raw) }}</span>
+                                                        <span @class(['mono', 'dband__lead' => $column['lead'], 'ink-3' => $isZero])>{{ $row['money'] ? $money((float) $raw) : number_format((int) $raw) }}</span>
                                                     @endif
-                                                </span>
+                                                </td>
                                             @endforeach
-
-                                            <span class="v-fig__cell v-fig__cell--change">
-                                                <span class="v-fig__when">Change</span>
+                                            <td class="num">
                                                 @if ($band['referenceMissing'])
-                                                    <span class="v-change v-change--level">Nothing to compare</span>
+                                                    <span class="chg chg--level">Nothing to compare</span>
                                                 @else
-                                                    <span class="v-change v-change--{{ $row['change']['direction'] }}">
+                                                    <span class="chg chg--{{ $row['change']['direction'] }}">
                                                         @if ($row['change']['direction'] !== 'level')
-                                                            <x-admin.icon :name="$row['change']['direction'] === 'ahead' ? 'arrow-up-right' : 'arrow-down-right'" class="v-change__go" />
+                                                            <x-ui.icon :name="$row['change']['direction'] === 'ahead' ? 'arrow-up' : 'arrow-down'" />
                                                         @endif
                                                         {{ $row['change']['words'] }}
                                                     </span>
                                                 @endif
-                                            </span>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-
-                        {{-- Today against a usual weekday, as one line.
-                             A second table repeated the month table's
-                             three row labels directly beneath them, and
-                             two of its figures were already the band's
-                             own notes; the average order is the figure
-                             it alone carried, so the sentence keeps it
-                             and the twin table is gone. --}}
-                        <p class="v-usual">
-                            {{ $usualLine }}
-                            <x-admin.help :text="'The middle figure of the last ' . $pulse['usual']['samples'] . ' ' . $pulse['usual']['weekday'] . 's.'" />
-                        </p>
-                    </x-admin.panel>
-
-                    {{-- 4c. The ring ------------------------------------
-                         The ERP's "orders by channel", divided the way a
-                         Venta store actually divides. Orders, not revenue:
-                         the chips above already divide the money, and one
-                         large order can hold a small share of the ring and
-                         the largest figure in the column beside it. --}}
-                    @if ($ring)
-                        @php
-                            $ringR = 70;
-                            $ringC = 2 * M_PI * $ringR;
-                            $ringAt = 0.0;
-                        @endphp
-                        <x-admin.panel :title="'Orders by ' . $ring['by']" id="v-sheet-ring" flush>
-                            <x-slot:acts>
-                                <span class="v-cell-quiet">{{ $accountsLabel . ($ring['scope'] ? ' · ' . $ring['scope'] : '') }}</span>
-                            </x-slot:acts>
-                            <div class="v-breakdown">
-                                <div class="v-breakdown__ring">
-                                    <svg class="v-ring" width="100%" height="180" viewBox="0 0 200 200" data-ring
-                                         role="img" aria-label="Share of orders by {{ $ring['by'] }}. Every figure is in the table beside this ring.">
-                                        @foreach ($ring['segments'] as $i => $seg)
-                                            @php
-                                                $dash = round($seg['share'] * $ringC, 2);
-                                                $offset = round(-$ringAt * $ringC, 2);
-                                                $ringAt += $seg['share'];
-                                            @endphp
-                                            <circle class="v-ring__seg v-stroke-{{ $i % 6 }}"
-                                                    data-ring-seg
-                                                    data-ring-label="{{ $seg['label'] }}"
-                                                    data-ring-count="{{ number_format($seg['orders']) }}"
-                                                    data-ring-share="{{ number_format($seg['share'] * 100, 1) }}% of orders"
-                                                    cx="100" cy="100" r="{{ $ringR }}"
-                                                    stroke-dasharray="{{ $dash }} {{ round($ringC, 2) }}"
-                                                    stroke-dashoffset="{{ $offset }}"
-                                                    transform="rotate(-90 100 100)">
-                                                <title>{{ $seg['label'] }}: {{ number_format($seg['orders']) }} {{ Str::plural('order', $seg['orders']) }}</title>
-                                            </circle>
-                                        @endforeach
-                                        {{-- The middle answers the pointer in space that was
-                                             already there, so there is no panel to position and
-                                             no native title to wait a second for. --}}
-                                        <text class="v-ring__v v-num" x="100" y="94" text-anchor="middle" data-ring-v>{{ number_format($ring['total']) }}</text>
-                                        <text class="v-ring__k" x="100" y="112" text-anchor="middle" data-ring-k>{{ Str::plural('order', $ring['total']) }}</text>
-                                        <text class="v-ring__s" x="100" y="128" text-anchor="middle" data-ring-s></text>
-                                    </svg>
-                                </div>
-
-                                <div class="v-tablewrap v-breakdown__records">
-                                    <table class="v-table">
-                                        <thead>
-                                            <tr>
-                                                <th>{{ Str::ucfirst($ring['by']) }}</th>
-                                                <th class="v-cell-num">Orders</th>
-                                                <th class="v-cell-num">Revenue</th>
-                                                <th class="v-cell-num">Share</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                    @foreach ($ring['segments'] as $i => $seg)
-                                        @php $m = $money((float) $seg['revenue']); @endphp
-                                        <tr>
-                                            <td>
-                                                {{-- The swatch rides on the row it describes rather
-                                                     than in a legend, so matching an arc to a revenue
-                                                     figure is one glance and not two lists. --}}
-                                                <svg class="v-tsw" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-                                                    <rect class="v-slice-{{ $i % 6 }}" width="10" height="10" rx="3"></rect>
-                                                </svg>{{ $seg['label'] }}
                                             </td>
-                                            <td class="v-cell-num"><span class="v-num">{{ number_format($seg['orders']) }}</span></td>
-                                            <td class="v-cell-num"><x-admin.money :mark="$m['mark']" :amount="$m['amount']" /></td>
-                                            <td class="v-cell-num"><span class="v-num">{{ number_format($seg['share'] * 100, 1) }}%</span></td>
                                         </tr>
                                     @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </x-admin.panel>
-                    @endif
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endforeach
 
-                    {{-- 4d. The running accounts ------------------------ --}}
-                    <x-admin.panel title="Running accounts" id="v-sheet-accounts" :flush="$accounts['orders'] === 0">
-                        <x-slot:acts><span class="v-cell-quiet">{{ $accountsLabel }}</span></x-slot:acts>
-                        @if ($accounts['orders'] === 0)
-                            <p class="v-blankline">Nothing sold in the {{ lcfirst($accountsLabel) }}.</p>
-                        @else
-                            <div class="v-accounts">
-                                {{-- The bars draw each row against the list's own leader, so
-                                     they only exist when there is a comparison to draw: a
-                                     ranking of one would put a lone full-width strip under a
-                                     lone row, which reads as a rule rather than as a share,
-                                     so a single item prints its figure alone. --}}
-                                <div class="v-accounts__col">
-                                    <h3 class="v-flabel v-accounts__title">Carrying the money</h3>
-                                    @php $revenueBars = count($accounts['byRevenue']) > 1; @endphp
-                                    <ul class="v-rank">
-                                        @foreach ($accounts['byRevenue'] as $item)
-                                            @php $m = $money((float) $item['revenue']); @endphp
-                                            <li class="v-rank__row {{ $revenueBars ? '' : 'v-rank__row--flat' }}">
-                                                <span class="v-rank__name">{{ $item['name'] }}</span>
-                                                <x-admin.money :mark="$m['mark']" :amount="$m['amount']" />
-                                                @if ($revenueBars)
-                                                    <svg class="v-rank__bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                                                        <rect class="v-rank__track" x="0" y="0" width="100" height="4"></rect>
-                                                        <rect class="v-rank__fill" x="0" y="0" height="4" width="{{ round($item['weight'] * 100, 2) }}"></rect>
-                                                    </svg>
-                                                @endif
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                </div>
+                {{-- Today against a usual weekday, as one line: the average order is the figure
+                     only it carries. --}}
+                <p class="dnote dnote--usual">
+                    {{ $usualLine }}
+                    <button type="button" class="help" data-tip="{{ 'The middle figure of the last '.$pulse['usual']['samples'].' '.$pulse['usual']['weekday'].'s.' }}"
+                        aria-label="{{ 'About a usual '.$pulse['usual']['weekday'].': the middle figure of the last '.$pulse['usual']['samples'].' '.$pulse['usual']['weekday'].'s.' }}">?</button>
+                </p>
+            </section>
 
-                                <div class="v-accounts__col">
-                                    <h3 class="v-flabel v-accounts__title">Moving off the shelf</h3>
-                                    @php $unitBars = count($accounts['byUnits']) > 1; @endphp
-                                    <ul class="v-rank">
-                                        @foreach ($accounts['byUnits'] as $item)
-                                            <li class="v-rank__row {{ $unitBars ? '' : 'v-rank__row--flat' }}">
-                                                <span class="v-rank__name">{{ $item['name'] }}</span>
-                                                <span class="v-num v-rank__units">{{ number_format($item['units']) }}</span>
-                                                @if ($unitBars)
-                                                    <svg class="v-rank__bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                                                        <rect class="v-rank__track" x="0" y="0" width="100" height="4"></rect>
-                                                        <rect class="v-rank__fill v-rank__fill--units" x="0" y="0" height="4" width="{{ round($item['weight'] * 100, 2) }}"></rect>
-                                                    </svg>
-                                                @endif
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                </div>
+            {{-- Orders by what divides them (payment method, customer group). Orders, not
+                 revenue: one large order can hold a small share of the orders and the largest
+                 revenue in the table beside it. --}}
+            @if ($ring)
+                <section class="sheet" aria-labelledby="dash-ring-title">
+                    <div class="sheet__head">
+                        <h2 class="sheet__title" id="dash-ring-title">{{ 'Orders by '.$ring['by'] }}</h2>
+                        <div class="sheet__tools"><span class="sheet__meta">{{ $accountsLabel.($ring['scope'] ? ' · '.$ring['scope'] : '') }}</span></div>
+                    </div>
+                    <x-ui.chart type="bar" :caption="'Orders by '.$ring['by'].', '.Str::lower($accountsLabel)"
+                        :labels="collect($ring['segments'])->pluck('label')->all()"
+                        :series="[['label' => 'Orders', 'values' => collect($ring['segments'])->pluck('orders')->all()]]" :height="160" />
+                    <div class="tscroll">
+                        <table class="table table--cmp">
+                            <caption class="sr-only">{{ 'Orders by '.$ring['by'] }}</caption>
+                            <thead>
+                                <tr>
+                                    <th>{{ Str::ucfirst($ring['by']) }}</th>
+                                    <th class="num">Orders</th>
+                                    <th class="num">Revenue</th>
+                                    <th class="num">Share</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($ring['segments'] as $seg)
+                                    <tr>
+                                        <td>{{ $seg['label'] }}</td>
+                                        <td class="num"><span class="mono">{{ number_format($seg['orders']) }}</span></td>
+                                        <td class="num"><span class="mono">{{ $money((float) $seg['revenue']) }}</span></td>
+                                        <td class="num"><span class="mono">{{ number_format($seg['share'] * 100, 1) }}%</span></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            @endif
 
-                                <div class="v-accounts__col">
-                                    <h3 class="v-flabel v-accounts__title">
-                                        Buyers
-                                        <x-admin.help text="A buyer is one email address. Returning means that address had ordered before this period." />
-                                    </h3>
-                                    <ul class="v-mix">
-                                        <li class="v-mix__row v-mix__row--plain">
-                                            <span class="v-mix__name">New</span>
-                                            <span class="v-num v-mix__share">{{ $accounts['buyers']['total'] > 0 ? number_format($accounts['buyers']['new'] / $accounts['buyers']['total'] * 100, 1) . '%' : '' }}</span>
-                                            <span class="v-num v-mix__count">{{ number_format($accounts['buyers']['new']) }}</span>
-                                        </li>
-                                        <li class="v-mix__row v-mix__row--plain">
-                                            <span class="v-mix__name">Returning</span>
-                                            <span class="v-num v-mix__share">{{ $accounts['buyers']['total'] > 0 ? number_format($accounts['buyers']['returning'] / $accounts['buyers']['total'] * 100, 1) . '%' : '' }}</span>
-                                            <span class="v-num v-mix__count">{{ number_format($accounts['buyers']['returning']) }}</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        @endif
-                    </x-admin.panel>
+            {{-- The running accounts: what carried the money, what moved off the shelf, and new
+                 against returning buyers. The bars draw each row against the list's own leader,
+                 so a list of one prints its figure alone. --}}
+            <section class="sheet" aria-labelledby="dash-accounts-title">
+                <div class="sheet__head">
+                    <h2 class="sheet__title" id="dash-accounts-title">Running accounts</h2>
+                    <div class="sheet__tools"><span class="sheet__meta">{{ $accountsLabel }}</span></div>
                 </div>
-
-                {{-- 4e. The rail ------------------------------------------
-                     The counts that are true today but are not about today.
-                     Panels, because they read as siblings of the ones
-                     beside them rather than as loose text on the page. --}}
-                <div class="v-daysplit__rail v-settle v-settle">
-                    @if ($work !== [])
-                        <x-admin.panel title="Needs doing" id="v-sheet-work" flush>
-                            <ul class="v-lines">
-                                @foreach ($work as $line)
-                                    <x-admin.line :href="$line['url']" :label="$line['label']" :count="$line['count']" />
+                @if ($accounts['orders'] === 0)
+                    <p class="dnote dnote--bare">Nothing sold in the {{ lcfirst($accountsLabel) }}.</p>
+                @else
+                    <div class="dacc">
+                        <div class="dacc__col">
+                            <h3 class="dacc__title">Carrying the money</h3>
+                            @php $revenueBars = count($accounts['byRevenue']) > 1; @endphp
+                            <ul class="drank">
+                                @foreach ($accounts['byRevenue'] as $item)
+                                    <li class="drank__row">
+                                        <span class="drank__name">{{ $item['name'] }}</span>
+                                        <span class="mono">{{ $money((float) $item['revenue']) }}</span>
+                                        @if ($revenueBars)
+                                            <svg class="drank__bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                                                <rect class="drank__track" x="0" y="0" width="100" height="4"></rect>
+                                                <rect class="drank__fill" x="0" y="0" height="4" width="{{ round($item['weight'] * 100, 2) }}"></rect>
+                                            </svg>
+                                        @endif
+                                    </li>
                                 @endforeach
                             </ul>
-                        </x-admin.panel>
-                    @endif
+                        </div>
+                        <div class="dacc__col">
+                            <h3 class="dacc__title">Moving off the shelf</h3>
+                            @php $unitBars = count($accounts['byUnits']) > 1; @endphp
+                            <ul class="drank">
+                                @foreach ($accounts['byUnits'] as $item)
+                                    <li class="drank__row">
+                                        <span class="drank__name">{{ $item['name'] }}</span>
+                                        <span class="mono">{{ number_format($item['units']) }}</span>
+                                        @if ($unitBars)
+                                            <svg class="drank__bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                                                <rect class="drank__track" x="0" y="0" width="100" height="4"></rect>
+                                                <rect class="drank__fill drank__fill--units" x="0" y="0" height="4" width="{{ round($item['weight'] * 100, 2) }}"></rect>
+                                            </svg>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                        <div class="dacc__col">
+                            <h3 class="dacc__title">
+                                Buyers
+                                <button type="button" class="help" data-tip="A buyer is one email address. Returning means that address had ordered before this period."
+                                    aria-label="About Buyers: a buyer is one email address. Returning means that address had ordered before this period.">?</button>
+                            </h3>
+                            @php $buyers = $accounts['buyers']; @endphp
+                            <div class="kvs">
+                                @foreach (['New' => $buyers['new'], 'Returning' => $buyers['returning']] as $kind => $count)
+                                    <div class="kv">
+                                        <span>{{ $kind }}</span>
+                                        <span class="dmix">
+                                            <span class="mono ink-3">{{ $buyers['total'] > 0 ? number_format($count / $buyers['total'] * 100, 1).'%' : '' }}</span>
+                                            <span class="mono">{{ number_format($count) }}</span>
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            </section>
+        </div>
 
-                    <x-admin.panel title="Inventory" id="v-sheet-stock" flush>
-                        <x-slot:acts>
-                            <span class="v-cell-quiet">{{ number_format($inventory['products']) }} {{ Str::plural('product', $inventory['products']) }}</span>
-                        </x-slot:acts>
-                        <dl class="v-facts">
-                            <dt class="v-flabel">On the shelf, at sale price</dt>
-                            <dd>
-                                @php $m = $money((float) $inventory['atSale']); @endphp
-                                <x-admin.money :mark="$m['mark']" :amount="$m['amount']" />
-                            </dd>
-                            <dt class="v-flabel">Out of stock</dt>
-                            <dd><span class="v-num {{ $inventory['outOfStock'] === 0 ? 'v-facts__zero' : '' }}">{{ number_format($inventory['outOfStock']) }}</span></dd>
-                        </dl>
-                    </x-admin.panel>
+        {{-- The side: the counts that are true today but are not about today. --}}
+        <div class="dgrid__side">
+            @if ($work !== [])
+                <section class="sheet card" aria-labelledby="dash-work-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="dash-work-title">Needs doing</h2></div>
+                    <div class="kvs kvs--links">
+                        @foreach ($work as $line)
+                            <a class="kv" href="{{ $line['url'] }}">
+                                <span>{{ $line['label'] }}</span>
+                                <span @class(['mono', 'ink-3' => (int) $line['count'] === 0])>{{ number_format((int) $line['count']) }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
 
-                    @include('admin.partials.day-sheet-outstanding')
-
-                    @include('admin.partials.day-sheet-scheduled-tasks')
-
-                    @include('admin.partials.day-sheet-activity')
+            <section class="sheet card" aria-labelledby="dash-stock-title">
+                <div class="sheet__head">
+                    <h2 class="sheet__title" id="dash-stock-title">Inventory</h2>
+                    <div class="sheet__tools"><span class="sheet__meta">{{ number_format($inventory['products']) }} {{ Str::plural('product', $inventory['products']) }}</span></div>
                 </div>
-            </div>
+                <div class="kvs">
+                    <div class="kv"><span>On the shelf, at sale price</span><span class="mono">{{ $money((float) $inventory['atSale']) }}</span></div>
+                    <div class="kv"><span>Out of stock</span><span @class(['mono', 'ink-3' => $inventory['outOfStock'] === 0])>{{ number_format($inventory['outOfStock']) }}</span></div>
+                </div>
+            </section>
+
+            @include('admin.partials.day-sheet-outstanding')
+
+            @include('admin.partials.day-sheet-scheduled-tasks')
+
+            @include('admin.partials.day-sheet-activity', ['feedIcons' => $feedIcons])
+        </div>
     </div>
-</x-admin.shell>
+</x-admin.page>
