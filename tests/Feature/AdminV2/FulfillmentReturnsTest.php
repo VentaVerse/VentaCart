@@ -128,8 +128,12 @@ class FulfillmentReturnsTest extends TestCase
 
         $response = $this->get($this->returnsUrl());
 
+        // A kit page: the header leads back to the queue it belongs to, above its own title.
         $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Sales', 'Fulfillment', 'Returns']);
+        $this->assertMatchesRegularExpression(
+            '/<a class="phead__back" href="' . preg_quote(route('admin.fulfillment.index'), '/') . '">.*?Fulfillment<\/a>\s*<h1 class="phead__title">Returns<\/h1>/s',
+            $response->getContent()
+        );
     }
 
     // ------------------------------------------------------------------
@@ -259,21 +263,5 @@ class FulfillmentReturnsTest extends TestCase
             ->assertSee('QuadX')
             ->assertSee('Failed Delivery') // humanized raw status (no labels configured -> ucwords fallback)
             ->assertSeeInOrder(['Failed Delivery', optional($order->created_at)->format('M d, Y')]);
-    }
-
-    /** Asserts each label appears, in order, inside the rendered breadcrumb <nav> (mirrors UrlGrammarTest's helper). */
-    private function assertBreadcrumbTrail(string $html, array $expectedLabels): void
-    {
-        $found = preg_match('/<(nav|div)[^>]*class="[^"]*(?:v-day__trail|v-head__trail)[^"]*"[^>]*>(.*?)<\/\1>/s', $html, $matches);
-        $this->assertSame(1, $found, 'Breadcrumb <nav> not found in response HTML.');
-
-        $trailText = trim(preg_replace('/\s+/', ' ', strip_tags($matches[2])));
-
-        $lastPos = -1;
-        foreach ($expectedLabels as $label) {
-            $pos = strpos($trailText, $label, $lastPos + 1);
-            $this->assertNotFalse($pos, "Expected breadcrumb label '{$label}' not found in order within trail: {$trailText}");
-            $lastPos = $pos;
-        }
     }
 }

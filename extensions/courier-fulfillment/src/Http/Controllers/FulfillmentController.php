@@ -441,7 +441,13 @@ class FulfillmentController extends Controller
         $query = (clone $base)->whereNotNull('courier_tracking_number');
         $this->applyPhaseGroups($query, $groups);
 
-        $orders = $query->latest()->paginate(25)->withQueryString();
+        // The kit pager's rows choice; anything else reads as the default.
+        $perPage = (int) $request->query('per_page', 25);
+        if (!in_array($perPage, [25, 50, 100], true)) {
+            $perPage = 25;
+        }
+
+        $orders = $query->latest()->paginate($perPage)->withQueryString();
 
         return view('courier-fulfillment::returns', [
             'orders' => $orders,

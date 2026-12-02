@@ -574,8 +574,12 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/extensions/courier-fulfillment/returns');
 
+        // A kit page: the header leads back to the queue it belongs to, above its own title.
         $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Sales', 'Fulfillment', 'Returns']);
+        $this->assertMatchesRegularExpression(
+            '/<a class="phead__back" href="' . preg_quote(route('admin.fulfillment.index'), '/') . '">.*?Fulfillment<\/a>\s*<h1 class="phead__title">Returns<\/h1>/s',
+            $response->getContent()
+        );
     }
 
     public function test_breadcrumb_trail_on_admin_nav_create_page(): void
