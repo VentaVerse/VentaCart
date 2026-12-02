@@ -1205,6 +1205,13 @@ class ReskinWaveTest extends TestCase
             ->assertDontSee('bg-gray-50', false)
             ->assertDontSee('bg-indigo-600', false)
             ->assertDontSee('text-gray-900', false);
+
+        // The task list is the kit's: Task, Runs, On and the row menu.
+        $this->assertKitSettingsPage(route('admin.scheduled-tasks.index'));
+        $this->get(route('admin.scheduled-tasks.index'))
+            ->assertSee('data-open="task-editor"', false)
+            ->assertSee('Edit timetable')
+            ->assertSee('data-confirm="Run this scheduled task now?"', false);
     }
 
     /**

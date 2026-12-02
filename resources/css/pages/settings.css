@@ -26,10 +26,20 @@
 .set-test__line { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .set-test__line .input { flex: 1; min-width: 0; }
 
-/* Scheduled tasks: the task table fills its sheet, and its Save sits under it. */
-.set-tasks .v-tablewrap { margin: 0; }
-.set-tasks .v-table { margin: 0; }
-.set-tasks__acts { display: flex; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--line); }
+/* Scheduled tasks: the task's name opens its timetable; on a phone its timetable moves under the
+   name. The timetable editor stacks its fields, a day and a time side by side. */
+.task-name { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--w-label); color: var(--ink); text-align: left; cursor: pointer; }
+.task-runs-phone { display: none; }
+.table-tasks .rowsub { margin-top: 2px; }
+.task-edit { display: flex; flex-direction: column; gap: var(--field-gap); }
+.task-edit__what { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.task-edit__what .mono { font-size: var(--text-small); color: var(--ink-2); }
+.task-edit__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.task-edit__preview { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-small); }
+.task-edit [x-show][style*="display: none"] { display: none; }
+@media (max-width: 719px) {
+  .task-runs-phone { display: inline; }
+}
 
 /* Logs: a time column, and each task's last output behind its name. */
 .set-when { white-space: nowrap; }
