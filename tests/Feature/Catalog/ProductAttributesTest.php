@@ -95,6 +95,125 @@ class ProductAttributesTest extends TestCase
         ])->assertSessionHasErrors('attribute_values');
     }
 
+    /** The opening tag of an attribute's row (or group) on the product page's Attributes card. */
+    private function openingTag(string $html, string $attribute, int $id): string
+    {
+        $this->assertSame(1, preg_match('/<div class="[^"]*" ' . $attribute . '="' . $id . '"[^>]*>/', $html, $m), "No {$attribute} {$id}.");
+
+        return $m[0];
+    }
+
+    /** @return array<string, mixed> */
+    private function pageData(string $html): array
+    {
+        $this->assertSame(1, preg_match('/<script type="application\/json" id="product-form-data">(.*?)<\/script>/s', $html, $m));
+
+        return json_decode($m[1], true);
+    }
+
+    private function save(Product $product, array $values): \Illuminate\Testing\TestResponse
+    {
+        return $this->put(route('admin.products.update', $product), [
+            'store_id' => 1, 'name' => $product->name, 'price' => 100, 'is_active' => '1',
+            'attribute_values' => $values,
+        ]);
+    }
+
+    public function test_the_attributes_card_shows_only_the_attributes_the_product_has(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $origin = $this->attribute('Origin', 'Farm', ['sort_order' => 1]);
+        $altitude = $this->attribute('Altitude', 'Farm', ['sort_order' => 2]);
+        $weight = $this->attribute('Weight', 'Pack');
+        $product = $this->product('Demo Beans', [$origin->id => 'Sagada']);
+
+        $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
+
+        // Every attribute keeps its field, so the form posts what it always has.
+        foreach ([$origin, $altitude, $weight] as $attribute) {
+            $this->assertStringContainsString('name="attribute_values[' . $attribute->id . ']"', $html);
+        }
+        $this->assertStringNotContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $origin->id));
+        $this->assertStringContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $altitude->id));
+        $this->assertStringContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $weight->id));
+        $this->assertStringNotContainsString(' hidden', $this->openingTag($html, 'data-attr-group', $origin->group->id));
+        $this->assertStringContainsString(' hidden', $this->openingTag($html, 'data-attr-group', $weight->group->id), 'A group with nothing on the product is hidden.');
+        $this->assertStringContainsString('value="Sagada"', $html);
+        $this->assertStringContainsString('aria-label="Remove Origin"', $html);
+        $this->assertMatchesRegularExpression('/<p class="note" data-attr-none[^>]*\shidden[^>]*>No attributes on this product yet\.<\/p>/', $html);
+
+        // The Add attribute search knows every attribute and which are shown.
+        $this->assertStringContainsString('<label for="f-attribute-search">Add attribute</label>', $html);
+        $data = $this->pageData($html);
+        $this->assertSame([
+            ['id' => $origin->id, 'name' => 'Origin', 'group' => 'Farm'],
+            ['id' => $altitude->id, 'name' => 'Altitude', 'group' => 'Farm'],
+            ['id' => $weight->id, 'name' => 'Weight', 'group' => 'Pack'],
+        ], $data['attributes']);
+        $this->assertSame([$origin->id], $data['shownAttributeIds']);
+    }
+
+    public function test_a_product_without_attributes_says_so_and_a_new_product_starts_empty(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $origin = $this->attribute('Origin');
+        $product = $this->product('Demo Beans');
+
+        foreach ([route('admin.products.edit', $product), route('admin.products.create')] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            $this->assertStringContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $origin->id));
+            $this->assertMatchesRegularExpression('/<p class="note" data-attr-none x-bind:hidden="shown.length !== 0"\s*>No attributes on this product yet\.<\/p>/', $html);
+            $this->assertSame([], $this->pageData($html)['shownAttributeIds']);
+        }
+    }
+
+    public function test_adding_and_removing_attributes_saves_through_the_same_fields(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $origin = $this->attribute('Origin', 'Details', ['sort_order' => 1]);
+        $altitude = $this->attribute('Altitude', 'Details', ['sort_order' => 2]);
+        $weight = $this->attribute('Weight', 'Details', ['sort_order' => 3]);
+        $product = $this->product('Demo Beans', [$origin->id => 'Sagada', $weight->id => '250 g']);
+
+        // Add: a hidden field the picker showed now carries a value. Remove: the field is emptied
+        // and posts empty. Untouched hidden fields post empty, as they always have.
+        $this->save($product, [$origin->id => 'Sagada', $altitude->id => '1,600 m', $weight->id => ''])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            [$origin->id => 'Sagada', $altitude->id => '1,600 m'],
+            $product->productAttributes()->orderBy('attribute_id')->pluck('value', 'attribute_id')->all(),
+        );
+
+        $html = $this->get(route('admin.products.edit', $product))->getContent();
+        $this->assertSame([$origin->id, $altitude->id], $this->pageData($html)['shownAttributeIds']);
+        $this->assertStringContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $weight->id));
+
+        // Removing the last one leaves the product with none.
+        $this->save($product, [$origin->id => '', $altitude->id => '', $weight->id => ''])->assertRedirect();
+        $this->assertSame(0, $product->productAttributes()->count());
+    }
+
+    public function test_a_refused_save_shows_the_attributes_as_they_were_sent(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $origin = $this->attribute('Origin');
+        $altitude = $this->attribute('Altitude');
+        $product = $this->product('Demo Beans', [$origin->id => 'Sagada']);
+
+        // The name is missing, so nothing is saved; the card comes back with Origin removed and
+        // Altitude added, as they were sent.
+        $this->from(route('admin.products.edit', $product))->put(route('admin.products.update', $product), [
+            'store_id' => 1, 'name' => '', 'price' => 100, 'is_active' => '1',
+            'attribute_values' => [$origin->id => '', $altitude->id => '1,600 m'],
+        ])->assertSessionHasErrors('name');
+
+        $html = $this->get(route('admin.products.edit', $product))->getContent();
+        $this->assertSame([$altitude->id], $this->pageData($html)['shownAttributeIds']);
+        $this->assertStringContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $origin->id));
+        $this->assertStringNotContainsString(' hidden', $this->openingTag($html, 'data-attr-row', $altitude->id));
+        $this->assertSame('Sagada', $product->productAttributes()->value('value'), 'Nothing was saved.');
+    }
+
     public function test_cards_carry_the_attributes_marked_for_cards_in_order(): void
     {
         $origin = $this->attribute('Origin', 'Details', ['show_on_card' => true, 'sort_order' => 2]);

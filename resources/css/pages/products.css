@@ -32,3 +32,16 @@
 
 .pvrows .input--row.w-sku { width: 152px; }
 .pvrows .input--row.w-mod { width: 88px; }
+
+/* The Attributes card: the attributes this product has, under their groups, each field with its
+   remove button beside it; hidden ones stay in the form and post empty. A group after another
+   shown group gets a rule above it. */
+.pattrs__group[hidden], .pattr[hidden] { display: none; }
+.pattrs__group:not([hidden]) ~ .pattrs__group:not([hidden]) { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.pattrs__group .sheet__sub + .grid { margin-top: var(--space-2); }
+.pattr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--space-2); min-width: 0; }
+.pattr__remove { margin-bottom: calc((var(--control-h) - var(--control-h-row)) / 2); }
+@media (pointer: coarse) { .pattr__remove { margin-bottom: calc((var(--control-h) - var(--hit-touch)) / 2); } }
+.pattrs__group:not([hidden]) ~ [data-attr-none], .pattrs__group:not([hidden]) ~ .pattrs__add { margin-top: var(--space-5); }
+.pattrs__option { display: flex; justify-content: space-between; gap: var(--space-3); }
+.pattrs__group-name { color: var(--ink-3); font-size: var(--text-small); white-space: nowrap; }

@@ -1,9 +1,10 @@
 // The product page (create and edit). Its fields are Alpine components, which this script
 // defines before Alpine starts: productForm (the Variations), brandSearch, chipPicker (categories
-// and tags) and imageManager. The page's starting values come from the product-form-data block.
-// The description editor is TinyMCE. The Specials & Discounts tab is drawn by the server and its
-// rows are worked by the shared price-rows script. The product's own cost boxes give way to the
-// Variations' costs as rows come and go, through the shared cost-fields script.
+// and tags), attributePicker (the Attributes card) and imageManager. The page's starting values
+// come from the product-form-data block. The description editor is TinyMCE. The Specials &
+// Discounts tab is drawn by the server and its rows are worked by the shared price-rows script.
+// The product's own cost boxes give way to the Variations' costs as rows come and go, through the
+// shared cost-fields script.
 
 import { initPriceRows } from '../admin/price-rows.js';
 import { showOwnCost, ownCost } from '../admin/cost-fields.js';
@@ -271,6 +272,56 @@ function chipPicker(listKey, selectedKey) {
     };
 }
 
+/* ---- the Attributes card: the ones the product has, and a search to add another ---- */
+// Every attribute's field is on the page, so the form posts what it always has: a hidden one
+// posts empty, which leaves it off the product. Adding one shows its field; removing one
+// empties it and hides it again.
+function attributePicker() {
+    const all = (data && data.attributes) || [];
+
+    return {
+        all,
+        shown: [...((data && data.shownAttributeIds) || [])],
+        search: '',
+        open: false,
+
+        get available() {
+            return this.all.filter((item) => !this.shown.includes(item.id));
+        },
+
+        get filtered() {
+            const q = this.search.trim().toLowerCase();
+            return this.available.filter((item) => !q || item.name.toLowerCase().includes(q) || item.group.toLowerCase().includes(q));
+        },
+
+        isShown(id) {
+            return this.shown.includes(id);
+        },
+
+        anyShown(ids) {
+            return ids.some((id) => this.shown.includes(id));
+        },
+
+        add(item) {
+            if (!this.shown.includes(item.id)) this.shown.push(item.id);
+            this.search = '';
+            this.open = false;
+            this.$nextTick(() => document.getElementById('f-attr-' + item.id)?.focus());
+        },
+
+        remove(id) {
+            const field = document.getElementById('f-attr-' + id);
+            if (field) field.value = '';
+            this.shown = this.shown.filter((i) => i !== id);
+            // Its button is gone, so focus moves to the search, without opening the list.
+            this.$nextTick(() => {
+                document.getElementById('f-attribute-search')?.focus();
+                this.open = false;
+            });
+        },
+    };
+}
+
 /* ---- the product's images, in order; the first is the main image ---- */
 function imageManager() {
     return {
@@ -391,6 +442,7 @@ function startDescriptionEditor() {
 window.productForm = productForm;
 window.brandSearch = brandSearch;
 window.chipPicker = chipPicker;
+window.attributePicker = attributePicker;
 window.imageManager = imageManager;
 
 // The Specials & Discounts lists; the summary's Edit Variations opens the Variations tab.

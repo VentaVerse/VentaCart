@@ -93,6 +93,23 @@
     $allTags = ($tags ?? collect())->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()->all();
     $selectedTagIds = array_map('intval', (array) old('tag_ids', $product?->tags->pluck('id')->all() ?? []));
 
+    // Every attribute, with the value it shows: as last submitted when the save was refused,
+    // otherwise as stored. The Attributes card shows the ones with a value and offers the rest
+    // in its Add attribute search.
+    $attributeRows = [];
+    foreach (($attributeGroups ?? collect()) as $group) {
+        foreach ($group->attributes as $attribute) {
+            $value = old('attribute_values.'.$attribute->id, $attributeValues[$attribute->id] ?? '');
+            $attributeRows[] = [
+                'id' => (int) $attribute->id,
+                'name' => $attribute->name,
+                'group' => $group->name,
+                'shown' => is_scalar($value) && trim((string) $value) !== '',
+            ];
+        }
+    }
+    $shownAttributeIds = array_values(array_map(fn ($row) => $row['id'], array_filter($attributeRows, fn ($row) => $row['shown'])));
+
     $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
 
     $pageData = [
@@ -107,6 +124,8 @@
         'tags' => $allTags,
         'selectedTagIds' => $selectedTagIds,
         'images' => array_values($existingImages ?? []),
+        'attributes' => array_map(fn ($row) => ['id' => $row['id'], 'name' => $row['name'], 'group' => $row['group']], $attributeRows),
+        'shownAttributeIds' => $shownAttributeIds,
     ];
 @endphp
 <x-admin.page :title="$title" :trail="[['Products', $list]]" :stamp="$stamp"
