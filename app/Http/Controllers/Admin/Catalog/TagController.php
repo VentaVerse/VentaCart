@@ -22,15 +22,20 @@ class TagController extends Controller
             $counts[] = 'blogPosts';
         }
 
-        $query = Tag::withCount($counts);
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
 
-        if ($request->filled('search')) {
-            $query->where('name', 'like', '%' . $request->input('search') . '%');
-        }
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 50);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 50;
 
-        $tags = $query->orderBy('name')->paginate(50)->withQueryString();
+        $tags = Tag::withCount($counts)
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', '%' . $search . '%'))
+            ->orderBy('name')->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
-        return view('admin.catalog.tags.index', compact('tags', 'showBlogPosts'));
+        return view('admin.catalog.tags.index', compact('tags', 'showBlogPosts', 'search'));
     }
 
     public function create()
@@ -53,6 +58,9 @@ class TagController extends Controller
 
     public function edit(Tag $tag)
     {
+        // The page's line says where the tag is used; blog posts count only while Blog is installed.
+        $tag->loadCount($tag->isRelation('blogPosts') ? ['products', 'blogPosts'] : ['products']);
+
         return view('admin.catalog.tags.form', compact('tag'));
     }
 
