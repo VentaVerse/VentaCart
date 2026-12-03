@@ -1,13 +1,21 @@
+{{-- One pickup address, for adding one ($address new) and for one on file. A record in the
+     Fulfillment settings pane, under a link back to the list: Save in the header and the save
+     bar, Delete in the header's overflow menu while another address is left. The region levels
+     cascade from the store's address lists; the country is fixed, since every courier this
+     module books with collects in one country. --}}
 @php
     $editing = $address->exists;
-    $title = $editing ? 'Edit Pickup Address' : 'Add Pickup Address';
+    $formId = 'pickup-address-form';
+    $list = route('admin.fulfillment.pickup-addresses.index');
+    $heading = $editing ? $address->label : 'New pickup address';
+    $saveLabel = $editing ? 'Save' : 'Create address';
     $action = $editing
         ? route('admin.fulfillment.pickup-addresses.update', $address)
         : route('admin.fulfillment.pickup-addresses.store');
+    $failed = $errors->any();
 
-    // The cascade's starting state. Values come from old() first so a failed
-    // validation round trip keeps every dropdown where the operator left it,
-    // then from the record, then empty.
+    // The cascade's starting state: old() first so a failed save keeps every dropdown where it
+    // was left, then the record, then empty.
     $cascade = [
         'levels' => $levels,
         'values' => collect($levels)
@@ -17,120 +25,92 @@
             ->all(),
     ];
 @endphp
-<x-courier-fulfillment::space :title="$title" active="pickup-addresses">
-    @push('head')
-        @vite('extensions/courier-fulfillment/resources/css/fulfillment.css')
-    @endpush
+<x-courier-fulfillment::space :title="$heading" active="pickup-addresses" :heading="$heading" :back="['Pickup Addresses', $list]">
+    @if ($country)
+        <x-slot:actions>
+            @if ($editing && ! $defaultLocked)
+                <x-ui.row-menu :label="'More actions for '.$address->label" id="pickup-more">
+                    <form method="POST" action="{{ route('admin.fulfillment.pickup-addresses.destroy', $address) }}">
+                        @csrf
+                        @method('DELETE')
+                        <x-ui.menu-item icon="trash" type="submit" danger
+                            :data-confirm="'Delete '.$address->label.'?'"
+                            :data-confirm-text="$address->is_default ? 'The oldest remaining address becomes the default.' : 'Bookings already made keep the address they left from.'"
+                            data-confirm-label="Delete">Delete</x-ui.menu-item>
+                    </form>
+                </x-ui.row-menu>
+            @endif
+            <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+        </x-slot:actions>
+        <x-slot:savebar>
+            <x-ui.savebar :form="$formId" :cancel="$editing ? null : $list" :save-label="$saveLabel" />
+        </x-slot:savebar>
+    @endif
 
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.fulfillment.settings') }}">Fulfillment</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.fulfillment.pickup-addresses.index') }}">Pickup addresses</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $editing ? $address->label : 'Add' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $editing ? $address->label : 'Add pickup address' }}</h1>
-        </div>
-    </div>
-
-    @if (!$country)
-        <x-admin.panel title="Nothing can be saved" role="status">
-            <x-slot:acts>
-                <a href="{{ route('admin.localization.index') }}" class="v-btn v-btn--primary v-btn--sm">Localization</a>
-            </x-slot:acts>
-            <span class="v-badge v-badge--warn">{{ $countryMissingMessage }}</span>
-        </x-admin.panel>
+    @if (! $country)
+        <x-ui.banner state="warn" data-country-missing>
+            <strong>Nothing can be saved.</strong> {{ $countryMissingMessage }}
+            <x-slot:action>
+                <x-ui.button size="row" :href="route('admin.localization.index')">Localization</x-ui.button>
+            </x-slot:action>
+        </x-ui.banner>
     @else
-        <x-admin.form :action="$action" :method="$editing ? 'PUT' : 'POST'" class="v-settle">
+        @if ($failed)
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        @endif
+        <form id="{{ $formId }}" method="POST" action="{{ $action }}" novalidate autocomplete="off"
+              data-save-mode="page" @if ($failed) data-start-dirty @endif>
+            @csrf
+            @if ($editing)
+                @method('PUT')
+            @endif
 
-            {{-- The cascade is a child scope inside the doctrine form: it can
-                 reach the form's rebaseline() through Alpine's scope chain
-                 once its async restore settles. --}}
             <div x-data="pickupAddressCascade(@js($cascade))">
-            <x-admin.panel title="Address">
-                <div class="v-grid v-grid--2">
-                    <x-admin.field name="label" label="Name" required>
-                        <input type="text" name="label" value="{{ old('label', $address->label) }}" required maxlength="100"
-                               placeholder="e.g. Main warehouse" class="v-control">
-                    </x-admin.field>
-
-                    {{-- Fixed, and a real foreign key underneath: every courier
-                         this module books with collects in one country, so the
-                         field states the answer instead of asking. Nothing is
-                         posted from here; the country is stamped server-side
-                         from the ISO lookup. --}}
-                    <x-admin.field name="country_display" label="Country"
-                        :hint="'Every courier this module books with collects in ' . $country->name . '.'">
-                        <p id="country_display" class="v-mono">{{ $country->name }}</p>
-                    </x-admin.field>
-                </div>
-
-                <div class="v-gap">
-                    <div class="v-grid v-grid--2">
-                        @foreach ($levels as $level)
-                            <x-admin.field :name="$level['key']" :label="$level['label']" :required="$level['required']"
-                                x-show="isVisible('{{ $level['key'] }}')">
-                                <select name="{{ $level['key'] }}" class="v-control"
-                                    x-model="values.{{ $level['key'] }}"
-                                    x-on:change="onFieldChange('{{ $level['key'] }}')"
-                                    x-bind:disabled="loading['{{ $level['key'] }}']">
-                                    <option value="">{{ $level['required'] ? 'Choose' : 'None' }}</option>
-                                    <template x-for="option in options['{{ $level['key'] }}']" :key="option.id">
-                                        <option :value="option.name" x-text="option.name"></option>
-                                    </template>
-                                </select>
-                            </x-admin.field>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div class="v-gap">
-                    <x-admin.field name="address_1" label="Address" required>
-                        <input type="text" name="address_1" value="{{ old('address_1', $address->address_1) }}" required maxlength="500"
-                               placeholder="Unit / street / building" class="v-control">
-                    </x-admin.field>
-                </div>
-
-                <div class="v-gap">
-                    <x-admin.field name="postcode" label="Postal code" required>
-                        <input type="text" name="postcode" value="{{ old('postcode', $address->postcode) }}" required maxlength="32"
-                               inputmode="numeric" class="v-control v-mono v-w-sort">
-                    </x-admin.field>
-                </div>
-            </x-admin.panel>
+                <x-ui.settings-sheet title="Address">
+                    <x-ui.input name="label" label="Name" required maxlength="100" placeholder="Main warehouse" :value="$address->label" />
+                    {{-- Fixed, and a real foreign key underneath: the country is stamped on the
+                         server, so nothing is posted from here. --}}
+                    <x-ui.field for="country_display" label="Country" :help="'Every courier this module books with collects in '.$country->name.'.'">
+                        <p id="country_display" class="fq-fixed">{{ $country->name }}</p>
+                    </x-ui.field>
+                    @foreach ($levels as $level)
+                        @php $levelError = $errors->first($level['key']) ?: null; @endphp
+                        <div class="field" x-show="isVisible('{{ $level['key'] }}')">
+                            <span class="label"><label for="pa-{{ $level['key'] }}">{{ $level['label'] }}</label>@if ($level['required'])<span class="req" aria-hidden="true">*</span>@endif</span>
+                            <select id="pa-{{ $level['key'] }}" name="{{ $level['key'] }}" class="select" @if ($levelError) aria-invalid="true" @endif
+                                x-model="values.{{ $level['key'] }}"
+                                x-on:change="onFieldChange('{{ $level['key'] }}')"
+                                x-bind:disabled="loading['{{ $level['key'] }}']">
+                                <option value="">{{ $level['required'] ? 'Choose' : 'None' }}</option>
+                                <template x-for="option in options['{{ $level['key'] }}']" :key="option.id">
+                                    <option :value="option.name" x-text="option.name"></option>
+                                </template>
+                            </select>
+                            @if ($levelError)
+                                <p class="field__error"><x-ui.icon name="alert" />{{ $levelError }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                    <x-ui.input name="address_1" label="Address" required maxlength="500" placeholder="Unit, street, building" :value="$address->address_1" />
+                    <x-ui.input name="postcode" label="Postal code" required maxlength="32" inputmode="numeric" mono :value="$address->postcode" />
+                </x-ui.settings-sheet>
             </div>
 
-            <x-admin.panel title="Contact">
-                <div class="v-grid v-grid--2">
-                    <x-admin.field name="contact_name" label="Contact name" required>
-                        <input type="text" name="contact_name" value="{{ old('contact_name', $address->contact_name) }}" required maxlength="150" class="v-control">
-                    </x-admin.field>
+            <x-ui.settings-sheet title="Contact" line="Who the rider calls at pickup.">
+                <x-ui.input name="contact_name" label="Contact name" required maxlength="150" :value="$address->contact_name" />
+                <x-ui.input name="contact_phone" label="Mobile number" required maxlength="30" inputmode="tel" placeholder="09170000000" mono :value="$address->contact_phone" />
+            </x-ui.settings-sheet>
 
-                    <x-admin.field name="contact_phone" label="Mobile number" required>
-                        <input type="text" name="contact_phone" value="{{ old('contact_phone', $address->contact_phone) }}" required maxlength="30"
-                               inputmode="tel" placeholder="09171234567" class="v-control v-mono">
-                    </x-admin.field>
-                </div>
-            </x-admin.panel>
-
-            <x-admin.panel title="Default">
-                {{-- With one address on file there is no choice to offer: it
-                     holds the flag either way, so the state is stated rather
-                     than asked as a control that cannot change anything. --}}
+            {{-- With one address on file there is no choice: it holds the default either way,
+                 so the state is stated rather than offered as a control that changes nothing. --}}
+            <x-ui.settings-sheet title="Default">
                 @if ($defaultLocked)
-                    <span class="v-badge v-badge--good">Parcels leave from here</span>
+                    <div class="set-sheet__row"><span>Parcels leave from here</span><x-ui.badge state="good">Default</x-ui.badge></div>
                 @else
-                    <label class="v-toggle">
-                        <input type="hidden" name="is_default" value="0">
-                        <input type="checkbox" name="is_default" value="1" @checked(old('is_default', $address->is_default))>
-                        <span class="v-toggle__track" aria-hidden="true"></span>
-                        Parcels leave from here unless another address is picked at booking
-                    </label>
+                    <x-ui.switch name="is_default" label="Parcels leave from here unless another address is picked at booking" :checked="(bool) $address->is_default" />
                 @endif
-            </x-admin.panel>
-        </x-admin.form>
+            </x-ui.settings-sheet>
+        </form>
     @endif
 
     @push('scripts')
@@ -138,8 +118,7 @@
         /**
          * The deep-address cascade, driven entirely by the level manifest the
          * controller built from config('localization.deep_address'). It is the
-         * storefront addressForm's own logic (the master theme's js/theme.js,
-         * _loadField / onFieldChange / syncSelect), kept field-for-field:
+         * storefront address form's own logic, kept field-for-field:
          * same paramFrom contract, same "walk the parent list in reverse so
          * the finer parent wins" rule, same restore-on-load pass. Only the
          * endpoint differs, and only because the admin has its own
@@ -165,8 +144,12 @@
 
                     const root = this.levels.find((level) => !level.paramFrom);
                     if (root) {
+                        // Once the saved values are restored, they count as loaded, so the save
+                        // bar does not rise on a page nobody touched.
                         this.loadLevel(root, true).then(() => this.$nextTick(() => {
-                            this.$el.dispatchEvent(new CustomEvent('v-rebaseline', { bubbles: true }));
+                            this.levels.forEach((level) => {
+                                this.$el.dispatchEvent(new CustomEvent('ui:rebase', { bubbles: true, detail: { name: level.key } }));
+                            });
                         }));
                     }
                 },

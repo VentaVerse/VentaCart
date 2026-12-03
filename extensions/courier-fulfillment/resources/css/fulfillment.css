@@ -193,19 +193,23 @@ button.fq-choice:hover { border-color: var(--brand-mark); background: var(--hove
   .fq-modal-acts > .btn { flex: 1 1 0; height: var(--hit-touch); }
 }
 
-/* ------------------------------------------------------------------ pages still drawn in the older style */
-/* Pickup addresses: two column floors that keep the table scrolling rather than crushing at
-   390, and one inert control. */
-.v-col-pickup  { min-width: 22rem; }
-.v-col-contact { min-width: 10rem; white-space: nowrap; }
-.v-fixedvalue {
-    display: flex;
-    align-items: center;
-    min-height: var(--v-control-h);
-    padding-inline: 0.625rem;
-    border-radius: var(--v-r-md);
-    background: var(--v-sunken);
-    color: var(--v-ink-2);
-    font-size: 13px;
-    cursor: default;
+/* ------------------------------------------------------------------ the settings pages */
+.fq-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
+@media (max-width: 719px) { .fq-checks { grid-template-columns: minmax(0, 1fr); } }
+.fq-place td { vertical-align: middle; }
+.fq-place .select { min-width: 220px; }
+.fq-state { display: inline-flex; align-items: center; gap: var(--space-3); margin-right: var(--space-2); }
+.fq-courier-form > * + * { margin-top: 26px; }
+.set-shell__pane > .set-sheet + form { margin-top: 26px; }
+.set-shell__pane > .banner { margin-bottom: 20px; }
+.fq-group th { background: var(--sunken); color: var(--ink-2); text-transform: none; }
+.fq-series { flex-wrap: wrap; }
+.fq-pouch { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)) auto; gap: var(--space-2); align-items: center; }
+@media (max-width: 719px) {
+  .fq-pouch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fq-pouch > :first-child { grid-column: 1 / -1; }
+  .fq-state { display: none; }
 }
+.fq-default { margin-left: var(--space-2); }
+.fq-fixed { margin: 0; padding: 0 var(--space-3); min-height: var(--control-h); display: flex; align-items: center; border-radius: var(--radius-control); background: var(--sunken); color: var(--ink-2); }
+form > .set-sheet + .set-sheet, form > div + .set-sheet { margin-top: 26px; }

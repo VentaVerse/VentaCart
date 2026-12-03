@@ -1,127 +1,81 @@
-<x-courier-fulfillment::space title="Fulfillment Settings" active="settings">
-    @push('head')
-        @vite('extensions/courier-fulfillment/resources/css/fulfillment.css')
-    @endpush
-
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <span>Fulfillment</span>
-            </div>
-            <h1 class="v-head__title">Fulfillment</h1>
-        </div>
-        <div class="v-head__actions">
-            <x-admin.extension-switch name="courier-fulfillment" />
-        </div>
-    </div>
-
-
-    <div class="v-settle">
-
-        {{-- Setup notice (owner ruling, 2026-08-09). The module places no
-             status on its own, so a fresh install has nowhere to move a booked
-             order to and booking refuses outright
-             (FulfillmentService::book()'s no_booked_status branch). This is a
-             STATE, not an instruction: it names what is missing and links to
-             the page that fixes it, and disappears the moment any status is
-             placed under To Handover. --}}
-        @if (empty($handoverStatuses))
-            <x-admin.panel title="Booking is refused" role="status">
-                <x-slot:acts>
-                    <a href="{{ route('admin.fulfillment.settings.placement') }}" class="v-btn v-btn--primary v-btn--sm">Status Mapping</a>
-                </x-slot:acts>
-                <span class="v-badge v-badge--warn">No order status is placed under To Handover</span>
-            </x-admin.panel>
-        @elseif ($bookedOrderStatusId === null)
-            {{-- Placed, but nothing chosen. There is no guessed default any
-                 more (owner ruling 2026-08-30): the select below decides. --}}
-            <x-admin.panel title="Booking is refused" role="status">
-                <span class="v-badge v-badge--warn">No booked order status is selected</span>
-            </x-admin.panel>
+{{-- Fulfillment settings: the queue's switch, the three order statuses the queue applies, the
+     payment methods that book as COD, and the courier status poll. One form, saved from the
+     header or the save bar; the poll's schedule saves with it. Disable sits in the header's
+     overflow menu: disabling removes these pages, so it leaves for the extensions list. --}}
+@php
+    $formId = 'fulfillment-settings-form';
+    $statusOptions = collect($orderStatuses)->mapWithKeys(fn ($name, $id) => [(string) $id => $name])->all();
+@endphp
+<x-courier-fulfillment::space title="Fulfillment Settings" active="settings" heading="Fulfillment" line="The booking queue, the order statuses it applies, and which payments book as COD.">
+    <x-slot:actions>
+        @if (app(\App\Services\ExtensionManager::class)->state('courier-fulfillment') === 'enabled')
+            <x-ui.row-menu label="More for Fulfillment" id="fulfillment-settings-more">
+                <form method="POST" action="{{ route('admin.extensions.disable', 'courier-fulfillment') }}">
+                    @csrf
+                    <input type="hidden" name="_redirect" value="{{ route('admin.extensions.index') }}">
+                    <x-ui.menu-item icon="x" type="submit" danger
+                        data-confirm="Disable Fulfillment?"
+                        data-confirm-text="The queue and these settings close until it is enabled again from Extensions. Orders and bookings stay as they are."
+                        data-confirm-label="Disable">Disable extension</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
         @endif
+        <x-ui.save-actions :form="$formId" />
+    </x-slot:actions>
+    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
-        {{-- Module-level settings: not owned by any one courier's schema. --}}
-        <x-admin.form :action="route('admin.fulfillment.settings.update')" id="fulfillment-settings-form">
-            <x-admin.panel title="Fulfillment">
-                <label class="v-toggle">
-                    <input type="hidden" name="settings[fulfillment_enabled]" value="0">
-                    <input type="checkbox" name="settings[fulfillment_enabled]" value="1" @checked(($settings['fulfillment_enabled'] ?? '1') !== '0')>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    Fulfillment queue active, shown in the main menu
-                    <x-admin.help text="Turning this off hides Fulfillment from the main menu and pauses the queue. Bookings triggered by the ERP API keep working, and the extension stays installed." />
-                </label>
+    {{-- The module places no status on its own, so until a status is placed under To Handover
+         and chosen below there is nowhere to move a booked order, and booking is refused. --}}
+    @if (empty($handoverStatuses))
+        <x-ui.banner state="warn" data-booking-refused>
+            <strong>Booking is refused.</strong> No order status is placed under To Handover.
+            <x-slot:action>
+                <x-ui.button size="row" :href="route('admin.fulfillment.settings.placement')">Status Mapping</x-ui.button>
+            </x-slot:action>
+        </x-ui.banner>
+    @elseif ($bookedOrderStatusId === null)
+        <x-ui.banner state="warn" data-booking-refused>
+            <strong>Booking is refused.</strong> No booked order status is selected.
+        </x-ui.banner>
+    @endif
 
-                {{-- fulfillment-tabs-v Task 4: the core status a queue
-                     "Cancel order" action sets, applied through the same
-                     history + stock path the order page uses. --}}
-                <div class="v-gap">
-                    <x-admin.field name="settings.cancel_order_status_id" label="Cancel order status"
-                        hint="Applied by a Cancel order action in the queue. History and stock behave as if the status were changed from the order page, and the customer is not notified.">
-                        <select name="settings[cancel_order_status_id]" class="v-control">
-                            <option value="" @selected($cancelOrderStatusId === null)>Not selected</option>
-                            @foreach ($orderStatuses as $id => $name)
-                                <option value="{{ $id }}" @selected((string) $id === (string) $cancelOrderStatusId)>{{ $name }}</option>
-                            @endforeach
-                        </select>
-                    </x-admin.field>
+    <x-ui.form :id="$formId" :action="route('admin.fulfillment.settings.update')" autocomplete="off">
+        <x-ui.settings-sheet title="Queue" line="Turning the queue off hides Fulfillment from the main menu. Bookings made through the ERP API keep working.">
+            <x-ui.switch name="settings[fulfillment_enabled]" label="Fulfillment queue active, shown in the main menu"
+                :checked="($settings['fulfillment_enabled'] ?? '1') !== '0'" />
+        </x-ui.settings-sheet>
+
+        {{-- The statuses that carry an order across the queue's lines. Each is applied as if the
+             status were changed on the order page, history and stock included. --}}
+        <x-ui.settings-sheet title="Order statuses" line="Applied by the queue as if changed on the order page: history and stock follow.">
+            <x-ui.select name="settings[cancel_order_status_id]" label="Cancel order status" placeholder="Not selected"
+                :options="$statusOptions" :value="$cancelOrderStatusId"
+                help="Applied by a Cancel order action in the queue. The customer is not notified." />
+            <x-ui.select name="settings[booked_order_status_id]" label="Booked order status"
+                :placeholder="empty($handoverStatuses) ? 'No status is placed under To Handover' : 'Not selected'"
+                :options="collect($handoverStatuses)->mapWithKeys(fn ($name, $id) => [(string) $id => $name])->all()" :value="$bookedOrderStatusId"
+                help="Applied when a booking succeeds, moving the order from To Pack to To Handover. The customer is not notified." />
+            <x-ui.select name="settings[unbooked_order_status_id]" label="Unbooked order status"
+                :placeholder="empty($packStatuses) ? 'No status is placed under To Pack' : 'Not selected'"
+                :options="collect($packStatuses)->mapWithKeys(fn ($name, $id) => [(string) $id => $name])->all()" :value="$unbookedOrderStatusId"
+                help="The fallback when a courier booking is cancelled. The status the order held before it was booked wins whenever it is still placed under To Pack." />
+        </x-ui.settings-sheet>
+
+        {{-- The hidden marker keeps "none checked" a real answer rather than nothing sent. --}}
+        <x-ui.settings-sheet title="COD payment methods" line="An order paid with a checked method books as COD, so the rider collects the order total. Everything else books as prepaid.">
+            <input type="hidden" name="settings[cod_payment_methods][]" value="__none__">
+            <div class="set-sheet__pad">
+                <div class="fq-checks">
+                    @foreach ($paymentMethodOptions as $slug => $method)
+                        <x-ui.checkbox name="settings[cod_payment_methods][]" :value="$slug" :label="$method['label']" :checked="in_array($slug, $codMethods, true)" />
+                    @endforeach
                 </div>
+            </div>
+        </x-ui.settings-sheet>
 
-                {{-- fulfillment-placement Task 3: the two statuses that carry
-                     an order across the To Pack / To Handover line. --}}
-                <div class="v-gap">
-                    <x-admin.field name="settings.booked_order_status_id" label="Booked order status"
-                        hint="Applied when a booking succeeds, moving the order from To Pack to To Handover. History and stock behave as if the status were changed from the order page, and the customer is not notified.">
-                        <select name="settings[booked_order_status_id]" class="v-control">
-                            <option value="" @selected($bookedOrderStatusId === null)>
-                                {{ empty($handoverStatuses) ? 'No status is placed under To Handover' : 'Not selected' }}
-                            </option>
-                            @foreach ($handoverStatuses as $id => $name)
-                                <option value="{{ $id }}" @selected((string) $id === (string) $bookedOrderStatusId)>{{ $name }}</option>
-                            @endforeach
-                        </select>
-                    </x-admin.field>
-                </div>
-
-                <div class="v-gap">
-                    <x-admin.field name="settings.unbooked_order_status_id" label="Unbooked order status"
-                        hint="The fallback applied when a courier booking is cancelled. The status the order held before it was booked wins whenever it is still placed under To Pack.">
-                        <select name="settings[unbooked_order_status_id]" class="v-control">
-                            <option value="" @selected($unbookedOrderStatusId === null)>
-                                {{ empty($packStatuses) ? 'No status is placed under To Pack' : 'Not selected' }}
-                            </option>
-                            @foreach ($packStatuses as $id => $name)
-                                <option value="{{ $id }}" @selected((string) $id === (string) $unbookedOrderStatusId)>{{ $name }}</option>
-                            @endforeach
-                        </select>
-                    </x-admin.field>
-                </div>
-
-                <div class="v-gap">
-                    <div class="v-label v-gap-sm">
-                        COD payment methods
-                        <x-admin.help text="An order paid with a checked method is booked as COD, so the rider collects the order total. Everything else books as prepaid." />
-                    </div>
-                    <input type="hidden" name="settings[cod_payment_methods][]" value="__none__">
-                    <div class="v-grid v-grid--3">
-                        @foreach ($paymentMethodOptions as $slug => $method)
-                            <label class="v-check">
-                                <input type="checkbox" name="settings[cod_payment_methods][]" value="{{ $slug }}"
-                                    {{ in_array($slug, $codMethods, true) ? 'checked' : '' }}>
-                                {{ $method['label'] }}
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-            </x-admin.panel>
-
-            {{-- The courier status poll, controlled where the feature lives
-                 rather than only on Settings, Scheduled tasks. Same row, same
-                 heartbeat; this is a second door onto it, not a copy. --}}
-            <x-admin.scheduled-task key="courier_poll_status" title="Status updates"
-                note="Fetches each booked order's latest courier status and moves it through Status Mapping. Runs on the store's schedule:run heartbeat." />
-        </x-admin.form>
-
-    </div>
+        {{-- The courier status poll, set where the feature lives: the same row Settings,
+             Scheduled tasks lists, never a copy. --}}
+        <x-admin.scheduled-task key="courier_poll_status" title="Status updates"
+            note="Fetches each booked order's latest courier status and moves it through Status Mapping. Runs on the store's schedule:run heartbeat." />
+    </x-ui.form>
 </x-courier-fulfillment::space>

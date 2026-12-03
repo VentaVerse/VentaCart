@@ -541,8 +541,10 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/extensions/courier-fulfillment/settings');
 
-        $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Extensions', 'Fulfillment']);
+        // A kit settings pane: the Fulfillment list beside the page names where it sits.
+        $response->assertOk()
+            ->assertSee('<h2 class="set-shell__title">Fulfillment</h2>', false)
+            ->assertSee('<h1 class="phead__title">Fulfillment</h1>', false);
     }
 
     /**
@@ -558,8 +560,9 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/extensions/courier-fulfillment/quadx');
 
-        $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Extensions', 'Fulfillment', 'QuadX']);
+        $response->assertOk()
+            ->assertSee('<h2 class="set-shell__title">Fulfillment</h2>', false)
+            ->assertSee('<h1 class="phead__title">QuadX</h1>', false);
     }
 
     /**

@@ -1,99 +1,82 @@
-<x-courier-fulfillment::space title="Pickup Addresses" active="pickup-addresses">
-    @push('head')
-        @vite('extensions/courier-fulfillment/resources/css/fulfillment.css')
-    @endpush
+{{-- Pickup addresses: where couriers collect parcels. Each address with its lines and its contact,
+     the default marked, and a row menu with Edit, Make default and Delete (behind the kit's
+     confirm, and only while another address is left). A booking leaves from the default unless
+     another is picked in the booking window. --}}
+@php
+    $count = $addresses->count();
+    $line = match ($count) { 0 => 'Where couriers collect parcels.', 1 => '1 address. Bookings leave from the default unless another is picked.', default => $count.' addresses. Bookings leave from the default unless another is picked.' };
+@endphp
+<x-courier-fulfillment::space title="Pickup Addresses" active="pickup-addresses" :line="$line">
+    @if ($count > 0)
+        <x-slot:actions>
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.fulfillment.pickup-addresses.create')">New pickup address</x-ui.button>
+        </x-slot:actions>
+    @endif
 
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.fulfillment.settings') }}">Fulfillment</a>
-                <span aria-hidden="true">/</span>
-                <span>Pickup addresses</span>
-            </div>
-            <h1 class="v-head__title">Pickup addresses</h1>
-        </div>
-        <div class="v-head__actions">
-            <a href="{{ route('admin.fulfillment.pickup-addresses.create') }}" class="v-btn v-btn--primary">Add pickup address</a>
-        </div>
-    </div>
+    {{-- Without the country row nothing can be saved at all; this names the page that fixes it. --}}
+    @if ($countryMissing)
+        <x-ui.banner state="warn" data-country-missing>
+            <strong>Nothing can be saved.</strong> {{ $countryMissingMessage }}
+            <x-slot:action>
+                <x-ui.button size="row" :href="route('admin.localization.index')">Localization</x-ui.button>
+            </x-slot:action>
+        </x-ui.banner>
+    @endif
 
-
-    <div class="v-settle">
-
-        {{-- A state, not an instruction: without the country row nothing can
-             be saved at all, and this names the one page that fixes it. --}}
-        @if ($countryMissing)
-            <x-admin.panel title="Nothing can be saved" role="status">
-                <x-slot:acts>
-                    <a href="{{ route('admin.localization.index') }}" class="v-btn v-btn--primary v-btn--sm">Localization</a>
-                </x-slot:acts>
-                <span class="v-badge v-badge--warn">{{ $countryMissingMessage }}</span>
-            </x-admin.panel>
-        @endif
-
-        <x-admin.panel title="Pickup addresses" flush
-            note="A booking leaves from the default unless another address is picked in the booking window.">
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
-                        <tr><th>Address</th><th>Contact</th><th class="v-cell-act"><span class="v-sr">Actions</span></th></tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($addresses as $address)
-                            <tr>
-                                <td>
-                                    <span class="v-namerow">
-                                        <strong>{{ $address->label }}</strong>
-                                        @if ($address->is_default)
-                                            <span class="v-badge v-badge--good">Default</span>
-                                        @endif
-                                    </span>
-                                    <span class="v-cell-quiet v-block">{{ $address->summary() }}</span>
-                                </td>
-                                <td>
-                                    {{ $address->contact_name }}
-                                    <span class="v-cell-quiet v-block v-mono">{{ $address->contact_phone }}</span>
-                                </td>
-                                <td class="v-cell-act">
-                                    @unless ($address->is_default)
-                                        <button type="submit" form="pickup-default-{{ $address->id }}" class="v-btn v-btn--ghost v-btn--sm">Make default</button>
-                                    @endunless
-                                    <a href="{{ route('admin.fulfillment.pickup-addresses.edit', $address) }}" class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                    @if ($addresses->count() > 1)
-                                        <button type="button" class="v-btn v-btn--danger v-btn--sm"
-                                            @click="$dispatch('v-confirm', 'delete-pickup-address-{{ $address->id }}')">Delete</button>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="3">
-                                    <div class="v-empty">
-                                        <p class="v-empty__title">No pickup address yet</p>
-                                        <p class="v-empty__line">Bookings refuse until parcels have somewhere to leave from.</p>
-                                        <a href="{{ route('admin.fulfillment.pickup-addresses.create') }}" class="v-btn v-btn--primary v-btn--sm">Add pickup address</a>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-admin.panel>
-
-        @foreach ($addresses as $address)
-            @unless ($address->is_default)
-                <form id="pickup-default-{{ $address->id }}" method="POST" action="{{ route('admin.fulfillment.pickup-addresses.default', $address) }}" hidden>@csrf</form>
-            @endunless
-            @if ($addresses->count() > 1)
-                <x-admin.confirm name="delete-pickup-address-{{ $address->id }}" title="Delete pickup address"
-                    message="Delete {{ $address->label }}?{{ $address->is_default ? ' The oldest remaining address becomes the default.' : '' }}"
-                    confirm="Delete"
-                    :action="route('admin.fulfillment.pickup-addresses.destroy', $address)" method="DELETE" />
-            @endif
-        @endforeach
-
-    </div>
+    @if ($count === 0)
+        <section class="sheet" aria-label="Pickup addresses">
+            <x-ui.empty icon="pin" title="No pickup address yet" line="Bookings are refused until parcels have somewhere to leave from.">
+                <x-ui.button variant="primary" icon="plus" :href="route('admin.fulfillment.pickup-addresses.create')">New pickup address</x-ui.button>
+            </x-ui.empty>
+        </section>
+    @else
+        <x-ui.table caption="Pickup addresses">
+            <x-slot:head>
+                <tr>
+                    <th>Address</th>
+                    <th class="hide-phone">Contact</th>
+                    <th class="col-menu"><span class="sr-only">Actions</span></th>
+                </tr>
+            </x-slot:head>
+            @foreach ($addresses as $address)
+                @php $edit = route('admin.fulfillment.pickup-addresses.edit', $address); @endphp
+                <tr data-pickup="{{ $address->id }}">
+                    <td>
+                        <a class="rowlink" href="{{ $edit }}">{{ $address->label }}</a>
+                        @if ($address->is_default)
+                            <x-ui.badge state="good" class="fq-default">Default</x-ui.badge>
+                        @endif
+                        <span class="rowsub">{{ $address->summary() }}</span>
+                        <span class="rowsub phone-only">{{ $address->contact_name }}, <span class="mono">{{ $address->contact_phone }}</span></span>
+                    </td>
+                    <td class="hide-phone">
+                        {{ $address->contact_name }}
+                        <span class="rowsub mono">{{ $address->contact_phone }}</span>
+                    </td>
+                    <td class="col-menu">
+                        <x-ui.row-menu :label="'Actions for '.$address->label" :id="'pickup-menu-'.$address->id">
+                            <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>
+                            @unless ($address->is_default)
+                                <form method="POST" action="{{ route('admin.fulfillment.pickup-addresses.default', $address) }}">
+                                    @csrf
+                                    <x-ui.menu-item icon="check" type="submit">Make default</x-ui.menu-item>
+                                </form>
+                            @endunless
+                            @if ($count > 1)
+                                <hr class="menu__sep">
+                                <form method="POST" action="{{ route('admin.fulfillment.pickup-addresses.destroy', $address) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.menu-item icon="trash" type="submit" danger
+                                        :data-confirm="'Delete '.$address->label.'?'"
+                                        :data-confirm-text="$address->is_default ? 'The oldest remaining address becomes the default.' : 'Bookings already made keep the address they left from.'"
+                                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                                </form>
+                            @endif
+                        </x-ui.row-menu>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    @endif
 </x-courier-fulfillment::space>

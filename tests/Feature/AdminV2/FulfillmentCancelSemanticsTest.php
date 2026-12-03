@@ -319,8 +319,9 @@ class FulfillmentCancelSemanticsTest extends TestCase
         $this->get($this->settingsUrl())
             ->assertOk()
             ->assertSee('name="settings[cancel_order_status_id]"', false)
-            ->assertSee('<option value="" selected', false)
-            ->assertSee('Not selected')
+            // The kit select's placeholder comes first, and with no option marked selected
+            // it is the one shown.
+            ->assertSee('<option value="">Not selected</option>', false)
             ->assertDontSee('<option value="' . $canceled->id . '" selected', false);
     }
 

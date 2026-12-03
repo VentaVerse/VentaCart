@@ -1,86 +1,59 @@
-{{--
-    Renders one CourierFulfillmentInterface::settingsSchema() field in the
-    v vocabulary. Included (not an anonymous component) since it's only
-    used from settings-courier.blade.php and needs plain passed variables:
-      $field        the schema field array (key/label/type/options/encrypted/help)
-      $value        current stored value for non-encrypted types
-      $masked       masked display value for encrypted fields, or null
-      $unreadable   true when an encrypted field's stored value no longer
-                    decrypts
-      $courierKey   the courier's key, for the reveal endpoint's URL
-      $isModeField  true for the field driving the page's Alpine `mode` state
-
-    Every encrypted field, whatever its declared type, renders as the
-    shared stored-secret control (x-admin.secret). The page never carries
-    a saved secret, only its mask; View asks the reveal endpoint for it.
-
-    `help` and `hint` both fold into the v field's "?" mark (owner law:
-    no instructional prose on the page).
---}}
+{{-- One field of a courier's settingsSchema(), as a row of the courier page's settings sheet.
+     Included with plain variables, since only the courier page uses it:
+       $field        the schema field (key, label, type, options, encrypted, help, hint)
+       $value        the stored value of a plain field
+       $masked       the mask of a stored secret, or null
+       $unreadable   true when a stored secret no longer decrypts
+       $courierKey   the courier's key, for the reveal endpoint
+       $isModeField  true for the field that drives the page's Alpine `mode`
+     Every encrypted field, whatever its declared type, is the shared stored-secret control: the
+     page carries only the mask, and View asks the reveal endpoint. help and hint both go into
+     the field's help mark. --}}
 @php
-    $name = 'settings[' . $field['key'] . ']';
+    $name = 'settings['.$field['key'].']';
+    $id = 'cf-'.$field['key'];
+    $errorKey = 'settings.'.$field['key'];
     $helpText = trim(implode(' ', array_filter([$field['help'] ?? null, $field['hint'] ?? null])));
     $helpText = $helpText !== '' ? $helpText : null;
 @endphp
-
 @if ($field['type'] === 'toggle')
-    <div class="v-gap-sm">
-        <label class="v-toggle">
-            <input type="hidden" name="{{ $name }}" value="0">
-            <input type="checkbox" name="{{ $name }}" value="1" @checked(($value ?? '0') === '1')>
-            <span class="v-toggle__track" aria-hidden="true"></span>
-            {{ $field['label'] }}
-            @if ($helpText)<x-admin.help :text="$helpText" />@endif
-        </label>
-    </div>
+    <label class="switch" for="{{ $id }}">
+        <input type="hidden" name="{{ $name }}" value="0">
+        <input type="checkbox" role="switch" id="{{ $id }}" name="{{ $name }}" value="1" @checked(($value ?? '0') === '1')>
+        <span class="switch__track" aria-hidden="true"></span>
+        <span>{{ $field['label'] }}@if ($helpText) <button type="button" class="help" data-tip="{{ $helpText }}" aria-label="About {{ $field['label'] }}: {{ $helpText }}">?</button>@endif</span>
+    </label>
 @elseif ($field['type'] === 'select')
-    <div class="v-gap-sm">
-        <x-admin.field :name="$name" :label="$field['label']" :hint="$helpText">
-            @if ($isModeField)
-                <select name="{{ $name }}" class="v-control v-w-name" x-model="mode">
-                    @foreach ($field['options'] ?? [] as $opt)
-                        <option value="{{ $opt['value'] }}" @selected((string) $value === (string) $opt['value'])>{{ $opt['label'] }}</option>
-                    @endforeach
-                </select>
-            @else
-                <select name="{{ $name }}" class="v-control v-w-name">
-                    @foreach ($field['options'] ?? [] as $opt)
-                        <option value="{{ $opt['value'] }}" @selected((string) $value === (string) $opt['value'])>{{ $opt['label'] }}</option>
-                    @endforeach
-                </select>
-            @endif
-        </x-admin.field>
-    </div>
-@elseif (!empty($field['encrypted']) || in_array($field['type'], ['secret', 'password'], true))
-    @php $errorKey = 'settings.' . $field['key']; @endphp
-    {{-- Not x-admin.field: that wraps its content in a <label>, and a
-         label around buttons sends a click on its text to the first one. --}}
-    <div class="v-gap-sm">
-        <div class="v-field" role="group" aria-labelledby="cf-secret-{{ $field['key'] }}">
-            <span class="v-field__label" id="cf-secret-{{ $field['key'] }}">
-                {{ $field['label'] }}
-                @if ($helpText)<x-admin.help :text="$helpText" />@endif
-            </span>
-            <x-admin.secret :name="$name" type="text"
-                :masked="$masked"
-                :unreadable="!empty($unreadable)"
-                :label="$field['label']"
-                :maxlength="\Extensions\CourierFulfillment\Support\CourierSecrets::MAX_LENGTH"
-                :editing="$errors->has($errorKey)"
-                :reveal-url="route('admin.fulfillment.settings.reveal-secret', ['courier' => $courierKey, 'key' => $field['key']])"
-                remove-name="remove_secrets[]"
-                :remove-value="$field['key']"
-                :placeholder="$field['placeholder'] ?? 'Paste the key'" />
-            @error($errorKey)
-                <span class="v-field__error">{{ $message }}</span>
-            @enderror
-        </div>
+    <x-ui.field :for="$id" :label="$field['label']" :help="$helpText" :error="$errors->first($errorKey) ?: null" :error-id="$id.'-error'">
+        <select id="{{ $id }}" name="{{ $name }}" class="select" @if ($isModeField) x-model="mode" @endif>
+            @foreach ($field['options'] ?? [] as $opt)
+                <option value="{{ $opt['value'] }}" @selected((string) $value === (string) $opt['value'])>{{ $opt['label'] }}</option>
+            @endforeach
+        </select>
+    </x-ui.field>
+@elseif (! empty($field['encrypted']) || in_array($field['type'], ['secret', 'password'], true))
+    {{-- A group, not a label: a label around buttons sends a click on its text to the first. --}}
+    <div class="field" role="group" aria-labelledby="{{ $id }}-label">
+        <span class="label" id="{{ $id }}-label">
+            {{ $field['label'] }}
+            @if ($helpText)<button type="button" class="help" data-tip="{{ $helpText }}" aria-label="About {{ $field['label'] }}: {{ $helpText }}">?</button>@endif
+        </span>
+        <x-admin.secret :name="$name" type="text"
+            :masked="$masked"
+            :unreadable="! empty($unreadable)"
+            :label="$field['label']"
+            :maxlength="\Extensions\CourierFulfillment\Support\CourierSecrets::MAX_LENGTH"
+            :editing="$errors->has($errorKey)"
+            :reveal-url="route('admin.fulfillment.settings.reveal-secret', ['courier' => $courierKey, 'key' => $field['key']])"
+            remove-name="remove_secrets[]"
+            :remove-value="$field['key']"
+            :placeholder="$field['placeholder'] ?? 'Paste the key'" />
+        @error($errorKey)
+            <p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>
+        @enderror
     </div>
 @else
-    <div class="v-gap-sm">
-        <x-admin.field :name="$name" :label="$field['label']" :hint="$helpText">
-            <input type="text" name="{{ $name }}" value="{{ $value }}" class="v-control"
-                   placeholder="{{ $field['placeholder'] ?? '' }}">
-        </x-admin.field>
-    </div>
+    <x-ui.field :for="$id" :label="$field['label']" :help="$helpText" :error="$errors->first($errorKey) ?: null" :error-id="$id.'-error'">
+        <input type="text" id="{{ $id }}" name="{{ $name }}" value="{{ $value }}" class="input" placeholder="{{ $field['placeholder'] ?? '' }}">
+    </x-ui.field>
 @endif
