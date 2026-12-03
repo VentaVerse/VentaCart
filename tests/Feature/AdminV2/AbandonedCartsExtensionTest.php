@@ -43,11 +43,13 @@ class AbandonedCartsExtensionTest extends TestCase
 
         $this->get(route('admin.abandoned-carts.index'))
             ->assertOk()
-            ->assertSee('Abandoned Carts');
+            ->assertSee('<h1 class="phead__title">Carts</h1>', false);
 
+        // The settings save from the header and the save bar.
         $this->get(route('admin.abandoned-carts.settings'))
             ->assertOk()
-            ->assertSee('v-formacts', false);
+            ->assertSee('id="abandoned-cart-settings-form"', false)
+            ->assertSee('data-savebar-for="abandoned-cart-settings-form"', false);
     }
 
     public function test_not_installed_means_no_routes_and_no_commands(): void

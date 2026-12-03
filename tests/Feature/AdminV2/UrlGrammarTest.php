@@ -606,8 +606,10 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/extensions/abandoned-carts/rules');
 
-        $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Extensions', 'Abandoned Carts', 'Rules']);
+        // A kit settings pane: the abandoned carts list beside the page names where it sits.
+        $response->assertOk()
+            ->assertSee('<h2 class="set-shell__title">Abandoned carts</h2>', false)
+            ->assertSee('<h1 class="phead__title">Rules</h1>', false);
     }
 
     public function test_breadcrumbs_forpath_unit_cases(): void

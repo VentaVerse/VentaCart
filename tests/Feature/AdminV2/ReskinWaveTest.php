@@ -332,8 +332,10 @@ class ReskinWaveTest extends TestCase
             route('admin.abandoned-carts.templates.edit', $template),
         ];
 
+        // The abandoned cart pages are kit pages in their settings shell.
         foreach ($routes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-admin', false);
+            $this->get($url)->assertOk()->assertSee('data-settings-shell', false)
+                ->assertSee('class="phead__title"', false)->assertDontSee('v-head', false);
         }
 
         // The review pages are kit pages.
@@ -1262,8 +1264,8 @@ class ReskinWaveTest extends TestCase
         ] as $url) {
             $this->get($url)
                 ->assertOk()
-                ->assertSee('aria-label="Abandoned Carts"', false)
-                ->assertSee('v-snav', false)
+                ->assertSee('<nav aria-label="Abandoned carts">', false)
+                ->assertSee('data-settings-shell', false)
                 ->assertSee('Templates')
                 ->assertSee('Settings');
         }

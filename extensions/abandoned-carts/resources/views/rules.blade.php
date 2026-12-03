@@ -1,54 +1,67 @@
-<x-abandoned-carts::space title="Recovery Rules" active="rules">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <span>Abandoned Carts</span>
-                <span aria-hidden="true">/</span>
-                <span>Rules</span>
-            </div>
-            <h1 class="v-head__title">Abandoned Carts</h1>
-        </div>
-        <div class="v-head__actions">
-            <a href="{{ route('admin.abandoned-carts.rules.create') }}" class="v-btn v-btn--primary">Create rule</a>
-        </div>
-    </div>
+{{-- The rules: which template a quiet cart gets, and when. Each rule with its priority (higher is
+     checked first), template, customer group, how many sends and after how many hours, and its
+     status, then its row menu (Edit, Delete behind the kit's confirm). With no rules, the empty
+     state holds the page's one primary. --}}
+@php
+    $total = $rules->count();
+@endphp
+<x-abandoned-carts::space title="Rules" active="rules" :line="match ($total) { 0 => 'Which email a quiet cart gets, and when.', 1 => '1 rule. Higher priority is checked first.', default => $total.' rules. Higher priority is checked first.' }">
+    @if ($total > 0)
+        <x-slot:actions>
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.abandoned-carts.rules.create')">New rule</x-ui.button>
+        </x-slot:actions>
+    @endif
 
-
-    <div class="v-settle">
-        <x-admin.panel flush>
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
-                        <tr><th class="v-cell-num">Priority</th><th>Template</th><th>Customer group</th><th class="v-cell-num">Max sends</th><th class="v-cell-num">Min age</th><th>Status</th><th class="v-cell-act"><span class="v-sr">Actions</span></th></tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($rules as $rule)
-                            <tr>
-                                <td class="v-cell-num v-mono">{{ $rule->priority }}</td>
-                                <td>{{ $rule->emailTemplate->name ?? '-' }}</td>
-                                <td class="v-cell-quiet">{{ $rule->customerGroup->name ?? 'All groups' }}</td>
-                                <td class="v-cell-num v-mono">{{ $rule->max_sends }}</td>
-                                <td class="v-cell-num v-mono">{{ $rule->min_cart_age_hours }}h</td>
-                                <td><span class="v-badge {{ $rule->is_active ? 'v-badge--good' : 'v-badge--quiet' }}">{{ $rule->is_active ? 'Active' : 'Inactive' }}</span></td>
-                                <td class="v-cell-act">
-                                    <a href="{{ route('admin.abandoned-carts.rules.edit', $rule) }}" class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                    <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="$dispatch('v-confirm', 'delete-rule-{{ $rule->id }}')">Delete</button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="7"><div class="v-empty"><p class="v-empty__title">No rules yet</p><p class="v-empty__line">A rule decides which template a quiet cart receives, and when.</p><a href="{{ route('admin.abandoned-carts.rules.create') }}" class="v-btn v-btn--primary v-btn--sm">Create the first rule</a></div></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-admin.panel>
-
-        @foreach ($rules as $rule)
-            <x-admin.confirm name="delete-rule-{{ $rule->id }}" title="Delete rule?"
-                message="Delete this rule? This cannot be undone." confirm="Delete"
-                :action="route('admin.abandoned-carts.rules.destroy', $rule)" method="DELETE" />
-        @endforeach
+    <div class="set-wide">
+        @if ($total === 0)
+            <section class="sheet" aria-label="Rules">
+                <x-ui.empty icon="layers" title="No rules yet" line="A rule decides which template a quiet cart receives, and when.">
+                    <x-ui.button variant="primary" icon="plus" :href="route('admin.abandoned-carts.rules.create')">New rule</x-ui.button>
+                </x-ui.empty>
+            </section>
+        @else
+            <x-ui.table caption="Rules" phone="cards" class="table-marketing table-rules">
+                <x-slot:head>
+                    <tr>
+                        <th class="num">Priority</th>
+                        <th>Template</th>
+                        <th>Customer group</th>
+                        <th class="num">Sends</th>
+                        <th class="num">After</th>
+                        <th class="col-status">Status</th>
+                        <th class="col-menu"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </x-slot:head>
+                @foreach ($rules as $rule)
+                    @php
+                        $rid = (int) $rule->id;
+                        $edit = route('admin.abandoned-carts.rules.edit', $rule);
+                        $name = $rule->emailTemplate->name ?? 'Deleted template';
+                    @endphp
+                    <tr data-rule="{{ $rid }}" @class(['is-off' => ! $rule->is_active])>
+                        <td class="num" data-label="Priority"><span class="mono">{{ $rule->priority }}</span></td>
+                        <td class="is-wide" data-label="Template"><a class="rowlink" href="{{ $edit }}">{{ $name }}</a></td>
+                        <td data-label="Customer group">{{ $rule->customerGroup->name ?? 'All groups' }}</td>
+                        <td class="num" data-label="Sends"><span class="mono">{{ $rule->max_sends }}</span></td>
+                        <td class="num" data-label="After"><span class="mono">{{ $rule->min_cart_age_hours }} h</span></td>
+                        <td class="col-status" data-label="Status"><x-ui.badge :state="$rule->is_active ? 'good' : 'neutral'">{{ $rule->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td>
+                        <td class="col-menu" data-label="">
+                            <x-ui.row-menu :label="'Actions for the rule '.$name" :id="'rule-menu-'.$rid">
+                                <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>
+                                <hr class="menu__sep">
+                                <form method="POST" action="{{ route('admin.abandoned-carts.rules.destroy', $rule) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.menu-item icon="trash" type="submit" danger
+                                        data-confirm="Delete this rule?"
+                                        data-confirm-text="Carts stop getting this reminder. Reminders already sent stay in the log."
+                                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                                </form>
+                            </x-ui.row-menu>
+                        </td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
+        @endif
     </div>
 </x-abandoned-carts::space>

@@ -112,3 +112,9 @@
 @media (min-width: 1024px) { .set-wide > .stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
 .table-seo .mk-name { min-width: 200px; }
 .table-seo .col-status { white-space: nowrap; }
+
+/* An abandoned cart: its total under the items, then two cards side by side. */
+.mk-total { display: flex; justify-content: flex-end; gap: var(--space-4); margin: var(--space-3) var(--sheet-pad) 0 0; font-weight: var(--w-label); }
+.mk-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.mk-pair > .sheet + .sheet { margin-top: 0; }
+@media (max-width: 719px) { .mk-pair { grid-template-columns: minmax(0, 1fr); } }

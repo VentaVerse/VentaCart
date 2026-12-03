@@ -1,91 +1,122 @@
-<x-abandoned-carts::space title="Abandoned Carts" active="carts">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Abandoned Carts</h1>
-        </div>
-        <div class="v-head__actions">
-            <button type="button" class="v-btn v-btn--secondary" @click="$dispatch('v-confirm', 'mass-delete-guests')">Delete all guests</button>
-            <button type="button" class="v-btn v-btn--danger" @click="$dispatch('v-confirm', 'mass-delete-all')">Delete all</button>
-        </div>
-    </div>
+{{-- The abandoned carts: carts with items left quiet for over an hour. Two figures (how many, and
+     the value sitting in them), a search by customer name or email with the guest or registered
+     filter, then each cart with its customer, item count, total and how long it has been quiet,
+     its row menu (View, Delete behind the kit's confirm), and the pager. Deleting every guest cart
+     or every cart sits in the header's overflow menu, behind a confirm. On a phone each cart is a
+     card. --}}
+@php
+    $list = route('admin.abandoned-carts.index');
+    $search = is_string(request('search')) ? request('search') : '';
+    $type = in_array(request('type'), ['registered', 'guest'], true) ? request('type') : '';
+    $filtered = $search !== '' || $type !== '';
+    $total = $carts->total();
+@endphp
+<x-abandoned-carts::space title="Abandoned carts" active="carts" line="Carts with items in them, quiet for over an hour.">
+    @if ($totalAbandoned > 0)
+        <x-slot:actions>
+            <x-ui.row-menu label="More for abandoned carts" id="carts-more">
+                <form method="POST" action="{{ route('admin.abandoned-carts.mass-delete') }}">
+                    @csrf
+                    <input type="hidden" name="type" value="guest">
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        data-confirm="Delete every guest cart?"
+                        data-confirm-text="Every abandoned guest cart is deleted. This cannot be undone."
+                        data-confirm-label="Delete guest carts">Delete all guest carts</x-ui.menu-item>
+                </form>
+                <form method="POST" action="{{ route('admin.abandoned-carts.mass-delete') }}">
+                    @csrf
+                    <input type="hidden" name="type" value="all">
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        data-confirm="Delete every abandoned cart?"
+                        data-confirm-text="Every abandoned cart, guest or registered, is deleted. This cannot be undone."
+                        data-confirm-label="Delete all">Delete all carts</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        </x-slot:actions>
+    @endif
 
-
-    <div class="v-settle">
-        <div class="v-stats">
-            <div class="v-stat"><div class="v-stat__label">Abandoned</div><div class="v-stat__value">{{ number_format($totalAbandoned) }}</div></div>
-            <div class="v-stat"><div class="v-stat__label">Value sitting in them</div><div class="v-stat__value">{{ store_money($totalValue) }}</div></div>
+    <div class="set-wide">
+        <div class="stats">
+            <x-ui.stat-tile label="Abandoned carts" :value="number_format($totalAbandoned)" />
+            <x-ui.stat-tile label="Value in them" :value="store_money($totalValue)" />
         </div>
 
-        <form method="GET" action="{{ route('admin.abandoned-carts.index') }}" class="v-filterbar">
-            <input type="search" name="search" value="{{ request('search') }}" placeholder="Customer name, email…"
-                   aria-label="Search carts" class="v-control v-filterbar__grow">
-            <select name="type" aria-label="Cart type" class="v-control v-w-name">
-                <option value="">All types</option>
-                <option value="registered" @selected(request('type') === 'registered')>Registered</option>
-                <option value="guest" @selected(request('type') === 'guest')>Guest</option>
-            </select>
-            <button type="submit" class="v-btn v-btn--secondary">Filter</button>
-            @if (request('search') || request('type'))
-                <a class="v-link" href="{{ route('admin.abandoned-carts.index') }}">Clear</a>
+        <div class="ltools mk-gap">
+            <form class="ltools__search ltools__search--wide" method="GET" action="{{ $list }}" role="search" aria-label="Abandoned carts">
+                <x-ui.page-size-kept :default="25" param="per" />
+                <label class="lsearch">
+                    <span class="sr-only">Search carts</span>
+                    <x-ui.icon name="search" />
+                    <input class="input" type="search" name="search" value="{{ $search }}" placeholder="Customer name or email" maxlength="200">
+                </label>
+                <label class="lfilter">
+                    <span class="sr-only">Customer</span>
+                    <select class="select" name="type" data-list-filter="type">
+                        <option value="">Guests and customers</option>
+                        <option value="registered" @selected($type === 'registered')>Registered customers</option>
+                        <option value="guest" @selected($type === 'guest')>Guests</option>
+                    </select>
+                </label>
+                <x-ui.button type="submit">Filter</x-ui.button>
+            </form>
+            @if ($filtered && $total > 0)
+                <x-ui.button variant="ghost" class="ltools__clear" :href="$list">Clear filters</x-ui.button>
             @endif
-        </form>
+        </div>
 
-        <x-admin.panel flush>
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
-                        <tr>
-                            <th>Customer</th>
-                            <th class="v-cell-num">Items</th>
-                            <th class="v-cell-num">Total</th>
-                            <th>Abandoned</th>
-                            <th class="v-cell-act"><span class="v-sr">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($carts as $cart)
-                            <tr>
-                                <td>
-                                    @if ($cart->customer)
-                                        <a href="{{ route('admin.abandoned-carts.show', $cart) }}" class="v-rowlink">{{ $cart->customer->first_name }} {{ $cart->customer->last_name }}</a>
-                                        <span class="v-cell-quiet v-block">{{ $cart->customer->email }}</span>
-                                    @else
-                                        <a href="{{ route('admin.abandoned-carts.show', $cart) }}" class="v-rowlink">Guest</a>
-                                    @endif
-                                </td>
-                                <td class="v-cell-num v-mono">{{ $cart->items->count() }}</td>
-                                <td class="v-cell-num v-mono">{{ number_format($cart->total, 2) }}</td>
-                                <td class="v-cell-quiet">{{ $cart->updated_at->diffForHumans() }}</td>
-                                <td class="v-cell-act">
-                                    <a href="{{ route('admin.abandoned-carts.show', $cart) }}" class="v-btn v-btn--ghost v-btn--sm">View</a>
-                                    <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="$dispatch('v-confirm', 'delete-cart-{{ $cart->id }}')">Delete</button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5"><div class="v-empty"><p class="v-empty__title">No abandoned carts found</p></div></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-admin.panel>
-
-        <x-admin.pager :paginator="$carts" />
-
-        @foreach ($carts as $cart)
-            <x-admin.confirm name="delete-cart-{{ $cart->id }}" title="Delete abandoned cart?"
-                message="Delete this cart? This cannot be undone." confirm="Delete"
-                :action="route('admin.abandoned-carts.destroy', $cart)" method="DELETE" />
-        @endforeach
-
-        <x-admin.confirm name="mass-delete-guests" title="Delete all guest carts?"
-            message="Every guest cart is deleted. This cannot be undone." confirm="Delete all guests"
-            :action="route('admin.abandoned-carts.mass-delete')" method="POST">
-            <input type="hidden" name="type" value="guest">
-        </x-admin.confirm>
-        <x-admin.confirm name="mass-delete-all" title="Delete all abandoned carts?"
-            message="Every abandoned cart is deleted. This cannot be undone." confirm="Delete all"
-            :action="route('admin.abandoned-carts.mass-delete')" method="POST">
-            <input type="hidden" name="type" value="all">
-        </x-admin.confirm>
+        @if ($total === 0)
+            <section class="sheet" aria-label="Abandoned carts">
+                @if ($filtered)
+                    <x-ui.empty icon="search" title="No carts match" line="Try another name, email or customer type.">
+                        <x-ui.button :href="$list">Clear filters</x-ui.button>
+                    </x-ui.empty>
+                @else
+                    <x-ui.empty icon="cart" title="No abandoned carts" line="A cart shows up here once it has sat with items in it for an hour." />
+                @endif
+            </section>
+        @else
+            <x-ui.table caption="Abandoned carts" phone="cards" class="table-marketing table-carts">
+                <x-slot:head>
+                    <tr>
+                        <th>Customer</th>
+                        <th class="num">Items</th>
+                        <th class="num">Total</th>
+                        <th class="col-date">Quiet for</th>
+                        <th class="col-menu"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </x-slot:head>
+                @foreach ($carts as $cart)
+                    @php
+                        $cid = (int) $cart->id;
+                        $show = route('admin.abandoned-carts.show', $cart);
+                        $who = $cart->customer ? trim($cart->customer->first_name.' '.$cart->customer->last_name) : 'Guest';
+                    @endphp
+                    <tr data-cart="{{ $cid }}">
+                        <td class="is-wide" data-label="Customer">
+                            <a class="rowlink" href="{{ $show }}">{{ $who }}</a>
+                            @if ($cart->customer)<span class="rowsub mk-wrap">{{ $cart->customer->email }}</span>@else<span class="rowsub">Cart <span class="mono">{{ $cid }}</span></span>@endif
+                        </td>
+                        <td class="num" data-label="Items"><span class="mono">{{ number_format($cart->items->count()) }}</span></td>
+                        <td class="num" data-label="Total"><span class="mono">{{ store_money($cart->total) }}</span></td>
+                        <td class="col-date" data-label="Quiet for"><span title="{{ $cart->updated_at->format('Y-m-d H:i') }}">{{ $cart->updated_at->diffForHumans(null, true) }}</span></td>
+                        <td class="col-menu" data-label="">
+                            <x-ui.row-menu :label="'Actions for the cart of '.$who" :id="'cart-menu-'.$cid">
+                                <x-ui.menu-item icon="eye" :href="$show">View</x-ui.menu-item>
+                                <hr class="menu__sep">
+                                <form method="POST" action="{{ route('admin.abandoned-carts.destroy', $cart) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.menu-item icon="trash" type="submit" danger
+                                        data-confirm="Delete this cart?"
+                                        data-confirm-text="The cart and its items are deleted. This cannot be undone."
+                                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                                </form>
+                            </x-ui.row-menu>
+                        </td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
+            <x-ui.pager :paginator="$carts" :default="25" param="per" />
+        @endif
     </div>
 </x-abandoned-carts::space>

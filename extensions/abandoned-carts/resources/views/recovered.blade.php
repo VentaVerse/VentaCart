@@ -1,39 +1,39 @@
-<x-abandoned-carts::space title="Recovered Carts" active="recovered">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Abandoned Carts</h1>
-        </div>
-    </div>
-
-
-    <div class="v-settle">
-        <x-admin.panel flush>
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
-                        <tr><th>Customer</th><th>Cart items</th><th>Notified</th><th>Order</th><th>Recovery time</th></tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($recoveredCarts as $recovered)
-                            <tr>
-                                <td>
-                                    {{ $recovered['customer']->full_name }}
-                                    <span class="v-cell-quiet v-block">{{ $recovered['customer']->email }}</span>
-                                </td>
-                                <td class="v-cell-quiet">{{ Str::limit($recovered['cart_items'], 80) }}</td>
-                                <td>
-                                    <span class="v-mono">{{ $recovered['send_count'] }}x</span>
-                                    <span class="v-cell-quiet v-block">Last {{ $recovered['last_sent_at']->diffForHumans() }}</span>
-                                </td>
-                                <td><a href="{{ route('admin.orders.show', $recovered['order']) }}" class="v-rowlink v-mono">#{{ $recovered['order']->id }}</a></td>
-                                <td class="v-cell-quiet">{{ $recovered['recovery_time'] }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5"><div class="v-empty"><p class="v-empty__title">No recovered carts yet</p><p class="v-empty__line">A cart counts as recovered when its customer orders one of its products after a reminder.</p></div></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-admin.panel>
+{{-- The recovered carts: a cart counts as recovered when its customer ordered one of its products
+     after a reminder. Each with the customer, the cart's items, the reminders sent, the order
+     and how long after the last reminder it came. --}}
+<x-abandoned-carts::space title="Recovered carts" active="recovered" line="Carts whose customer ordered one of their products after a reminder.">
+    <div class="set-wide">
+        @if (count($recoveredCarts) === 0)
+            <section class="sheet" aria-label="Recovered carts">
+                <x-ui.empty icon="check-circle" title="No recovered carts yet" line="A cart counts once its customer orders one of its products after a reminder." />
+            </section>
+        @else
+            <x-ui.table caption="Recovered carts" phone="cards" class="table-marketing">
+                <x-slot:head>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Items in the cart</th>
+                        <th>Reminders</th>
+                        <th>Order</th>
+                        <th>Came back after</th>
+                    </tr>
+                </x-slot:head>
+                @foreach ($recoveredCarts as $recovered)
+                    <tr>
+                        <td class="is-wide" data-label="Customer">
+                            {{ $recovered['customer']->full_name }}
+                            <span class="rowsub mk-wrap">{{ $recovered['customer']->email }}</span>
+                        </td>
+                        <td class="is-wide" data-label="Items in the cart">{{ \Illuminate\Support\Str::limit($recovered['cart_items'], 80) }}</td>
+                        <td data-label="Reminders">
+                            <span class="mono">{{ $recovered['send_count'] }}</span> sent
+                            <span class="rowsub">Last {{ $recovered['last_sent_at']->diffForHumans() }}</span>
+                        </td>
+                        <td data-label="Order"><a class="link mono" href="{{ route('admin.orders.show', $recovered['order']) }}">#{{ $recovered['order']->id }}</a></td>
+                        <td data-label="Came back after">{{ $recovered['recovery_time'] }}</td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
+        @endif
     </div>
 </x-abandoned-carts::space>

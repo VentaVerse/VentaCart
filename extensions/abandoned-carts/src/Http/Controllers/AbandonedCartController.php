@@ -21,8 +21,8 @@ class AbandonedCartController extends Controller
     private static function testData(): array
     {
         return [
-            'customer_name' => 'John Doe',
-            'cart_items' => '<p style="margin: 4px 0; font-size: 14px; color: #e8e8e8;">1x Boss DS-1 Distortion Pedal: 2,499.00</p><p style="margin: 4px 0; font-size: 14px; color: #e8e8e8;">1x Mogami Gold Cable 10ft: 2,100.00</p>',
+            'customer_name' => 'Juan Dela Cruz',
+            'cart_items' => '<p style="margin: 4px 0; font-size: 14px; color: #e8e8e8;">1x Demo Pedal: 2,499.00</p><p style="margin: 4px 0; font-size: 14px; color: #e8e8e8;">1x Demo Cable 3 m: 2,100.00</p>',
             'cart_total' => '4,599.00',
             'cart_url' => '#',
             'store_name' => config('app.name'),
@@ -34,7 +34,9 @@ class AbandonedCartController extends Controller
             ->whereHas('items')
             ->where('updated_at', '<', now()->subHour());
 
-        if ($search = $request->input('search')) {
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
+        if ($search !== '') {
             $query->whereHas('customer', function ($q) use ($search) {
                 $q->where('first_name', 'like', "%{$search}%")
                   ->orWhere('last_name', 'like', "%{$search}%")
@@ -48,7 +50,7 @@ class AbandonedCartController extends Controller
             $query->whereNotNull('customer_id');
         }
 
-        $carts = $query->orderByDesc('updated_at')->paginate(25)->withQueryString();
+        $carts = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate($this->rows($request))->withQueryString();
 
         $totalAbandoned = Cart::whereHas('items')->where('updated_at', '<', now()->subHour())->count();
         $totalValue = Cart::whereHas('items')
@@ -241,7 +243,7 @@ class AbandonedCartController extends Controller
     public function storeRule(Request $request)
     {
         $validated = $request->validate([
-            'email_template_id' => 'required|exists:email_templates,id',
+            'email_template_id' => ['required', \Illuminate\Validation\Rule::exists('email_templates', 'id')->where(fn ($q) => $q->where('slug', 'like', 'abandoned_cart_%'))],
             'customer_group_id' => 'nullable|exists:customer_groups,id',
             'max_sends' => 'required|integer|min:1|max:100',
             'min_cart_age_hours' => 'required|integer|min:1|max:8760',
@@ -271,7 +273,7 @@ class AbandonedCartController extends Controller
     public function updateRule(Request $request, AbandonedCartRule $rule)
     {
         $validated = $request->validate([
-            'email_template_id' => 'required|exists:email_templates,id',
+            'email_template_id' => ['required', \Illuminate\Validation\Rule::exists('email_templates', 'id')->where(fn ($q) => $q->where('slug', 'like', 'abandoned_cart_%'))],
             'customer_group_id' => 'nullable|exists:customer_groups,id',
             'max_sends' => 'required|integer|min:1|max:100',
             'min_cart_age_hours' => 'required|integer|min:1|max:8760',
@@ -304,7 +306,7 @@ class AbandonedCartController extends Controller
             $query->where('email_template_id', $templateId);
         }
 
-        $notifications = $query->paginate(25)->withQueryString();
+        $notifications = $query->paginate($this->rows($request))->withQueryString();
 
         $templates = EmailTemplate::where('slug', 'like', 'abandoned_cart_%')
             ->orderBy('name')
@@ -385,5 +387,13 @@ class AbandonedCartController extends Controller
 
         return redirect()->route('admin.abandoned-carts.settings')
             ->with('success', 'Settings updated.');
+    }
+
+    /** The pager's rows choice, bounded to the sizes it offers. */
+    private function rows(Request $request): int
+    {
+        $rows = (int) $request->input('per', 25);
+
+        return in_array($rows, [25, 50, 100], true) ? $rows : 25;
     }
 }

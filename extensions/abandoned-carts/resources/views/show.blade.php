@@ -1,79 +1,75 @@
-<x-abandoned-carts::space :title="'Cart #' . $cart->id" active="carts">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.abandoned-carts.index') }}">Abandoned Carts</a>
-                <span aria-hidden="true">/</span>
-                <span>Cart #{{ $cart->id }}</span>
-            </div>
-            <h1 class="v-head__title">Cart #{{ $cart->id }}</h1>
-            <p class="v-head__standing">Last activity {{ $cart->updated_at->diffForHumans() }}</p>
-        </div>
-        <div class="v-head__actions">
-            <button type="button" class="v-btn v-btn--danger" @click="$dispatch('v-confirm', 'delete-cart')">Delete cart</button>
+{{-- One abandoned cart, under a link back to the carts: its items with their prices and the total,
+     then who it belongs to (a customer, or a guest's session) and when it was made and last
+     touched. Delete sits in the header's overflow menu, behind the kit's confirm. --}}
+@php
+    $heading = 'Cart '.$cart->id;
+    $who = $cart->customer ? trim($cart->customer->first_name.' '.$cart->customer->last_name) : null;
+@endphp
+<x-abandoned-carts::space :title="$heading" active="carts" :heading="$heading"
+    :line="'Quiet for '.$cart->updated_at->diffForHumans(null, true).'.'" :back="['Carts', route('admin.abandoned-carts.index')]">
+    <x-slot:actions>
+        <x-ui.row-menu label="More actions for this cart" id="cart-more">
+            <form method="POST" action="{{ route('admin.abandoned-carts.destroy', $cart) }}">
+                @csrf
+                @method('DELETE')
+                <x-ui.menu-item icon="trash" type="submit" danger
+                    data-confirm="Delete this cart?"
+                    data-confirm-text="The cart and its items are deleted. This cannot be undone."
+                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+            </form>
+        </x-ui.row-menu>
+    </x-slot:actions>
+
+    <div class="set-wide">
+        <x-ui.table caption="Items" phone="cards" class="table-marketing table-cart-items">
+            <x-slot:head>
+                <tr>
+                    <th>Product</th>
+                    <th>Variant</th>
+                    <th class="num">Price</th>
+                    <th class="num">Qty</th>
+                    <th class="num">Line total</th>
+                </tr>
+            </x-slot:head>
+            @foreach ($cart->items as $item)
+                <tr>
+                    <td class="is-wide" data-label="Product">
+                        {{ $item->name }}
+                        @if ($item->sku)<span class="rowsub mono">{{ $item->sku }}</span>@endif
+                    </td>
+                    <td data-label="Variant">@if (filled($item->variant_label)){{ $item->variant_label }}@else<span class="mk-quiet">None</span>@endif</td>
+                    <td class="num" data-label="Price"><span class="mono">{{ number_format((float) $item->price, 2) }}</span></td>
+                    <td class="num" data-label="Qty"><span class="mono">{{ $item->quantity }}</span></td>
+                    <td class="num" data-label="Line total"><span class="mono">{{ number_format((float) $item->line_total, 2) }}</span></td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+        <p class="mk-total"><span>Total</span><span class="mono">{{ store_money($cart->total) }}</span></p>
+
+        <div class="mk-pair mk-gap">
+            <section class="sheet card" aria-labelledby="cart-who-title">
+                <div class="sheet__head"><h2 class="sheet__title" id="cart-who-title">Customer</h2></div>
+                <div class="kvs">
+                    @if ($cart->customer)
+                        <div class="kv"><span>Name</span><span>{{ $who }}</span></div>
+                        <div class="kv"><span>Email</span><span class="mk-wrap">{{ $cart->customer->email }}</span></div>
+                        @if ($cart->customer->telephone)
+                            <div class="kv"><span>Phone</span><span class="mono">{{ $cart->customer->telephone }}</span></div>
+                        @endif
+                    @else
+                        <div class="kv"><span>Who</span><span>A guest</span></div>
+                        <div class="kv"><span>Session</span><span class="mono">{{ \Illuminate\Support\Str::limit((string) $cart->session_id, 18) }}</span></div>
+                    @endif
+                </div>
+            </section>
+            <section class="sheet card" aria-labelledby="cart-when-title">
+                <div class="sheet__head"><h2 class="sheet__title" id="cart-when-title">Timeline</h2></div>
+                <div class="kvs">
+                    <div class="kv"><span>Made</span><span class="mono">{{ $cart->created_at->format('Y-m-d H:i') }}</span></div>
+                    <div class="kv"><span>Last touched</span><span class="mono">{{ $cart->updated_at->format('Y-m-d H:i') }}</span></div>
+                    <div class="kv"><span>Quiet for</span><span>{{ $cart->updated_at->diffForHumans(null, true) }}</span></div>
+                </div>
+            </section>
         </div>
     </div>
-
-    <div class="v-editcols">
-        <div class="v-settle">
-            <x-admin.panel title="Items" flush>
-                <div class="v-tablewrap">
-                    <table class="v-table">
-                        <thead>
-                            <tr><th>Product</th><th>Variant</th><th class="v-cell-num">Price</th><th class="v-cell-num">Qty</th><th class="v-cell-num">Line total</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($cart->items as $item)
-                                <tr>
-                                    <td>
-                                        {{ $item->name }}
-                                        @if ($item->sku)<span class="v-cell-quiet v-block v-mono">{{ $item->sku }}</span>@endif
-                                    </td>
-                                    <td class="v-cell-quiet">{{ $item->variant_label ?? '-' }}</td>
-                                    <td class="v-cell-num v-mono">{{ number_format($item->price, 2) }}</td>
-                                    <td class="v-cell-num v-mono">{{ $item->quantity }}</td>
-                                    <td class="v-cell-num v-mono">{{ number_format($item->line_total, 2) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <div class="v-ledger">
-                    <dl>
-                        <dt class="v-facts__sum">Total</dt>
-                        <dd class="v-facts__sum v-mono">{{ store_money($cart->total) }}</dd>
-                    </dl>
-                </div>
-            </x-admin.panel>
-        </div>
-
-        <div class="v-settle">
-            <x-admin.panel title="Customer">
-                @if ($cart->customer)
-                    <dl class="v-facts">
-                        <dt>Name</dt><dd>{{ $cart->customer->first_name }} {{ $cart->customer->last_name }}</dd>
-                        <dt>Email</dt><dd>{{ $cart->customer->email }}</dd>
-                        @if ($cart->customer->telephone)<dt>Telephone</dt><dd>{{ $cart->customer->telephone }}</dd>@endif
-                    </dl>
-                @else
-                    <dl class="v-facts">
-                        <dt>Who</dt><dd>Guest session</dd>
-                        <dt>Session</dt><dd class="v-mono">{{ Str::limit($cart->session_id, 18) }}</dd>
-                    </dl>
-                @endif
-            </x-admin.panel>
-
-            <x-admin.panel title="Timeline">
-                <dl class="v-facts">
-                    <dt>Created</dt><dd>{{ $cart->created_at->format('M d, Y H:i') }}</dd>
-                    <dt>Last activity</dt><dd>{{ $cart->updated_at->format('M d, Y H:i') }}</dd>
-                    <dt>Abandoned for</dt><dd>{{ $cart->updated_at->diffForHumans(null, true) }}</dd>
-                </dl>
-            </x-admin.panel>
-        </div>
-    </div>
-
-    <x-admin.confirm name="delete-cart" title="Delete abandoned cart?"
-        message="Delete this abandoned cart? This cannot be undone." confirm="Delete cart"
-        :action="route('admin.abandoned-carts.destroy', $cart)" method="DELETE" />
 </x-abandoned-carts::space>

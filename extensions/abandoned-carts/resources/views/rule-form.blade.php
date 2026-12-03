@@ -1,59 +1,70 @@
-<x-abandoned-carts::space :title="$rule ? 'Edit Rule' : 'Create Rule'" active="rules">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.abandoned-carts.rules') }}">Abandoned Carts</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $rule ? 'Edit rule' : 'New rule' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $rule ? 'Edit Rule' : 'Create Rule' }}</h1>
-        </div>
-    </div>
+{{-- One rule, for adding one ($rule null) and for one on file: a record in the pane, under a link
+     back to the rules. Save sits in the header and the save bar (Cancel on create, Discard on
+     edit), Delete in the overflow menu behind the kit's confirm. Only active reminder templates
+     are offered; a rule whose template has since been switched off still shows it. --}}
+@php
+    $creating = $rule === null;
+    $formId = 'rule-form';
+    $list = route('admin.abandoned-carts.rules');
+    $heading = $creating ? 'New rule' : 'Rule: '.($rule->emailTemplate->name ?? 'deleted template');
+    $saveLabel = $creating ? 'Create rule' : 'Save';
+    $failed = $errors->any();
+    $templateOptions = $templates->mapWithKeys(fn ($t) => [(string) $t->id => $t->name])->all();
+    $currentTemplate = $rule?->email_template_id;
+    $stale = null;
+    if ($currentTemplate && ! array_key_exists((string) $currentTemplate, $templateOptions)) {
+        $stale = ($rule->emailTemplate->name ?? 'A deleted template').' (switched off)';
+    }
+    $groupOptions = $customerGroups->mapWithKeys(fn ($g) => [(string) $g->id => $g->name])->all();
+@endphp
+<x-abandoned-carts::space :title="$heading" active="rules" :heading="$heading" :back="['Rules', $list]">
+    <x-slot:actions>
+        @unless ($creating)
+            <x-ui.row-menu label="More actions for this rule" id="rule-more">
+                <form method="POST" action="{{ route('admin.abandoned-carts.rules.destroy', $rule) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        data-confirm="Delete this rule?"
+                        data-confirm-text="Carts stop getting this reminder. Reminders already sent stay in the log."
+                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        @endunless
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($failed)
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-    <x-admin.form :action="$rule ? route('admin.abandoned-carts.rules.update', $rule) : route('admin.abandoned-carts.rules.store')"
-                   :method="$rule ? 'PUT' : 'POST'">
-        <div class="v-settle">
-            <x-admin.panel title="Rule">
-                <x-admin.field name="email_template_id" label="Email template" required>
-                    <select name="email_template_id" required class="v-control">
-                        <option value="">Select template…</option>
-                        @foreach ($templates as $template)
-                            <option value="{{ $template->id }}" @selected(old('email_template_id', $rule?->email_template_id) == $template->id)>{{ $template->name }}</option>
-                        @endforeach
-                    </select>
-                </x-admin.field>
-                <div class="v-gap">
-                    <x-admin.field name="customer_group_id" label="Customer group">
-                        <select name="customer_group_id" class="v-control">
-                            <option value="">All groups</option>
-                            @foreach ($customerGroups as $group)
-                                <option value="{{ $group->id }}" @selected(old('customer_group_id', $rule?->customer_group_id) == $group->id)>{{ $group->name }}</option>
-                            @endforeach
-                        </select>
-                    </x-admin.field>
-                </div>
-                <div class="v-gap v-grid v-grid--3">
-                    <x-admin.field name="max_sends" label="Max sends" required hint="Per cart, per rule.">
-                        <input type="number" name="max_sends" min="1" max="100" required class="v-control" value="{{ old('max_sends', $rule?->max_sends ?? 1) }}">
-                    </x-admin.field>
-                    <x-admin.field name="min_cart_age_hours" label="Min cart age (hours)" required hint="How old a cart must be before the first send.">
-                        <input type="number" name="min_cart_age_hours" min="1" max="8760" required class="v-control" value="{{ old('min_cart_age_hours', $rule?->min_cart_age_hours ?? 1) }}">
-                    </x-admin.field>
-                    <x-admin.field name="priority" label="Priority" required hint="Higher is checked first.">
-                        <input type="number" name="priority" min="0" max="999" required class="v-control" value="{{ old('priority', $rule?->priority ?? 0) }}">
-                    </x-admin.field>
-                </div>
-                <div class="v-gap">
-                    <label class="v-toggle">
-                        <input type="hidden" name="is_active" value="0">
-                        <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $rule?->is_active ?? true))>
-                        <span class="v-toggle__track" aria-hidden="true"></span>
-                        <span>Active</span>
-                    </label>
-                </div>
-            </x-admin.panel>
-        </div>
-    </x-admin.form>
+    <form id="{{ $formId }}" method="POST" novalidate autocomplete="off"
+          action="{{ $creating ? route('admin.abandoned-carts.rules.store') : route('admin.abandoned-carts.rules.update', $rule) }}"
+          data-save-mode="page" @if ($failed) data-start-dirty @endif>
+        @csrf
+        @unless ($creating)
+            @method('PUT')
+        @endunless
+
+        <x-ui.settings-sheet title="Who gets what">
+            <x-ui.select name="email_template_id" label="Email template" required placeholder="Choose a template"
+                :options="$templateOptions" :value="$currentTemplate" :stale="$stale" />
+            <x-ui.select name="customer_group_id" label="Customer group" placeholder="All groups"
+                :options="$groupOptions" :value="$rule?->customer_group_id" />
+        </x-ui.settings-sheet>
+
+        <x-ui.settings-sheet title="When">
+            <x-ui.input name="min_cart_age_hours" label="Hours before the first send" type="number" min="1" max="8760" step="1" required mono
+                :value="(string) ($rule?->min_cart_age_hours ?? 1)" help="How long a cart must sit before this reminder goes out." />
+            <x-ui.input name="max_sends" label="Sends per cart" type="number" min="1" max="100" step="1" required mono
+                :value="(string) ($rule?->max_sends ?? 1)" help="The most times one cart gets this reminder." />
+            <x-ui.input name="priority" label="Priority" type="number" min="0" max="999" step="1" required mono
+                :value="(string) ($rule?->priority ?? 0)" help="Higher is checked first." />
+            <x-ui.switch name="is_active" label="Active" :checked="(bool) ($rule?->is_active ?? true)" />
+        </x-ui.settings-sheet>
+    </form>
 </x-abandoned-carts::space>
