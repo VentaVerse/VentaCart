@@ -1,7 +1,6 @@
-/* The one admin stylesheet. Chrome first (tokens, ground, shell,
-   palette), then the surface system every page is written in, then
-   the day sheet's own vocabulary. One bundle, one skin (owner
-   directive 2026-08-21). */
+/* The admin stylesheet the pages written before the UI kit still read:
+   chrome first (tokens, ground, shell, palette), then the surface
+   system those pages are written in. One bundle, one skin. */
 
 @import "./tokens.css";
 @import "./base.css";
@@ -13,7 +12,6 @@
 @import "./layout/kit-frame.css";
 @import "./components/ui.css";
 @import "./components/secret.css";
-@import "./components/day.css";
 @import "./components/package-upload.css";
 @import "./components/menus.css";
 @import "./components/combobox.css";

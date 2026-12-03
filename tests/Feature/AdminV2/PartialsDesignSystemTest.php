@@ -6,7 +6,7 @@ use Tests\TestCase;
 
 /**
  * The partials that were the last unconverted surface in the admin: the
- * media manager, the image picker, the dual listbox and the payment
+ * media manager, the image picker and the payment
  * availability editor. Between them they held every raw Tailwind palette
  * utility and every non-token radius in the admin tree.
  *
@@ -36,7 +36,6 @@ class PartialsDesignSystemTest extends TestCase
             // a script, so the script is held to the same rules.
             'media-page' => $base . '/media/index.blade.php',
             'media-page-tools' => resource_path('js/media-library/manage.js'),
-            'dual-listbox' => $base . '/partials/dual-listbox.blade.php',
             'availability' => $base . '/settings/payments/partials/availability.blade.php',
         ];
     }
