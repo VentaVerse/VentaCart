@@ -677,9 +677,9 @@ class ReskinWaveTest extends TestCase
             route('admin.coupons.edit', $coupon),
         ];
 
-        // Bank account editor migrated to the v settings shell.
+        // The bank account editor is a kit record.
         $this->get(route('admin.bank-accounts.edit', $bankAccount))
-            ->assertOk()->assertSee('v-embed', false);
+            ->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-embed', false);
 
         // The flat rate and free shipping rule pages are kit pages.
         foreach ([
@@ -692,14 +692,12 @@ class ReskinWaveTest extends TestCase
             $this->get($url)->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-embed', false);
         }
 
-        // The weight-based forms migrated to the v settings shell.
-        $vRoutes = [
+        // The weight-based forms are kit records too.
+        foreach ([
             route('admin.weight-based-methods.create'),
             route('admin.weight-based-methods.edit', $weightMethod),
-        ];
-
-        foreach ($vRoutes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-embed', false);
+        ] as $url) {
+            $this->get($url)->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-embed', false);
         }
 
         foreach ($routes as $url) {

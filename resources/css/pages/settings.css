@@ -206,3 +206,19 @@ body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-f
 .sync-log .table td { vertical-align: top; }
 .sync-log__call { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .sync-log__endpoint { font-size: var(--text-mono); overflow-wrap: anywhere; }
+
+/* Weight Based: each method a sheet that opens in place, and its weight tiers as rows. */
+.wb-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.wb-method__head { display: flex; align-items: center; gap: var(--space-3); }
+.wb-method__about { flex: 1; min-width: 0; }
+.wb-method__body { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.wb-checks { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.wb-checks legend { margin-bottom: var(--space-2); }
+.wb-tiers__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.wb-tiers__rows { display: flex; flex-direction: column; gap: var(--space-2); }
+.wb-tier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--space-2); align-items: center; }
+.wb-tier--head { font-size: var(--text-caption); color: var(--ink-3); }
+.wb-tier--head > span { text-align: right; }
+.wb-tier--head > span:last-child { width: 32px; }
+@media (max-width: 719px) { .wb-method__head { flex-wrap: wrap; } }
+.pay-qr--lg { width: 96px; height: 96px; }

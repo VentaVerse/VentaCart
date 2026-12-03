@@ -1,118 +1,101 @@
+{{-- One weight-based method, for adding one ($method null) and for one on file. A record under a
+     link back to Weight Based: its names, order and Active, its weight tiers, and the geo zones
+     and customer groups it quotes for. Save in the header and the save bar, Delete in the
+     overflow menu behind the kit's confirm. The fields post as before. --}}
 @php
+    $creating = $method === null;
+    $formId = 'weight-method-form';
+    $list = route('admin.shipping-settings.weight-based');
+    $title = $creating ? 'New weight-based method' : ($method->admin_name ?: $method->name);
+    $saveLabel = $creating ? 'Create method' : 'Save';
+    $failed = $errors->any();
     $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
     $costLabel = $storeSymbol !== '' ? "Cost ({$storeSymbol})" : 'Cost';
+    $ratesData = old('rates', []);
+    if (empty($ratesData) && $method?->rates) {
+        $ratesData = $method->rates->map(fn ($r) => ['weight_from' => $r->weight_from, 'weight_to' => $r->weight_to, 'cost' => $r->cost])->toArray();
+    }
+    $selectedGeoZones = collect(old('geo_zone_ids', $method?->geoZones?->pluck('id')->toArray() ?? []))->map(fn ($v) => (int) $v)->all();
+    $selectedGroups = collect(old('customer_group_ids', $method?->customerGroups?->pluck('id')->toArray() ?? []))->map(fn ($v) => (int) $v)->all();
 @endphp
-<x-admin.shell :title="$method ? 'Edit weight-based method' : 'Add weight-based method'">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.shipping-settings.index') }}">Shipping</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.shipping-settings.weight-based') }}">Weight Based</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $method?->admin_name ?: ($method?->name ?? 'New') }}</span>
+<x-admin.page :title="$title" :trail="[['Weight Based', $list]]" :styles="['resources/css/pages/settings.css']">
+    <x-slot:actions>
+        @unless ($creating)
+            <x-ui.row-menu :label="'More actions for '.$title" id="weight-method-more">
+                <form method="POST" action="{{ route('admin.weight-based-methods.destroy', $method) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        :data-confirm="'Delete '.$title.'?'"
+                        data-confirm-text="All weight tiers for this method are removed."
+                        data-confirm-label="Delete method">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        @endunless
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($failed)
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
+
+    <form id="{{ $formId }}" method="POST" novalidate autocomplete="off" class="pay-page"
+          action="{{ $creating ? route('admin.weight-based-methods.store') : route('admin.weight-based-methods.update', $method) }}"
+          data-save-mode="page" @if ($failed) data-start-dirty @endif
+          x-data="{
+              rates: @js($ratesData),
+              addRate() {
+                  const last = this.rates.length > 0 ? this.rates[this.rates.length - 1] : null;
+                  this.rates.push({
+                      weight_from: last ? last.weight_to : '0.000',
+                      weight_to: last ? (parseFloat(last.weight_to) + 5).toFixed(3) : '5.000',
+                      cost: last ? last.cost : '0.00',
+                  });
+                  this.changed();
+              },
+              changed() { this.$nextTick(() => this.$root.dispatchEvent(new Event('change'))); },
+          }">
+        @csrf
+        @unless ($creating)
+            @method('PUT')
+        @endunless
+
+        <x-ui.settings-sheet title="Method">
+            <x-ui.input name="admin_name" label="Admin name" :value="$method?->admin_name" help="Never shown to customers. Blank copies the checkout name." />
+            <x-ui.input name="name" label="Checkout name" required :value="$method?->name" />
+            <x-ui.input name="sort_order" type="number" label="Sort order" mono :value="$method?->sort_order ?? 0" />
+            <x-ui.switch name="is_active" label="Active" :checked="(bool) ($method?->is_active ?? true)" />
+        </x-ui.settings-sheet>
+
+        <x-ui.settings-sheet title="Weight tiers" line="The method quotes nothing until a tier covers the cart's weight.">
+            <div class="set-sheet__pad">
+                @include('shipping-weight-based::partials.tiers', ['prefix' => 'rates', 'costLabel' => $costLabel])
             </div>
-            <h1 class="v-head__title">{{ $method ? ($method->admin_name ?: $method->name) : 'Add weight-based method' }}</h1>
-        </div>
-    </div>
+        </x-ui.settings-sheet>
 
-    @php
-        $ratesData = old('rates', []);
-        if (empty($ratesData) && $method?->rates) {
-            $ratesData = $method->rates->map(fn ($r) => ['weight_from' => $r->weight_from, 'weight_to' => $r->weight_to, 'cost' => $r->cost])->toArray();
-        }
-    @endphp
-
-    <x-admin.form :action="$method ? route('admin.weight-based-methods.update', $method) : route('admin.weight-based-methods.store')"
-                   :method="$method ? 'PUT' : 'POST'" class="v-settle">
-      <div x-data="{
-            rates: @js($ratesData),
-            addRate() {
-                const last = this.rates.length > 0 ? this.rates[this.rates.length - 1] : null;
-                this.rates.push({
-                    weight_from: last ? last.weight_to : '0.000',
-                    weight_to: last ? (parseFloat(last.weight_to) + 5).toFixed(3) : '5.000',
-                    cost: last ? last.cost : '0.00',
-                });
-            },
-        }">
-        <x-admin.panel title="Method">
-            <div class="v-grid v-grid--2">
-                <x-admin.field name="admin_name" label="Admin name" hint="Never shown to customers. Blank copies the checkout name.">
-                    <input type="text" name="admin_name" class="v-control"
-                           value="{{ old('admin_name', $method?->admin_name) }}">
-                </x-admin.field>
-                <x-admin.field name="name" label="Checkout name" required>
-                    <input type="text" name="name" required class="v-control"
-                           value="{{ old('name', $method?->name) }}">
-                </x-admin.field>
+        <x-ui.settings-sheet title="Where it quotes" line="None checked quotes for every zone or every customer.">
+            <div class="set-sheet__pad">
+                <div class="grid grid--2">
+                    <fieldset class="wb-checks">
+                        <legend class="label">Geo zones</legend>
+                        @forelse ($geoZones as $zone)
+                            <x-ui.checkbox name="geo_zone_ids[]" :value="$zone->id" :label="$zone->name" :checked="in_array($zone->id, $selectedGeoZones, true)" />
+                        @empty
+                            <p class="note">No geo zones configured.</p>
+                        @endforelse
+                    </fieldset>
+                    <fieldset class="wb-checks">
+                        <legend class="label">Customer groups</legend>
+                        @foreach ($customerGroups as $group)
+                            <x-ui.checkbox name="customer_group_ids[]" :value="$group->id" :label="$group->name" :checked="in_array($group->id, $selectedGroups, true)" />
+                        @endforeach
+                    </fieldset>
+                </div>
             </div>
-            <div class="v-gap v-actrow">
-                <x-admin.field name="sort_order" label="Sort order">
-                    <input type="number" name="sort_order" class="v-control v-mono v-w-sort" value="{{ old('sort_order', $method?->sort_order ?? 0) }}">
-                </x-admin.field>
-                <label class="v-toggle">
-                    <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $method?->is_active ?? true))>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    Active
-                </label>
-            </div>
-        </x-admin.panel>
-
-        <x-admin.panel title="Weight tiers">
-            <x-slot:acts>
-                <button type="button" class="v-btn v-btn--secondary v-btn--sm" @click="addRate(); touch()">
-                    <x-admin.icon name="plus" /> Add tier
-                </button>
-            </x-slot:acts>
-            <template x-if="rates.length > 0">
-                <div>
-                    <template x-for="(rate, i) in rates" :key="i">
-                        <div class="v-row">
-                            <input type="number" :name="'rates['+i+'][weight_from]'" x-model="rate.weight_from" step="0.001" min="0" aria-label="Weight from (kg)" class="v-control v-mono">
-                            <input type="number" :name="'rates['+i+'][weight_to]'" x-model="rate.weight_to" step="0.001" min="0" aria-label="Weight to (kg)" class="v-control v-mono">
-                            <input type="number" :name="'rates['+i+'][cost]'" x-model="rate.cost" step="0.01" min="0" aria-label="{{ $costLabel }}" class="v-control v-mono">
-                            <button type="button" class="v-row__x" @click="rates.splice(i, 1); touch()" aria-label="Remove tier"><x-admin.icon name="x" /></button>
-                        </div>
-                    </template>
-                </div>
-            </template>
-            <template x-if="rates.length === 0">
-                <div class="v-empty">
-                    <p class="v-empty__title">No weight tiers yet</p>
-                    <p class="v-empty__line">The method quotes nothing until a tier covers the cart's weight.</p>
-                </div>
-            </template>
-        </x-admin.panel>
-
-        <div class="v-grid v-grid--2 v-gap">
-            <x-admin.panel title="Geo zones" note="None checked quotes for every zone.">
-                @php $selectedGeoZones = collect(old('geo_zone_ids', $method?->geoZones?->pluck('id')->toArray() ?? []))->map(fn ($v) => (int) $v)->all(); @endphp
-                <div class="v-checklist">
-                    @foreach ($geoZones as $zone)
-                        <label class="v-check">
-                            <input type="checkbox" name="geo_zone_ids[]" value="{{ $zone->id }}" @checked(in_array($zone->id, $selectedGeoZones, true))>
-                            {{ $zone->name }}
-                        </label>
-                    @endforeach
-                    @if ($geoZones->isEmpty())
-                        <p class="v-cell-quiet">No geo zones configured.</p>
-                    @endif
-                </div>
-            </x-admin.panel>
-            <x-admin.panel title="Customer groups" note="None checked quotes for every customer.">
-                @php $selectedGroups = collect(old('customer_group_ids', $method?->customerGroups?->pluck('id')->toArray() ?? []))->map(fn ($v) => (int) $v)->all(); @endphp
-                <div class="v-checklist">
-                    @foreach ($customerGroups as $group)
-                        <label class="v-check">
-                            <input type="checkbox" name="customer_group_ids[]" value="{{ $group->id }}" @checked(in_array($group->id, $selectedGroups, true))>
-                            {{ $group->name }}
-                        </label>
-                    @endforeach
-                </div>
-            </x-admin.panel>
-        </div>
-      </div>
-    </x-admin.form>
-</x-admin.shell>
+        </x-ui.settings-sheet>
+    </form>
+</x-admin.page>

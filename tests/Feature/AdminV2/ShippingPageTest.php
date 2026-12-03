@@ -185,7 +185,7 @@ class ShippingPageTest extends TestCase
         $response->assertOk()->assertSee('<h1 class="phead__title">Free Shipping</h1>', false)->assertSee('Big orders');
     }
 
-    public function test_weight_based_page_renders_in_new_shell_with_bulk_update_field_names(): void
+    public function test_weight_based_page_is_a_kit_page_with_bulk_update_field_names(): void
     {
         $this->actingAs(User::factory()->create());
         Store::firstOrCreate(['id' => 1], ['name' => 'Test Store', 'code' => 'test']);
@@ -197,7 +197,7 @@ class ShippingPageTest extends TestCase
 
         $response = $this->get(route('admin.shipping-settings.weight-based'));
 
-        $response->assertOk()->assertSee('v-embed', false);
+        $response->assertOk()->assertSee('<h1 class="phead__title">Weight Based</h1>', false);
         $response->assertSee('methods[' . $method->id . '][name]', false);
         $response->assertSee('methods[' . $method->id . '][admin_name]', false);
         $response->assertSee('methods[' . $method->id . '][is_active]', false);
@@ -224,7 +224,7 @@ class ShippingPageTest extends TestCase
             ->assertSee('Standard')->assertSee('Metro Manila')->assertSee('Resellers');
     }
 
-    public function test_dhl_page_renders_in_new_shell_with_masked_credentials(): void
+    public function test_dhl_page_is_a_kit_page_with_masked_credentials(): void
     {
         $this->actingAs(User::factory()->create());
         $plain = 'supersecretsiteid';
@@ -236,7 +236,7 @@ class ShippingPageTest extends TestCase
 
         $response = $this->get(route('admin.shipping-settings.dhl'));
 
-        $response->assertOk()->assertSee('v-embed', false);
+        $response->assertOk()->assertSee('<h1 class="phead__title">DHL Express</h1>', false);
         $response->assertDontSee($plain);
         $response->assertSee($expectedMask);
     }
