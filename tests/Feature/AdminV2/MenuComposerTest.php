@@ -327,6 +327,57 @@ class MenuComposerTest extends TestCase
         $this->assertSame($host->id, $loose->fresh()->parent_id);
     }
 
+    /** The page and the item page are drawn with the admin UI kit. */
+    public function test_the_menu_pages_are_kit_pages_with_the_arrangement_as_the_page_save(): void
+    {
+        $top = $this->item(['label' => 'Guitars']);
+        $used = $this->item(['label' => 'Used', 'parent_id' => $top->id]);
+
+        $html = $this->get(route('admin.menus'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<h1 class="phead__title">Menus</h1>', $html);
+        $this->assertStringNotContainsString('v-head', $html);
+        // The arrangement form is the page's save, from the header and the save bar.
+        $this->assertStringContainsString('<form id="menu-arrange-form" method="POST" action="' . route('admin.menus.arrange', $this->main) . '" data-save-mode="page"', $html);
+        $this->assertMatchesRegularExpression('/type="submit"[^>]*form="menu-arrange-form"/', $html);
+        $this->assertStringContainsString('data-savebar-for="menu-arrange-form"', $html);
+        // Its payload starts as the saved arrangement, so the save bar stays down until a row moves.
+        $payload = json_encode(['items' => [['id' => $top->id, 'parent_id' => null], ['id' => $used->id, 'parent_id' => $top->id]]]);
+        $this->assertStringContainsString('name="payload" value="' . e($payload) . '"', $html);
+        // A row deletes through the one item delete form, behind the kit's confirm.
+        $this->assertStringContainsString('<form id="menu-item-delete" method="POST"', $html);
+        $this->assertStringContainsString('form="menu-item-delete"', $html);
+        $this->assertStringContainsString(':data-confirm="\'Delete \' + name(row) + \'?\'"', $html);
+        // The menu switch is a set of real links.
+        $this->assertStringContainsString('<nav class="seg menu-switch" aria-label="Menus">', $html);
+        $this->assertMatchesRegularExpression('/aria-current="page"\s*>Main menu<\/a>/', $html);
+        // Add a menu and Rename open kit modals.
+        $this->assertStringContainsString('data-open="menu-add"', $html);
+        $this->assertStringContainsString('<div class="overlay" id="menu-add" hidden>', $html);
+        $this->assertStringContainsString('<div class="overlay" id="menu-rename" hidden>', $html);
+
+        $html = $this->get(route('admin.menus.items.edit', $used))->assertOk()->getContent();
+        $this->assertStringContainsString('<h1 class="phead__title">Used</h1>', $html);
+        $this->assertStringContainsString('<form id="menu-item-form" method="POST" action="' . route('admin.menus.items.update', $used) . '"', $html);
+        $this->assertStringContainsString('data-savebar-for="menu-item-form"', $html);
+        $this->assertMatchesRegularExpression(
+            '/<form method="POST" action="' . preg_quote(route('admin.menus.items.destroy', $used), '/') . '">.*?name="_method" value="DELETE".*?data-confirm="Delete Used\?"/s',
+            $html,
+        );
+    }
+
+    public function test_a_refused_add_or_rename_opens_its_modal_again(): void
+    {
+        $bag = (new \Illuminate\Support\ViewErrorBag)->put('renameMenu', new \Illuminate\Support\MessageBag(['name' => 'Another menu has this name.']));
+        $html = $this->withSession(['errors' => $bag, '_old_input' => ['name' => 'Footer menu']])->get(route('admin.menus'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<div class="overlay" id="menu-rename" hidden data-open-on-load>', $html);
+        $this->assertStringContainsString('<div class="overlay" id="menu-add" hidden>', $html);
+        $this->assertStringContainsString('id="f-menu-rename-name" name="name" value="Footer menu"', $html);
+        $this->assertStringContainsString('id="f-menu-add-name" name="name" value=""', $html);
+        $this->assertStringContainsString('Another menu has this name.', $html);
+    }
+
     /** The page has an empty state, and its styles and script come from the admin bundle. */
     public function test_an_empty_menu_says_how_to_start(): void
     {
