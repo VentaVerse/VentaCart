@@ -37,115 +37,96 @@
     }
 @endphp
 
-<x-admin.panel title="Availability rule">
+{{-- The method's one availability rule: what it says now, in sentences, then the rule's fields.
+     Order limits, the conditions that must all match, and the ones that hide the method. The
+     rule is its own form, saved from the save bar; Delete rule removes it behind the kit's
+     confirm, and the method is then available everywhere. --}}
+<x-ui.settings-sheet title="Availability rule" id="sheet-rule-now">
     @if ($restriction && count($sentences) > 0)
-        <ul class="v-rulelist">
-            @foreach ($sentences as $sentence)
-                <li>{{ $sentence }}</li>
-            @endforeach
-        </ul>
-    @else
-        <p class="v-cell-quiet">Available everywhere.</p>
-    @endif
-</x-admin.panel>
-
-
-{{-- The rule's fields are typeable straight away, so the save bar
-     owns this form like every other settings surface. --}}
-<x-admin.form :header-save="false" :action="$restriction ? route('admin.payment-restrictions.update', $restriction) : route('admin.payment-restrictions.store')"
-               :method="$restriction ? 'PUT' : 'POST'" id="pay-availability-form">
-    @unless ($restriction)
-        <input type="hidden" name="payment_method" value="{{ $method }}">
-    @endunless
-<x-admin.panel :title="$restriction ? 'Edit availability rule' : 'Add availability rule'">
-
-        <div class="v-label v-gap-sm">Order limits</div>
-        <div class="v-grid v-grid--3">
-            <x-admin.field name="min_total" label="Min order total">
-                <input type="number" name="min_total" min="0" step="0.01" class="v-control v-mono" value="{{ old('min_total', $restriction?->min_total) }}">
-            </x-admin.field>
-            <x-admin.field name="max_total" label="Max order total">
-                <input type="number" name="max_total" min="0" step="0.01" class="v-control v-mono" value="{{ old('max_total', $restriction?->max_total) }}">
-            </x-admin.field>
-            <x-admin.field name="min_weight" label="Min weight (kg)">
-                <input type="number" name="min_weight" min="0" step="0.01" class="v-control v-mono" value="{{ old('min_weight', $restriction?->min_weight) }}">
-            </x-admin.field>
-            <x-admin.field name="max_weight" label="Max weight (kg)">
-                <input type="number" name="max_weight" min="0" step="0.01" class="v-control v-mono" value="{{ old('max_weight', $restriction?->max_weight) }}">
-            </x-admin.field>
-            <x-admin.field name="min_quantity" label="Min quantity">
-                <input type="number" name="min_quantity" min="1" class="v-control v-mono" value="{{ old('min_quantity', $restriction?->min_quantity) }}">
-            </x-admin.field>
-            <x-admin.field name="max_quantity" label="Max quantity">
-                <input type="number" name="max_quantity" min="1" class="v-control v-mono" value="{{ old('max_quantity', $restriction?->max_quantity) }}">
-            </x-admin.field>
+        <div class="set-sheet__pad">
+            <ul class="pay-rules">
+                @foreach ($sentences as $sentence)
+                    <li>{{ $sentence }}</li>
+                @endforeach
+            </ul>
         </div>
+    @else
+        <div class="set-sheet__pad"><p class="note">No condition is set, so {{ $name }} shows at every checkout.</p></div>
+    @endif
+    @if ($restriction)
+        <x-slot:tools>
+            <form method="POST" action="{{ route('admin.payment-restrictions.destroy', $restriction) }}">
+                @csrf
+                @method('DELETE')
+                <x-ui.button size="row" variant="danger" type="submit" icon="trash"
+                    data-confirm="Delete the availability rule?"
+                    :data-confirm-text="'Every condition is removed. '.$name.' becomes available everywhere.'"
+                    data-confirm-label="Delete rule">Delete rule</x-ui.button>
+            </form>
+        </x-slot:tools>
+    @endif
+</x-ui.settings-sheet>
 
-        <div class="v-gap-lg">
-            <div class="v-label v-gap-sm">Include conditions <x-admin.help text="A section left empty is skipped; every filled section must match." /></div>
-            <x-admin.picklist name="geo_zone_ids" label="Only for these geo zones"
-                hint="The shipping address must fall in one of the picked zones."
-                :items="$zoneItems" :selected="old('geo_zone_ids', $restriction?->geo_zone_ids ?? [])" />
-            <div class="v-gap">
-                <x-admin.picklist name="customer_group_ids" label="Only for these customer groups"
+<form id="pay-availability-form" method="POST" autocomplete="off" data-save-mode="page"
+      action="{{ $restriction ? route('admin.payment-restrictions.update', $restriction) : route('admin.payment-restrictions.store') }}">
+    @csrf
+    @if ($restriction)
+        @method('PUT')
+    @else
+        <input type="hidden" name="payment_method" value="{{ $method }}">
+    @endif
+
+    <x-ui.settings-sheet title="Order limits" line="Leave a limit blank to skip it.">
+        <div class="set-sheet__pad">
+            <div class="grid grid--3">
+                <x-ui.input name="min_total" type="number" label="Min order total" min="0" step="0.01" mono :value="$restriction?->min_total" />
+                <x-ui.input name="max_total" type="number" label="Max order total" min="0" step="0.01" mono :value="$restriction?->max_total" />
+                <x-ui.input name="min_weight" type="number" label="Min weight (kg)" min="0" step="0.01" mono :value="$restriction?->min_weight" />
+                <x-ui.input name="max_weight" type="number" label="Max weight (kg)" min="0" step="0.01" mono :value="$restriction?->max_weight" />
+                <x-ui.input name="min_quantity" type="number" label="Min quantity" min="1" mono :value="$restriction?->min_quantity" />
+                <x-ui.input name="max_quantity" type="number" label="Max quantity" min="1" mono :value="$restriction?->max_quantity" />
+            </div>
+        </div>
+    </x-ui.settings-sheet>
+
+    <x-ui.settings-sheet title="Include conditions" line="A section left empty is skipped; every filled section must match.">
+        <div class="set-sheet__pad">
+            <div class="grid grid--2">
+                <x-admin.picklist kit name="geo_zone_ids" label="Only for these geo zones"
+                    hint="The shipping address must fall in one of the picked zones."
+                    :items="$zoneItems" :selected="old('geo_zone_ids', $restriction?->geo_zone_ids ?? [])" />
+                <x-admin.picklist kit name="customer_group_ids" label="Only for these customer groups"
                     :items="$groupItems" :selected="old('customer_group_ids', $restriction?->customer_group_ids ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="category_ids" label="Only when the cart contains these categories"
+                <x-admin.picklist kit name="category_ids" label="Only when the cart contains these categories"
                     :items="$categoryItems" :selected="old('category_ids', $restriction?->category_ids ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="brand_ids" label="Only when the cart contains these brands"
+                <x-admin.picklist kit name="brand_ids" label="Only when the cart contains these brands"
                     :items="$brandItems" :selected="old('brand_ids', $restriction?->brand_ids ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="currency_codes" label="Only in these currencies"
+                <x-admin.picklist kit name="currency_codes" label="Only in these currencies"
                     :items="$currencyItems" :selected="old('currency_codes', $restriction?->currency_codes ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="shipping_method_keys" label="Only with these shipping methods"
+                <x-admin.picklist kit name="shipping_method_keys" label="Only with these shipping methods"
                     :items="$shippingItems" :selected="old('shipping_method_keys', $restriction?->shipping_method_keys ?? [])" />
             </div>
         </div>
+    </x-ui.settings-sheet>
 
-        <div class="v-gap-lg">
-            <div class="v-label v-gap-sm">Exclude conditions <x-admin.help :text="'One match anywhere below hides ' . $name . '.'" /></div>
-            <x-admin.picklist name="exclude_geo_zone_ids" label="Exclude geo zones"
-                :items="$zoneItems" :selected="old('exclude_geo_zone_ids', $restriction?->exclude_geo_zone_ids ?? [])" />
-            <div class="v-gap">
-                <x-admin.picklist name="exclude_customer_group_ids" label="Exclude customer groups"
+    <x-ui.settings-sheet title="Exclude conditions" :line="'One match anywhere below hides '.$name.'.'">
+        <div class="set-sheet__pad">
+            <div class="grid grid--2">
+                <x-admin.picklist kit name="exclude_geo_zone_ids" label="Exclude geo zones"
+                    :items="$zoneItems" :selected="old('exclude_geo_zone_ids', $restriction?->exclude_geo_zone_ids ?? [])" />
+                <x-admin.picklist kit name="exclude_customer_group_ids" label="Exclude customer groups"
                     :items="$groupItems" :selected="old('exclude_customer_group_ids', $restriction?->exclude_customer_group_ids ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="exclude_category_ids" label="Exclude categories"
+                <x-admin.picklist kit name="exclude_category_ids" label="Exclude categories"
                     :items="$categoryItems" :selected="old('exclude_category_ids', $restriction?->exclude_category_ids ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="exclude_brand_ids" label="Exclude brands"
+                <x-admin.picklist kit name="exclude_brand_ids" label="Exclude brands"
                     :items="$brandItems" :selected="old('exclude_brand_ids', $restriction?->exclude_brand_ids ?? [])" />
-            </div>
-            <div class="v-gap">
-                <x-admin.picklist name="exclude_currency_codes" label="Exclude currencies"
+                <x-admin.picklist kit name="exclude_currency_codes" label="Exclude currencies"
                     :items="$currencyItems" :selected="old('exclude_currency_codes', $restriction?->exclude_currency_codes ?? [])" />
             </div>
         </div>
+    </x-ui.settings-sheet>
 
-        <div class="v-gap v-actrow">
-            <label class="v-toggle">
-                <input type="hidden" name="is_active" value="0">
-                <input type="checkbox" name="is_active" value="1" @checked((bool) old('is_active', $restriction?->is_active ?? true))>
-                <span class="v-toggle__track" aria-hidden="true"></span>
-                Active
-            </label>
-            @if ($restriction)
-                <button type="button" class="v-btn v-btn--danger" @click="$dispatch('v-confirm', 'delete-restriction-{{ $method }}')">Delete rule</button>
-            @endif
-        </div>
-</x-admin.panel>
-</x-admin.form>
-
-@if ($restriction)
-    <x-admin.confirm name="delete-restriction-{{ $method }}" title="Delete the availability rule?"
-        message="Every condition above is removed. {{ $name }} becomes available everywhere."
-        confirm="Delete rule" :action="route('admin.payment-restrictions.destroy', $restriction)" method="DELETE" />
-@endif
+    <x-ui.settings-sheet title="Rule" id="sheet-rule-active">
+        <x-ui.switch name="is_active" label="Active" :checked="(bool) ($restriction?->is_active ?? true)" id="f-rule-active" />
+    </x-ui.settings-sheet>
+</form>

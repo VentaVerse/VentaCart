@@ -175,3 +175,19 @@ body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-f
 
 /* A feature's scheduled task, drawn as one more block of its settings form. */
 * + .task-sheet { margin-top: 26px; }
+
+/* A searchable pick list on a kit page: a search, the count picked, and a scrolling checklist. */
+.pick__box { border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); }
+.pick__top { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); border-bottom: 1px solid var(--line); }
+.pick__top .input { flex: 1 1 auto; min-width: 0; }
+.pick__count { flex: none; font-size: var(--text-caption); color: var(--ink-3); }
+.pick__list { max-height: 196px; overflow-y: auto; padding: var(--space-1) var(--space-3); }
+.pick__item { display: flex; padding: 4px 0; }
+
+/* A payment or shipping method's page: its settings sheets at a reading width. */
+.pay-page { max-width: 760px; }
+.pay-page form + .set-sheet, .pay-page .set-sheet + form, .pay-page form + form { margin-top: 26px; }
+.pay-rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.pay-qr { width: 40px; height: 40px; border-radius: var(--radius-mark); object-fit: cover; border: 1px solid var(--line); }
+.pay-page form > * + .pay-mode, .pay-page .pay-mode + .pay-mode { margin-top: 26px; }
+.pay-page .pay-mode + .pay-mode[style*="none"] { margin: 0; }

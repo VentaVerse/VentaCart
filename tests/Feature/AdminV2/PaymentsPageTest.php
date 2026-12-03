@@ -24,13 +24,14 @@ class PaymentsPageTest extends TestCase
         $manager->bootEnabled();
     }
 
-    public function test_landing_renders_method_cards_in_new_shell(): void
+    public function test_landing_renders_method_rows_as_a_kit_list(): void
     {
         $this->actingAs(User::factory()->create());
 
         $this->get(route('admin.payment-settings.index'))
             ->assertOk()
-            ->assertSee('v-embed', false)
+            ->assertSee('<h1 class="phead__title">Payments</h1>', false)
+            ->assertSee('data-payments', false)
             ->assertSee('Bank Transfer')->assertSee('Cash on Delivery')->assertSee('HitPay')
             ->assertSee('Configure');
     }

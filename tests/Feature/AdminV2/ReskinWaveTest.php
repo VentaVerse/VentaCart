@@ -1177,7 +1177,7 @@ class ReskinWaveTest extends TestCase
         // the method page's own Availability tab, reached through Configure.
         $this->get(route('admin.payment-settings.index'))
             ->assertOk()
-            ->assertSee('v-embed', false)
+            ->assertSee('<h1 class="phead__title">Payments</h1>', false)
             ->assertSee(route('admin.payment-settings.show', 'bank_transfer'), false);
 
         $this->get(route('admin.payment-settings.show', 'bank_transfer'))
