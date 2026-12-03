@@ -501,9 +501,6 @@ class ReskinWaveTest extends TestCase
             route('admin.customer-groups.index'),
             route('admin.customer-groups.create'),
             route('admin.customer-groups.edit', $group),
-            route('admin.blog.index'),
-            route('admin.blog.create'),
-            route('admin.blog.edit', $post),
             route('admin.blog-categories.index'),
             route('admin.blog-categories.create'),
             route('admin.blog-categories.edit', $blogCategory),
@@ -513,8 +510,11 @@ class ReskinWaveTest extends TestCase
             $this->get($url)->assertOk()->assertSee('v-admin', false);
         }
 
-        // The store pages are kit pages.
-        foreach ([route('admin.pages.index'), route('admin.pages.create'), route('admin.pages.edit', $page)] as $url) {
+        // The store pages and the blog posts are kit pages.
+        foreach ([
+            route('admin.pages.index'), route('admin.pages.create'), route('admin.pages.edit', $page),
+            route('admin.blog.index'), route('admin.blog.create'), route('admin.blog.edit', $post),
+        ] as $url) {
             $this->get($url)->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-head', false);
         }
     }

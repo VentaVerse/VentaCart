@@ -15,25 +15,28 @@ class BlogPostController extends Controller
 {
     public function index(Request $request)
     {
-        $query = BlogPost::with('category');
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
+        $category = $request->input('category_id');
+        $category = is_scalar($category) && ctype_digit((string) $category) ? (string) $category : '';
+        $status = $request->input('status');
+        $status = in_array($status, ['published', 'draft'], true) ? $status : '';
+        $filtered = $search !== '' || $category !== '' || $status !== '';
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where('title', 'like', "%{$search}%");
-        }
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 20);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
 
-        if ($request->filled('category_id')) {
-            $query->where('blog_category_id', $request->input('category_id'));
-        }
-
-        if ($request->filled('status')) {
-            $query->where('is_published', $request->input('status') === 'published');
-        }
-
-        $posts = $query->latest('published_at')->paginate(20)->withQueryString();
+        $posts = BlogPost::with('category')
+            ->when($search !== '', fn ($q) => $q->where('title', 'like', '%' . $search . '%'))
+            ->when($category !== '', fn ($q) => $q->where('blog_category_id', (int) $category))
+            ->when($status !== '', fn ($q) => $q->where('is_published', $status === 'published'))
+            ->latest('published_at')->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
         $categories = BlogCategory::orderBy('sort_order')->get();
 
-        return view('blog::blog.index', compact('posts', 'categories'));
+        return view('blog::blog.index', compact('posts', 'categories', 'search', 'category', 'status', 'filtered'));
     }
 
     public function create()
