@@ -222,3 +222,10 @@ body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-f
 .wb-tier--head > span:last-child { width: 32px; }
 @media (max-width: 719px) { .wb-method__head { flex-wrap: wrap; } }
 .pay-qr--lg { width: 96px; height: 96px; }
+
+/* Upload a theme or extension: the file box, the recent uploads under their own heading, and a
+   long file name or refusal broken anywhere it must. */
+.input.upload-file { padding-top: 6px; height: auto; min-height: var(--control-h); }
+.upload-head { margin: var(--stack-gap) 0 var(--space-3); font-size: var(--text-body); font-weight: var(--w-label); }
+.upload-name, .upload-why { overflow-wrap: anywhere; }
+.upload-why { max-width: 60ch; white-space: normal; }

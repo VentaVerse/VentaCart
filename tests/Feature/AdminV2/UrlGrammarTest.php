@@ -506,9 +506,11 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/extensions/theme');
 
-        $response->assertOk();
-        // The theme directory's entry sits outside every group, so its trail is its own.
-        $this->assertBreadcrumbTrail($response->getContent(), ['Themes']);
+        // A kit page: the theme directory's entry sits outside every group, so the page is
+        // titled by itself, with no trail above it.
+        $response->assertOk()
+            ->assertSee('<h1 class="phead__title">Themes</h1>', false)
+            ->assertDontSee('class="phead__back"', false);
     }
 
     /** Task 2: the Fulfillment sidebar item (admin-nav) supplies the queue's crumb. */

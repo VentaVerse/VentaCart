@@ -72,4 +72,34 @@ class ThemeDirectoryTest extends TestCase
         app(ThemeService::class)->clearCache();
         $this->assertSame(ThemeService::bundled(), app(ThemeService::class)->getActiveTheme());
     }
+
+    /** The list is drawn with the admin UI kit: the live row's Edit or menu, and Uninstall behind the kit's confirm. */
+    public function test_the_list_is_a_kit_list_with_uninstall_behind_a_confirm(): void
+    {
+        $slug = ThemeService::bundled();
+        $html = $this->get(route('admin.theme.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<h1 class="phead__title">Themes</h1>', $html);
+        $this->assertStringContainsString('table--phone-cards', $html);
+        $this->assertMatchesRegularExpression('/<tr data-theme="'.preg_quote($slug, '/').'"[^>]*class="is-live"/', $html);
+        $this->assertMatchesRegularExpression('/id="theme-menu-'.preg_quote($slug, '/').'".*?action="'.preg_quote(route('admin.theme.package.uninstall'), '/').'".*?data-confirm="Uninstall /s', $html);
+        $this->assertStringNotContainsString('v-head', $html);
+        $this->assertStringNotContainsString('confirm(', $html);
+    }
+
+    public function test_the_upload_page_is_a_kit_page(): void
+    {
+        $admin = User::factory()->create(['role_id' => \App\Models\Role::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Admin'])->id]);
+        $this->actingAs($admin);
+
+        $html = $this->get(route('admin.extensions.upload'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<h1 class="phead__title">Upload a theme or extension</h1>', $html);
+        $this->assertStringContainsString('action="'.route('admin.extensions.upload.store').'"', $html);
+        $this->assertStringContainsString('enctype="multipart/form-data"', $html);
+        $this->assertStringContainsString('No uploads yet', $html);
+        $this->assertStringNotContainsString('v-head', $html);
+
+        $this->assertStringContainsString('href="'.route('admin.extensions.upload').'"', $this->get(route('admin.theme.index'))->getContent());
+    }
 }

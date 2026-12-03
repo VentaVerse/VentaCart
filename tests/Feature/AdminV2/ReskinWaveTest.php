@@ -986,8 +986,8 @@ class ReskinWaveTest extends TestCase
         $this->get(route('admin.shipping-couriers.index'))
             ->assertOk()->assertSee('<h1 class="phead__title">Couriers</h1>', false);
 
-        // The Themes list is still in the earlier shell.
-        $this->get(route('admin.theme.index'))->assertOk()->assertSee('v-embed', false);
+        // The Themes list is a kit list.
+        $this->get(route('admin.theme.index'))->assertOk()->assertSee('<h1 class="phead__title">Themes</h1>', false)->assertDontSee('v-head', false);
 
         // Stock alerts is a kit page.
         foreach ([
