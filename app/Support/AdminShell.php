@@ -49,6 +49,18 @@ class AdminShell
     private const THEME_KEY = 'vTheme';
 
     /**
+     * The app's own Vite entries every admin page loads after the kit's: the stylesheet for
+     * the pieces the app adds to the kit's frame (the command palette, the stored-secret
+     * control, x-cloak), the admin script that runs them, and Alpine.
+     *
+     * @return list<string>
+     */
+    public static function frameEntries(): array
+    {
+        return ['resources/css/pages/frame.css', 'resources/js/admin/admin.js', 'resources/js/app.js'];
+    }
+
+    /**
      * @return array{nav: list<array<string, mixed>>, home: string, brand: string, logo: ?string,
      *     user: ?Authenticatable, accountUrl: ?string, passwordUrl: ?string, logoutUrl: ?string,
      *     theme: string, themeKey: string, search: ?array{label: string, hint: string}, styles: list<string>}

@@ -4,7 +4,6 @@
     'landing' => false,
     'heading' => null,
     'line' => null,
-    'kit' => true,
     'back' => null,
     'styles' => [],
 ])
@@ -19,9 +18,6 @@
      back: [label, url] for a record inside a setting (one user, one template): the pane's header
        then opens with a link back to that setting's list, as a record page's header does, and on
        a phone that link takes the place of the shell's link back to the settings list.
-     kit: false for a page whose content is still written with the admin's earlier styles. Its
-       content then sits in the .v-admin wrapper those styles are scoped to, and it draws its own
-       head, so the shell draws none.
      title: the document title, when it is not the heading.
 
      The admin's shared pieces come along as on every kit page: the command palette, the success
@@ -29,19 +25,16 @@
 @php
     $vUser = auth()->guard('web')->user();
     $vItem = $active !== null ? \App\Support\SettingsNav::find($active) : null;
-    $vHeading = $kit ? ($heading ?? $vItem['label'] ?? $title) : null;
-    $vBack = $kit && is_array($back) && count($back) === 2 ? array_values($back) : null;
-    $vLine = $kit ? ($line ?? $vItem['line'] ?? null) : null;
+    $vHeading = $heading ?? $vItem['label'] ?? $title;
+    $vBack = is_array($back) && count($back) === 2 ? array_values($back) : null;
+    $vLine = $line ?? $vItem['line'] ?? null;
     $vGroups = \App\Support\SettingsNav::shellGroups($vUser, $active);
     $vDocTitle = ($title === 'Settings' && $vItem !== null && ! $landing) ? $vItem['label'] : $title;
     $vFramed = \App\Support\AdminFrame::embedded();
     $vFavicon = \App\Support\StoreIdentity::faviconUrl();
     $vSuccess = session('success');
     $vStyles = [
-        'resources/css/admin/tailwind.css',
-        'resources/css/admin/admin.css',
-        'resources/js/admin/admin.js',
-        'resources/js/app.js',
+        ...\App\Support\AdminShell::frameEntries(),
         'resources/css/pages/settings.css',
         ...array_values((array) $styles),
     ];
@@ -80,14 +73,8 @@
                 @endisset
             </div>
             {{ $slot }}
-        @elseif ($kit)
-            {{ $slot }}
         @else
-            {{-- x-data: the earlier pages bind Alpine on elements that sit in no component of
-                 their own, so the wrapper is their Alpine root. Their confirms are their own. --}}
-            <div class="v-admin" x-data data-confirm-own>
-                {{ $slot }}
-            </div>
+            {{ $slot }}
         @endif
     </x-ui.settings-shell>
 
@@ -102,9 +89,7 @@
 
     @push('admin-scripts')
         @unless ($vFramed)
-            <div class="v-admin" x-data data-confirm-own>
-                <x-admin.command-palette />
-            </div>
+            <x-admin.command-palette />
         @endunless
         @if ($vFramed)
             <x-admin.frame-bridge :title="$vDocTitle" />

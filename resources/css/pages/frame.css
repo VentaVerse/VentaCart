@@ -1,0 +1,222 @@
+/* The app's own pieces that every admin page carries beside the UI kit: the rule Alpine's
+   x-cloak relies on, the scroll lock behind a dialog, the command palette the header search
+   opens, and the stored-secret control (x-admin.secret). Every value is one of the kit's
+   tokens, so both themes follow. */
+
+/* An element Alpine shows later stays hidden until Alpine has started. */
+[x-cloak] { display: none !important; }
+
+/* While one of the app's dialogs (x-dialog) is open, the page behind it does not scroll. */
+html.is-scroll-locked { overflow: hidden; }
+
+/* --- Command palette (x-admin.command-palette) ------------------------------------------ */
+
+.palette {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-palette);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 15vh 16px 0;
+}
+.palette__scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); }
+.palette__panel {
+    position: relative;
+    width: 100%;
+    max-width: 512px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    animation: palette-in var(--motion-base) var(--ease) both;
+}
+@keyframes palette-in { from { opacity: 0; transform: translateY(-8px); } }
+.palette__search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+}
+.palette__search svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--ink-3); }
+.palette__input {
+    width: 100%;
+    padding: 14px 12px;
+    line-height: 24px;
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+}
+.palette__input::placeholder { color: var(--ink-3); }
+/* A phone zooms into a field whose text is under 16px when it takes focus. */
+@media (pointer: coarse) { .palette__input { padding: 12px; font-size: 16px; } }
+.palette__results { max-height: 288px; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; }
+.palette__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    color: var(--ink);
+    font-size: 13px;
+    text-decoration: none;
+}
+.palette__item.is-active { background: var(--brand-wash); color: var(--brand-text); }
+.palette__sub { color: var(--ink-3); font-size: 12px; }
+.palette__empty { padding: 24px 16px; color: var(--ink-3); font-size: 13px; text-align: center; }
+
+/* --- Stored secret (x-admin.secret) ----------------------------------------------------
+   One box with a control's own edge, height and radius. The value (or its mask) fills it;
+   the tools sit inside its right edge. The box draws the focus ring for whatever fills it,
+   so the field reads as one input; each tool keeps its own ring. */
+
+.secret__box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h);
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-control);
+    transition: border-color var(--motion-fast) var(--ease);
+}
+.secret__box:hover { border-color: var(--ink-3); }
+.secret__box:has(> .secret__input:focus-visible, > .secret__face:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+}
+.secret__box--bad { border-color: var(--bad); }
+.secret__box--gone { border-style: dashed; background: var(--sunken); }
+
+/* The value: an input while typing or shown, a button over the mask. */
+.secret__input,
+.secret__face {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    padding: 0 12px;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    font: inherit;
+}
+/* The box draws the ring; the global focus rule would otherwise draw a second one inside it. */
+.secret .secret__input:focus,
+.secret .secret__input:focus-visible,
+.secret .secret__face:focus,
+.secret .secret__face:focus-visible { outline: none; box-shadow: none; border: 0; }
+.secret__input.mono, .secret__tail.mono { font-family: var(--font-mono); font-size: 13px; letter-spacing: -0.02em; }
+.secret__input::placeholder { color: var(--ink-3); font-family: var(--font-ui); }
+.secret__input[readonly] { color: var(--ink); }
+
+.secret__face {
+    display: flex;
+    align-items: center;
+    text-align: left;
+    cursor: text;
+}
+/* Bullets in the interface face (the mono face spaces them into a dotted line); the last
+   four in mono, like the value they stand for. A narrow box drops half the bullets, never
+   the last four. */
+.secret__mask { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
+.secret__dots {
+    overflow: hidden;
+    white-space: nowrap;
+    min-width: 0;
+    color: var(--ink-3);
+    font-size: 14px;
+    letter-spacing: .02em;
+}
+.secret__tail { flex-shrink: 0; color: var(--ink); }
+@media (max-width: 719px) {
+    .secret__wide { display: none; }
+}
+.secret__bad { color: var(--bad); font-size: 13px; }
+.secret__note { flex: 1; min-width: 0; padding: 0 12px; color: var(--ink-2); font-size: 13px; }
+
+/* Tools: quiet icon buttons and short words inside the box's edge. */
+.secret__tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px;
+    flex-shrink: 0;
+}
+.secret__tool,
+.secret__word {
+    display: inline-grid;
+    place-items: center;
+    height: 28px;
+    border: 0;
+    border-radius: var(--radius-mark);
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+}
+.secret__tool { width: 28px; }
+.secret__tool svg { width: 16px; height: 16px; }
+.secret__tool:hover:not(:disabled),
+.secret__word:hover { background: var(--hover); color: var(--ink); }
+.secret__tool:disabled { cursor: progress; }
+.secret__ok { color: var(--good); }
+.secret__word {
+    padding: 0 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--brand-text);
+}
+.secret__word:hover { color: var(--brand-text); }
+.secret__spin { animation: spin .9s linear infinite; }
+
+/* The "more" menu: one place for the rare, destructive action. */
+.secret__more { position: relative; display: inline-flex; }
+.secret__menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    min-width: 168px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-float);
+}
+.secret__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-mark);
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.secret__item svg { width: 15px; height: 15px; flex-shrink: 0; }
+.secret__item--bad { color: var(--bad); }
+.secret__item--bad:hover { background: var(--bad-wash); }
+
+/* Touch: the box and every tool grow to a full 44px target. */
+@media (pointer: coarse) {
+    .secret__box { min-height: 44px; }
+    .secret__tools { padding: 0; gap: 0; }
+    .secret__tool { width: 44px; height: 44px; }
+    .secret__word { height: 44px; padding: 0 10px; }
+    .secret__item { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .palette__panel { animation: none; }
+    .secret__spin { animation-duration: 2.4s; }
+}

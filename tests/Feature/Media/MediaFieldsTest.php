@@ -98,11 +98,6 @@ class MediaFieldsTest extends TestCase
         $this->assertStringContainsString('withMedia', $script);
         $this->assertStringNotContainsString('fetch(', $script);
         $this->assertStringNotContainsString('media:uploaded', $script);
-
-        $css = file_get_contents(resource_path('css/admin/components/ui.css'));
-        $this->assertStringNotContainsString('.v-modal--media', $css);
-        $this->assertStringNotContainsString('.v-mpick__grid', $css);
-        $this->assertStringNotContainsString('.v-mediatile', $css);
     }
 
     public function test_the_field_wears_the_configured_classes_or_its_own(): void

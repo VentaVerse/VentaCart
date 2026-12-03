@@ -15,5 +15,5 @@
                 @if ($metaError) aria-invalid="true" aria-describedby="f-meta-description-error" @endif>{{ old('meta_description', $product?->meta_description) }}</textarea>
         </x-ui.field>
     </div>
-    @include('admin.partials.seo_optimizer', ['entityType' => 'product', 'entityId' => $product?->id, 'kit' => true])
+    @include('admin.partials.seo_optimizer', ['entityType' => 'product', 'entityId' => $product?->id])
 </section>

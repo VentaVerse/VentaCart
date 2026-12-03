@@ -8,21 +8,16 @@
      ids and dates) and the savebar slot go to the layout as they are; styles are the page's own
      further Vite entries.
 
-     The admin's shared pieces that predate the kit still come along: the command palette (the
+     The app's own pieces come along (AdminShell::frameEntries()): the command palette (the
      header search opens it), the success flash handed to the kit's toasts, the frame bridge when
-     the page is shown inside another admin page, and the foot under the menu. The palette is an
-     Alpine component styled by the older admin stylesheet, so those bundles load too, and it sits
-     in its own .v-admin wrapper at the end of the body. Confirms on the page are the kit's own
-     (data-confirm). --}}
+     the page is shown inside another admin page, and the foot under the menu. Confirms on the
+     page are the kit's own (data-confirm). --}}
 @php
     $vFramed = \App\Support\AdminFrame::embedded();
     $vFavicon = \App\Support\StoreIdentity::faviconUrl();
     $vSuccess = session('success');
     $vStyles = [
-        'resources/css/admin/tailwind.css',
-        'resources/css/admin/admin.css',
-        'resources/js/admin/admin.js',
-        'resources/js/app.js',
+        ...\App\Support\AdminShell::frameEntries(),
         ...array_values((array) $styles),
     ];
 @endphp
@@ -58,9 +53,7 @@
 
     @push('admin-scripts')
         @unless ($vFramed)
-            <div class="v-admin" x-data data-confirm-own>
-                <x-admin.command-palette />
-            </div>
+            <x-admin.command-palette />
         @endunless
         @if ($vFramed)
             <x-admin.frame-bridge :title="$title" />

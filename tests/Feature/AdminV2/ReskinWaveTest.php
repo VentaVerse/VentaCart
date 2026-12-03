@@ -84,7 +84,7 @@ class ReskinWaveTest extends TestCase
         ];
 
         foreach ($routes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-admin', false);
+            $this->get($url)->assertOk()->assertSee('<div class="shell" data-shell>', false);
         }
     }
 
@@ -142,7 +142,7 @@ class ReskinWaveTest extends TestCase
         ];
 
         foreach ($routes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-admin', false);
+            $this->get($url)->assertOk()->assertSee('<div class="shell" data-shell>', false);
         }
     }
 
@@ -408,7 +408,7 @@ class ReskinWaveTest extends TestCase
         ];
 
         foreach ($routes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-admin', false);
+            $this->get($url)->assertOk()->assertSee('<div class="shell" data-shell>', false);
         }
     }
 
@@ -512,7 +512,7 @@ class ReskinWaveTest extends TestCase
         ];
 
         foreach ($routes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-admin', false);
+            $this->get($url)->assertOk()->assertSee('<div class="shell" data-shell>', false);
         }
 
         // The store pages and the blog's pages are kit pages.
@@ -715,7 +715,7 @@ class ReskinWaveTest extends TestCase
         }
 
         foreach ($routes as $url) {
-            $this->get($url)->assertOk()->assertSee('v-admin', false);
+            $this->get($url)->assertOk()->assertSee('<div class="shell" data-shell>', false);
         }
     }
 
@@ -1134,7 +1134,7 @@ class ReskinWaveTest extends TestCase
         // scheduled task with an Overdue or Failed chip.
         $this->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('v-admin', false)
+            ->assertSee('<div class="shell" data-shell>', false)
             ->assertSee('Revenue taken')
             ->assertSee('Overdue')
             ->assertSee('Currency Exchange Rates');
@@ -1390,7 +1390,7 @@ class ReskinWaveTest extends TestCase
         // Default filter (to_pack) renders the shell and shows only the unbooked order.
         $this->get($base)
             ->assertOk()
-            ->assertSee('v-admin', false)
+            ->assertSee('<div class="shell" data-shell>', false)
             ->assertSee('#' . $toPack->id)
             ->assertDontSee('#' . $inTransit->id)
             ->assertDontSee('#' . $delivered->id);
@@ -1424,6 +1424,6 @@ class ReskinWaveTest extends TestCase
         // renders in the v settings space since the savebar sweep.
         $this->get('/' . config('admin.prefix', 'admin') . '/extensions/courier-fulfillment')
             ->assertOk()
-            ->assertSee('v-admin', false);
+            ->assertSee('<div class="shell" data-shell>', false);
     }
 }

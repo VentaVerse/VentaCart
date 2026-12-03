@@ -5,10 +5,6 @@
 /* A short text box: the store address, the default meta description. */
 .input.textarea.textarea--short { min-height: 88px; }
 
-/* A page whose content is still written with the admin's earlier styles sits in the pane on the
-   pane's own ground. */
-.set-shell__pane .v-admin { background: none; }
-
 /* Branding: the saved mark, with Remove beside it. */
 .set-mark__now { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .set-mark__pic {

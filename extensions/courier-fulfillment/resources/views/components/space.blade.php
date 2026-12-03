@@ -44,10 +44,7 @@
     $vFavicon = \App\Support\StoreIdentity::faviconUrl();
     $vSuccess = session('success');
     $vStyles = [
-        'resources/css/admin/tailwind.css',
-        'resources/css/admin/admin.css',
-        'resources/js/admin/admin.js',
-        'resources/js/app.js',
+        ...\App\Support\AdminShell::frameEntries(),
         'resources/css/pages/settings.css',
         'extensions/courier-fulfillment/resources/css/fulfillment.css',
     ];
@@ -102,9 +99,7 @@
 
     @push('admin-scripts')
         @unless ($vFramed)
-            <div class="v-admin" x-data data-confirm-own>
-                <x-admin.command-palette />
-            </div>
+            <x-admin.command-palette />
         @endunless
         @if ($vFramed)
             <x-admin.frame-bridge :title="$title" />

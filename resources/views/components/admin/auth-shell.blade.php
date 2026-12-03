@@ -14,7 +14,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ $vShell['theme'] === 'dark' ? 'dark' : 'light' }}">
 <head>
-    <x-layouts::admin.head :title="$title . ': ' . $vStoreName" :theme="$vShell['theme']" :theme-key="$vShell['themeKey']" :styles="['resources/css/admin/auth.css']" />
+    <x-layouts::admin.head :title="$title . ': ' . $vStoreName" :theme="$vShell['theme']" :theme-key="$vShell['themeKey']" :styles="['resources/css/pages/auth.css']" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if ($vFavicon)
         <link rel="icon" href="{{ $vFavicon }}">

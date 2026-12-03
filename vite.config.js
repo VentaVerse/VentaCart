@@ -89,12 +89,6 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
-                'resources/css/admin/admin.css',
-                // The admin pages' Tailwind, scoped to their content so it
-                // never restyles the UI kit's frame (see postcss.config.js).
-                'resources/css/admin/tailwind.css',
-                // The admin sign-in pages' layout, beside the kit's stylesheet.
-                'resources/css/admin/auth.css',
                 'resources/css/storefront/no-theme.css',
                 'resources/js/admin/admin.js',
                 // The media library, printed by <x-media-library /> on any
@@ -102,10 +96,6 @@ export default defineConfig({
                 // Its page tools are part of the same script.
                 'resources/css/media-library/media-library.css',
                 'resources/js/media-library/index.js',
-                // Contractual manifest keys: the shells preload these via
-                // Vite::asset(), which throws on a manifest miss.
-                'resources/fonts/Archivo-latin.woff2',
-                'resources/fonts/JetBrainsMono.woff2',
                 // The admin UI kit: its stylesheet (plain CSS, which
                 // postcss.config.js keeps out of the Tailwind pass) and its
                 // script. Only the kit's admin layout loads them, so they

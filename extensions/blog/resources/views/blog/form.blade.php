@@ -131,7 +131,7 @@
                                 @if ($metaError) aria-invalid="true" aria-describedby="f-meta-description-error" @endif>{{ old('meta_description', $post?->meta_description) }}</textarea>
                         </x-ui.field>
                     </div>
-                    @include('admin.partials.seo_optimizer', ['entityType' => 'blog_post', 'entityId' => $post?->id, 'kit' => true])
+                    @include('admin.partials.seo_optimizer', ['entityType' => 'blog_post', 'entityId' => $post?->id])
                 </section>
             </aside>
         </div>

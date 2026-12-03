@@ -147,18 +147,21 @@ class AdminFrameTest extends TestCase
         $this->assertSame(1, substr_count($html, 'id="admin-toasts"'));
         // The library's own entries come first, then the frame's.
         $this->assertSame(
-            ['resources/css/media-library/media-library.css', 'resources/js/media-library/index.js', 'resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js'],
+            ['resources/css/media-library/media-library.css', 'resources/js/media-library/index.js', 'resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/pages/frame.css', 'resources/js/admin/admin.js', 'resources/js/app.js'],
             $entries->all,
         );
     }
 
     public function test_no_admin_page_renders_the_older_chrome(): void
     {
-        // The older chrome put a page's content in a .v-admin wrapper with the old stylesheets
-        // scoped to it. Every admin page now sits straight in the kit's region: the one
-        // .v-admin left on a page is the command palette's, at the end of the body.
+        // The older chrome put a page's content in a .v-admin wrapper with the older admin
+        // stylesheets scoped to it. Every admin page now sits straight in the kit's region and
+        // loads none of them.
         $this->assertFileDoesNotExist(resource_path('views/components/admin/chrome.blade.php'));
         $this->assertFileDoesNotExist(resource_path('views/components/admin/shell.blade.php'));
+        $this->assertDirectoryDoesNotExist(resource_path('css/admin'));
+        // What the app adds to the kit's frame keeps the rule Alpine's x-cloak relies on.
+        $this->assertStringContainsString('[x-cloak] { display: none !important; }', (string) file_get_contents(resource_path('css/pages/frame.css')));
 
         $this->actingAs($this->admin());
         foreach (self::adminPages() as [$route]) {
@@ -167,9 +170,8 @@ class AdminFrameTest extends TestCase
             }
             $html = $this->get(route($route))->assertOk()->getContent();
 
-            $wrappers = substr_count($html, 'class="v-admin"');
-            $palettes = preg_match_all('~class="v-admin"[^>]*>\s*<div x-data="vPalette\(~', $html);
-            $this->assertSame($palettes, $wrappers, "{$route} wraps its content in the older chrome");
+            $this->assertStringNotContainsString('class="v-admin"', $html, "{$route} wraps its content in the older chrome");
+            $this->assertStringContainsString('<div class="shell" data-shell>', $html, $route);
         }
     }
 
@@ -189,14 +191,14 @@ class AdminFrameTest extends TestCase
         $this->assertStringContainsString('<h1 class="phead__title">Products</h1>', $html);
         $this->assertStringContainsString('<p class="phead__line">1 product.</p>', $html);
         $this->assertStringContainsString('<div class="phead__acts">', $html);
-        // Its content sits straight in the kit's region; only the palette keeps a wrapper.
-        $this->assertSame(1, substr_count($html, 'class="v-admin"'));
+        // Its content sits straight in the kit's region, and so does the palette.
+        $this->assertStringNotContainsString('class="v-admin"', $html);
         $this->assertStringContainsString('x-data="vPalette(', $html);
         $this->assertSame(1, substr_count($html, 'id="admin-confirm"'));
         $this->assertSame(1, substr_count($html, 'id="admin-toasts"'));
         $this->assertStringContainsString('View store', $html);
         $this->assertSame(
-            ['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js', 'resources/css/pages/products.css', 'resources/js/pages/products.js'],
+            ['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/pages/frame.css', 'resources/js/admin/admin.js', 'resources/js/app.js', 'resources/css/pages/products.css', 'resources/js/pages/products.js'],
             $entries->all,
         );
     }
@@ -444,7 +446,7 @@ class AdminFrameTest extends TestCase
         $this->assertStringNotContainsString('class="nav"', $html);
         // The kit's stylesheet and script and the page's layout only; none
         // of the older admin bundles.
-        $this->assertSame(['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/auth.css'], $entries->all);
+        $this->assertSame(['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/pages/auth.css'], $entries->all);
     }
 
     public function test_the_sign_in_page_shows_the_store_logo(): void

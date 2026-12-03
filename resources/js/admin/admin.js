@@ -151,7 +151,7 @@ function vIsShown(el) {
 }
 
 function vFieldName(el) {
-    const label = el.closest('.v-field')?.querySelector('label, .v-field__label');
+    const label = el.closest('.field')?.querySelector('label, .label');
     const text = label?.textContent?.trim().replace(/\s*\*?\s*Required\s*$/i, '').trim();
     return text || el.getAttribute('aria-label') || el.name || 'A required field';
 }
@@ -282,7 +282,7 @@ document.addEventListener('alpine:init', () => {
             restoreTo = was && was !== document.body && vIsVisible(was) ? was : null;
 
             vDialogStack.push(el);
-            document.documentElement.classList.add('v-scroll-lock');
+            document.documentElement.classList.add('is-scroll-locked');
             if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
 
             // After the frame x-show has painted, or the panel is still
@@ -301,7 +301,7 @@ document.addEventListener('alpine:init', () => {
 
             const at = vDialogStack.indexOf(el);
             if (at > -1) vDialogStack.splice(at, 1);
-            if (!vDialogStack.length) document.documentElement.classList.remove('v-scroll-lock');
+            if (!vDialogStack.length) document.documentElement.classList.remove('is-scroll-locked');
 
             const target = restoreTo;
             restoreTo = null;
@@ -456,26 +456,6 @@ document.querySelectorAll('[data-flash-toast]').forEach((el) => {
     }));
     el.remove();
 });
-
-// The kit places its toasts under its own page header, clear of the page's
-// buttons. A page written before the kit draws its own head inside the
-// content, so its toasts move below that head instead; otherwise an error,
-// which stays until dismissed, would sit over the page's Save. Run after the
-// kit has placed each new toast (an observer fires after the append).
-(function () {
-    const region = document.getElementById('admin-toasts');
-    if (!region) return;
-    const place = () => {
-        if (window.innerWidth < 720 || document.body.classList.contains('is-framed')) return;
-        const head = document.querySelector('.v-admin .v-head');
-        if (!head) return;
-        const bar = document.querySelector('.header');
-        const floor = (bar ? bar.getBoundingClientRect().bottom : 0) + 16;
-        region.style.top = Math.max(Math.round(head.getBoundingClientRect().bottom) + 8, floor) + 'px';
-    };
-    new MutationObserver(place).observe(region, { childList: true });
-    place();
-})();
 
 // Keyboard navigation: Enter on focused row with data-href navigates it.
 document.addEventListener('keydown', (e) => {

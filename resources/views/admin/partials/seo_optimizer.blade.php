@@ -1,13 +1,9 @@
-{{-- AI SEO optimizer block, v dress, shared by the catalog forms.
+{{-- AI SEO optimizer block, shared by the catalog forms, drawn with the admin UI kit's parts.
      Usage: @include('admin.partials.seo_optimizer', ['entityType' => 'brand', 'entityId' => $brand?->id])
      Renders nothing while the SEO extension is disabled (its route is
-     the switch), and only offers the button for a saved record. A page
-     drawn with the admin UI kit passes 'kit' => true for the kit's parts. --}}
+     the switch), and only offers the button for a saved record. --}}
 @php
-    $kit = (bool) ($kit ?? false);
-    $seoClass = $kit
-        ? ['wrap' => 'seo-opt', 'button' => 'btn btn--secondary btn--row', 'apply' => 'btn btn--primary btn--row', 'dismiss' => 'btn btn--ghost btn--row', 'error' => 'field__error', 'well' => 'seo-opt__well', 'item' => 'seo-opt__item', 'label' => 'label', 'grid' => 'grid grid--2', 'quiet' => 'note', 'act' => 'note', 'acts' => 'seo-opt__acts']
-        : ['wrap' => 'v-gap', 'button' => 'v-btn v-btn--secondary v-btn--sm', 'apply' => 'v-btn v-btn--primary v-btn--sm', 'dismiss' => 'v-btn v-btn--ghost v-btn--sm', 'error' => 'v-field__error v-gap-sm', 'well' => 'v-well v-gap', 'item' => 'v-gap-sm', 'label' => 'v-field__label', 'grid' => 'v-grid v-grid--2', 'quiet' => 'v-cell-quiet v-block', 'act' => 'v-tone-act v-block', 'acts' => 'v-gap v-actrow'];
+    $seoClass = ['wrap' => 'seo-opt', 'button' => 'btn btn--secondary btn--row', 'apply' => 'btn btn--primary btn--row', 'dismiss' => 'btn btn--ghost btn--row', 'error' => 'field__error', 'well' => 'seo-opt__well', 'item' => 'seo-opt__item', 'label' => 'label', 'grid' => 'grid grid--2', 'quiet' => 'note', 'act' => 'note', 'acts' => 'seo-opt__acts'];
 @endphp
 @if (Route::has('admin.extensions.seo.optimize') && ($entityId ?? null))
     <div class="{{ $seoClass['wrap'] }}" x-data="{

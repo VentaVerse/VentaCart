@@ -17,10 +17,11 @@ class ShellTest extends TestCase
         $html = (string) $this->blade('<x-admin.page title="Test">Hello content</x-admin.page>');
 
         // The page sits in the UI kit's frame, its content straight in the
-        // kit's region; only the command palette keeps a wrapper.
+        // kit's region.
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
         $this->assertStringContainsString('Hello content', $html);
-        $this->assertSame(1, substr_count($html, 'class="v-admin"'));
+        $this->assertStringNotContainsString('class="v-admin"', $html);
+        $this->assertStringContainsString('x-data="vPalette(', $html);
         $this->assertStringContainsString('<span class="nav__label">Catalog</span>', $html); // nav group
         $this->assertStringContainsString('var key = "vTheme"', $html);                       // theme boot
         $this->assertStringContainsString('id="admin-toasts"', $html);                        // toasts
