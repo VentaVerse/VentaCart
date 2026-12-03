@@ -90,9 +90,8 @@
         <p class="note" data-attr-none x-bind:hidden="shown.length !== 0" @if ($shownAttributeIds !== []) hidden @endif>No attributes on this product yet.</p>
         <div class="field csearch pattrs__add" @click.outside="open = false" x-show="available.length > 0" @if (count($shownAttributeIds) === count($attributeRows)) x-cloak @endif>
             <span class="label"><label for="f-attribute-search">Add attribute</label></span>
-            {{-- The search text is not saved, so its typing stays out of the save bar's count. --}}
             <input class="input" id="f-attribute-search" type="text" autocomplete="off" placeholder="Search attributes or groups"
-                x-model="search" @focus="open = true" @input.stop="open = true" @keydown.escape="open = false"
+                x-model="search" @focus="open = true" @input="open = true" @keydown.escape="open = false"
                 role="combobox" aria-controls="attribute-options" aria-autocomplete="list" :aria-expanded="open && filtered.length > 0 ? 'true' : 'false'">
             <ul class="menu csearch__list" id="attribute-options" role="listbox" aria-label="Attributes" x-show="open && filtered.length > 0" x-cloak>
                 <template x-for="item in filtered" :key="item.id">
