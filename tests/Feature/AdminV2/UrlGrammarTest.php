@@ -591,8 +591,12 @@ class UrlGrammarTest extends TestCase
 
         $response = $this->get('/'.$this->prefix().'/content/pages/create');
 
+        // A kit page: the header leads back to the list it belongs to, above its own title.
         $response->assertOk();
-        $this->assertBreadcrumbTrail($response->getContent(), ['Content', 'Pages', 'New Page']);
+        $this->assertMatchesRegularExpression(
+            '/<a class="phead__back" href="' . preg_quote(route('admin.pages.index'), '/') . '">.*?Pages<\/a>\s*<h1 class="phead__title">New page<\/h1>/s',
+            $response->getContent()
+        );
     }
 
     public function test_breadcrumb_trail_on_settings_modules_subpage(): void
