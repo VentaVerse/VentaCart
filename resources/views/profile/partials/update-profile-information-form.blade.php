@@ -1,12 +1,7 @@
-<x-admin.form :action="route('admin.profile.update')" method="PATCH" :header-save="false">
-    <x-admin.panel title="Profile Information">
-        <div class="v-grid v-grid--2">
-            <x-admin.field name="name" label="Name" required>
-                <input type="text" name="name" required autocomplete="name" class="v-control" value="{{ old('name', $user->name) }}">
-            </x-admin.field>
-            <x-admin.field name="email" label="Email" required>
-                <input type="email" name="email" required autocomplete="username" class="v-control" value="{{ old('email', $user->email) }}">
-            </x-admin.field>
-        </div>
-    </x-admin.panel>
-</x-admin.form>
+{{-- Profile: the admin's name and the email the store writes to them at. --}}
+<x-ui.form id="profile-form" mode="beside" method="PATCH" :action="route('admin.profile.update')" autocomplete="off">
+    <x-ui.settings-sheet title="Profile" id="profile-title">
+        <x-ui.input name="name" id="profile-name" label="Name" required maxlength="255" autocomplete="name" :value="$user->name" />
+        <x-ui.input name="email" id="profile-email" type="email" label="Email" required maxlength="255" autocomplete="email" :value="$user->email" />
+    </x-ui.settings-sheet>
+</x-ui.form>

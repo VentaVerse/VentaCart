@@ -1,13 +1,13 @@
-<x-admin.shell title="My Profile">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">My Profile</h1>
-        </div>
-    </div>
-
-    <div class="v-settle">
+{{-- The signed-in admin's own profile: Profile (name and email) and Password, each a form that
+     saves from its own buttons at its end, and Delete account, a danger zone whose button asks
+     through the kit's confirm before the account goes. Each form keeps its errors in its own bag
+     (the default bag, updatePassword and userDeletion), so a failed save shows only under the
+     form it came from. --}}
+<x-admin.page title="My profile" line="Your name, email and password for signing in to this admin."
+    :styles="['resources/css/pages/settings.css', 'resources/css/pages/profile.css']">
+    <div class="profile-page">
         @include('profile.partials.update-profile-information-form')
         @include('profile.partials.update-password-form')
         @include('profile.partials.delete-user-form')
     </div>
-</x-admin.shell>
+</x-admin.page>

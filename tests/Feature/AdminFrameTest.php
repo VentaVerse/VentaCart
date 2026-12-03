@@ -133,22 +133,24 @@ class AdminFrameTest extends TestCase
         $entries = $this->recordViteEntries();
         $this->actingAs($this->admin());
 
-        $html = $this->get(route('admin.profile.edit'))->assertOk()->getContent();
+        // The media library is the last page drawn through the older chrome (config('media.layout')).
+        $html = $this->get(route('media.index'))->assertOk()->getContent();
 
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
         $this->assertStringContainsString('<aside class="nav" id="admin-nav"', $html);
         $this->assertStringContainsString('data-nav-open', $html);
         $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
         $this->assertStringContainsString('<meta name="csrf-token"', $html);
-        $this->assertStringContainsString('<title>My Profile: ', $html);
-        // The page draws its own head, so the layout draws none.
-        $this->assertStringNotContainsString('class="phead', $html);
+        $this->assertStringContainsString('<title>Media library: ', $html);
+        // The page draws its own head, so the layout draws none: one header, one title.
+        $this->assertSame(1, substr_count($html, 'class="phead"'));
+        $this->assertSame(1, substr_count($html, '<h1'));
         // Exactly one confirm dialog and one toast region: the kit's.
         $this->assertSame(1, substr_count($html, 'id="admin-confirm"'));
         $this->assertSame(1, substr_count($html, 'id="admin-toasts"'));
-        // The page's own content still has Alpine and its stylesheets.
+        // The page's own content still has Alpine and its stylesheets (the library's own come first).
         $this->assertSame(
-            ['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js'],
+            ['resources/css/media-library/media-library.css', 'resources/js/media-library/index.js', 'resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js'],
             $entries->all,
         );
     }
@@ -399,6 +401,9 @@ class AdminFrameTest extends TestCase
         // Its error stays on the profile page; the dialog stays closed.
         $html = $this->get(route('admin.profile.edit'))->assertOk()->getContent();
         $this->assertStringContainsString('<div class="overlay" id="account-password" hidden>', $html);
+        $this->assertMatchesRegularExpression('~id="profile-current-password"[^>]*aria-invalid="true"~', $html);
+        $this->assertStringContainsString('id="profile-current-password-error"', $html);
+        $this->assertStringNotContainsString('id="f-current-password-error"', $html);
     }
 
     // ------------------------------------------------------------- brand and sign-in

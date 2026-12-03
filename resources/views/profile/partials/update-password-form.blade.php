@@ -1,30 +1,16 @@
-<x-admin.form :action="route('password.update')" method="PUT" :header-save="false">
-    <x-admin.panel title="Update Password">
-        <div class="v-grid v-grid--2">
-            {{-- Errors ride the updatePassword bag, so the spans are
-                 explicit rather than x-admin.field's default-bag lookup. --}}
-            <label class="v-field">
-                <span class="v-field__label">Current password <span class="v-req">Required</span></span>
-                <input type="password" name="current_password" autocomplete="current-password" class="v-control">
-                @error('current_password', 'updatePassword')
-                    <span class="v-field__error">{{ $message }}</span>
-                @enderror
-            </label>
-            <span></span>
-            <label class="v-field">
-                <span class="v-field__label">New password <span class="v-req">Required</span></span>
-                <input type="password" name="password" autocomplete="new-password" class="v-control">
-                @error('password', 'updatePassword')
-                    <span class="v-field__error">{{ $message }}</span>
-                @enderror
-            </label>
-            <label class="v-field">
-                <span class="v-field__label">Confirm password <span class="v-req">Required</span></span>
-                <input type="password" name="password_confirmation" autocomplete="new-password" class="v-control">
-                @error('password_confirmation', 'updatePassword')
-                    <span class="v-field__error">{{ $message }}</span>
-                @enderror
-            </label>
-        </div>
-    </x-admin.panel>
-</x-admin.form>
+{{-- Password: the same change as the account menu's Change password dialog. Its errors ride the
+     updatePassword bag, and its ids differ from the dialog's, which sits on every admin page. --}}
+@php
+    $passwordErrors = $errors->updatePassword;
+@endphp
+<x-ui.form id="profile-password-form" mode="beside" method="PUT" :action="route('password.update')"
+    save-label="Change password" save-variant="secondary" autocomplete="off">
+    <x-ui.settings-sheet title="Password" id="password-title" line="Enter your current password, then the new one twice.">
+        <x-ui.input name="current_password" id="profile-current-password" type="password" label="Current password" required
+            autocomplete="current-password" :error="$passwordErrors->first('current_password') ?: false" />
+        <x-ui.input name="password" id="profile-new-password" type="password" label="New password" required
+            autocomplete="new-password" :error="$passwordErrors->first('password') ?: false" />
+        <x-ui.input name="password_confirmation" id="profile-confirm-password" type="password" label="Confirm password" required
+            autocomplete="new-password" :error="$passwordErrors->first('password_confirmation') ?: false" />
+    </x-ui.settings-sheet>
+</x-ui.form>

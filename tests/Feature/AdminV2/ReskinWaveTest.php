@@ -1163,15 +1163,15 @@ class ReskinWaveTest extends TestCase
             ->assertSee('Sign in');
     }
 
-    public function test_profile_page_renders_in_new_shell(): void
+    public function test_profile_page_renders_as_a_kit_page(): void
     {
         $this->actingAs(User::factory()->create());
 
         $this->get(route('admin.profile.edit'))
             ->assertOk()
-            ->assertSee('v-admin', false)
-            ->assertSee('My Profile')
-            ->assertSee('Delete Account');
+            ->assertSee('<h1 class="phead__title">My profile</h1>', false)
+            ->assertSee('id="delete-account-title">Delete account</h2>', false)
+            ->assertDontSee('v-ui v-embed', false);
     }
 
     public function test_settings_hub_destinations_render_persistent_sub_sidebar(): void

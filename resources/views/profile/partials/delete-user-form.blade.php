@@ -1,40 +1,18 @@
-<x-admin.panel title="Delete Account"
-    note="Deleting the account permanently removes it and everything it owns. Download anything worth keeping first.">
-    <div class="v-passthru" x-data="{ open: {{ $errors->userDeletion->isNotEmpty() ? 'true' : 'false' }} }"
-         @keydown.escape.window="open = false">
-        <button type="button" class="v-btn v-btn--danger" @click="open = true">Delete account</button>
-
-        <template x-if="open">
-            <div class="v-overlay" @click.self="open = false">
-                <div class="v-modal" role="dialog" aria-modal="true" aria-label="Delete account">
-                    <form method="post" action="{{ route('admin.profile.destroy') }}">
-                        @csrf
-                        @method('delete')
-
-                        <h2 class="v-modal__title">Are you sure you want to delete your account?</h2>
-                        <p class="v-modal__body">
-                            Once your account is deleted, all of its resources and data will be permanently deleted.
-                            Please enter your password to confirm you would like to permanently delete your account.
-                        </p>
-
-                        <label class="v-field v-gap-sm">
-                            <span class="v-field__label">Password</span>
-                            {{-- id kept distinct from the Update Password form's own
-                                 "password" field, which lives on this same page. --}}
-                            <input type="password" name="password" id="delete_account_password" autocomplete="current-password"
-                                   class="v-control {{ $errors->userDeletion->has('password') ? 'is-invalid' : '' }}">
-                            @error('password', 'userDeletion')
-                                <span class="v-field__error">{{ $message }}</span>
-                            @enderror
-                        </label>
-
-                        <div class="v-modal__acts">
-                            <button type="button" class="v-btn v-btn--ghost" @click="open = false">Cancel</button>
-                            <button type="submit" class="v-btn v-btn--danger-fill">Delete account</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </template>
-    </div>
-</x-admin.panel>
+{{-- Delete account, the danger zone: the admin's password, then Delete account, which asks
+     through the kit's confirm before it posts. Its errors ride the userDeletion bag. --}}
+<form method="POST" action="{{ route('admin.profile.destroy') }}" class="profile-danger" novalidate>
+    @csrf
+    @method('DELETE')
+    <x-ui.settings-sheet title="Delete account" id="delete-account-title"
+        line="Deleting the account permanently removes it and everything it owns. Download anything worth keeping first.">
+        <x-ui.input name="password" id="delete-account-password" type="password" label="Password" required
+            autocomplete="current-password" :error="$errors->userDeletion->first('password') ?: false" />
+        <div class="set-sheet__row">
+            <p class="profile-danger__line">You are signed out, and the account cannot be restored.</p>
+            <x-ui.button type="submit" variant="danger" icon="trash"
+                data-confirm="Delete your account?"
+                data-confirm-text="The account and everything it owns are removed for good, and you are signed out."
+                data-confirm-label="Delete account">Delete account</x-ui.button>
+        </div>
+    </x-ui.settings-sheet>
+</form>

@@ -1,0 +1,14 @@
+/* The admin's own profile page: its sheets at a reading width, one under the other, and the
+   delete-account sheet marked as the danger zone. The sheets themselves are the kit's
+   (resources/css/ui/settings.css). */
+
+.profile-page { max-width: 760px; }
+.profile-page > * + * { margin-top: 26px; }
+
+.profile-danger .set-sheet__title { color: var(--bad); }
+.profile-danger .set-sheet__body { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+.profile-danger__line { margin: 0; font-size: var(--text-small); color: var(--ink-2); }
+
+@media (max-width: 640px) {
+  .profile-danger .set-sheet__row { flex-wrap: wrap; }
+}
