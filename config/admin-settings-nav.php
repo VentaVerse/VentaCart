@@ -12,10 +12,9 @@
  * admin.settings.section; null means the item is a page of its own at
  * 'route'.
  *
- * An item with 'elsewhere' is kept in another part of the admin: its row is
- * a plain link to 'route', with the note in place of its line.
- *
- * A module's settings live with the module, in the Extensions area.
+ * Settings lists only what is set here. A page kept in another part of the
+ * admin is reached there, never through a second row here. A module's
+ * settings live with the module, in the Extensions area.
  */
 return [
     [
@@ -50,14 +49,6 @@ return [
         'items' => [
             ['key' => 'scheduled-tasks', 'label' => 'Scheduled tasks', 'line' => 'The jobs that run on their own, and the line that starts them.', 'icon' => 'clock', 'route' => 'admin.settings.section', 'section' => 'scheduled-tasks', 'keywords' => ['cron', 'schedule', 'jobs', 'run now', 'sitemap', 'currency update', 'queue']],
             ['key' => 'logs', 'label' => 'Logs', 'line' => 'ERP sync calls and each scheduled task\'s last output.', 'icon' => 'history', 'route' => 'admin.settings.section', 'section' => 'logs', 'keywords' => ['log', 'erp', 'erp sync', 'api', 'output', 'errors', 'history']],
-        ],
-    ],
-    [
-        'label' => 'Set elsewhere',
-        'items' => [
-            ['key' => 'payments', 'label' => 'Payments', 'line' => 'Payment methods and their keys.', 'elsewhere' => 'In Extensions', 'icon' => 'wallet', 'route' => 'admin.payment-settings.index', 'section' => null, 'keywords' => ['payment', 'gateway', 'cash on delivery', 'bank transfer']],
-            ['key' => 'shipping', 'label' => 'Shipping', 'line' => 'Shipping methods and their rates.', 'elsewhere' => 'In Extensions', 'icon' => 'truck', 'route' => 'admin.shipping-settings.index', 'section' => null, 'keywords' => ['shipping', 'delivery', 'rates', 'flat rate']],
-            ['key' => 'couriers', 'label' => 'Couriers', 'line' => 'The couriers orders are booked with.', 'elsewhere' => 'In Sales', 'icon' => 'box', 'route' => 'admin.shipping-couriers.index', 'section' => null, 'keywords' => ['courier', 'booking', 'tracking']],
         ],
     ],
 ];

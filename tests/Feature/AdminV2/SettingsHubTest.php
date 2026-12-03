@@ -22,8 +22,8 @@ class SettingsHubTest extends TestCase
         $this->get(route('admin.settings.index'))
             ->assertOk()
             ->assertSee('set-shell--landing', false)
-            ->assertSeeInOrder(['Store', 'Selling', 'Access', 'System', 'Set elsewhere'])
-            ->assertSee('Scheduled tasks')->assertSee('Email')->assertSee('Payments')
+            ->assertSeeInOrder(['Store', 'Selling', 'Access', 'System'])
+            ->assertSee('Scheduled tasks')->assertSee('Email')
             ->assertSee('<h1 class="phead__title">General</h1>', false)
             ->assertSee('action="' . route('admin.settings.identity.update') . '"', false)
             ->assertSee('name="site_name"', false);
@@ -51,15 +51,26 @@ class SettingsHubTest extends TestCase
         );
     }
 
-    public function test_a_row_kept_elsewhere_links_out_with_its_note(): void
+    public function test_the_list_holds_no_second_door_to_a_page_kept_elsewhere(): void
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get(route('admin.settings.index'))
-            ->assertOk()
-            ->assertSee('href="' . route('admin.payment-settings.index') . '"', false)
-            ->assertSee('set-row set-row--out', false)
-            ->assertSee('In Extensions');
+        // Payments, shipping and couriers are reached where they live, never through a row here.
+        $html = $this->get(route('admin.settings.index'))->assertOk()->getContent();
+        $list = substr($html, strpos($html, 'class="set-shell__list"'));
+        $list = substr($list, 0, strpos($list, '</nav>'));
+
+        $this->assertStringNotContainsString('set-row--out', $list);
+        $this->assertStringNotContainsString('Set elsewhere', $list);
+        foreach (['admin.payment-settings.index', 'admin.shipping-settings.index', 'admin.shipping-couriers.index'] as $route) {
+            $this->assertStringNotContainsString('href="'.route($route).'"', $list);
+        }
+
+        foreach (config('admin-settings-nav') as $group) {
+            foreach ($group['items'] as $item) {
+                $this->assertArrayNotHasKey('elsewhere', $item, $item['key'].' points out of Settings');
+            }
+        }
     }
 
     public function test_tab_param_redirects_to_section(): void

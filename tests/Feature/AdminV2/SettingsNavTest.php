@@ -14,7 +14,7 @@ class SettingsNavTest extends TestCase
     {
         // Payments, shipping and fulfillment settings live in the Extensions area.
         $labels = collect(SettingsNav::groups(null))->pluck('label')->all();
-        $this->assertSame(['Store', 'Selling', 'Access', 'System', 'Set elsewhere'], $labels);
+        $this->assertSame(['Store', 'Selling', 'Access', 'System'], $labels);
     }
 
     /** One list drives the settings list, its search, the palette and the section pages. */

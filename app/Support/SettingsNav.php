@@ -36,12 +36,7 @@ class SettingsNav
             ->filter(fn (array $group) => $group['items'] !== [])
             ->values();
 
-        // Rows kept elsewhere only point out of Settings. Someone who may
-        // open no setting of its own has no settings list at all.
-        $ownSettings = $groups->contains(fn (array $group) => collect($group['items'])
-            ->contains(fn (array $item) => empty($item['elsewhere'])));
-
-        return $ownSettings ? $groups->all() : [];
+        return $groups->all();
     }
 
     /** Item by key, with its group label attached. */
@@ -85,8 +80,7 @@ class SettingsNav
 
     /**
      * The groups in the shape the UI kit's settings shell takes: each item
-     * with its url, its keywords, whether it is the current page, and for
-     * an item kept in another part of the admin the note naming where.
+     * with its url, its keywords and whether it is the current page.
      *
      * @return list<array{label: string, items: list<array<string, mixed>>}>
      */
@@ -102,7 +96,6 @@ class SettingsNav
                 'keywords' => $item['keywords'] ?? [],
                 'url' => static::url($item),
                 'current' => $currentKey !== null && $item['key'] === $currentKey,
-                'elsewhere' => $item['elsewhere'] ?? null,
             ], $group['items']),
         ], static::groups($user));
     }
@@ -113,10 +106,6 @@ class SettingsNav
         $entries = [];
         foreach (static::groups($user) as $group) {
             foreach ($group['items'] as $item) {
-                // Kept elsewhere: the palette finds it under its own area.
-                if (isset($item['elsewhere'])) {
-                    continue;
-                }
                 $entries[] = [
                     'label' => 'Settings: ' . $item['label'],
                     'url' => static::url($item),

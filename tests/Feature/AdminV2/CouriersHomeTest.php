@@ -48,15 +48,9 @@ class CouriersHomeTest extends TestCase
         $this->assertContains('couriers', $keys);
         $this->assertContains('orders', $keys);
 
-        // The settings list only points at it, as a row kept elsewhere.
-        foreach (config('admin-settings-nav') as $group) {
-            foreach ($group['items'] as $item) {
-                if ($item['key'] === 'couriers') {
-                    $this->assertSame('admin.shipping-couriers.index', $item['route']);
-                    $this->assertNotEmpty($item['elsewhere'] ?? null);
-                }
-            }
-        }
+        // Sales is its only door: the settings list has no row for it.
+        $settingsKeys = collect(config('admin-settings-nav'))->flatMap(fn (array $group) => array_column($group['items'], 'key'))->all();
+        $this->assertNotContains('couriers', $settingsKeys);
     }
 
     public function test_the_url_grammar_lights_the_sales_item(): void
