@@ -50,7 +50,12 @@ class SendReviewRequests extends Command
             ->with(['products.product.images', 'customer']);
 
         // Filter by customer groups if configured
-        $allowedGroups = json_decode(Setting::where('group', 'reviews')->where('key', 'review_customer_groups')->value('value') ?? '[]', true);
+        // The settings form posts an empty marker with the checked groups, so that unchecking every
+        // group is saved; it is not a group.
+        $allowedGroups = array_values(array_filter(
+            (array) json_decode(Setting::where('group', 'reviews')->where('key', 'review_customer_groups')->value('value') ?? '[]', true),
+            fn ($id) => $id !== '' && $id !== null,
+        ));
         if (!empty($allowedGroups)) {
             $query->whereHas('customer', function ($q) use ($allowedGroups) {
                 $q->whereIn('customer_group_id', $allowedGroups);

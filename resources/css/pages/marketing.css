@@ -21,3 +21,28 @@
   .table-marketing .table--phone-cards td.num { align-items: flex-start; text-align: left; }
   .mk-dates { white-space: normal; }
 }
+
+/* A segment's count, after its label. */
+.mk-count { margin-left: var(--space-2); font-size: var(--text-caption); color: var(--ink-3); }
+.seg__opt[aria-current="true"] .mk-count { color: var(--ink-2); }
+
+/* An email address or other long word in a cell breaks rather than widening the table. */
+.mk-wrap { overflow-wrap: anywhere; }
+
+/* A row's own button beside its menu. */
+.mk-rowacts { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.mk-rowacts form { display: contents; }
+
+/* A rating as five stars, the given number filled. */
+.mk-stars { display: inline-flex; letter-spacing: 1px; color: var(--line-2); white-space: nowrap; }
+.mk-stars__on { color: var(--warn); }
+
+/* One review: its rating line, its text as written, and its photos. */
+.mk-rating { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.mk-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; }
+.mk-photos { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.mk-photos img { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: var(--radius-control); border: 1px solid var(--line); }
+
+/* A list of checkboxes, two to a row on a wide screen. */
+.mk-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
+@media (max-width: 719px) { .mk-checks { grid-template-columns: minmax(0, 1fr); } }

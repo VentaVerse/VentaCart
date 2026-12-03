@@ -1,105 +1,69 @@
-<x-reviews::space title="Review Settings" active="settings">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <span>Reviews</span>
-                <span aria-hidden="true">/</span>
-                <span>Settings</span>
-            </div>
-            <h1 class="v-head__title">Reviews</h1>
-        </div>
-        <div class="v-head__actions">
-            <x-admin.extension-switch name="reviews" />
-        </div>
-    </div>
+{{-- Reviews' settings, where Configure lands: the review request mail (whether it is sent, the
+     order status and delay that trigger it, its template and the customer groups it goes to) and
+     the coupon sent when a review is approved. One form, saved from the header or the save bar.
+     The extension's own actions sit in the header. The empty group marker keeps "no group
+     checked" a real answer, so unchecking every group is saved. --}}
+@php
+    $formId = 'review-settings-form';
+    $manager = app(\App\Services\ExtensionManager::class);
+    $manifest = $manager->discovered()->get('reviews');
+    $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
+    $saved = $settings['reviews'] ?? [];
+    $checkedGroups = array_map('intval', array_filter((array) (json_decode($saved['review_customer_groups'] ?? '[]', true) ?: []), fn ($v) => $v !== '' && $v !== null));
+    $statusOptions = $orderStatuses->mapWithKeys(fn ($s) => [(string) $s->id => $s->name])->all();
+    $templateOptions = $reviewEmailTemplates->mapWithKeys(fn ($t) => [(string) $t->id => $t->name.($t->is_active ? '' : ' (off)')])->all();
+@endphp
+<x-admin.page title="Review settings" line="Asking customers for reviews, and thanking them with a coupon."
+    :trail="[['Reviews', route('admin.reviews.index')]]" :styles="['resources/css/pages/settings.css', 'resources/css/pages/marketing.css']">
+    <x-slot:actions>
+        @if ($module)
+            @include('admin.extensions.partials.row-actions')
+        @endif
+        <x-ui.save-actions :form="$formId" />
+    </x-slot:actions>
+    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
-
-        <x-admin.form :action="route('admin.settings.update')">
+    <div class="pay-page">
+        <form id="{{ $formId }}" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">
+            @csrf
             <input type="hidden" name="group" value="reviews">
             <input type="hidden" name="_redirect" value="{{ route('admin.reviews.settings') }}">
-            <div class="v-settle">
-                <x-admin.panel title="Review requests"
-                    note="review:send mails customers whose orders reached the trigger status, after the delay.">
-                    <div>
-                        <label class="v-toggle">
-                            <input type="hidden" name="settings[enabled]" value="0">
-                            <input type="checkbox" name="settings[enabled]" value="1" @checked(($settings['reviews']['enabled'] ?? '0') === '1')>
-                            <span class="v-toggle__track" aria-hidden="true"></span>
-                            <span>Send review requests automatically</span>
-                        </label>
-                    </div>
-                    <div class="v-gap v-grid v-grid--2">
-                        <x-admin.field name="settings[trigger_status_id]" label="Trigger when order reaches">
-                            <select name="settings[trigger_status_id]" class="v-control">
-                                <option value="">Select status…</option>
-                                @foreach ($orderStatuses as $status)
-                                    <option value="{{ $status->id }}" @selected(($settings['reviews']['trigger_status_id'] ?? '') == $status->id)>{{ $status->name }}</option>
-                                @endforeach
-                            </select>
-                        </x-admin.field>
-                        <x-admin.field name="settings[trigger_delay_days]" label="Delay (days)">
-                            <input type="number" name="settings[trigger_delay_days]" min="0" max="90" class="v-control"
-                                   value="{{ $settings['reviews']['trigger_delay_days'] ?? 7 }}">
-                        </x-admin.field>
-                    </div>
-                    <div class="v-gap">
-                        <x-admin.field name="settings[review_email_template_id]" label="Email template">
-                            <select name="settings[review_email_template_id]" class="v-control">
-                                @foreach ($reviewEmailTemplates as $tmpl)
-                                    <option value="{{ $tmpl->id }}" @selected(($settings['reviews']['review_email_template_id'] ?? '') == $tmpl->id)>{{ $tmpl->name }}{{ $tmpl->is_active ? '' : ' (disabled)' }}</option>
-                                @endforeach
-                            </select>
-                        </x-admin.field>
-                    </div>
-                    <div class="v-gap">
-                        <x-admin.field name="settings[review_customer_groups]" label="Customer groups"
-                            hint="Leave all unchecked to send to every group.">
-                            <span></span>
-                        </x-admin.field>
-                        @php $checkedGroups = json_decode($settings['reviews']['review_customer_groups'] ?? '[]', true) ?: []; @endphp
-                        <div class="v-settle">
+
+            <x-ui.settings-sheet title="Review requests" line="Mails customers whose orders reached the trigger status, once the delay has passed.">
+                <x-ui.switch name="settings[enabled]" label="Send review requests automatically" :checked="($saved['enabled'] ?? '0') === '1'" />
+                <x-ui.select name="settings[trigger_status_id]" label="Send when the order reaches" placeholder="Not selected"
+                    :options="$statusOptions" :value="$saved['trigger_status_id'] ?? ''" />
+                <x-ui.input name="settings[trigger_delay_days]" label="Delay in days" type="number" min="0" max="90" step="1" mono
+                    :value="(string) ($saved['trigger_delay_days'] ?? 7)" />
+                <x-ui.select name="settings[review_email_template_id]" label="Email template"
+                    :options="$templateOptions" :value="$saved['review_email_template_id'] ?? ''" />
+            </x-ui.settings-sheet>
+
+            <x-ui.settings-sheet title="Customer groups" line="Requests go only to the checked groups. Leave all unchecked to send to every group.">
+                <input type="hidden" name="settings[review_customer_groups][]" value="">
+                <div class="set-sheet__pad">
+                    @if ($customerGroups->isEmpty())
+                        <p class="note">No customer groups yet.</p>
+                    @else
+                        <div class="mk-checks">
                             @foreach ($customerGroups as $group)
-                                <div>
-                                    <label class="v-toggle">
-                                        <input type="checkbox" name="settings[review_customer_groups][]" value="{{ $group->id }}" @checked(in_array($group->id, $checkedGroups))>
-                                        <span class="v-toggle__track" aria-hidden="true"></span>
-                                        <span>{{ $group->name }}</span>
-                                    </label>
-                                </div>
+                                <x-ui.checkbox name="settings[review_customer_groups][]" :value="$group->id" :label="$group->name"
+                                    :checked="in_array((int) $group->id, $checkedGroups, true)" />
                             @endforeach
                         </div>
-                    </div>
-                </x-admin.panel>
+                    @endif
+                </div>
+            </x-ui.settings-sheet>
 
-                <x-admin.panel title="Coupon reward"
-                    note="Approving a review issues a one-off coupon and mails it with the review_thankyou template.">
-                    <div>
-                        <label class="v-toggle">
-                            <input type="hidden" name="settings[coupon_enabled]" value="0">
-                            <input type="checkbox" name="settings[coupon_enabled]" value="1" @checked(($settings['reviews']['coupon_enabled'] ?? '0') === '1')>
-                            <span class="v-toggle__track" aria-hidden="true"></span>
-                            <span>Send a coupon after a review is approved</span>
-                        </label>
-                    </div>
-                    <div class="v-gap v-grid v-grid--3">
-                        <x-admin.field name="settings[coupon_type]" label="Discount type">
-                            <select name="settings[coupon_type]" class="v-control">
-                                <option value="percent" @selected(($settings['reviews']['coupon_type'] ?? 'percent') === 'percent')>Percentage (%)</option>
-                                <option value="fixed" @selected(($settings['reviews']['coupon_type'] ?? '') === 'fixed')>Fixed amount</option>
-                            </select>
-                        </x-admin.field>
-                        <x-admin.field name="settings[coupon_value]" label="Discount value">
-                            <input type="number" name="settings[coupon_value]" min="0" step="0.01" class="v-control"
-                                   value="{{ $settings['reviews']['coupon_value'] ?? 10 }}">
-                        </x-admin.field>
-                        <x-admin.field name="settings[coupon_expiry_days]" label="Expiry (days)">
-                            <input type="number" name="settings[coupon_expiry_days]" min="1" max="365" class="v-control"
-                                   value="{{ $settings['reviews']['coupon_expiry_days'] ?? 30 }}">
-                        </x-admin.field>
-                    </div>
-                </x-admin.panel>
-            </div>
-        </x-admin.form>
-</x-reviews::space>
+            <x-ui.settings-sheet title="Coupon reward" line="Approving a review sends a one-off coupon with the review thank-you email.">
+                <x-ui.switch name="settings[coupon_enabled]" label="Send a coupon when a review is approved" :checked="($saved['coupon_enabled'] ?? '0') === '1'" />
+                <x-ui.select name="settings[coupon_type]" label="Discount type"
+                    :options="['percent' => 'Percentage', 'fixed' => 'Fixed amount']" :value="$saved['coupon_type'] ?? 'percent'" />
+                <x-ui.input name="settings[coupon_value]" label="Discount value" type="number" min="0" step="0.01" mono
+                    :value="(string) ($saved['coupon_value'] ?? 10)" />
+                <x-ui.input name="settings[coupon_expiry_days]" label="Expires after (days)" type="number" min="1" max="365" step="1" mono
+                    :value="(string) ($saved['coupon_expiry_days'] ?? 30)" />
+            </x-ui.settings-sheet>
+        </form>
+    </div>
+</x-admin.page>

@@ -330,13 +330,19 @@ class ReskinWaveTest extends TestCase
             route('admin.abandoned-carts.templates'),
             route('admin.abandoned-carts.templates.create'),
             route('admin.abandoned-carts.templates.edit', $template),
-            route('admin.reviews.index'),
-            route('admin.reviews.settings'),
-            route('admin.reviews.show', $review),
         ];
 
         foreach ($routes as $url) {
             $this->get($url)->assertOk()->assertSee('v-admin', false);
+        }
+
+        // The review pages are kit pages.
+        foreach ([
+            route('admin.reviews.index'),
+            route('admin.reviews.settings'),
+            route('admin.reviews.show', $review),
+        ] as $url) {
+            $this->get($url)->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-head', false);
         }
     }
 
@@ -1262,13 +1268,15 @@ class ReskinWaveTest extends TestCase
                 ->assertSee('Settings');
         }
 
-        foreach ([route('admin.reviews.index'), route('admin.reviews.settings')] as $url) {
-            $this->get($url)
-                ->assertOk()
-                ->assertSee('aria-label="Reviews"', false)
-                ->assertSee('v-snav', false)
-                ->assertSee('Settings');
-        }
+        // Reviews is two pages: the queue links to its settings, and the settings lead back.
+        $this->get(route('admin.reviews.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('admin.reviews.settings').'"', false)
+            ->assertDontSee('v-snav', false);
+        $this->get(route('admin.reviews.settings'))
+            ->assertOk()
+            ->assertSee('href="'.route('admin.reviews.index').'"', false)
+            ->assertDontSee('v-snav', false);
 
         // The SEO space keeps its own space nav, engine settings included.
         $this->get(route('admin.extensions.seo.settings'))

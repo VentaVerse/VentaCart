@@ -24,6 +24,7 @@ class ReviewController extends Controller
         }
 
         $search = $request->get('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
 
         $query = Review::with('product')->whereNotNull('rating');
 
@@ -42,7 +43,11 @@ class ReviewController extends Controller
             $query->where('status', $tab);
         }
 
-        $reviews = $query->latest()->paginate(20)->withQueryString();
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 20);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
+
+        $reviews = $query->latest()->orderByDesc('id')->paginate($perPage)->withQueryString();
 
         $counts = [
             'pending' => Review::whereNotNull('rating')->pending()->count(),
@@ -126,7 +131,12 @@ class ReviewController extends Controller
 
     public function destroy(Review $review)
     {
+        $status = $review->status;
+        $ownPage = url()->previous() === route('admin.reviews.show', $review);
         $review->delete();
-        return back()->with('success', 'Review deleted.');
+
+        // Deleted from its own page, the review has no page to go back to.
+        return ($ownPage ? redirect()->route('admin.reviews.index', ['tab' => $status]) : back())
+            ->with('success', 'Review deleted.');
     }
 }

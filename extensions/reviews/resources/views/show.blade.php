@@ -1,87 +1,97 @@
-<x-reviews::space :title="'Review #' . $review->id" :active="$review->status">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.reviews.index', ['tab' => $review->status]) }}">Reviews</a>
-                <span aria-hidden="true">/</span>
-                <span>Review #{{ $review->id }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $review->product->name ?? 'Deleted product' }}</h1>
-            <p class="v-head__standing">by {{ $review->name }}{{ $review->email ? ' (' . $review->email . ')' : '' }}</p>
-        </div>
-        <div class="v-head__actions">
-            @if ($review->status !== 'approved')
-                <form method="POST" action="{{ route('admin.reviews.approve', $review) }}">
-                    @csrf
-                    <button type="submit" class="v-btn v-btn--primary">Approve</button>
-                </form>
-            @endif
-            @if ($review->status !== 'rejected')
-                <form method="POST" action="{{ route('admin.reviews.reject', $review) }}">
-                    @csrf
-                    <button type="submit" class="v-btn v-btn--secondary">Reject</button>
-                </form>
-            @endif
-            <button type="button" class="v-btn v-btn--danger" @click="$dispatch('v-confirm', 'delete-review')">Delete</button>
-        </div>
-    </div>
+{{-- One review: the product as the title, the reviewer under it. Approve (the page's primary,
+     while the review is not approved) and Reject (while it is not rejected) sit in the header,
+     Delete in the overflow menu behind the kit's confirm. The main column holds the review itself:
+     its title, rating, text and photos. The side column holds its status and dates, the order it
+     came from, and the coupon sent for it when one was. --}}
+@php
+    $product = $review->product->name ?? 'Deleted product';
+    $by = 'By '.$review->name.($review->email ? ' ('.$review->email.')' : '').'.';
+    $list = route('admin.reviews.index', ['tab' => $review->status]);
+    $state = ['approved' => 'good', 'rejected' => 'bad'][$review->status] ?? 'warn';
+    $stamp = new \Illuminate\Support\HtmlString('<span>Review <span class="mono">'.e((string) $review->id).'</span></span>');
+@endphp
+<x-admin.page :title="$product" :line="$by" :stamp="$stamp" :trail="[['Reviews', $list]]" :styles="['resources/css/pages/marketing.css']">
+    <x-slot:actions>
+        <x-ui.row-menu label="More actions for this review" id="review-more">
+            <form method="POST" action="{{ route('admin.reviews.destroy', $review) }}">
+                @csrf
+                @method('DELETE')
+                <x-ui.menu-item icon="trash" type="submit" danger
+                    data-confirm="Delete this review?"
+                    data-confirm-text="This cannot be undone."
+                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+            </form>
+        </x-ui.row-menu>
+        @if ($review->status !== 'rejected')
+            <form method="POST" action="{{ route('admin.reviews.reject', $review) }}">
+                @csrf
+                <x-ui.button type="submit" data-reject>Reject</x-ui.button>
+            </form>
+        @endif
+        @if ($review->status !== 'approved')
+            <form method="POST" action="{{ route('admin.reviews.approve', $review) }}">
+                @csrf
+                <x-ui.button type="submit" variant="primary" data-approve>Approve</x-ui.button>
+            </form>
+        @endif
+    </x-slot:actions>
 
-    <div class="v-editcols">
-        <div class="v-settle">
-            <x-admin.panel :title="$review->title ?: 'Review'">
-                <div class="v-actrow">
-                    <span class="v-stars" aria-label="{{ $review->rating }} of 5"><span class="v-stars__on">{{ str_repeat('★', (int) $review->rating) }}</span>{{ str_repeat('★', 5 - (int) $review->rating) }}</span>
-                    <span class="v-cell-quiet">{{ $review->rating }}/5</span>
-                    @if ($review->is_verified_purchase)<span class="v-badge v-badge--good">Verified purchase</span>@endif
+    <div class="pform pform--record pform--main-first">
+        <div class="pform__main">
+            <section class="sheet" aria-labelledby="review-title">
+                <div class="sheet__head">
+                    <h2 class="sheet__title" id="review-title">{{ filled($review->title) ? $review->title : 'Review' }}</h2>
                 </div>
-                <div class="v-gap">
-                    @if ($review->body)
-                        <p style="white-space: pre-wrap">{{ $review->body }}</p>
-                    @else
-                        <p class="v-cell-quiet">No body text.</p>
-                    @endif
-                </div>
-                @if ($review->images->isNotEmpty())
-                    <div class="v-gap v-actrow">
-                        @foreach ($review->images as $img)
-                            <a href="{{ storage_url($img->path) }}" target="_blank">
-                                <img src="{{ storage_url($img->path) }}" alt="Review photo" style="width: 84px; height: 84px; object-fit: cover; border-radius: 8px;">
-                            </a>
-                        @endforeach
-                    </div>
+                <p class="mk-rating">
+                    @include('reviews::partials.stars', ['rating' => (int) $review->rating])
+                    <span class="mono">{{ (int) $review->rating }}/5</span>
+                    @if ($review->is_verified_purchase)<x-ui.badge state="good">Verified purchase</x-ui.badge>@endif
+                </p>
+                @if (filled($review->body))
+                    <p class="mk-body">{{ $review->body }}</p>
+                @else
+                    <p class="note">No text.</p>
                 @endif
-            </x-admin.panel>
-
-            @if ($review->coupon)
-                <x-admin.panel title="Coupon issued">
-                    <dl class="v-facts">
-                        <dt>Code</dt><dd class="v-mono">{{ $review->coupon->coupon_code }}</dd>
-                        <dt>Discount</dt><dd>{{ $review->coupon->discount_type === 'percent' ? $review->coupon->discount_value . '%' : '₱' . number_format($review->coupon->discount_value, 2) }}</dd>
-                        <dt>Expires</dt><dd>{{ $review->coupon->expires_at?->format('M j, Y') ?? 'Never' }}</dd>
-                        <dt>Used</dt><dd>{{ $review->coupon->used ? 'Yes' : 'No' }}</dd>
-                    </dl>
-                </x-admin.panel>
-            @endif
+                @if ($review->images->isNotEmpty())
+                    <ul class="mk-photos" aria-label="Photos">
+                        @foreach ($review->images as $img)
+                            <li>
+                                <a href="{{ storage_url($img->path) }}" target="_blank" rel="noopener">
+                                    <img src="{{ storage_url($img->path) }}" alt="Photo {{ $loop->iteration }} with the review" loading="lazy">
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
         </div>
 
-        <div class="v-settle">
-            <x-admin.panel title="Details">
-                <dl class="v-facts">
-                    <dt>Status</dt>
-                    <dd><span class="v-badge {{ $review->status === 'approved' ? 'v-badge--good' : ($review->status === 'rejected' ? 'v-badge--bad' : 'v-badge--warn') }}">{{ ucfirst($review->status) }}</span></dd>
-                    <dt>Submitted</dt><dd>{{ $review->created_at->format('M j, Y g:i A') }}</dd>
+        <aside class="pform__side" aria-label="Status and details">
+            <section class="sheet card" aria-labelledby="review-status-title">
+                <div class="sheet__head"><h2 class="sheet__title" id="review-status-title">Status</h2></div>
+                <div class="kvs">
+                    <div class="kv"><span>Status</span><span><x-ui.badge :state="$state">{{ ucfirst($review->status) }}</x-ui.badge></span></div>
+                    <div class="kv"><span>Submitted</span><span class="mono">{{ $review->created_at->format('Y-m-d H:i') }}</span></div>
                     @if ($review->published_at)
-                        <dt>Published</dt><dd>{{ $review->published_at->format('M j, Y g:i A') }}</dd>
+                        <div class="kv"><span>Published</span><span class="mono">{{ $review->published_at->format('Y-m-d H:i') }}</span></div>
                     @endif
                     @if ($review->order_id)
-                        <dt>Order</dt><dd><a href="{{ route('admin.orders.show', $review->order_id) }}" class="v-link v-mono">#{{ $review->order_id }}</a></dd>
+                        <div class="kv"><span>Order</span><span><a class="link mono" href="{{ route('admin.orders.show', $review->order_id) }}">#{{ $review->order_id }}</a></span></div>
                     @endif
-                </dl>
-            </x-admin.panel>
-        </div>
-    </div>
+                </div>
+            </section>
 
-    <x-admin.confirm name="delete-review" title="Delete review?"
-        message="Delete this review permanently? This cannot be undone." confirm="Delete"
-        :action="route('admin.reviews.destroy', $review)" method="DELETE" />
-</x-reviews::space>
+            @if ($review->coupon)
+                <section class="sheet card" aria-labelledby="review-coupon-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="review-coupon-title">Coupon sent</h2></div>
+                    <div class="kvs">
+                        <div class="kv"><span>Code</span><span class="mono">{{ $review->coupon->coupon_code }}</span></div>
+                        <div class="kv"><span>Discount</span><span class="mono">{{ $review->coupon->discount_type === 'percent' ? $review->coupon->discount_value.'%' : '₱'.number_format((float) $review->coupon->discount_value, 2) }}</span></div>
+                        <div class="kv"><span>Expires</span><span class="mono">{{ $review->coupon->expires_at?->format('Y-m-d') ?? 'Never' }}</span></div>
+                        <div class="kv"><span>Used</span><span>{{ $review->coupon->used ? 'Yes' : 'No' }}</span></div>
+                    </div>
+                </section>
+            @endif
+        </aside>
+    </div>
+</x-admin.page>
