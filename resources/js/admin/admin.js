@@ -447,7 +447,7 @@ document.addEventListener('click', (e) => {
     }
 });
 
-// A page flashes 'success' when a save lands (x-admin.chrome prints it as
+// A page flashes 'success' when a save lands (x-admin.page prints it as
 // [data-flash-toast]); it shows as one of the kit's toasts. The kit's script
 // loads first, so its ui:toast listener is already in place.
 document.querySelectorAll('[data-flash-toast]').forEach((el) => {

@@ -86,7 +86,7 @@ class AdminNav
      * route only exists while the extension is installed AND enabled
      * (ExtensionManager/BootExtensions). Without this guard, disabling the
      * extension from the Modules page — or a fresh install that never
-     * installed it at all — would make x-admin.shell's sidebar (rendered on
+     * installed it at all — would make the admin sidebar (rendered on
      * EVERY admin page) throw RouteNotFoundException calling route() on a
      * name nothing registered, taking down the entire admin panel rather
      * than just hiding one link.

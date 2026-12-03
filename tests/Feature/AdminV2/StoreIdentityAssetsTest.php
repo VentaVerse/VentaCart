@@ -251,7 +251,7 @@ class StoreIdentityAssetsTest extends TestCase
         $this->putSetting('logo', 'identity/logo-x.png');
         $this->putSetting('site_name', 'Demo Store');
 
-        $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
+        $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
         // The kit's brand draws the logo alone on its plate; the store's
         // name is the image's text.
@@ -265,7 +265,7 @@ class StoreIdentityAssetsTest extends TestCase
         $this->putSetting('logo', null);
         $this->putSetting('site_name', 'Demo Store');
 
-        $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
+        $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
         // No logo: the letter mark, then the store's name.
         $this->assertStringContainsString('<span class="nav__mark" aria-hidden="true">D</span>', $html);
@@ -278,7 +278,7 @@ class StoreIdentityAssetsTest extends TestCase
         $this->putSetting('logo', 'identity/gone.png');
         $this->putSetting('site_name', 'Demo Store');
 
-        $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
+        $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
         $this->assertStringContainsString('class="nav__mark"', $html);
         $this->assertStringNotContainsString('identity/gone.png', $html);
@@ -289,7 +289,7 @@ class StoreIdentityAssetsTest extends TestCase
         Storage::disk('public')->put('identity/fav.png', 'binary');
         $this->putSetting('favicon', 'identity/fav.png');
 
-        $html = (string) $this->blade('<x-admin.shell title="T">body</x-admin.shell>');
+        $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
         $this->assertStringContainsString('rel="icon"', $html);
         $this->assertStringContainsString('storage/identity/fav.png', $html);

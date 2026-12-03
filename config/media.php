@@ -91,8 +91,8 @@ return [
         'remove' => 'btn btn--ghost btn--row',
     ],
 
-    // The component the library page extends.
-    'layout' => 'admin.shell',
+    // The component the library page extends: the admin's kit page frame.
+    'layout' => 'admin.page',
 
     // The library page counts the pictures nothing uses in this folder under
     // the root and offers to show them. Counting the whole library would ask

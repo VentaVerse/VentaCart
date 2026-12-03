@@ -25,7 +25,7 @@ class MediaStoreConfigTest extends TestCase
         $this->assertSame(104857600, $media['video']['max_bytes']);
         $this->assertTrue($media['routes']['enabled']);
         $this->assertSame('admin', $media['routes']['prefix']);
-        $this->assertSame('admin.shell', $media['layout']);
+        $this->assertSame('admin.page', $media['layout']);
         MediaPath::assertConfig();
     }
 }

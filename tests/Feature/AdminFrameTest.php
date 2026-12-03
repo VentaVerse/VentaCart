@@ -128,31 +128,49 @@ class AdminFrameTest extends TestCase
 
     // ------------------------------------------------------------- the frame
 
-    public function test_an_older_page_renders_inside_the_kit_frame_with_its_own_bundles(): void
+    public function test_the_media_library_draws_its_own_header_in_the_kit_frame(): void
     {
         $entries = $this->recordViteEntries();
         $this->actingAs($this->admin());
 
-        // The media library is the last page drawn through the older chrome (config('media.layout')).
+        // The library's view is shared with another app and draws its own head, so the frame
+        // (config('media.layout')) is asked to draw none: one header, one title.
         $html = $this->get(route('media.index'))->assertOk()->getContent();
 
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
         $this->assertStringContainsString('<aside class="nav" id="admin-nav"', $html);
-        $this->assertStringContainsString('data-nav-open', $html);
-        $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
         $this->assertStringContainsString('<meta name="csrf-token"', $html);
-        $this->assertStringContainsString('<title>Media library: ', $html);
-        // The page draws its own head, so the layout draws none: one header, one title.
+        $this->assertStringContainsString('<title>Media library</title>', $html);
         $this->assertSame(1, substr_count($html, 'class="phead"'));
         $this->assertSame(1, substr_count($html, '<h1'));
-        // Exactly one confirm dialog and one toast region: the kit's.
         $this->assertSame(1, substr_count($html, 'id="admin-confirm"'));
         $this->assertSame(1, substr_count($html, 'id="admin-toasts"'));
-        // The page's own content still has Alpine and its stylesheets (the library's own come first).
+        // The library's own entries come first, then the frame's.
         $this->assertSame(
             ['resources/css/media-library/media-library.css', 'resources/js/media-library/index.js', 'resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/admin/tailwind.css', 'resources/css/admin/admin.css', 'resources/js/admin/admin.js', 'resources/js/app.js'],
             $entries->all,
         );
+    }
+
+    public function test_no_admin_page_renders_the_older_chrome(): void
+    {
+        // The older chrome put a page's content in a .v-admin wrapper with the old stylesheets
+        // scoped to it. Every admin page now sits straight in the kit's region: the one
+        // .v-admin left on a page is the command palette's, at the end of the body.
+        $this->assertFileDoesNotExist(resource_path('views/components/admin/chrome.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/components/admin/shell.blade.php'));
+
+        $this->actingAs($this->admin());
+        foreach (self::adminPages() as [$route]) {
+            if ($route === 'ui.specimen') {
+                continue;
+            }
+            $html = $this->get(route($route))->assertOk()->getContent();
+
+            $wrappers = substr_count($html, 'class="v-admin"');
+            $palettes = preg_match_all('~class="v-admin"[^>]*>\s*<div x-data="vPalette\(~', $html);
+            $this->assertSame($palettes, $wrappers, "{$route} wraps its content in the older chrome");
+        }
     }
 
     public function test_a_kit_page_draws_its_header_in_the_frame_and_keeps_the_shared_pieces(): void
