@@ -110,7 +110,7 @@
                                 </div>
                             </div>
                             <div x-show="audienceType === 'selected'" @if ($initialAudienceType !== 'selected') style="display: none" @endif @change="fetchCounts()">
-                                <x-admin.picklist kit name="customer_ids" label="Customers" :items="$customerItems" :selected="$initialCustomerIds" />
+                                <x-admin.picklist name="customer_ids" label="Customers" :items="$customerItems" :selected="$initialCustomerIds" />
                             </div>
                         </div>
                         <div class="ec-figures" aria-live="polite">

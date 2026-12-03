@@ -108,7 +108,7 @@
                         @if ($tags->isEmpty())
                             <p class="note">No tags yet. Tags are added under Catalog, Tags.</p>
                         @else
-                            <x-admin.picklist kit name="tags" label="Tags"
+                            <x-admin.picklist name="tags" label="Tags"
                                 :items="$tags->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all()"
                                 :selected="old('tags', $post?->tags?->pluck('id')->toArray() ?? [])" />
                         @endif

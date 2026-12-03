@@ -68,16 +68,16 @@
         <x-ui.settings-sheet title="Conditions" line="A section left empty is skipped; every section with entries must match.">
             <div class="set-sheet__pad">
                 <div class="grid grid--2">
-                    <x-admin.picklist kit name="brand_ids" label="Only for these brands"
+                    <x-admin.picklist name="brand_ids" label="Only for these brands"
                         hint="The cart must contain only products from the picked brands."
                         :items="$brandItems" :selected="old('brand_ids', $rule?->brand_ids ?? [])" />
-                    <x-admin.picklist kit name="category_ids" label="Only for these categories"
+                    <x-admin.picklist name="category_ids" label="Only for these categories"
                         hint="The cart must contain only products from the picked categories."
                         :items="$categoryItems" :selected="old('category_ids', $rule?->category_ids ?? [])" />
-                    <x-admin.picklist kit name="customer_group_ids" label="Only for these customer groups"
+                    <x-admin.picklist name="customer_group_ids" label="Only for these customer groups"
                         hint="Empty means every group."
                         :items="$groupItems" :selected="old('customer_group_ids', $rule?->customer_group_ids ?? [])" />
-                    <x-admin.picklist kit name="shipping_zone_ids" label="Only for these shipping zones"
+                    <x-admin.picklist name="shipping_zone_ids" label="Only for these shipping zones"
                         hint="Empty means every zone."
                         :items="$zoneItems" :selected="old('shipping_zone_ids', $rule?->shipping_zone_ids ?? [])" />
                 </div>
@@ -87,13 +87,13 @@
         <x-ui.settings-sheet title="Exclusions" line="One match anywhere below is enough to withhold free shipping.">
             <div class="set-sheet__pad">
                 <div class="grid grid--2">
-                    <x-admin.picklist kit name="exclude_customer_group_ids" label="Exclude customer groups"
+                    <x-admin.picklist name="exclude_customer_group_ids" label="Exclude customer groups"
                         hint="These groups never get free shipping from this rule."
                         :items="$groupItems" :selected="old('exclude_customer_group_ids', $rule?->exclude_customer_group_ids ?? [])" />
-                    <x-admin.picklist kit name="exclude_brand_ids" label="Exclude brands"
+                    <x-admin.picklist name="exclude_brand_ids" label="Exclude brands"
                         hint="Any product from these brands in the cart withholds free shipping."
                         :items="$brandItems" :selected="old('exclude_brand_ids', $rule?->exclude_brand_ids ?? [])" />
-                    <x-admin.picklist kit name="exclude_category_ids" label="Exclude categories"
+                    <x-admin.picklist name="exclude_category_ids" label="Exclude categories"
                         hint="Any product from these categories in the cart withholds free shipping."
                         :items="$categoryItems" :selected="old('exclude_category_ids', $rule?->exclude_category_ids ?? [])" />
                 </div>
