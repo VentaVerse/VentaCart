@@ -33,8 +33,9 @@ class StoreCreditController extends Controller
     {
         $query = CustomerTransaction::with(['customer', 'creator'])->latest('created_at')->latest('id');
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
+        if ($search !== '') {
             $query->whereHas('customer', function ($q) use ($search) {
                 $q->where('email', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
@@ -42,9 +43,13 @@ class StoreCreditController extends Controller
             });
         }
 
-        $transactions = $query->paginate(30)->withQueryString();
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 30);
+        $perPage = in_array($perPage, [30, 50, 100], true) ? $perPage : 30;
 
-        return view('store-credit::ledger', compact('transactions'));
+        $transactions = $query->paginate($perPage)->withQueryString();
+
+        return view('store-credit::ledger', compact('transactions', 'search'));
     }
 
     /**

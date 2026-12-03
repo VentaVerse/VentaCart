@@ -16,6 +16,9 @@ class StockAlertsController extends Controller
     {
         $tab = $request->input('tab', session('tab', 'waitlist'));
         $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
+        // The pagers' rows choices, bounded to the sizes they offer.
+        $rows = fn (string $name) => in_array($n = (int) $request->input($name, 20), [20, 50, 100], true) ? $n : 20;
 
         // Waitlist query
         $waitlistQuery = StockNotification::waiting()
@@ -30,7 +33,7 @@ class StockAlertsController extends Controller
                   });
             });
         }
-        $waitlist = $waitlistQuery->paginate(20, ['*'], 'waitlist_page')->withQueryString();
+        $waitlist = $waitlistQuery->paginate($rows('waitlist_per'), ['*'], 'waitlist_page')->withQueryString();
 
         // Notified query
         $notifiedQuery = StockNotification::notified()
@@ -45,7 +48,7 @@ class StockAlertsController extends Controller
                   });
             });
         }
-        $notified = $notifiedQuery->paginate(20, ['*'], 'notified_page')->withQueryString();
+        $notified = $notifiedQuery->paginate($rows('notified_per'), ['*'], 'notified_page')->withQueryString();
 
         // Template
         $template = StockNotificationTemplate::forStore(1);
@@ -84,7 +87,7 @@ class StockAlertsController extends Controller
 
     public function bulkDelete(Request $request)
     {
-        $ids = $request->input('ids', []);
+        $ids = array_values(array_filter(array_map('intval', (array) $request->input('ids', []))));
         if (empty($ids)) {
             return back()->with('error', 'No items selected.');
         }

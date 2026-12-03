@@ -118,3 +118,13 @@
 .mk-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .mk-pair > .sheet + .sheet { margin-top: 0; }
 @media (max-width: 719px) { .mk-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* A tab's panel under its tabs. */
+.mk-panel { margin-top: var(--space-4); }
+.table-waitlist .col-check { width: 1%; }
+
+/* ERP sync: the new key's box in its banner, and each area's permissions side by side. */
+.erp-key { margin-top: var(--space-3); max-width: 560px; }
+.erp-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3); }
+.erp-area { margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.erp-area legend { float: left; width: 100%; margin-bottom: var(--space-1); }

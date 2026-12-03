@@ -44,8 +44,8 @@ class StockAlertsExtensionTest extends TestCase
 
         $this->get(route('admin.stock-notifications.index'))
             ->assertOk()
-            ->assertSee('Stock Alerts')
-            ->assertSee('v-embed', false);
+            ->assertSee('<h1 class="phead__title">Stock alerts</h1>', false)
+            ->assertDontSee('v-head', false);
     }
 
     public function test_storefront_subscribe_endpoint_exists_while_enabled(): void

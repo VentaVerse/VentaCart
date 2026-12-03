@@ -1,132 +1,120 @@
-<x-admin.shell title="ERP Sync">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <span>ERP Sync</span>
-            </div>
-            <h1 class="v-head__title">ERP Sync</h1>
-            <p class="v-head__standing">The keys anything may call the API with, what each one may reach, and what gets logged when it does.</p>
-        </div>
-        <div class="v-head__actions">
-            <x-admin.extension-switch name="erp-sync" />
-        </div>
-    </div>
+{{-- ERP sync: the keys anything may call the API with, what each one may reach, and whether its
+     calls are logged. A key just made shows once, in a banner with Copy, since only a fingerprint
+     is stored. The keys are a kit list with Delete in each row's menu, behind the kit's confirm.
+     New key and Sync logging are forms of their own, each saved at its end. The extension's own
+     actions sit in the header. --}}
+@php
+    $manager = app(\App\Services\ExtensionManager::class);
+    $manifest = $manager->discovered()->get('erp-sync');
+    $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
+    $newKey = session('new_api_key');
+@endphp
+<x-admin.page title="ERP sync" line="The keys anything may call the API with, what each one may reach, and what gets logged when it does."
+    :trail="[['Extensions', route('admin.extensions.index')]]" :styles="['resources/css/pages/settings.css', 'resources/css/pages/marketing.css']">
+    @if ($module)
+        <x-slot:actions>
+            @include('admin.extensions.partials.row-actions')
+        </x-slot:actions>
+    @endif
+    @if (is_string($newKey) || session('error'))
+        <x-slot:banners>
+            @if (is_string(session('error')) && session('error') !== '')
+                <x-ui.banner state="bad" data-refusal><strong>{{ session('error') }}</strong></x-ui.banner>
+            @endif
+            @if (is_string($newKey) && $newKey !== '')
+                <x-ui.banner state="good" data-new-key>
+                    <strong>Key created: {{ session('new_api_key_label') }}.</strong> Copy it now. Only a fingerprint is kept, so it cannot be shown again.
+                    <div class="set-test__line erp-key" x-data="{ copied: false, async copy() { if (! await window.vCopy($refs.key.value)) return; this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
+                        <input class="input mono" type="text" x-ref="key" readonly value="{{ $newKey }}" aria-label="New API key" onclick="this.select()">
+                        <x-ui.button size="row" x-on:click="copy()"><span x-text="copied ? 'Copied' : 'Copy'">Copy</span></x-ui.button>
+                    </div>
+                </x-ui.banner>
+            @endif
+        </x-slot:banners>
+    @endif
 
-    <div class="v-settle">
-        @if (session('new_api_key'))
-            <div class="v-notice"
-                 x-data="{ copied: false, async copy() {
-                     if (!await window.vCopy($refs.keyInput.value)) return;
-                     this.copied = true;
-                     setTimeout(() => this.copied = false, 2000);
-                 } }">
-                <p class="v-notice__title">Key created: {{ session('new_api_key_label') }}</p>
-                <p class="v-notice__text">Copy it now. Only a fingerprint is stored, so it cannot be shown again.</p>
-                <div class="v-noticerow">
-                    <input type="text" x-ref="keyInput" readonly value="{{ session('new_api_key') }}"
-                           onclick="this.select()" aria-label="New API key" class="v-control v-mono">
-                    <button type="button" class="v-btn v-btn--secondary" @click="copy()" x-text="copied ? 'Copied' : 'Copy'">Copy</button>
-                </div>
-            </div>
+    <div class="pay-page erp-page">
+        <h2 class="mk-subhead">API keys</h2>
+        @if ($keys->isEmpty())
+            <section class="sheet" aria-label="API keys">
+                <x-ui.empty icon="key" title="No keys yet" line="Nothing can call the API until a key is created below." />
+            </section>
+        @else
+            <x-ui.table caption="API keys" phone="cards" class="table-marketing">
+                <x-slot:head>
+                    <tr>
+                        <th>Name</th>
+                        <th>Key</th>
+                        <th>Permissions</th>
+                        <th class="col-date">Last used</th>
+                        <th class="col-menu"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </x-slot:head>
+                @foreach ($keys as $key)
+                    @php
+                        $granted = [];
+                        foreach ($areas as $area) {
+                            $keyModes = $key->abilities[$area] ?? [];
+                            if ($keyModes) {
+                                $granted[] = ucfirst($area).' '.implode(' and ', $keyModes);
+                            }
+                        }
+                    @endphp
+                    <tr data-api-key="{{ $key->id }}">
+                        <td class="is-wide" data-label="Name">{{ $key->label }}</td>
+                        <td data-label="Key"><span class="mono mk-quiet">{{ $key->prefix }}&hellip;</span></td>
+                        <td class="is-wide" data-label="Permissions">{{ implode(', ', $granted) }}</td>
+                        {{-- A key nobody has used is one it is safe to delete. --}}
+                        <td class="col-date" data-label="Last used">@if ($key->last_used_at){{ $key->last_used_at->diffForHumans() }}@else<span class="mk-quiet">Never</span>@endif</td>
+                        <td class="col-menu" data-label="">
+                            <x-ui.row-menu :label="'Actions for '.$key->label" :id="'api-key-menu-'.$key->id">
+                                <form method="POST" action="{{ route('admin.erp-sync.keys.destroy', $key) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.menu-item icon="trash" type="submit" danger
+                                        :data-confirm="'Delete '.$key->label.'?'"
+                                        :data-confirm-text="'Anything using '.$key->label.' stops working at once. This cannot be undone.'"
+                                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                                </form>
+                            </x-ui.row-menu>
+                        </td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
         @endif
 
-        <x-admin.panel title="API keys">
-            @if ($keys->isEmpty())
-                <p class="v-cell-quiet">No keys yet. Nothing can call the API until one is created.</p>
-            @else
-                <div class="v-scroll">
-                    <table class="v-table">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Key</th>
-                                <th>Permissions</th>
-                                <th>Last used</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($keys as $key)
-                                <tr>
-                                    <td>{{ $key->label }}</td>
-                                    <td class="v-mono v-cell-quiet">{{ $key->prefix }}&hellip;</td>
-                                    <td>
-                                        @php
-                                            $granted = [];
-                                            foreach ($areas as $area) {
-                                                $modes = $key->abilities[$area] ?? [];
-                                                if ($modes) {
-                                                    $granted[] = ucfirst($area) . ' ' . implode(' + ', $modes);
-                                                }
-                                            }
-                                        @endphp
-                                        {{ implode(', ', $granted) }}
-                                    </td>
-                                    {{-- A key nobody has used is one it is safe to delete. --}}
-                                    <td class="v-cell-quiet">{{ $key->last_used_at?->diffForHumans() ?? 'Never' }}</td>
-                                    <td class="v-cell-num">
-                                        <button type="button" class="v-btn v-btn--danger v-btn--sm"
-                                                @click="$dispatch('v-confirm', 'delete-key-{{ $key->id }}')">Delete</button>
-                                        <x-admin.confirm :name="'delete-key-' . $key->id" title="Delete this key?"
-                                            :message="'Anything using ' . $key->label . ' stops working immediately. This cannot be undone.'"
-                                            confirm="Delete" :action="route('admin.erp-sync.keys.destroy', $key)" method="DELETE" />
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </x-admin.panel>
-
-        <x-admin.form :action="route('admin.erp-sync.keys.store')" method="POST" :header-save="false" save-label="Create key">
-            <x-admin.panel title="New key">
-                <x-admin.field name="label" label="Name" required>
-                    <input type="text" name="label" maxlength="60" required class="v-control"
-                           placeholder="ERP, Reporting, Warehouse app">
-                </x-admin.field>
-
-                <div class="v-gap">
-                    <div class="v-label">Permissions</div>
-                    <div class="v-grid v-grid--2">
+        <x-ui.form id="api-key-form" mode="beside" :action="route('admin.erp-sync.keys.store')" save-label="Create key" autocomplete="off" class="mk-gap">
+            <x-ui.settings-sheet title="New key" line="Name it after what will use it, and tick only what it needs.">
+                <x-ui.input name="label" label="Name" required maxlength="60" placeholder="ERP, reporting, warehouse app" />
+                <div class="set-sheet__pad">
+                    <div class="erp-areas">
                         @foreach ($areas as $area)
-                            <div class="v-well">
-                                <div class="v-label">{{ ucfirst($area) }}</div>
+                            <fieldset class="erp-area">
+                                <legend class="label">{{ ucfirst($area) }}</legend>
                                 @foreach ($modes as $mode)
-                                    <label class="v-check">
-                                        <input type="checkbox" name="abilities[{{ $area }}][]" value="{{ $mode }}">
-                                        <span>{{ ucfirst($mode) }}</span>
-                                    </label>
+                                    <x-ui.checkbox :name="'abilities['.$area.'][]'" :value="$mode" :label="ucfirst($mode)" />
                                 @endforeach
                                 @if ($area === 'reviews')
-                                    {{-- Honest rather than tidy: the tick exists so a
-                                         key is ready when a read endpoint is added,
-                                         and today there is none to govern. --}}
-                                    <p class="v-cell-quiet">Read has no endpoint yet.</p>
+                                    {{-- The tick exists so a key is ready when a read endpoint is added;
+                                         today there is none to govern. --}}
+                                    <p class="note">Read has no endpoint yet.</p>
                                 @endif
-                            </div>
+                            </fieldset>
                         @endforeach
                     </div>
                 </div>
-            </x-admin.panel>
-        </x-admin.form>
+            </x-ui.settings-sheet>
+        </x-ui.form>
 
-        <x-admin.form :action="route('admin.settings.update')" :header-save="false">
+        <x-ui.form id="sync-logging-form" mode="beside" save-variant="secondary" :action="route('admin.settings.update')" autocomplete="off" class="mk-gap">
             <input type="hidden" name="_redirect" value="{{ route('admin.erp-sync.settings') }}">
-            <x-admin.panel title="Sync logging">
-                <label class="v-toggle">
-                    <input type="hidden" name="groups[api][api_sync_log_enabled]" value="0">
-                    <input type="checkbox" name="groups[api][api_sync_log_enabled]" value="1"
-                           @checked(($settings['api']['api_sync_log_enabled'] ?? '1') === '1')>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    Log API sync requests to the database
-                </label>
-                <div class="v-gap">
-                    <a href="{{ route('admin.api-sync-logs.index') }}" class="v-btn v-btn--ghost v-btn--sm">View API logs</a>
+            <x-ui.settings-sheet title="Sync logging">
+                <x-ui.switch name="groups[api][api_sync_log_enabled]" label="Log API sync requests" :checked="$logEnabled" />
+                <div class="set-sheet__row">
+                    <span class="note">The logged calls are under Settings, Logs.</span>
+                    <x-ui.button size="row" :href="route('admin.api-sync-logs.index')">API logs</x-ui.button>
                 </div>
-            </x-admin.panel>
-        </x-admin.form>
+            </x-ui.settings-sheet>
+        </x-ui.form>
     </div>
-</x-admin.shell>
+</x-admin.page>

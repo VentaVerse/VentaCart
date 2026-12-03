@@ -15,6 +15,8 @@ class ErpSyncSettingsController extends Controller
             'keys' => ApiKey::orderBy('label')->get(),
             'areas' => ApiAbility::AREAS,
             'modes' => ApiAbility::MODES,
+            // Logging is on until it is switched off.
+            'logEnabled' => (\App\Models\Setting::where('group', 'api')->where('key', 'api_sync_log_enabled')->value('value') ?? '1') === '1',
         ]);
     }
 
