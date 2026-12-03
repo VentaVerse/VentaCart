@@ -84,3 +84,11 @@
   .ofigs-preview { max-width: none; }
   .ocustom .input--row, .ocustom .input--row.mono { width: 100%; }
 }
+
+/* The couriers list: a long tracking link stays on one line and ends in an ellipsis. */
+.table-couriers .courier-url { display: inline-block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--ink-2); font-size: var(--text-small); }
+.table-couriers .courier-url.phone-only { display: none; }
+@media (max-width: 719px) {
+  .table-couriers .courier-url { max-width: 160px; }
+  .table-couriers .courier-url.phone-only { display: block; }
+}

@@ -963,10 +963,13 @@ class ReskinWaveTest extends TestCase
         $this->get(route('admin.api-sync-logs.index'))
             ->assertOk()->assertSee('v-admin', false);
 
-        // Theme, Couriers, and Stock Alerts migrated to the v settings shell.
+        // Couriers is a kit list.
+        $this->get(route('admin.shipping-couriers.index'))
+            ->assertOk()->assertSee('<h1 class="phead__title">Couriers</h1>', false);
+
+        // Theme and Stock Alerts migrated to the v settings shell.
         $vRoutes = [
             route('admin.theme.index'),
-            route('admin.shipping-couriers.index'),
             route('admin.stock-notifications.index'),
             route('admin.stock-notifications.index', ['tab' => 'template']),
         ];

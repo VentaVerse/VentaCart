@@ -67,14 +67,14 @@ class CouriersHomeTest extends TestCase
         );
     }
 
-    public function test_the_page_is_named_for_what_it_is_and_wears_the_classic_shell(): void
+    public function test_the_page_is_named_for_what_it_is_and_is_a_kit_list(): void
     {
         ShippingCourier::create(['store_id' => 1, 'name' => 'LBC Express', 'tracking_url' => 'https://lbc.test/{tracking_number}', 'is_active' => true, 'sort_order' => 1]);
 
         $this->actingAs(User::factory()->create())
             ->get('/' . $this->prefix() . '/sales/couriers')
             ->assertOk()
-            ->assertSee('v-embed', false)
+            ->assertSee('<h1 class="phead__title">Couriers</h1>', false)
             ->assertSee('LBC Express')
             ->assertDontSee('Couriers &amp; Tracking', false)
             ->assertDontSee('Couriers & Tracking', false);
@@ -95,8 +95,8 @@ class CouriersHomeTest extends TestCase
 
         // The main sidebar carries the Sales, Couriers link on every admin
         // page; what must NOT exist is a context-nav item for it.
-        $this->assertStringNotContainsString(route('admin.shipping-couriers.index') . '" class="v-snav__item"', $html);
-        $this->assertStringContainsString('class="v-snav__item"', $html, 'The context nav did not render at all, so this assertion proves nothing.');
+        $this->assertStringNotContainsString('<a href="' . route('admin.shipping-couriers.index') . '" class="set-row', $html);
+        $this->assertStringContainsString('class="set-row', $html, 'The settings list did not render at all, so this assertion proves nothing.');
     }
 
     public function test_the_queue_says_where_to_add_a_courier_when_the_directory_is_empty(): void
