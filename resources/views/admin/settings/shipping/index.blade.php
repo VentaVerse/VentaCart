@@ -1,188 +1,177 @@
-<x-admin.shell title="Shipping">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Shipping</h1>
-            <p class="v-head__standing">The rate chain in its real evaluation order. A matching free shipping rule replaces every paid method below it.</p>
-        </div>
-    </div>
+{{-- Shipping: the rate chain in the order checkout runs it, each method a row of the extensions
+     list (its place in the chain, its name, what it does and its current setup, its status, and
+     the same main button and row menu as the Extensions list), with Fulfillment last as the
+     courier hub. A matching free shipping rule replaces every paid method below it. Under the
+     list, the rate tester runs the whole chain for an address and cart, as checkout would. --}}
+@php
+    $tones = ['success' => 'good', 'warning' => 'warn', 'danger' => 'bad', 'neutral' => 'neutral'];
+    $rateTest = session('rate_test');
+@endphp
+<x-admin.page title="Shipping" line="The rate chain in the order checkout runs it. A matching free shipping rule replaces every paid method below it." :styles="['resources/css/pages/settings.css']">
+    @if ($noMethodEnabled)
+        <x-slot:banners>
+            <x-ui.banner state="warn" data-no-shipping-method><strong>No shipping method is enabled.</strong> The storefront cannot check out until a method below is turned back on or a free shipping rule is active.</x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-    <div class="v-settle">
-        @if ($noMethodEnabled)
-            <div class="v-notice">
-                <p class="v-notice__title">No shipping method is enabled</p>
-                <p class="v-notice__text">The storefront cannot check out until a method below is turned back on or a free shipping rule is active.</p>
-            </div>
-        @endif
-
-        {{-- Every row is an extension wearing the standard button set
-             (wave 2): the four rate methods in chain order, then
-             Fulfillment as the courier hub. --}}
-        <div class="v-dir">
-            @foreach ($chain as $i => $module)
-                <div class="v-dir__card v-dir__card--static">
+    <x-ui.table caption="Shipping methods" class="ex-list ship-chain" data-shipping>
+        <x-slot:head>
+            <tr>
+                <th class="ship-step"><span class="sr-only">Order</span></th>
+                <th>Method</th>
+                <th class="hide-phone ex-col-state">Status</th>
+                <th class="ex-col-act"><span class="sr-only">Actions</span></th>
+            </tr>
+        </x-slot:head>
+        @foreach ($chain as $i => $module)
+            @php $badge = $tones[$module['state_tone'] ?? 'neutral'] ?? 'neutral'; @endphp
+            <tr data-extension="{{ $module['name'] }}" @class(['is-off' => in_array($module['state'], ['disabled', 'not_installed'], true)])>
+                <td class="ship-step">
                     @if ($module['name'] === 'courier-fulfillment')
-                        <span class="v-dir__ico"><x-admin.icon name="package" /></span>
+                        <span class="ship-step__mark" aria-hidden="true"><x-ui.icon name="truck" /></span>
                     @else
-                        <span class="v-dir__ico v-mono">{{ $i + 1 }}</span>
+                        <span class="ship-step__mark mono">{{ $i + 1 }}</span>
                     @endif
-                    <span class="v-dir__body">
-                        <span class="v-dir__name">{{ $module['title'] }}</span>
-                        <span class="v-dir__line v-block">{{ $module['description'] }} {{ $module['summary'] ? '· ' . $module['summary'] : '' }}</span>
-                    </span>
-                    @include('admin.extensions.partials.lifecycle-actions')
-                </div>
-            @endforeach
+                </td>
+                <td class="who ex-who">
+                    @if ($module['configure'])
+                        <a class="rowlink" href="{{ $module['configure'] }}">{{ $module['title'] }}</a>
+                    @else
+                        <span class="ex-name">{{ $module['title'] }}</span>
+                    @endif
+                    @if (filled($module['description'] ?? null))
+                        <span class="who__sub ex-desc">{{ $module['description'] }}</span>
+                    @endif
+                    @if (filled($module['summary'] ?? null))
+                        <span class="who__sub" data-summary>{{ $module['summary'] }}</span>
+                    @endif
+                    <span class="ex-phone ex-phone-badge"><x-ui.badge :state="$badge">{{ $module['state_label'] }}</x-ui.badge></span>
+                </td>
+                <td class="hide-phone ex-col-state"><x-ui.badge :state="$badge">{{ $module['state_label'] }}</x-ui.badge></td>
+                <td class="ex-col-act">@include('admin.extensions.partials.row-actions')</td>
+            </tr>
+        @endforeach
+    </x-ui.table>
+
+    <section class="sheet ship-tester" aria-labelledby="rate-tester-title">
+        <div class="sheet__head">
+            <h2 class="sheet__title" id="rate-tester-title">Rate tester</h2>
         </div>
+        <p class="note ship-tester__line">Runs the whole chain for an address and cart, exactly as checkout would.</p>
+        <form action="{{ route('admin.shipping-settings.test') }}" method="POST"
+              x-data="rateTester({
+                  providers: @js($addressProviders),
+                  zonesUrl: @js(route('admin.address.zones')),
+                  initial: {
+                      country_id: '{{ old('country_id', $rateTest['input']['country_id'] ?? $defaultCountryId) }}',
+                      state: @js(old('province', $rateTest['input']['province'] ?? 'Metro Manila')),
+                      city: @js(old('city', $rateTest['input']['city'] ?? 'Quezon City')),
+                      district: @js(old('district', $rateTest['input']['district'] ?? '')),
+                      barangay: @js(old('barangay', $rateTest['input']['barangay'] ?? '')),
+                  },
+              })" x-init="init()">
+            @csrf
+            <div class="grid grid--3">
+                <div class="field">
+                    <span class="label"><label for="rt-country">Country</label><span class="req" aria-hidden="true">*</span></span>
+                    <select id="rt-country" name="country_id" x-model="addr.country_id" @change="onCountry()" class="select">
+                        @foreach ($countries as $country)
+                            <option value="{{ $country->id }}">{{ $country->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                {{-- The storefront's own address cascade, for a country that has one. --}}
+                <div class="field" x-show="dd.hasProvider">
+                    <span class="label"><label for="rt-province">Province</label></span>
+                    <select id="rt-province" name="province" x-model="addr.state" @change="onProvince()" class="select">
+                        <option value="">Select province</option>
+                        <template x-for="p in (dd.provinces || [])" :key="p.id"><option :value="p.name" x-text="p.name"></option></template>
+                    </select>
+                </div>
+                <div class="field" x-show="dd.hasProvider && (dd.cities || []).length > 0">
+                    <span class="label"><label for="rt-city">City or municipality</label></span>
+                    <select id="rt-city" name="city" x-model="addr.city" @change="onCity()" class="select">
+                        <option value="">Select city</option>
+                        <template x-for="c in (dd.cities || [])" :key="c.id"><option :value="c.name" x-text="c.name"></option></template>
+                    </select>
+                </div>
+                <div class="field" x-show="dd.hasProvider && (dd.districts || []).length > 0">
+                    <span class="label"><label for="rt-district">District</label></span>
+                    <select id="rt-district" name="district" x-model="addr.district" @change="onDistrict()" class="select">
+                        <option value="">Select district</option>
+                        <template x-for="d in (dd.districts || [])" :key="d.id"><option :value="d.name" x-text="d.name"></option></template>
+                    </select>
+                </div>
+                <div class="field" x-show="dd.hasProvider && (dd.barangays || []).length > 0">
+                    <span class="label"><label for="rt-barangay">Barangay</label></span>
+                    <select id="rt-barangay" name="barangay" x-model="addr.barangay" class="select">
+                        <option value="">Select barangay</option>
+                        <template x-for="b in (dd.barangays || [])" :key="b.id"><option :value="b.name" x-text="b.name"></option></template>
+                    </select>
+                </div>
+                {{-- Any other country: its zones as a select, or free text, and the city as text. --}}
+                <div class="field" x-show="!dd.hasProvider && addr.country_id">
+                    <span class="label"><label for="rt-state">State or province</label></span>
+                    <template x-if="(dd.zones || []).length > 0">
+                        <select id="rt-state" name="province" x-model="addr.state" class="select">
+                            <option value="">Select state or province</option>
+                            <template x-for="z in (dd.zones || [])" :key="z.id"><option :value="z.name" x-text="z.name"></option></template>
+                        </select>
+                    </template>
+                    <template x-if="(dd.zones || []).length === 0">
+                        <input id="rt-state" type="text" name="province" x-model="addr.state" class="input">
+                    </template>
+                </div>
+                <div class="field" x-show="!dd.hasProvider && addr.country_id">
+                    <span class="label"><label for="rt-city-text">City</label></span>
+                    <input id="rt-city-text" type="text" name="city" x-model="addr.city" class="input">
+                </div>
+                <x-ui.input name="postcode" label="Postcode" mono :value="$rateTest['input']['postcode'] ?? ''" id="rt-postcode" />
+                {{-- Guests are the default group, so only real groups are offered, Default first. --}}
+                <x-ui.select name="customer_group_id" label="Customer group" id="rt-group"
+                    :options="$customerGroups->pluck('name', 'id')->all()" :value="$rateTest['input']['customer_group_id'] ?? $defaultGroupId" />
+                <x-ui.input name="weight" type="number" label="Weight (kg)" required step="0.01" min="0.01" max="1000" mono num id="rt-weight"
+                    :value="$rateTest['input']['weight'] ?? '1.5'" />
+                <x-ui.input name="subtotal" type="number" label="Subtotal" required step="0.01" min="0" mono num id="rt-subtotal"
+                    :value="$rateTest['input']['subtotal'] ?? '2500'" />
+                <x-ui.input name="quantity" type="number" label="Quantity" min="1" max="999" mono num id="rt-quantity"
+                    :value="$rateTest['input']['quantity'] ?? ''" />
+            </div>
+            <div class="form-acts ship-tester__acts">
+                <x-ui.button type="submit" variant="primary">Test rates</x-ui.button>
+            </div>
+        </form>
 
-        <div class="v-gap-lg">
-            <x-admin.panel title="Rate tester" note="Runs the whole chain for an address and cart, exactly as checkout would.">
-                @php $rateTest = session('rate_test'); @endphp
-                <form action="{{ route('admin.shipping-settings.test') }}" method="POST"
-                      x-data="rateTester({
-                          providers: @js($addressProviders),
-                          zonesUrl: @js(route('admin.address.zones')),
-                          initial: {
-                              country_id: '{{ old('country_id', $rateTest['input']['country_id'] ?? $defaultCountryId) }}',
-                              state: @js(old('province', $rateTest['input']['province'] ?? 'Metro Manila')),
-                              city: @js(old('city', $rateTest['input']['city'] ?? 'Quezon City')),
-                              district: @js(old('district', $rateTest['input']['district'] ?? '')),
-                              barangay: @js(old('barangay', $rateTest['input']['barangay'] ?? '')),
-                          },
-                      })" x-init="init()">
-                    @csrf
-                    <div class="v-grid v-grid--3">
-                        <x-admin.field name="country_id" label="Country" required>
-                            <select name="country_id" x-model="addr.country_id" @change="onCountry()" class="v-control">
-                                @foreach ($countries as $country)
-                                    <option value="{{ $country->id }}">{{ $country->name }}</option>
+        @if ($rateTest)
+            <div class="ship-tester__result" data-rate-result>
+                <p class="note">{{ $rateTest['explanation'] }}</p>
+                @if ($rateTest['quotes'])
+                    <div class="tscroll">
+                        <table class="table">
+                            <caption class="sr-only">Rates</caption>
+                            <thead>
+                                <tr><th>Method</th><th>Service type</th><th class="num">Cost</th><th><span class="sr-only">Result</span></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($rateTest['quotes'] as $quote)
+                                    <tr>
+                                        <td>{{ $quote['name'] }}</td>
+                                        <td><span class="rowsub">{{ $quote['service_type'] === 'free_shipping' ? 'Free shipping' : ($quote['service_type'] ?? '-') }}</span></td>
+                                        <td class="num"><span class="mono">{{ store_money($quote['service_type'] === 'free_shipping' ? 0 : ($quote['cost'] ?? 0)) }}</span></td>
+                                        <td>
+                                            @if ($quote['key'] === $rateTest['winner'])
+                                                <x-ui.badge state="good">Winner</x-ui.badge>
+                                            @endif
+                                        </td>
+                                    </tr>
                                 @endforeach
-                            </select>
-                        </x-admin.field>
-                        {{-- Provider tree (the storefront's own deep-address cascade) --}}
-                        <div x-show="dd.hasProvider">
-                            <x-admin.field name="province" label="Province">
-                                <select name="province" x-model="addr.state" @change="onProvince()" class="v-control">
-                                    <option value="">Select province</option>
-                                    <template x-for="p in (dd.provinces || [])" :key="p.id">
-                                        <option :value="p.name" x-text="p.name"></option>
-                                    </template>
-                                </select>
-                            </x-admin.field>
-                        </div>
-                        <div x-show="dd.hasProvider && (dd.cities || []).length > 0">
-                            <x-admin.field name="city" label="City / Municipality">
-                                <select name="city" x-model="addr.city" @change="onCity()" class="v-control">
-                                    <option value="">Select city</option>
-                                    <template x-for="c in (dd.cities || [])" :key="c.id">
-                                        <option :value="c.name" x-text="c.name"></option>
-                                    </template>
-                                </select>
-                            </x-admin.field>
-                        </div>
-                        <div x-show="dd.hasProvider && (dd.districts || []).length > 0">
-                            <x-admin.field name="district" label="District">
-                                <select name="district" x-model="addr.district" @change="onDistrict()" class="v-control">
-                                    <option value="">Select district</option>
-                                    <template x-for="d in (dd.districts || [])" :key="d.id">
-                                        <option :value="d.name" x-text="d.name"></option>
-                                    </template>
-                                </select>
-                            </x-admin.field>
-                        </div>
-                        <div x-show="dd.hasProvider && (dd.barangays || []).length > 0">
-                            <x-admin.field name="barangay" label="Barangay">
-                                <select name="barangay" x-model="addr.barangay" class="v-control">
-                                    <option value="">Select barangay</option>
-                                    <template x-for="b in (dd.barangays || [])" :key="b.id">
-                                        <option :value="b.name" x-text="b.name"></option>
-                                    </template>
-                                </select>
-                            </x-admin.field>
-                        </div>
-                        {{-- Core countries: zone select or free text, city text --}}
-                        <div x-show="!dd.hasProvider && addr.country_id">
-                            <x-admin.field name="province" label="State / Province">
-                                <template x-if="(dd.zones || []).length > 0">
-                                    <select name="province" x-model="addr.state" class="v-control">
-                                        <option value="">Select state / province</option>
-                                        <template x-for="z in (dd.zones || [])" :key="z.id">
-                                            <option :value="z.name" x-text="z.name"></option>
-                                        </template>
-                                    </select>
-                                </template>
-                                <template x-if="(dd.zones || []).length === 0">
-                                    <input type="text" name="province" x-model="addr.state" class="v-control">
-                                </template>
-                            </x-admin.field>
-                        </div>
-                        <div x-show="!dd.hasProvider && addr.country_id">
-                            <x-admin.field name="city" label="City">
-                                <input type="text" name="city" x-model="addr.city" class="v-control">
-                            </x-admin.field>
-                        </div>
-                        <x-admin.field name="postcode" label="Postcode">
-                            <input type="text" name="postcode" class="v-control v-mono"
-                                   value="{{ old('postcode', $rateTest['input']['postcode'] ?? '') }}">
-                        </x-admin.field>
-                        {{-- Guests ARE the default group (effectiveId), so
-                             only real groups are offered, Default first. --}}
-                        <x-admin.field name="customer_group_id" label="Customer group">
-                            <select name="customer_group_id" class="v-control">
-                                @foreach ($customerGroups as $group)
-                                    <option value="{{ $group->id }}" @selected(old('customer_group_id', $rateTest['input']['customer_group_id'] ?? $defaultGroupId) == $group->id)>{{ $group->name }}</option>
-                                @endforeach
-                            </select>
-                        </x-admin.field>
-                        <x-admin.field name="weight" label="Weight (kg)" required>
-                            <input type="number" name="weight" step="0.01" min="0.01" max="1000" required class="v-control v-mono"
-                                   value="{{ old('weight', $rateTest['input']['weight'] ?? '1.5') }}">
-                        </x-admin.field>
-                        <x-admin.field name="subtotal" label="Subtotal" required>
-                            <input type="number" name="subtotal" step="0.01" min="0" required class="v-control v-mono"
-                                   value="{{ old('subtotal', $rateTest['input']['subtotal'] ?? '2500') }}">
-                        </x-admin.field>
-                    </div>
-                    <div class="v-gap v-inline">
-                        <x-admin.field name="quantity" label="Quantity">
-                            <input type="number" name="quantity" min="1" max="999" class="v-control v-mono v-w-rate"
-                                   value="{{ old('quantity', $rateTest['input']['quantity'] ?? '') }}">
-                        </x-admin.field>
-                        <button type="submit" class="v-btn v-btn--primary">Test rates</button>
-                    </div>
-                </form>
-
-                @if ($rateTest)
-                    <div class="v-gap-lg">
-                        <p class="v-cell-quiet v-gap-sm">{{ $rateTest['explanation'] }}</p>
-                        @if ($rateTest['quotes'])
-                            <div class="v-tablewrap">
-                                <table class="v-table">
-                                    <thead>
-                                        <tr><th>Method</th><th>Service type</th><th>Cost</th><th><span class="v-sr">Result</span></th></tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($rateTest['quotes'] as $quote)
-                                            <tr>
-                                                <td>{{ $quote['name'] }}</td>
-                                                <td class="v-cell-quiet">{{ $quote['service_type'] === 'free_shipping' ? 'Free shipping' : ($quote['service_type'] ?? '-') }}</td>
-                                                <td class="v-mono">{{ store_money($quote['service_type'] === 'free_shipping' ? 0 : ($quote['cost'] ?? 0)) }}</td>
-                                                <td>
-                                                    @if ($quote['key'] === $rateTest['winner'])
-                                                        <span class="v-badge v-badge--good">Winner</span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endif
+                            </tbody>
+                        </table>
                     </div>
                 @endif
-            </x-admin.panel>
-        </div>
-
-    </div>
+            </div>
+        @endif
+    </section>
 @push('scripts')
 <script>
     // The storefront's own deep-address cascade (the same provider manifest
@@ -274,5 +263,4 @@
     }
 </script>
 @endpush
-</x-admin.shell>
-
+</x-admin.page>

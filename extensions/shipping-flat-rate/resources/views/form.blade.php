@@ -1,65 +1,60 @@
+{{-- One flat rate, for adding one ($rate null) and for one on file. A record under a link back
+     to Flat Rate: the name shoppers see, the cost, its geo zone and customer group, its order
+     and whether it is active. Save in the header and the save bar, Delete in the overflow menu
+     behind the kit's confirm. The fields post as before. --}}
 @php
+    $creating = $rate === null;
+    $formId = 'flat-rate-form';
+    $list = route('admin.shipping-settings.flat-rate');
+    $title = $creating ? 'New flat rate' : ($rate->name ?: 'Flat rate');
+    $saveLabel = $creating ? 'Create flat rate' : 'Save';
+    $failed = $errors->any();
     $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
     $costLabel = $storeSymbol !== '' ? "Cost ({$storeSymbol})" : 'Cost';
 @endphp
-<x-admin.shell :title="$rate ? 'Edit flat rate' : 'Add flat rate'">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.shipping-settings.index') }}">Shipping</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.shipping-settings.flat-rate') }}">Flat Rate</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $rate?->name ?? 'New' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $rate ? ($rate->name ?: 'Edit flat rate') : 'Add flat rate' }}</h1>
-        </div>
-    </div>
+<x-admin.page :title="$title" :trail="[['Flat Rate', $list]]" :styles="['resources/css/pages/settings.css']">
+    <x-slot:actions>
+        @unless ($creating)
+            <x-ui.row-menu :label="'More actions for '.$title" id="flat-rate-more">
+                <form method="POST" action="{{ route('admin.flat-rates.destroy', $rate) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        :data-confirm="'Delete '.$title.'?'"
+                        data-confirm-text="The method stops being offered at checkout at once."
+                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        @endunless
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($failed)
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-    <x-admin.form :action="$rate ? route('admin.flat-rates.update', $rate) : route('admin.flat-rates.store')"
-                   :method="$rate ? 'PUT' : 'POST'" class="v-settle">
-        <x-admin.panel title="Method">
-            <div class="v-narrow">
-                <x-admin.field name="name" label="Name" hint="Appears at checkout exactly as typed." required>
-                    <input type="text" name="name" required class="v-control"
-                           value="{{ old('name', $rate?->name) }}">
-                </x-admin.field>
-                <div class="v-gap">
-                    <x-admin.field name="cost" :label="$costLabel" hint="0 makes it free, for pickup or promos." required>
-                        <input type="number" name="cost" step="0.01" min="0" required class="v-control v-mono v-w-rate"
-                               value="{{ old('cost', $rate?->cost ?? '0.00') }}">
-                    </x-admin.field>
-                </div>
-                <div class="v-grid v-grid--2 v-gap">
-                    <x-admin.field name="geo_zone_id" label="Geo zone">
-                        <select name="geo_zone_id" class="v-control">
-                            <option value="">All zones</option>
-                            @foreach ($geoZones as $zone)
-                                <option value="{{ $zone->id }}" @selected(old('geo_zone_id', $rate?->geo_zone_id) == $zone->id)>{{ $zone->name }}</option>
-                            @endforeach
-                        </select>
-                    </x-admin.field>
-                    <x-admin.field name="customer_group_id" label="Customer group">
-                        <select name="customer_group_id" class="v-control">
-                            <option value="">All customers</option>
-                            @foreach ($customerGroups as $group)
-                                <option value="{{ $group->id }}" @selected(old('customer_group_id', $rate?->customer_group_id) == $group->id)>{{ $group->name }}</option>
-                            @endforeach
-                        </select>
-                    </x-admin.field>
-                </div>
-                <div class="v-gap v-actrow">
-                    <x-admin.field name="sort_order" label="Sort order">
-                        <input type="number" name="sort_order" class="v-control v-mono v-w-sort" value="{{ old('sort_order', $rate?->sort_order ?? 0) }}">
-                    </x-admin.field>
-                    <label class="v-toggle">
-                        <input type="hidden" name="is_active" value="0">
-                        <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $rate?->is_active ?? true))>
-                        <span class="v-toggle__track" aria-hidden="true"></span>
-                        Active
-                    </label>
-                </div>
-            </div>
-        </x-admin.panel>
-    </x-admin.form>
-</x-admin.shell>
+    <form id="{{ $formId }}" method="POST" novalidate autocomplete="off" class="pay-page"
+          action="{{ $creating ? route('admin.flat-rates.store') : route('admin.flat-rates.update', $rate) }}"
+          data-save-mode="page" @if ($failed) data-start-dirty @endif>
+        @csrf
+        @unless ($creating)
+            @method('PUT')
+        @endunless
+
+        <x-ui.settings-sheet title="Method">
+            <x-ui.input name="name" label="Name" required :value="$rate?->name" help="Shown at checkout exactly as typed." />
+            <x-ui.input name="cost" type="number" :label="$costLabel" required step="0.01" min="0" mono num
+                :value="$rate?->cost ?? '0.00'" help="0 makes it free, for pickup or promotions." />
+            <x-ui.select name="geo_zone_id" label="Geo zone" placeholder="All zones"
+                :options="$geoZones->pluck('name', 'id')->all()" :value="$rate?->geo_zone_id" />
+            <x-ui.select name="customer_group_id" label="Customer group" placeholder="All customers"
+                :options="$customerGroups->pluck('name', 'id')->all()" :value="$rate?->customer_group_id" />
+            <x-ui.input name="sort_order" type="number" label="Sort order" mono :value="$rate?->sort_order ?? 0" />
+            <x-ui.switch name="is_active" label="Active" :checked="(bool) ($rate?->is_active ?? true)" />
+        </x-ui.settings-sheet>
+    </form>
+</x-admin.page>

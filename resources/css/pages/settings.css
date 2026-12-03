@@ -191,3 +191,13 @@ body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-f
 .pay-qr { width: 40px; height: 40px; border-radius: var(--radius-mark); object-fit: cover; border: 1px solid var(--line); }
 .pay-page form > * + .pay-mode, .pay-page .pay-mode + .pay-mode { margin-top: 26px; }
 .pay-page .pay-mode + .pay-mode[style*="none"] { margin: 0; }
+
+/* Shipping: the rate chain's step numbers, and the rate tester under the list. */
+.ship-chain .ship-step { width: 56px; padding-right: 0; }
+.ship-step__mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-round); background: var(--sunken); color: var(--ink-2); font-size: 12px; }
+.ship-step__mark .icon { width: 16px; height: 16px; }
+.ship-tester { margin-top: var(--stack-gap); }
+.ship-tester__acts { margin-top: var(--field-gap); justify-content: flex-end; }
+.ship-tester__result { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.ship-tester__result .note { margin-bottom: var(--space-3); }
+.ship-tester__line { margin: -6px 0 var(--space-4); font-size: var(--text-small); }

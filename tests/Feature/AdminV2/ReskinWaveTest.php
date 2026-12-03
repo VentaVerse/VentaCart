@@ -681,15 +681,21 @@ class ReskinWaveTest extends TestCase
         $this->get(route('admin.bank-accounts.edit', $bankAccount))
             ->assertOk()->assertSee('v-embed', false);
 
-        // The shipping child forms migrated to the v settings shell.
-        $vRoutes = [
+        // The flat rate and free shipping rule pages are kit pages.
+        foreach ([
             route('admin.flat-rates.create'),
             route('admin.flat-rates.edit', $flatRate),
-            route('admin.weight-based-methods.create'),
-            route('admin.weight-based-methods.edit', $weightMethod),
             route('admin.free-shipping-rules.index'),
             route('admin.free-shipping-rules.create'),
             route('admin.free-shipping-rules.edit', $freeShippingRule),
+        ] as $url) {
+            $this->get($url)->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-embed', false);
+        }
+
+        // The weight-based forms migrated to the v settings shell.
+        $vRoutes = [
+            route('admin.weight-based-methods.create'),
+            route('admin.weight-based-methods.edit', $weightMethod),
         ];
 
         foreach ($vRoutes as $url) {

@@ -44,7 +44,7 @@ class ShippingPageTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $this->get(route('admin.shipping-settings.index'))
-            ->assertOk()->assertSee('v-embed', false)
+            ->assertOk()->assertSee('<h1 class="phead__title">Shipping</h1>', false)
             ->assertSeeInOrder(['Free Shipping', 'Weight Based', 'Flat Rate', 'DHL'])
             ->assertDontSee('settings[pickup_city]', false)
             ->assertDontSee('settings[pickup_contact_name]', false);
@@ -174,7 +174,7 @@ class ShippingPageTest extends TestCase
 
     // ==================== Per-provider pages ====================
 
-    public function test_free_shipping_page_renders_in_new_shell_and_shows_rules(): void
+    public function test_free_shipping_page_is_a_kit_list_of_its_rules(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -182,7 +182,7 @@ class ShippingPageTest extends TestCase
 
         $response = $this->get(route('admin.shipping-settings.free-shipping'));
 
-        $response->assertOk()->assertSee('v-embed', false)->assertSee('Big orders');
+        $response->assertOk()->assertSee('<h1 class="phead__title">Free Shipping</h1>', false)->assertSee('Big orders');
     }
 
     public function test_weight_based_page_renders_in_new_shell_with_bulk_update_field_names(): void
@@ -207,7 +207,7 @@ class ShippingPageTest extends TestCase
         $response->assertSee(route('admin.weight-based-methods.bulk-update'), false);
     }
 
-    public function test_flat_rate_page_renders_in_new_shell_and_shows_zone_and_group_names(): void
+    public function test_flat_rate_page_is_a_kit_list_with_zone_and_group_names(): void
     {
         $this->actingAs(User::factory()->create());
         Store::create(['id' => 1, 'name' => 'Test Store', 'code' => 'test']);
@@ -220,7 +220,7 @@ class ShippingPageTest extends TestCase
 
         $response = $this->get(route('admin.shipping-settings.flat-rate'));
 
-        $response->assertOk()->assertSee('v-embed', false)
+        $response->assertOk()->assertSee('<h1 class="phead__title">Flat Rate</h1>', false)
             ->assertSee('Standard')->assertSee('Metro Manila')->assertSee('Resellers');
     }
 

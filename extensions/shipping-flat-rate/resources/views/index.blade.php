@@ -1,56 +1,66 @@
-<x-admin.shell title="Flat Rate">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.shipping-settings.index') }}">Shipping</a>
-                <span aria-hidden="true">/</span>
-                <span>Flat Rate</span>
-            </div>
-            <h1 class="v-head__title">Flat Rate</h1>
-        </div>
-        <div class="v-head__actions">
-            <x-admin.extension-switch name="shipping-flat-rate" />
-            <a href="{{ route('admin.flat-rates.create') }}" class="v-btn v-btn--primary"><x-admin.icon name="plus" /> Add flat rate</a>
-        </div>
-    </div>
+{{-- Flat Rate, the extension's page: its fixed-cost methods, each scoped to a geo zone or a
+     customer group, with its cost and status and a row menu with Edit and Delete behind the
+     kit's confirm. New flat rate and the extension's own actions sit in the header. --}}
+@php
+    $manager = app(\App\Services\ExtensionManager::class);
+    $manifest = $manager->discovered()->get('shipping-flat-rate');
+    $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
+@endphp
+<x-admin.page title="Flat Rate" line="Fixed-cost methods, each for a geo zone or a customer group." :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
+    <x-slot:actions>
+        @if ($module)
+            @include('admin.extensions.partials.row-actions')
+        @endif
+        @if ($flatRates->isNotEmpty())
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.flat-rates.create')">New flat rate</x-ui.button>
+        @endif
+    </x-slot:actions>
 
-    <div class="v-settle">
-        <x-admin.panel title="Flat rate methods" flush>
-            @if ($flatRates->isEmpty())
-                <div class="v-empty">
-                    <p class="v-empty__title">No flat rate methods</p>
-                    <p class="v-empty__line">Add a fixed-cost method scoped to a geo zone or customer group.</p>
-                </div>
-            @else
-                <div class="v-tablewrap">
-                    <table class="v-table">
-                        <thead>
-                            <tr><th>Name</th><th>Geo zone</th><th>Group</th><th>Cost</th><th>Status</th><th class="v-cell-act"><span class="v-sr">Actions</span></th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($flatRates as $fr)
-                                <tr>
-                                    <td><a href="{{ route('admin.flat-rates.edit', $fr) }}" class="v-cell-link">{{ $fr->name ?: 'Unnamed' }}</a></td>
-                                    <td class="v-cell-quiet">{{ $fr->geoZone?->name ?? 'All' }}</td>
-                                    <td class="v-cell-quiet">{{ $fr->customerGroup?->name ?? 'All' }}</td>
-                                    <td class="v-mono">{{ store_money($fr->cost) }}</td>
-                                    <td><span class="v-badge {{ $fr->is_active ? 'v-badge--good' : 'v-badge--quiet' }}">{{ $fr->is_active ? 'Active' : 'Inactive' }}</span></td>
-                                    <td class="v-cell-act">
-                                        <a href="{{ route('admin.flat-rates.edit', $fr) }}" class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                        <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="$dispatch('v-confirm', 'delete-fr-{{ $fr->id }}')">Delete</button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </x-admin.panel>
-
-        @foreach ($flatRates as $fr)
-            <x-admin.confirm name="delete-fr-{{ $fr->id }}" title="Delete {{ $fr->name ?: 'this flat rate' }}?"
-                message="The method stops being offered at checkout immediately."
-                confirm="Delete" :action="route('admin.flat-rates.destroy', $fr)" method="DELETE" />
-        @endforeach
-    </div>
-</x-admin.shell>
+    @if ($flatRates->isEmpty())
+        <section class="sheet" aria-label="Flat rates">
+            <x-ui.empty icon="truck" title="No flat rates yet" line="A fixed-cost method, scoped to a geo zone or a customer group.">
+                <x-ui.button variant="primary" icon="plus" :href="route('admin.flat-rates.create')">New flat rate</x-ui.button>
+            </x-ui.empty>
+        </section>
+    @else
+        <x-ui.table caption="Flat rates">
+            <x-slot:head>
+                <tr>
+                    <th>Name</th>
+                    <th class="hide-phone">Geo zone</th>
+                    <th class="hide-phone">Customer group</th>
+                    <th class="num">Cost</th>
+                    <th class="col-status hide-phone">Status</th>
+                    <th class="col-menu"><span class="sr-only">Actions</span></th>
+                </tr>
+            </x-slot:head>
+            @foreach ($flatRates as $fr)
+                @php $edit = route('admin.flat-rates.edit', $fr); @endphp
+                <tr data-flat-rate="{{ $fr->id }}" @class(['is-off' => ! $fr->is_active])>
+                    <td>
+                        <a class="rowlink" href="{{ $edit }}">{{ $fr->name ?: 'Unnamed' }}</a>
+                        <span class="rowsub phone-only">{{ $fr->geoZone?->name ?? 'All zones' }}, {{ $fr->customerGroup?->name ?? 'all customers' }}{{ $fr->is_active ? '' : ', inactive' }}</span>
+                    </td>
+                    <td class="hide-phone">{{ $fr->geoZone?->name ?? 'All zones' }}</td>
+                    <td class="hide-phone">{{ $fr->customerGroup?->name ?? 'All customers' }}</td>
+                    <td class="num"><span class="mono">{{ store_money($fr->cost) }}</span></td>
+                    <td class="col-status hide-phone"><x-ui.badge :state="$fr->is_active ? 'good' : 'neutral'">{{ $fr->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td>
+                    <td class="col-menu">
+                        <x-ui.row-menu :label="'Actions for '.($fr->name ?: 'this flat rate')" :id="'flat-menu-'.$fr->id">
+                            <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>
+                            <hr class="menu__sep">
+                            <form method="POST" action="{{ route('admin.flat-rates.destroy', $fr) }}">
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.menu-item icon="trash" type="submit" danger
+                                    :data-confirm="'Delete '.($fr->name ?: 'this flat rate').'?'"
+                                    data-confirm-text="The method stops being offered at checkout at once."
+                                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+                            </form>
+                        </x-ui.row-menu>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    @endif
+</x-admin.page>
