@@ -134,7 +134,7 @@
                     @endforeach
                 </nav>
                 <div data-sales-chart>
-                    <x-ui.chart :caption="'Revenue, '.$plot['title']" :labels="$chart['labels']" :series="$chart['series']" :prefix="$currency" :decimals="2" :height="200" />
+                    <x-ui.chart type="bar" :caption="'Revenue, '.$plot['title']" :labels="$chart['labels']" :series="$chart['series']" :prefix="$currency" :decimals="2" :height="200" />
                 </div>
                 <p class="dnow"><span data-sales-now-label>{{ $nowRead['label'] }}</span> <span class="mono" data-sales-now-value>{{ $nowRead['value'] }}</span></p>
 

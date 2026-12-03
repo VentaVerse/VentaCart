@@ -441,6 +441,9 @@ class DaySheetTest extends TestCase
         // "Show the numbers" table is gone: the comparison tables under
         // the plot are the numbers.
         $response->assertSee('August 2026 so far')->assertDontSee('Show the numbers');
+
+        // Every admin chart is a bar chart; this year and a year earlier draw as grouped bars.
+        $this->assertMatchesRegularExpression('/data-sales-chart>\s*<figure[^>]*class="chart chart--bar"/', $response->getContent());
     }
 
     public function test_the_plot_still_renders_when_the_store_has_traded_but_not_lately(): void
