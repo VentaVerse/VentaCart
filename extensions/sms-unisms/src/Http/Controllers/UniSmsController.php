@@ -45,7 +45,8 @@ class UniSmsController extends Controller
                 'status_id' => $t->order_status_id,
                 'is_active' => $t->is_active,
             ])->all()),
-            'logs' => SmsLog::latest('id')->paginate(25, ['*'], 'log_page')->withQueryString(),
+            // The pager's rows choice, bounded to the sizes it offers.
+            'logs' => SmsLog::latest('id')->paginate(in_array($rows = (int) request('log_per', 25), [25, 50, 100], true) ? $rows : 25, ['*'], 'log_page')->withQueryString(),
             'waiting' => $this->waitingTexts(),
             'statusNames' => $statuses->pluck('name', 'id'),
         ]);

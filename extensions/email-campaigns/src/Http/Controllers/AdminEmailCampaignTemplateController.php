@@ -9,10 +9,14 @@ use Illuminate\Http\Request;
 
 class AdminEmailCampaignTemplateController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 20);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
+
         return view('email-campaigns::templates.index', [
-            'templates' => EmailCampaignTemplate::orderBy('name')->paginate(20),
+            'templates' => EmailCampaignTemplate::orderBy('name')->orderBy('id')->paginate($perPage)->withQueryString(),
         ]);
     }
 

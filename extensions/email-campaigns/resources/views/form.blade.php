@@ -1,315 +1,205 @@
+{{-- The campaign composer, for a new campaign ($campaign null) and for one on file. The main column
+     holds the message: on a new campaign a template to start from, then the subject and the body
+     with its placeholders. The side column holds the audience and its two live figures (how many
+     it holds, and how many will get the email once those who opted out are left out). Save draft
+     and Send now (behind the kit's confirm) sit in the header, and the save bar saves a draft;
+     Save as template and a test send to your own address sit in the overflow menu. Both post
+     without leaving the page, so nothing typed is lost. A sent campaign is a record: read only,
+     with no actions. --}}
 @php
+    $creating = $campaign === null;
+    $formId = 'campaign-form';
+    $list = route('admin.email-campaigns.index');
+    $locked = ! $creating && $campaign->status === 'sent';
     $initialAudienceType = old('audience_type', $campaign->audience_type ?? 'all');
     $initialGroupId = old('group_id', $campaign->audience_params['group_id'] ?? null);
     $initialCustomerIds = old('customer_ids', $campaign->audience_params['customer_ids'] ?? []);
-    $locked = $campaign && $campaign->status === 'sent';
+    $title = $creating ? 'New campaign' : $campaign->subject;
+    $failed = $errors->any();
+    $states = ['sent' => 'Sent', 'queued' => 'Queued for sending', 'failed' => 'Failed', 'draft' => 'Draft'];
+    $line = $creating ? null : ($states[$campaign->status] ?? ucfirst($campaign->status))
+        .($campaign->sent_at ? ' '.$campaign->sent_at->format('Y-m-d H:i').', to '.number_format((int) $campaign->recipients_total).' recipients' : '').'.';
+    $customerItems = $customers->map(fn ($c) => ['id' => $c->id, 'name' => trim($c->first_name.' '.$c->last_name).' ('.$c->email.')'])->all();
 @endphp
-<x-admin.shell :title="$campaign ? 'Edit campaign' : 'New campaign'">
-    @push('head')
-        @vite('extensions/email-campaigns/resources/css/email-campaigns.css')
-    @endpush
+<x-admin.page :title="$title" :line="$line" :trail="[['Email campaigns', $list]]"
+    :styles="['resources/css/pages/marketing.css', 'resources/css/pages/settings.css', 'extensions/email-campaigns/resources/css/email-campaigns.css']">
+    @unless ($locked)
+        <x-slot:actions>
+            <x-ui.row-menu label="More for this campaign" id="campaign-more">
+                <x-ui.menu-item icon="file" data-open="save-as-template">Save as template</x-ui.menu-item>
+                <x-ui.menu-item icon="inbox" data-send-test>Send a test to me</x-ui.menu-item>
+            </x-ui.row-menu>
+            <x-ui.button type="submit" :form="$formId" name="action" value="draft">Save draft</x-ui.button>
+            <x-ui.button type="submit" variant="primary" icon="megaphone" :form="$formId" name="action" value="send"
+                data-confirm="Send this campaign now?"
+                data-confirm-text="Everyone in the audience who has not opted out of email gets it right away. This cannot be undone."
+                data-confirm-label="Send now">Send now</x-ui.button>
+        </x-slot:actions>
+        <x-slot:savebar>
+            <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" save-label="Save draft" />
+        </x-slot:savebar>
+    @endunless
+    @if ($failed || $locked)
+        <x-slot:banners>
+            @if ($locked)
+                <x-ui.banner state="info"><strong>Already sent.</strong> This campaign is kept as a record. It cannot be changed or sent again; duplicate it from the list to send it again.</x-ui.banner>
+            @endif
+            @if ($failed)
+                <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+            @endif
+        </x-slot:banners>
+    @endif
 
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.email-campaigns.index') }}">Email</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $campaign ? $campaign->subject : 'New' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $campaign ? 'Edit campaign' : 'New campaign' }}</h1>
-        </div>
-    </div>
+    <form id="{{ $formId }}" method="POST" autocomplete="off"
+          action="{{ $creating ? route('admin.email-campaigns.store') : route('admin.email-campaigns.update', $campaign) }}"
+          @unless ($locked) data-save-mode="page" @endunless @if ($failed) data-start-dirty @endif
+          x-data="campaignComposer(@js(['audienceType' => $initialAudienceType, 'groupId' => $initialGroupId, 'countsUrl' => route('admin.email-campaigns.recipient-count')]))"
+          x-init="fetchCounts()">
+        @csrf
+        @unless ($creating)
+            @method('PUT')
+        @endunless
+        <input type="hidden" name="action" value="draft">
 
-    <div class="v-settle"
-         x-data="campaignComposer(@js(['audienceType' => $initialAudienceType, 'groupId' => $initialGroupId, 'countsUrl' => route('admin.email-campaigns.recipient-count')]))"
-         x-init="fetchCounts()">
-
-        @if ($locked)
-            <div class="v-notice v-campaign-sent-notice">
-                <p class="v-notice__title">Already sent</p>
-                <p class="v-notice__text">This campaign has gone out and is kept as a record. It can no longer be changed or sent again.</p>
-            </div>
-        @endif
-
-        <form method="POST" id="v-campaign-form"
-              action="{{ $campaign ? route('admin.email-campaigns.update', $campaign) : route('admin.email-campaigns.store') }}">
-            @csrf
-            @if ($campaign) @method('PUT') @endif
-            <input type="hidden" name="action" id="v-campaign-action" value="draft">
-
-            <fieldset @disabled($locked) class="v-settle">
-                @if (!$campaign && $templates->isNotEmpty())
-                    <x-admin.panel title="Start from template">
-                        <x-admin.field name="from_template" label="Template">
-                            <select id="v-campaign-from-template" class="v-control"
-                                    onchange="if (this.value) { window.location = this.value; }">
-                                <option value="">Blank campaign</option>
-                                @foreach ($templates as $t)
-                                    <option value="{{ route('admin.email-campaigns.create', ['from_template' => $t->id]) }}"
-                                            @selected($prefill && $prefill->id === $t->id)>{{ $t->name }}</option>
-                                @endforeach
-                            </select>
-                        </x-admin.field>
-                    </x-admin.panel>
-                @endif
-
-                <x-admin.panel title="Message">
-                    <x-admin.field name="subject" label="Subject" required>
-                        <input type="text" id="v-campaign-subject" name="subject" required maxlength="255"
-                               class="v-control" value="{{ old('subject', $campaign->subject ?? $prefill->subject ?? '') }}">
-                    </x-admin.field>
-
-                    <div class="v-gap">
-                        <x-admin.field name="body" label="Body">
-                            <div class="v-tokenbar" role="toolbar" aria-label="Insert placeholder">
-                                @foreach ($tokens as $key => $label)
-                                    <button type="button" class="v-token" data-token="{{ $key }}"
-                                            onclick="insertCampaignToken(this.dataset.token)">
-                                        <span class="v-token__label">{{ $label }}</span>
-                                        <span class="v-token__key">{{ '{' . $key . '}' }}</span>
-                                    </button>
-                                @endforeach
-                            </div>
-                            <textarea id="v-campaign-body" name="body" rows="16" class="v-control">{{ old('body', $campaign->body ?? $prefill->body ?? '') }}</textarea>
-                        </x-admin.field>
-                    </div>
-                </x-admin.panel>
-
-                <x-admin.panel title="Audience">
-                    <div class="v-grid v-grid--2">
-                        <x-admin.field name="audience_type" label="Send to" required>
-                            <select name="audience_type" id="v-campaign-audience" class="v-control"
-                                    x-model="audienceType" @change="fetchCounts()">
-                                @foreach ($audiences as $type => $label)
-                                    <option value="{{ $type }}" @selected($type === $initialAudienceType)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </x-admin.field>
-
-                        <div x-show="audienceType === 'group'" x-cloak>
-                            <x-admin.field name="group_id" label="Customer group">
-                                <select name="group_id" class="v-control" x-model.number="groupId" @change="fetchCounts()">
-                                    <option value="">Choose a group</option>
-                                    @foreach ($groups as $group)
-                                        <option value="{{ $group->id }}">{{ $group->name }}</option>
+        <fieldset class="ec-lock" @disabled($locked)>
+            <div class="pform pform--record pform--main-first">
+                <div class="pform__main">
+                    @if ($creating && $templates->isNotEmpty())
+                        <x-ui.settings-sheet title="Start from a template">
+                            <div class="field">
+                                <span class="label"><label for="ec-from-template">Template</label></span>
+                                <select class="select" id="ec-from-template" data-from-template>
+                                    <option value="">A blank campaign</option>
+                                    @foreach ($templates as $t)
+                                        <option value="{{ route('admin.email-campaigns.create', ['from_template' => $t->id]) }}" @selected($prefill && $prefill->id === $t->id)>{{ $t->name }}</option>
                                     @endforeach
                                 </select>
-                            </x-admin.field>
-                        </div>
-                    </div>
+                            </div>
+                        </x-ui.settings-sheet>
+                    @endif
 
-                    <div class="v-gap" x-show="audienceType === 'selected'" x-cloak @change="fetchCounts()">
-                        <x-admin.picklist name="customer_ids" label="Customers"
-                            :items="$customers->map(fn ($c) => ['id' => $c->id, 'name' => trim($c->first_name . ' ' . $c->last_name) . ' (' . $c->email . ')'])->all()"
-                            :selected="$initialCustomerIds" />
-                    </div>
-
-                    <div class="v-stats v-gap">
-                        <div class="v-stat">
-                            <div class="v-stat__label">Audience</div>
-                            <div class="v-stat__value" x-text="loading ? '…' : audienceTotal">0</div>
-                        </div>
-                        <div class="v-stat">
-                            <div class="v-stat__label">Will receive</div>
-                            <div class="v-stat__value" x-text="loading ? '…' : willReceive">0</div>
-                        </div>
-                    </div>
-                    <p class="v-audiencegap" x-show="!loading && willReceive < audienceTotal" x-cloak>
-                        <span x-text="audienceTotal - willReceive"></span> opted out of email and will be skipped.
-                    </p>
-                </x-admin.panel>
-            </fieldset>
-
-            @unless ($locked)
-                <div class="v-gap v-actrow">
-                    <button type="button" class="v-btn v-btn--secondary"
-                            @click="$dispatch('v-confirm', 'save-as-template')">Save as template</button>
-                    <button type="submit" class="v-btn v-btn--secondary"
-                            onclick="document.getElementById('v-campaign-action').value = 'draft'">Save draft</button>
-                    <button type="button" class="v-btn v-btn--primary"
-                            @click="$dispatch('v-confirm', 'send-campaign')">Send now</button>
-                    <a href="{{ route('admin.email-campaigns.index') }}" class="v-btn v-btn--ghost">Cancel</a>
+                    <x-ui.settings-sheet title="Message" @class(['mk-gap' => $creating && $templates->isNotEmpty()])>
+                        <x-ui.input name="subject" id="ec-subject" label="Subject" required maxlength="255" :value="$campaign->subject ?? $prefill->subject ?? ''" />
+                        @include('email-campaigns::partials.body-editor', ['formId' => $formId, 'value' => old('body', $campaign->body ?? $prefill->body ?? ''), 'locked' => $locked])
+                    </x-ui.settings-sheet>
                 </div>
-            @endunless
-        </form>
 
-        @unless ($locked)
-            {{-- The dialog's own form never actually posts: submitting it is
-                 intercepted below and redirected into #v-campaign-form with
-                 action=send, so the send carries the subject, body, and
-                 audience the admin was actually looking at, not a second
-                 copy of them. The :action given here is the real store/update
-                 route as a safety fallback in case that interception is ever
-                 unavailable (e.g. a script error) -- submitting it directly
-                 fails validation (no subject/body) rather than sending
-                 anything. --}}
-            <x-admin.confirm name="send-campaign" title="Send this campaign now?"
-                message="Every recipient who has not opted out of email gets this immediately. This cannot be undone."
-                confirm="Send now" :danger="false"
-                :action="$campaign ? route('admin.email-campaigns.update', $campaign) : route('admin.email-campaigns.store')"
-                :method="$campaign ? 'PUT' : 'POST'" />
-
-            {{-- Like the send dialog above, this form never actually posts:
-                 saving as a template must not navigate away from an unsaved
-                 compose screen, so submitting it is intercepted below and
-                 sent with vPost() instead. The :action is a fallback for a
-                 script error, same as the send dialog. --}}
-            <x-admin.confirm name="save-as-template" title="Save as template"
-                message="Saves the subject and body as a reusable starting point. The audience and any saved recipients are not part of a template."
-                confirm="Save template" :danger="false"
-                :action="route('admin.email-campaigns.templates.store')" method="POST">
-                <x-admin.field name="name" label="Template name" required>
-                    <input type="text" name="name" id="v-save-template-name" class="v-control" required maxlength="128">
-                </x-admin.field>
-            </x-admin.confirm>
-        @endunless
-
-        <x-admin.panel title="Test send">
-            <div class="v-actrow">
-                <button type="button" class="v-btn v-btn--secondary" onclick="sendCampaignTest()">Send test to me</button>
+                <aside class="pform__side" aria-label="Audience">
+                    <section class="sheet card" aria-labelledby="ec-audience-title">
+                        <div class="sheet__head"><h2 class="sheet__title" id="ec-audience-title">Audience</h2></div>
+                        <div class="stack">
+                            <div class="field">
+                                <span class="label"><label for="ec-audience">Send to</label><span class="req" aria-hidden="true">*</span></span>
+                                <select class="select" id="ec-audience" name="audience_type" required x-model="audienceType" @change="fetchCounts()">
+                                    @foreach ($audiences as $type => $label)
+                                        <option value="{{ $type }}" @selected($type === $initialAudienceType)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                @error('audience_type')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                            </div>
+                            <div x-show="audienceType === 'group'" @if ($initialAudienceType !== 'group') style="display: none" @endif>
+                                <div class="field">
+                                    <span class="label"><label for="ec-group">Customer group</label></span>
+                                    <select class="select" id="ec-group" name="group_id" x-model.number="groupId" @change="fetchCounts()">
+                                        <option value="">Choose a group</option>
+                                        @foreach ($groups as $group)
+                                            <option value="{{ $group->id }}" @selected((int) $initialGroupId === (int) $group->id)>{{ $group->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('group_id')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                                </div>
+                            </div>
+                            <div x-show="audienceType === 'selected'" @if ($initialAudienceType !== 'selected') style="display: none" @endif @change="fetchCounts()">
+                                <x-admin.picklist kit name="customer_ids" label="Customers" :items="$customerItems" :selected="$initialCustomerIds" />
+                            </div>
+                        </div>
+                        <div class="ec-figures" aria-live="polite">
+                            <div class="ec-figure"><span class="ec-figure__label">In the audience</span><span class="ec-figure__value mono" x-text="loading ? '…' : audienceTotal">0</span></div>
+                            <div class="ec-figure"><span class="ec-figure__label">Will receive it</span><span class="ec-figure__value mono" x-text="loading ? '…' : willReceive">0</span></div>
+                        </div>
+                        <p class="ec-gap" x-show="! loading && willReceive < audienceTotal" x-cloak>
+                            <span x-text="audienceTotal - willReceive"></span> opted out of email and will be left out.
+                        </p>
+                    </section>
+                </aside>
             </div>
-        </x-admin.panel>
-    </div>
+        </fieldset>
+    </form>
+
+    @unless ($locked)
+        <x-ui.modal id="save-as-template" title="Save as template">
+            <p class="note">Keeps the subject and body as a starting point for later campaigns. The audience is not part of a template.</p>
+            <x-ui.field for="ec-template-name" label="Template name" required>
+                <input class="input" type="text" id="ec-template-name" maxlength="128" required data-autofocus>
+            </x-ui.field>
+            <x-slot:foot>
+                <x-ui.button data-close>Cancel</x-ui.button>
+                <x-ui.button variant="primary" data-save-template>Save template</x-ui.button>
+            </x-slot:foot>
+        </x-ui.modal>
+    @endunless
 
     @push('scripts')
-    <script src="{{ asset('vendor/tinymce/tinymce.min.js') }}"></script>
-    <script>
-        tinymce.init({
-            selector: '#v-campaign-body',
-            height: 420,
-            menubar: 'file edit view insert format table',
-            plugins: 'lists link autolink code table image fullscreen',
-            toolbar: 'undo redo | blocks | bold italic underline strikethrough | bullist numlist | alignleft aligncenter alignright | link image table | removeformat code fullscreen',
-            content_style: 'body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; } img { max-width: 100%; height: auto; }',
-            branding: false,
-            promotion: false,
-            license_key: 'gpl',
-            relative_urls: false,
-            remove_script_host: true,
-            image_advtab: true,
-            image_dimensions: true,
-            readonly: {{ $locked ? 'true' : 'false' }},
-            setup: function (editor) {
-                // The editor lives outside the form's input events; sync it
-                // back to the textarea on every edit, so the test-send copy
-                // and a plain submit both see the latest content.
-                editor.on('input change undo redo', function () {
-                    editor.save();
-                    var form = document.getElementById('v-campaign-form');
-                    if (form) form.dispatchEvent(new Event('input'));
-                });
-            },
-        });
-
-        function insertCampaignToken(key) {
-            var editor = tinymce.get('v-campaign-body');
-            if (editor && !editor.readonly) {
-                editor.insertContent('{' + key + '}');
-                editor.focus();
-                editor.save();
+        <script>
+            function campaignComposer(config) {
+                return {
+                    audienceType: config.audienceType,
+                    groupId: config.groupId,
+                    countsUrl: config.countsUrl,
+                    audienceTotal: 0,
+                    willReceive: 0,
+                    loading: false,
+                    async fetchCounts() {
+                        this.loading = true;
+                        var params = new URLSearchParams();
+                        params.set('audience_type', this.audienceType);
+                        if (this.audienceType === 'group' && this.groupId) params.set('group_id', this.groupId);
+                        if (this.audienceType === 'selected') {
+                            document.querySelectorAll('input[name="customer_ids[]"]:checked').forEach(function (el) { params.append('customer_ids[]', el.value); });
+                        }
+                        try {
+                            var response = await fetch(this.countsUrl + '?' + params.toString(), { headers: { Accept: 'application/json' } });
+                            var data = await response.json();
+                            this.audienceTotal = data.audience_total;
+                            this.willReceive = data.will_receive;
+                        } finally {
+                            this.loading = false;
+                        }
+                    },
+                };
             }
-        }
 
-        // The "Send now" confirm dialog's own <form> is never meant to post
-        // anywhere: accepting it should submit the real campaign form with
-        // action=send, carrying whatever the admin has actually typed.
-        // Captured at the document so it fires before the dialog's own
-        // submission reaches the network, regardless of which x-admin.confirm
-        // instance on the page raised it.
-        document.addEventListener('submit', function (e) {
-            var modal = e.target.closest('.v-modal');
-            if (!modal) return;
-
-            if (modal.getAttribute('aria-labelledby') === 'vc-send-campaign') {
-                e.preventDefault();
-                var campaignForm = document.getElementById('v-campaign-form');
-                if (!campaignForm) return;
-                if (tinymce.get('v-campaign-body')) tinymce.triggerSave();
-                document.getElementById('v-campaign-action').value = 'send';
-                // requestSubmit(), not submit(): it still runs the browser's own
-                // required-field validation (a blank subject shows the native
-                // bubble instead of silently posting), which plain submit() skips.
-                if (campaignForm.requestSubmit) {
-                    campaignForm.requestSubmit();
-                } else {
-                    campaignForm.submit();
+            (function () {
+                function fields() {
+                    if (window.tinymce) tinymce.triggerSave();
+                    return {
+                        subject: document.getElementById('ec-subject').value,
+                        body: document.getElementById('ec-body').value,
+                    };
                 }
-                return;
-            }
 
-            if (modal.getAttribute('aria-labelledby') === 'vc-save-as-template') {
-                e.preventDefault();
-                saveCampaignAsTemplate();
-            }
-        }, true);
+                // Choosing a template opens the composer filled from it.
+                var from = document.querySelector('[data-from-template]');
+                if (from) from.addEventListener('change', function () { if (from.value) window.location = from.value; });
 
-        // Test sends and "save as template" both use vPost() (see admin.js):
-        // POST as JSON, never navigate, toast the server's own verdict. A
-        // full-page redirect here would wipe whatever the admin has typed
-        // and not yet saved, the same way an earlier bug once did.
-        function sendCampaignTest() {
-            if (tinymce.get('v-campaign-body')) tinymce.triggerSave();
-            window.vPost('{{ route('admin.email-campaigns.test') }}', {
-                subject: document.getElementById('v-campaign-subject').value,
-                body: document.getElementById('v-campaign-body').value,
-            });
-        }
-
-        async function saveCampaignAsTemplate() {
-            if (tinymce.get('v-campaign-body')) tinymce.triggerSave();
-            var name = document.getElementById('v-save-template-name').value;
-            if (!name) {
-                document.getElementById('v-save-template-name').reportValidity();
-                return;
-            }
-
-            var result = await window.vPost('{{ route('admin.email-campaigns.templates.store') }}', {
-                name: name,
-                subject: document.getElementById('v-campaign-subject').value,
-                body: document.getElementById('v-campaign-body').value,
-            });
-
-            if (result.ok) {
-                document.getElementById('v-save-template-name').value = '';
-                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-            }
-        }
-
-        function campaignComposer(config) {
-            return {
-                audienceType: config.audienceType,
-                groupId: config.groupId,
-                countsUrl: config.countsUrl,
-                audienceTotal: 0,
-                willReceive: 0,
-                loading: false,
-                async fetchCounts() {
-                    this.loading = true;
-                    var params = new URLSearchParams();
-                    params.set('audience_type', this.audienceType);
-                    if (this.audienceType === 'group' && this.groupId) {
-                        params.set('group_id', this.groupId);
+                // The test send and Save as template post as JSON and never leave the page, so an
+                // unsaved campaign is never lost; the server's answer shows as a toast.
+                document.addEventListener('click', async function (ev) {
+                    if (ev.target.closest('[data-send-test]')) {
+                        window.vPost(@js(route('admin.email-campaigns.test')), fields());
+                        return;
                     }
-                    if (this.audienceType === 'selected') {
-                        document.querySelectorAll('input[name="customer_ids[]"]:checked').forEach(function (el) {
-                            params.append('customer_ids[]', el.value);
-                        });
+                    if (ev.target.closest('[data-save-template]')) {
+                        var name = document.getElementById('ec-template-name');
+                        if (! name.value) { name.reportValidity(); return; }
+                        var result = await window.vPost(@js(route('admin.email-campaigns.templates.store')), Object.assign({ name: name.value }, fields()));
+                        if (result.ok) {
+                            name.value = '';
+                            document.querySelector('#save-as-template [data-close]').click();
+                        }
                     }
-                    try {
-                        var response = await fetch(this.countsUrl + '?' + params.toString(), {
-                            headers: { 'Accept': 'application/json' },
-                        });
-                        var data = await response.json();
-                        this.audienceTotal = data.audience_total;
-                        this.willReceive = data.will_receive;
-                    } finally {
-                        this.loading = false;
-                    }
-                },
-            };
-        }
-    </script>
+                });
+            })();
+        </script>
     @endpush
-</x-admin.shell>
+</x-admin.page>

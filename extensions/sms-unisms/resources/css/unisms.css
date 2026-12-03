@@ -1,91 +1,101 @@
-/* UniSMS: the SMS template book (a list of templates beside the one open). */
+/* UniSMS, in the UI kit's tokens: the SMS template book (a list of templates beside the one
+   open), its order status picker, the message preview and the log. */
 
-.v-smsbook {
+/* A status's tone, as a square dot before its name. */
+.sms-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--ink-3); }
+.sms-dot--info { background: var(--info); }
+.sms-dot--warning { background: var(--warn); }
+.sms-dot--success { background: var(--good); }
+.sms-dot--danger { background: var(--bad); }
+.sms-count { font-size: var(--text-small); color: var(--ink-2); }
+.sms-count strong { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
+
+.sms-book {
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
-    border: 1px solid var(--v-line);
-    border-radius: var(--v-r-md);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
 }
 
-.v-smsbook__list {
+.sms-book__list {
     display: flex;
     align-self: stretch;
     flex-direction: column;
     gap: 2px;
     padding: 6px;
-    background: var(--v-sunken);
-    border-right: 1px solid var(--v-line);
+    background: var(--sunken);
+    border-right: 1px solid var(--line);
     /* The book no longer clips (a status list must be free to drop below
        it), so the list pane rounds its own outer corners. */
-    border-radius: var(--v-r-md) 0 0 var(--v-r-md);
+    border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 
-.v-smsbook__item {
+.sms-book__item {
     display: grid;
     gap: 2px;
     width: 100%;
     padding: 9px 11px;
     border: 1px solid transparent;
-    border-radius: var(--v-r-sm);
+    border-radius: var(--radius-mark);
     background: none;
     text-align: left;
     cursor: pointer;
-    transition: background var(--v-fast), border-color var(--v-fast);
+    transition: background var(--motion-fast), border-color var(--motion-fast);
 }
-.v-smsbook__item:hover { background: var(--v-hover); }
-.v-smsbook__item[aria-selected="true"] {
-    background: var(--v-surface);
-    border-color: var(--v-act-edge);
-    box-shadow: inset 3px 0 0 var(--v-act-fill);
+.sms-book__item:hover { background: var(--hover); }
+.sms-book__item[aria-selected="true"] {
+    background: var(--surface);
+    border-color: var(--brand-mark);
+    box-shadow: inset 3px 0 0 var(--brand-mark);
 }
-.v-smsbook__item:focus-visible { outline: 2px solid var(--v-focus); outline-offset: 1px; }
-.v-smsbook__item.is-invalid { border-color: var(--v-bad); }
+.sms-book__item:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sms-book__item.is-invalid { border-color: var(--bad); }
 
-.v-smsbook__title {
+.sms-book__title {
     font-size: 13.5px;
     font-weight: 600;
-    color: var(--v-ink);
+    color: var(--ink);
     overflow-wrap: anywhere;
 }
-.v-smsbook__title.is-untitled { color: var(--v-ink-3); font-style: italic; font-weight: 500; }
-.v-smsbook__statuses {
+.sms-book__title.is-untitled { color: var(--ink-3); font-style: italic; font-weight: 500; }
+.sms-book__statuses {
     font-size: 12px;
-    color: var(--v-ink-3);
+    color: var(--ink-3);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.v-smsbook__detail { min-width: 0; padding: 18px 20px 20px; }
-.v-smsbook__editor { display: grid; gap: 18px; }
-.v-smsbook__top { display: flex; align-items: flex-end; gap: 12px; }
-.v-smsbook__titlefield { flex: 1; min-width: 0; margin: 0; }
-.v-smsbook__delete { color: var(--v-bad); flex: none; }
-.v-smsbook__delete:hover { background: var(--v-bad-wash); }
+.sms-book__detail { min-width: 0; padding: 18px 20px 20px; }
+.sms-book__editor { display: grid; gap: 18px; }
+.sms-book__top { display: flex; align-items: flex-end; gap: 12px; }
+.sms-book__titlefield { flex: 1; min-width: 0; margin: 0; }
+.sms-book__delete { color: var(--bad); flex: none; }
+.sms-book__delete:hover { background: var(--bad-wash); }
 
-.v-smsbook__compose {
+.sms-book__compose {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 280px;
     gap: 20px;
     align-items: start;
 }
 
-.v-smsbook__empty {
+.sms-book__empty {
     display: grid;
     justify-items: center;
     gap: 10px;
     padding: 36px 16px;
-    color: var(--v-ink-3);
+    color: var(--ink-3);
 }
-.v-smsbook__empty p { margin: 0; }
+.sms-book__empty p { margin: 0; }
 
 /* The order status picker: type to narrow, one status per template. */
-.v-smsbook__statusfield { flex: 0 1 300px; min-width: 0; margin: 0; }
-.v-statuscombo { position: relative; }
-.v-statuscombo__dot { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.v-statuscombo__dot + .v-statuscombo__input { padding-left: 28px; }
-.v-statuscombo__input { width: 100%; }
-.v-statuscombo__list {
+.sms-book__statusfield { flex: 0 1 300px; min-width: 0; margin: 0; }
+.sms-combo { position: relative; }
+.sms-combo__dot { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.sms-combo__dot + .sms-combo__input { padding-left: 28px; }
+.sms-combo__input { width: 100%; }
+.sms-combo__list {
     position: absolute;
     z-index: 20;
     top: calc(100% + 4px);
@@ -96,62 +106,62 @@
     margin: 0;
     padding: 4px;
     list-style: none;
-    background: var(--v-surface);
-    border: 1px solid var(--v-line-2);
-    border-radius: var(--v-r-md);
-    box-shadow: var(--v-lift-2);
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-float);
 }
-.v-statuscombo__opt {
+.sms-combo__opt {
     display: flex;
     align-items: center;
     gap: 9px;
     min-height: 34px;
     padding: 6px 9px;
-    border-radius: var(--v-r-sm);
+    border-radius: var(--radius-mark);
     font-size: 13px;
-    color: var(--v-ink);
+    color: var(--ink);
     cursor: pointer;
 }
-.v-statuscombo__opt[data-active="true"] { background: var(--v-hover); }
-.v-statuscombo__opt[aria-selected="true"] { background: var(--v-act-wash); font-weight: 600; }
-.v-statuscombo__opt[aria-disabled="true"] { color: var(--v-ink-3); cursor: not-allowed; }
-.v-statuscombo__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.v-statuscombo__owner {
+.sms-combo__opt[data-active="true"] { background: var(--hover); }
+.sms-combo__opt[aria-selected="true"] { background: var(--brand-wash); font-weight: 600; }
+.sms-combo__opt[aria-disabled="true"] { color: var(--ink-3); cursor: not-allowed; }
+.sms-combo__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sms-combo__owner {
     flex: none;
     max-width: 45%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 11.5px;
-    color: var(--v-ink-3);
+    color: var(--ink-3);
 }
-.v-statuscombo__none { padding: 10px; font-size: 13px; color: var(--v-ink-3); }
+.sms-combo__none { padding: 10px; font-size: 13px; color: var(--ink-3); }
 
 /* The preview: a handset's message, spaces and line breaks as sent. */
-.v-smsphone {
+.sms-phone {
     margin: 0;
     padding: 14px 12px 12px;
-    border: 1px solid var(--v-line-2);
+    border: 1px solid var(--line-2);
     border-radius: 22px;
-    background: var(--v-surface);
+    background: var(--surface);
 }
-.v-smsphone__from { display: grid; justify-items: center; margin-bottom: 10px; font-size: 11.5px; color: var(--v-ink-3); }
-.v-smsphone__from strong { font-size: 12.5px; color: var(--v-ink); }
-.v-smsphone__bubble {
+.sms-phone__from { display: grid; justify-items: center; margin-bottom: 10px; font-size: 11.5px; color: var(--ink-3); }
+.sms-phone__from strong { font-size: 12.5px; color: var(--ink); }
+.sms-phone__bubble {
     min-height: 40px;
     padding: 9px 12px;
     border-radius: 16px 16px 16px 4px;
-    background: var(--v-sunken);
-    border: 1px solid var(--v-line);
-    color: var(--v-ink);
+    background: var(--sunken);
+    border: 1px solid var(--line);
+    color: var(--ink);
     font-size: 13.5px;
     line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    transition: opacity var(--v-fast);
+    transition: opacity var(--motion-fast);
 }
-.v-smsphone__bubble.is-busy { opacity: .6; }
-.v-smsphone__meter {
+.sms-phone__bubble.is-busy { opacity: .6; }
+.sms-phone__meter {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -159,69 +169,69 @@
     gap: 8px;
     margin-top: 10px;
     font-size: 12px;
-    color: var(--v-ink-3);
+    color: var(--ink-3);
 }
-.v-smsphone__meter strong { font-family: var(--v-font-mono); font-weight: 500; color: var(--v-ink); font-variant-numeric: tabular-nums; }
-.v-smsphone__meter .is-over, .v-smsphone__meter .is-over strong { color: var(--v-warn); }
-.v-smsphone__unicode {
+.sms-phone__meter strong { font-family: var(--font-mono); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sms-phone__meter .is-over, .sms-phone__meter .is-over strong { color: var(--warn); }
+.sms-phone__unicode {
     padding: 2px 6px;
     border-radius: 4px;
-    background: var(--v-warn-wash);
-    color: var(--v-warn);
-    font: 500 10.5px/1.4 var(--v-font-mono);
+    background: var(--warn-wash);
+    color: var(--warn);
+    font: 500 10.5px/1.4 var(--font-mono);
     letter-spacing: .04em;
     text-transform: uppercase;
 }
 
 @media (max-width: 1100px) {
-    .v-smsbook__compose { grid-template-columns: minmax(0, 1fr); }
+    .sms-book__compose { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-    .v-smsbook { grid-template-columns: minmax(0, 1fr); }
-    .v-smsbook__list { border-right: 0; border-bottom: 1px solid var(--v-line); max-height: 240px; overflow-y: auto; border-radius: var(--v-r-md) var(--v-r-md) 0 0; }
-    .v-smsbook__detail { padding: 16px 14px; }
-    .v-smsbook__top { flex-wrap: wrap; }
-    .v-smsbook__titlefield, .v-smsbook__statusfield { flex-basis: 100%; }
+    .sms-book { grid-template-columns: minmax(0, 1fr); }
+    .sms-book__list { border-right: 0; border-bottom: 1px solid var(--line); max-height: 240px; overflow-y: auto; border-radius: var(--radius-control) var(--radius-control) 0 0; }
+    .sms-book__detail { padding: 16px 14px; }
+    .sms-book__top { flex-wrap: wrap; }
+    .sms-book__titlefield, .sms-book__statusfield { flex-basis: 100%; }
 }
 @media (pointer: coarse) {
-    .v-smsbook__item, .v-statuscombo__opt { min-height: 44px; }
+    .sms-book__item, .sms-combo__opt { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .v-smsbook__item, .v-smsphone__bubble { transition: none; }
+    .sms-book__item, .sms-phone__bubble { transition: none; }
 }
 
 /* A template that is switched off: named in the list, marked, never sent. */
-.v-smsbook__titlerow { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.v-smsbook__off {
+.sms-book__titlerow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sms-book__off {
     flex: none;
     padding: 1px 6px;
     border-radius: 4px;
-    background: var(--v-sunken);
-    border: 1px solid var(--v-line-2);
-    color: var(--v-ink-3);
-    font: 500 10.5px/1.4 var(--v-font-mono);
+    background: var(--sunken);
+    border: 1px solid var(--line-2);
+    color: var(--ink-3);
+    font: 500 10.5px/1.4 var(--font-mono);
     letter-spacing: .04em;
     text-transform: uppercase;
 }
-.v-smsbook__switch { flex: none; align-self: center; margin-top: 18px; }
+.sms-book__switch { flex: none; align-self: center; margin-top: 18px; }
 
 /* --- The log: one row per attempt, opened for its payload and response --- */
 
-.v-smslog__waiting {
+.sms-log__waiting {
     margin-bottom: 14px;
     padding: 11px 14px;
-    border: 1px solid var(--v-warn);
-    border-radius: var(--v-r-md);
-    background: var(--v-warn-wash);
-    color: var(--v-ink);
+    border: 1px solid var(--warn);
+    border-radius: var(--radius-control);
+    background: var(--warn-wash);
+    color: var(--ink);
     font-size: 13px;
 }
-.v-smslog__waiting a { margin-left: 6px; font-weight: 600; color: var(--v-act); }
-.v-smslog__empty { margin: 0; padding: 18px 0; color: var(--v-ink-3); }
+.sms-log__waiting a { margin-left: 6px; font-weight: 600; color: var(--brand-text); }
+.sms-log__empty { margin: 0; padding: 18px 0; color: var(--ink-3); }
 
-.v-smslog { border-top: 1px solid var(--v-line); }
-.v-smslog__row { border-bottom: 1px solid var(--v-line); }
-.v-smslog__summary {
+.sms-log { border-top: 1px solid var(--line); }
+.sms-log__row { border-bottom: 1px solid var(--line); }
+.sms-log__summary {
     display: grid;
     grid-template-columns: 118px 86px minmax(140px, 200px) 130px minmax(0, 1fr);
     align-items: center;
@@ -230,53 +240,61 @@
     font-size: 13px;
     cursor: pointer;
     list-style: none;
-    transition: background var(--v-fast);
+    transition: background var(--motion-fast);
 }
-.v-smslog__summary::-webkit-details-marker { display: none; }
-.v-smslog__summary:hover { background: var(--v-hover); }
-.v-smslog__summary:focus-visible { outline: 2px solid var(--v-focus); outline-offset: -2px; }
-.v-smslog__row[open] > .v-smslog__summary { background: var(--v-sunken); }
-.v-smslog__when { color: var(--v-ink-3); font-size: 12px; }
-.v-smslog__what { color: var(--v-ink); font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v-smslog__to { color: var(--v-ink-2); font-size: 12px; }
-.v-smslog__text { color: var(--v-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sms-log__summary::-webkit-details-marker { display: none; }
+.sms-log__summary:hover { background: var(--hover); }
+.sms-log__summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sms-log__row[open] > .sms-log__summary { background: var(--sunken); }
+.sms-log__when { color: var(--ink-3); font-size: 12px; }
+.sms-log__what { color: var(--ink); font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sms-log__to { color: var(--ink-2); font-size: 12px; }
+.sms-log__text { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.v-smslog__status {
+.sms-log__status {
     justify-self: start;
     padding: 2px 8px;
     border-radius: 999px;
     font-size: 11.5px;
     font-weight: 620;
 }
-.v-smslog__status--sent { background: var(--v-good-wash); color: var(--v-good); }
-.v-smslog__status--failed { background: var(--v-bad-wash); color: var(--v-bad); }
-.v-smslog__status--throttled { background: var(--v-warn-wash); color: var(--v-warn); }
+.sms-log__status--sent { background: var(--good-wash); color: var(--good); }
+.sms-log__status--failed { background: var(--bad-wash); color: var(--bad); }
+.sms-log__status--throttled { background: var(--warn-wash); color: var(--warn); }
 
-.v-smslog__detail { display: grid; gap: 14px; padding: 12px 6px 18px; background: var(--v-sunken); }
-.v-smslog__error { margin: 0; color: var(--v-bad); font-weight: 560; }
-.v-smslog__block { display: grid; gap: 6px; }
-.v-smslog__pre {
+.sms-log__detail { display: grid; gap: 14px; padding: 12px 6px 18px; background: var(--sunken); }
+.sms-log__error { margin: 0; color: var(--bad); font-weight: 560; }
+.sms-log__block { display: grid; gap: 6px; }
+.sms-log__pre {
     margin: 0;
     padding: 10px 12px;
     max-height: 260px;
     overflow: auto;
-    background: var(--v-surface);
-    border: 1px solid var(--v-line);
-    border-radius: var(--v-r-sm);
-    font: 12px/1.5 var(--v-font-mono);
-    color: var(--v-ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-mark);
+    font: 12px/1.5 var(--font-mono);
+    color: var(--ink);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
 @media (max-width: 760px) {
-    .v-smslog__summary { grid-template-columns: auto auto minmax(0, 1fr); gap: 6px 10px; }
-    .v-smslog__to, .v-smslog__text { grid-column: 1 / -1; }
-    .v-smsbook__switch { margin-top: 0; }
+    .sms-log__summary { grid-template-columns: auto auto minmax(0, 1fr); gap: 6px 10px; }
+    .sms-log__to, .sms-log__text { grid-column: 1 / -1; }
+    .sms-book__switch { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .v-smslog__summary { transition: none; }
+    .sms-log__summary { transition: none; }
 }
 
 /* Label and value read as a pair, not across the whole row. */
-.v-smslog__detail .v-facts { max-width: 460px; }
+.sms-log__detail .kvs { max-width: 460px; }
+
+/* The page: its tabs over the panels, and the placeholders under a message. */
+.sms-page { max-width: 1100px; }
+.sms-page > .tabs { margin-bottom: var(--space-5); }
+.sms-page [role="tabpanel"] > .banner { margin-bottom: var(--space-4); }
+.sms-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.sms-book { margin-top: var(--space-2); }
+.sms-log__status .badge { white-space: nowrap; }

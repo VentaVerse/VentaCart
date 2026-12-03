@@ -1,54 +1,28 @@
-/* Email Campaigns: what only the composer has.
-   -------------------------------------------------------------------
-   The composer borrows the admin's shared v layer for everything a
-   page already has a word for (panels, fields, stats, buttons). This
-   file carries only the two things nothing else in the admin needed
-   yet: the placeholder toolbar that sits above the message body, and
-   the audience readout's "will receive" figure being visibly smaller
-   than the raw audience count when consent has trimmed it. */
+/* Email campaigns: what only the composer has, in the UI kit's tokens. The placeholder buttons
+   over the message body, and the audience's two figures, the second read against the first. */
 
-.v-tokenbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 8px;
+.ec-tokens { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.ec-token {
+  display: inline-flex; align-items: baseline; gap: 6px;
+  min-height: var(--control-h-row); padding: 4px 10px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink-2);
+  font: inherit; font-size: var(--text-small); cursor: pointer;
 }
+.ec-token:hover { color: var(--ink); border-color: var(--ink-3); }
+.ec-token:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: 2px; }
+.ec-token__key { font-size: 12px; color: var(--ink-3); }
+@media (pointer: coarse) { .ec-token { min-height: var(--hit-touch); } }
 
-.v-token {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 5px 10px;
-    background: var(--v-sunken);
-    border: 1px solid var(--v-line);
-    border-radius: var(--v-r-sm);
-    font-size: 12px;
-    color: var(--v-ink-2);
-    cursor: pointer;
-    transition: border-color var(--v-fast), color var(--v-fast);
-}
+/* The audience's figures: how many it holds, and how many will get the email. */
+.ec-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+.ec-figure { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); }
+.ec-figure__label { display: block; font-size: var(--text-caption); color: var(--ink-3); }
+.ec-figure__value { display: block; margin-top: 2px; font-size: 20px; color: var(--ink); }
+.ec-gap { margin: var(--space-2) 0 0; font-size: var(--text-small); color: var(--warn); }
 
-.v-token:hover {
-    border-color: var(--v-act-edge);
-    color: var(--v-act);
-}
+/* A sent campaign is read only: its fields keep their layout. */
+.ec-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
 
-.v-token__key {
-    font-family: var(--v-font-mono);
-    color: var(--v-ink-3);
-}
-
-/* The audience readout: two stats side by side, the second one read
-   against the first. A gap between them that is materially smaller
-   than the audience total is the entire point of showing both, so it
-   is called out in colour rather than left for the admin to subtract
-   in their head. */
-.v-audiencegap {
-    font-size: 12px;
-    color: var(--v-warn);
-    margin-top: 4px;
-}
-
-.v-campaign-sent-notice {
-    margin-bottom: 16px;
-}
+/* A template's page is wider than a settings page, for the editor. */
+.pay-page.ec-page { max-width: 960px; }
