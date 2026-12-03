@@ -126,8 +126,8 @@ class FulfillmentSettingsTest extends TestCase
 
         $this->get($this->settingsUrl())
             ->assertOk()
-            ->assertSee('Status Mapping')
-            ->assertSee('Pickup Addresses')
+            ->assertSee('Status mapping')
+            ->assertSee('Pickup addresses')
             ->assertSee($this->settingsUrl('/quadx'), false);
 
         // Unconfigured: staging mode (schema default), creds missing on
@@ -214,7 +214,7 @@ class FulfillmentSettingsTest extends TestCase
             ->assertSee('name="settings[quadx_mode]"', false)
             ->assertSee('name="settings[quadx_default_service]"', false)
             // Its actions live here now.
-            ->assertSee('Test Connection')
+            ->assertSee('Test connection')
             ->assertSee($this->settingsUrl('/quadx/test-connection'), false)
             ->assertSee($this->settingsUrl('/quadx/refresh-statuses'), false)
             // Status-mapping UI moved onto this page.
@@ -374,7 +374,7 @@ class FulfillmentSettingsTest extends TestCase
             ->assertSee('name="settings[spx_user_id]"', false)
             ->assertSee('name="settings[spx_user_secret]"', false)
             ->assertSee('name="settings[spx_pouch_presets]"', false)
-            ->assertSee('Test Connection')
+            ->assertSee('Test connection')
             ->assertSee($this->settingsUrl('/spx/test-connection'), false)
             // Module fields belong to the hub, not here.
             ->assertDontSee('name="settings[fulfillment_enabled]"', false);

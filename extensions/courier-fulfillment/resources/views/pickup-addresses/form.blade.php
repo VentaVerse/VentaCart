@@ -25,7 +25,7 @@
             ->all(),
     ];
 @endphp
-<x-courier-fulfillment::space :title="$heading" active="pickup-addresses" :heading="$heading" :back="['Pickup Addresses', $list]">
+<x-courier-fulfillment::space :title="$heading" active="pickup-addresses" :heading="$heading" :back="['Pickup addresses', $list]">
     @if ($country)
         <x-slot:actions>
             @if ($editing && ! $defaultLocked)

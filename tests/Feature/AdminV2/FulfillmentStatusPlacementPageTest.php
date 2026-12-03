@@ -202,7 +202,7 @@ class FulfillmentStatusPlacementPageTest extends TestCase
         // placed/unplaced summary lives on the mapping page itself.
         $this->get(route('admin.fulfillment.settings'))
             ->assertOk()
-            ->assertSee('Status Mapping')
+            ->assertSee('Status mapping')
             ->assertSee($this->url(), false);
     }
 }

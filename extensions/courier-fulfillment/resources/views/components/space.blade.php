@@ -23,8 +23,8 @@
     $groups = [
         ['label' => 'Configuration', 'items' => [
             ['key' => 'settings', 'label' => 'Settings', 'line' => 'The queue, its statuses and COD.', 'icon' => 'settings', 'url' => route('admin.fulfillment.settings')],
-            ['key' => 'status-mapping', 'label' => 'Status Mapping', 'line' => 'Which tab each order status sits in.', 'icon' => 'layers', 'url' => route('admin.fulfillment.settings.placement'), 'keywords' => ['placement', 'tabs', 'email']],
-            ['key' => 'pickup-addresses', 'label' => 'Pickup Addresses', 'line' => 'Where couriers collect parcels.', 'icon' => 'pin', 'url' => route('admin.fulfillment.pickup-addresses.index')],
+            ['key' => 'status-mapping', 'label' => 'Status mapping', 'line' => 'Which tab each order status sits in.', 'icon' => 'layers', 'url' => route('admin.fulfillment.settings.placement'), 'keywords' => ['placement', 'tabs', 'email']],
+            ['key' => 'pickup-addresses', 'label' => 'Pickup addresses', 'line' => 'Where couriers collect parcels.', 'icon' => 'pin', 'url' => route('admin.fulfillment.pickup-addresses.index')],
         ]],
         ['label' => 'Integrations', 'items' => $courierItems],
     ];

@@ -136,14 +136,14 @@
                     </div>
                 @endif
 
-                {{-- Test Connection asks the live provider with the saved credentials. --}}
+                {{-- Test connection asks the live provider with the saved credentials. --}}
                 <div class="set-sheet__row" x-data="{ testing: false, result: null }">
                     <span class="btns">
                         <button type="button" class="btn btn--secondary btn--row" data-test-connection
                             @click="testing = true; result = null;
                                 fetch('{{ route('admin.fulfillment.test-connection', $key) }}', {method: 'POST', headers: {'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json'}})
                                 .then(r => r.json()).then(d => result = d).finally(() => testing = false)">
-                            <span x-show="!testing">Test Connection</span><span x-show="testing" x-cloak>Testing&hellip;</span>
+                            <span x-show="!testing">Test connection</span><span x-show="testing" x-cloak>Testing&hellip;</span>
                         </button>
                     </span>
                     <span x-show="result" x-cloak x-text="result?.message" :class="result?.ok ? 'badge badge--good' : 'badge badge--bad'"></span>

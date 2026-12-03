@@ -14,7 +14,7 @@
     }
     $sections[] = ['Placed', 'Order statuses with a tab of their own.', $placed, false];
 @endphp
-<x-courier-fulfillment::space title="Status Mapping" active="status-mapping">
+<x-courier-fulfillment::space title="Status mapping" active="status-mapping">
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
     <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 

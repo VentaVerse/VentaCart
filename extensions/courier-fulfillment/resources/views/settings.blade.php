@@ -6,7 +6,7 @@
     $formId = 'fulfillment-settings-form';
     $statusOptions = collect($orderStatuses)->mapWithKeys(fn ($name, $id) => [(string) $id => $name])->all();
 @endphp
-<x-courier-fulfillment::space title="Fulfillment Settings" active="settings" heading="Fulfillment" line="The booking queue, the order statuses it applies, and which payments book as COD.">
+<x-courier-fulfillment::space title="Fulfillment settings" active="settings" heading="Fulfillment" line="The booking queue, the order statuses it applies, and which payments book as COD.">
     <x-slot:actions>
         @if (app(\App\Services\ExtensionManager::class)->state('courier-fulfillment') === 'enabled')
             <x-ui.row-menu label="More for Fulfillment" id="fulfillment-settings-more">
@@ -30,7 +30,7 @@
         <x-ui.banner state="warn" data-booking-refused>
             <strong>Booking is refused.</strong> No order status is placed under To Handover.
             <x-slot:action>
-                <x-ui.button size="row" :href="route('admin.fulfillment.settings.placement')">Status Mapping</x-ui.button>
+                <x-ui.button size="row" :href="route('admin.fulfillment.settings.placement')">Status mapping</x-ui.button>
             </x-slot:action>
         </x-ui.banner>
     @elseif ($bookedOrderStatusId === null)
@@ -76,6 +76,6 @@
         {{-- The courier status poll, set where the feature lives: the same row Settings,
              Scheduled tasks lists, never a copy. --}}
         <x-admin.scheduled-task key="courier_poll_status" title="Status updates"
-            note="Fetches each booked order's latest courier status and moves it through Status Mapping. Runs on the store's schedule:run heartbeat." />
+            note="Fetches each booked order's latest courier status and moves it through Status mapping. Runs on the store's schedule:run heartbeat." />
     </x-ui.form>
 </x-courier-fulfillment::space>

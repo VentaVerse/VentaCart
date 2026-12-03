@@ -6,7 +6,7 @@
     $count = $addresses->count();
     $line = match ($count) { 0 => 'Where couriers collect parcels.', 1 => '1 address. Bookings leave from the default unless another is picked.', default => $count.' addresses. Bookings leave from the default unless another is picked.' };
 @endphp
-<x-courier-fulfillment::space title="Pickup Addresses" active="pickup-addresses" :line="$line">
+<x-courier-fulfillment::space title="Pickup addresses" active="pickup-addresses" :line="$line">
     @if ($count > 0)
         <x-slot:actions>
             <x-ui.button variant="primary" icon="plus" :href="route('admin.fulfillment.pickup-addresses.create')">New pickup address</x-ui.button>
