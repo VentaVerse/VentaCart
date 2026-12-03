@@ -966,8 +966,9 @@ class ReskinWaveTest extends TestCase
 
         ApiSyncLog::create(['method' => 'POST', 'endpoint' => '/api/products', 'sku' => 'DIST-1', 'status_code' => 200, 'response_time_ms' => 120, 'ip_address' => '127.0.0.1']);
 
+        // The ERP sync log is a kit list in the settings pane.
         $this->get(route('admin.api-sync-logs.index'))
-            ->assertOk()->assertSee('v-admin', false);
+            ->assertOk()->assertSee('<h1 class="phead__title">ERP sync log</h1>', false)->assertSee('DIST-1');
 
         // Couriers is a kit list.
         $this->get(route('admin.shipping-couriers.index'))

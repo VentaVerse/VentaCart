@@ -201,3 +201,8 @@ body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-f
 .ship-tester__result { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .ship-tester__result .note { margin-bottom: var(--space-3); }
 .ship-tester__line { margin: -6px 0 var(--space-4); font-size: var(--text-small); }
+
+/* The ERP sync log: the method and the endpoint read as one call. */
+.sync-log .table td { vertical-align: top; }
+.sync-log__call { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.sync-log__endpoint { font-size: var(--text-mono); overflow-wrap: anywhere; }

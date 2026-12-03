@@ -28,7 +28,13 @@ class ApiSyncLogController extends Controller
             });
         }
 
-        $logs = $query->paginate(50)->withQueryString();
+        // The kit pager's rows choice; anything else reads as the default.
+        $perPage = (int) $request->query('per', 50);
+        if (! in_array($perPage, [20, 50, 100], true)) {
+            $perPage = 50;
+        }
+
+        $logs = $query->paginate($perPage)->withQueryString();
 
         return view('admin.settings.api-sync-logs.index', compact('logs'));
     }
