@@ -1,66 +1,63 @@
-<x-admin.seo-shell title="Search Console" active="search-console">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Search Console
-                <x-admin.help text="Google's numbers, fetched from Search Console. The data lags by two to three days, so the most recent days are always incomplete." /></h1>
-            @if ($gscConfigured)
-                <p class="v-head__standing">
-                    @if ($fetchedAt)
-                        Fetched {{ $fetchedAt->diffForHumans() }} ({{ $fetchedAt->format('M d, Y g:i A') }})
-                    @else
-                        Not fetched yet
-                    @endif
-                </p>
-            @endif
-        </div>
-        @if ($gscConfigured)
-            <div class="v-head__actions">
-                <a href="{{ route('admin.extensions.seo.search-console', ['refresh' => 1]) }}" class="v-btn v-btn--secondary">Refresh</a>
-            </div>
-        @endif
-    </div>
+{{-- Search Console: Google's top queries and top pages over the last 28 days, with clicks,
+     impressions, click rate and average position. The figures are kept for an hour; Refresh
+     fetches them again. Google's data lags by two to three days, so the newest days are always
+     incomplete. Before it is connected the page points to the engine settings. --}}
+@php
+    $line = 'Google\'s figures for the last 28 days. The newest two or three days are incomplete.';
+    if ($gscConfigured) {
+        $line = $fetchedAt ? 'Fetched '.$fetchedAt->diffForHumans().'. The newest two or three days are incomplete.' : 'Not fetched yet.';
+    }
+@endphp
+<x-seo::space title="Search Console" active="search-console" :line="$line">
+    @if ($gscConfigured)
+        <x-slot:actions>
+            <x-ui.button :href="route('admin.extensions.seo.search-console', ['refresh' => 1])">Refresh</x-ui.button>
+        </x-slot:actions>
+    @endif
 
-    <div class="v-settle">
+    <div class="set-wide">
         @if (! $gscConfigured)
-            <x-admin.panel>
-                <div class="v-empty">
-                    <p class="v-empty__title">Google Search Console is not configured yet</p>
-                    <p class="v-empty__line">Upload credentials and set your site URL to see real query performance here.</p>
-                    <a href="{{ route('admin.extensions.seo.settings') }}" class="v-btn v-btn--secondary v-btn--sm">Go to settings</a>
-                </div>
-            </x-admin.panel>
+            <section class="sheet" aria-label="Search Console">
+                <x-ui.empty icon="search" title="Search Console is not connected" line="Add the site address and the service account credentials to see real query performance here.">
+                    <x-ui.button :href="route('admin.extensions.seo.settings')">Engine settings</x-ui.button>
+                </x-ui.empty>
+            </section>
         @else
-            @foreach ([['Top queries, last 28 days', $queries, 'query', 'Query'], ['Top pages, last 28 days', $pages, 'page', 'Page URL']] as [$panelTitle, $rows, $field, $colLabel])
-                <x-admin.panel :title="$panelTitle" flush>
-                    @if (count($rows) > 0)
-                        <div class="v-tablewrap">
-                            <table class="v-table">
-                                <thead>
-                                    <tr><th>{{ $colLabel }}</th><th>Clicks</th><th>Impressions</th><th>CTR</th><th>Avg position</th></tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($rows as $row)
-                                        @php
-                                            $ctrVal = $row['ctr'] * 100;
-                                            $ctrTone = $ctrVal < 2 ? 'v-badge--bad' : ($ctrVal <= 5 ? 'v-badge--warn' : 'v-badge--good');
-                                            $posTone = $row['position'] < 10 ? 'v-badge--good' : ($row['position'] <= 20 ? 'v-badge--warn' : 'v-badge--bad');
-                                        @endphp
-                                        <tr>
-                                            <td class="v-cell-url" title="{{ $row[$field] }}">{{ Str::limit($row[$field], 60) }}</td>
-                                            <td class="v-mono">{{ number_format($row['clicks']) }}</td>
-                                            <td class="v-mono">{{ number_format($row['impressions']) }}</td>
-                                            <td class="v-mono {{ $ctrTone }}">{{ number_format($ctrVal, 1) }}%</td>
-                                            <td class="v-mono {{ $posTone }}">{{ number_format($row['position'], 1) }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @else
-                        <div class="v-empty"><p class="v-empty__title">No data available</p></div>
-                    @endif
-                </x-admin.panel>
+            @foreach ([['Top queries', $queries, 'query', 'Query'], ['Top pages', $pages, 'page', 'Page']] as [$caption, $rows, $field, $colLabel])
+                <h2 class="mk-subhead">{{ $caption }}</h2>
+                @if (count($rows) > 0)
+                    <x-ui.table :caption="$caption" phone="cards" class="table-marketing">
+                        <x-slot:head>
+                            <tr>
+                                <th>{{ $colLabel }}</th>
+                                <th class="num">Clicks</th>
+                                <th class="num">Impressions</th>
+                                <th class="num">Click rate</th>
+                                <th class="num">Average position</th>
+                            </tr>
+                        </x-slot:head>
+                        @foreach ($rows as $row)
+                            @php
+                                $ctr = (float) ($row['ctr'] ?? 0) * 100;
+                                $position = (float) ($row['position'] ?? 0);
+                                $ctrState = $ctr < 2 ? 'bad' : ($ctr <= 5 ? 'warn' : 'good');
+                                $positionState = $position < 10 ? 'good' : ($position <= 20 ? 'warn' : 'bad');
+                            @endphp
+                            <tr>
+                                <td class="is-wide" data-label="{{ $colLabel }}"><span @class(['mk-wrap', 'mono' => $field === 'page']) title="{{ $row[$field] ?? '' }}">{{ \Illuminate\Support\Str::limit((string) ($row[$field] ?? ''), 80) }}</span></td>
+                                <td class="num" data-label="Clicks"><span class="mono">{{ number_format($row['clicks'] ?? 0) }}</span></td>
+                                <td class="num" data-label="Impressions"><span class="mono">{{ number_format($row['impressions'] ?? 0) }}</span></td>
+                                <td class="num" data-label="Click rate"><span class="mono mk-tone mk-tone--{{ $ctrState }}">{{ number_format($ctr, 1) }}%</span></td>
+                                <td class="num" data-label="Average position"><span class="mono mk-tone mk-tone--{{ $positionState }}">{{ number_format($position, 1) }}</span></td>
+                            </tr>
+                        @endforeach
+                    </x-ui.table>
+                @else
+                    <section class="sheet" aria-label="{{ $caption }}">
+                        <x-ui.empty icon="chart" title="No figures yet" line="Google has nothing for this period." />
+                    </section>
+                @endif
             @endforeach
         @endif
     </div>
-</x-admin.seo-shell>
+</x-seo::space>

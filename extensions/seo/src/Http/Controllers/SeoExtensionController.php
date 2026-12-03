@@ -112,7 +112,7 @@ class SeoExtensionController extends Controller
             };
         }
 
-        $entities = $query->orderBy('id', 'desc')->paginate(20)->appends($request->query());
+        $entities = $query->orderBy('id', 'desc')->paginate($this->rows($request, 20, [20, 50, 100]))->appends($request->query());
 
         // Load pending suggestions for displayed entities
         $entityIds = $entities->pluck('id')->toArray();
@@ -435,7 +435,7 @@ class SeoExtensionController extends Controller
 
         $entities = $query->select('id', $nameCol . ' as display_name', 'slug')
             ->orderBy($nameCol)
-            ->paginate(30)
+            ->paginate($this->rows($request, 30, [30, 50, 100]))
             ->appends($request->query());
 
         $entityType = $config['entityType'];
@@ -495,7 +495,7 @@ class SeoExtensionController extends Controller
             $query->where('entity_type', $filter);
         }
 
-        $suggestions = $query->paginate(30)->appends($request->query());
+        $suggestions = $query->paginate($this->rows($request, 30, [30, 50, 100]))->appends($request->query());
 
         $counts = SeoSuggestion::where('status', 'pending')
             ->selectRaw('entity_type, COUNT(*) as count')
@@ -734,5 +734,17 @@ class SeoExtensionController extends Controller
         }
 
         return $configs[$type];
+    }
+
+    /**
+     * The pager's rows choice, bounded to the sizes it offers.
+     *
+     * @param  list<int>  $choices
+     */
+    private function rows(Request $request, int $default, array $choices): int
+    {
+        $rows = (int) $request->input('per', $default);
+
+        return in_array($rows, $choices, true) ? $rows : $default;
     }
 }

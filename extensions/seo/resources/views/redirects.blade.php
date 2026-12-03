@@ -1,167 +1,161 @@
-<x-admin.seo-shell title="Redirects" active="redirects">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Redirects</h1>
-        </div>
-    </div>
+{{-- Redirects: a form to add one (filled in when it is opened from a 404's Redirect), then the list
+     with a search by source, destination or note. Each redirect shows its source, where it sends
+     (or 410 Gone), its code, hits and last hit. Edit opens the row's own form in place; Delete
+     sits in the row menu behind the kit's confirm. --}}
+@php
+    $total = $redirects->total();
+    $search = is_string($search) ? $search : '';
+    $list = route('admin.extensions.seo.redirects.index');
+    $codes = ['301' => '301 Permanent', '302' => '302 Temporary', '410' => '410 Gone'];
+    $line = match ($total) { 0 => 'Old addresses sent on to new ones.', 1 => '1 redirect.', default => number_format($total).' redirects.' };
+@endphp
+<x-seo::space title="Redirects" active="redirects" :line="$search === '' ? $line : null">
+    @if ($errors->any())
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>That redirect was not saved.</strong> {{ implode(' ', $errors->all()) }}</x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-    <div class="v-settle">
-        @if ($errors->any())
-            <div class="v-notice">
-                <p class="v-notice__title">That redirect was not saved</p>
-                <p class="v-notice__text">{{ implode(' ', $errors->all()) }}</p>
-            </div>
-        @endif
-
-        <div class="v-split">
-            <div>
-                <x-admin.panel :title="'Redirects (' . $redirects->total() . ')'" flush>
-                    <x-slot:acts>
-                        <form method="GET" class="v-namerow">
-                            <input type="search" name="q" value="{{ $search }}" placeholder="Search source, destination or note" aria-label="Search redirects" class="v-control v-w-search">
-                            @if ($search !== '')
-                                <a href="{{ route('admin.extensions.seo.redirects.index') }}" class="v-btn v-btn--ghost v-btn--sm">Clear</a>
-                            @endif
-                        </form>
-                    </x-slot:acts>
-
-                    <div class="v-tablewrap">
-                        <table class="v-table">
-                            <thead>
-                                <tr>
-                                    <th>Source and destination</th><th>Code</th><th>Hits</th><th>Last hit</th>
-                                    <th class="v-cell-act"><span class="v-sr">Actions</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($redirects as $r)
-                                    <tr x-data="{ editing: false }" class="{{ $r->is_active ? '' : 'v-row-dim' }}">
-                                        <td>
-                                            <div x-show="!editing">
-                                                <span class="v-mono v-block v-cell-url" title="{{ $r->source_path }}">{{ $r->source_path }}</span>
-                                                <span class="v-mono v-cell-quiet v-block v-cell-url">
-                                                    @if ((int) $r->status_code === 410)
-                                                        410 Gone
-                                                    @else
-                                                        &rarr; {{ $r->destination_path }}@if ($r->preserve_query) +query @endif
-                                                    @endif
-                                                </span>
-                                                @if ($r->note)<span class="v-cell-quiet v-block">{{ $r->note }}</span>@endif
-                                                @unless ($r->is_active)<span class="v-badge v-badge--quiet">Disabled</span>@endunless
-                                            </div>
-                                            <form method="POST" action="{{ route('admin.extensions.seo.redirects.update', $r) }}" x-show="editing" x-cloak class="v-rowedit">
-                                                @csrf @method('PUT')
-                                                <div class="v-rowedit__line">
-                                                    <input type="text" name="source_path" value="{{ $r->source_path }}" required aria-label="Source path" class="v-control v-mono">
-                                                </div>
-                                                <div class="v-rowedit__line">
-                                                    <input type="text" name="destination_path" value="{{ $r->destination_path }}" placeholder="/destination/path" aria-label="Destination path" class="v-control v-mono">
-                                                </div>
-                                                <div class="v-rowedit__line">
-                                                    <select name="status_code" aria-label="Status code" class="v-control v-w-name">
-                                                        <option value="301" @selected($r->status_code == 301)>301</option>
-                                                        <option value="302" @selected($r->status_code == 302)>302</option>
-                                                        <option value="410" @selected($r->status_code == 410)>410</option>
-                                                    </select>
-                                                    <label class="v-toggle">
-                                                        <input type="hidden" name="preserve_query" value="0">
-                                                        <input type="checkbox" name="preserve_query" value="1" @checked($r->preserve_query)>
-                                                        <span class="v-toggle__track" aria-hidden="true"></span>
-                                                        Preserve query
-                                                    </label>
-                                                    <label class="v-toggle">
-                                                        <input type="hidden" name="is_active" value="0">
-                                                        <input type="checkbox" name="is_active" value="1" @checked($r->is_active)>
-                                                        <span class="v-toggle__track" aria-hidden="true"></span>
-                                                        Active
-                                                    </label>
-                                                </div>
-                                                <div class="v-rowedit__line">
-                                                    <input type="text" name="note" value="{{ $r->note }}" placeholder="Note (optional)" aria-label="Note" class="v-control">
-                                                    <button type="submit" class="v-btn v-btn--primary v-btn--sm">Save</button>
-                                                    <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="editing = false">Cancel</button>
-                                                </div>
-                                            </form>
-                                        </td>
-                                        <td class="v-mono">{{ $r->status_code }}</td>
-                                        <td class="v-mono">{{ number_format($r->hits) }}</td>
-                                        <td class="v-cell-quiet">{{ $r->last_hit_at?->diffForHumans() ?? '-' }}</td>
-                                        <td class="v-cell-act">
-                                            <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="editing = !editing">Edit</button>
-                                            <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="$dispatch('v-confirm', 'delete-redirect-{{ $r->id }}')">Delete</button>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5">
-                                            <div class="v-empty">
-                                                <p class="v-empty__title">No redirects yet</p>
-                                                <p class="v-empty__line">Add the first one beside this list.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+    <div class="set-wide">
+        <form id="redirect-add" method="POST" action="{{ route('admin.extensions.seo.redirects.store') }}" autocomplete="off" data-save-mode="beside">
+            @csrf
+            <x-ui.settings-sheet title="Add a redirect" line="301 is for moved content and passes its ranking on. 302 keeps the old address indexed, for a short move. 410 drops the address from search faster than a 404.">
+                <div class="set-sheet__pad">
+                    <div class="grid grid--2">
+                        <x-ui.input name="source_path" label="Source path" required mono maxlength="255" placeholder="/old-page"
+                            :value="$prefill['source_path'] ?? ''" help="Starts with /. Matched exactly; a query string on the request is ignored." />
+                        <x-ui.input name="destination_path" label="Destination" mono maxlength="255" placeholder="/new-page"
+                            :value="$prefill['destination_path'] ?? ''" help="Leave blank only for 410." />
+                        <x-ui.select name="status_code" label="Status code" required :options="$codes" value="301" />
+                        <x-ui.input name="note" label="Note" maxlength="255" help="Optional, for you." />
                     </div>
-                    @if ($redirects->hasPages())
-                        <x-admin.pager :paginator="$redirects" />
-                    @endif
-                </x-admin.panel>
+                    <div class="mk-switches">
+                        <x-ui.switch name="preserve_query" label="Keep the query string" :checked="false" />
+                        <x-ui.switch name="is_active" label="Active" :checked="true" />
+                    </div>
+                    <div class="form-acts mk-acts">
+                        <x-ui.button type="submit" variant="primary">Add redirect</x-ui.button>
+                    </div>
+                </div>
+            </x-ui.settings-sheet>
+        </form>
 
+        <div class="ltools mk-gap">
+            <form class="ltools__search ltools__search--wide" method="GET" action="{{ $list }}" role="search" aria-label="Redirects">
+                <label class="lsearch">
+                    <span class="sr-only">Search redirects</span>
+                    <x-ui.icon name="search" />
+                    <input class="input" type="search" name="q" value="{{ $search }}" placeholder="Source, destination or note" maxlength="200">
+                </label>
+            </form>
+            @if ($search !== '')
+                <x-ui.button variant="ghost" class="ltools__clear" :href="$list">Clear search</x-ui.button>
+            @endif
+        </div>
+
+        @if ($total === 0)
+            <section class="sheet" aria-label="Redirects">
+                @if ($search !== '')
+                    <x-ui.empty icon="search" title="No redirects match" line="Try another address or note.">
+                        <x-ui.button :href="$list">Clear search</x-ui.button>
+                    </x-ui.empty>
+                @else
+                    <x-ui.empty icon="arrow-up" title="No redirects yet" line="Add the first one above, or start from an address on the 404s page." />
+                @endif
+            </section>
+        @else
+            <x-ui.table caption="Redirects" phone="cards" class="table-marketing table-redirects">
+                <x-slot:head>
+                    <tr>
+                        <th>Source and destination</th>
+                        <th class="num">Code</th>
+                        <th class="num">Hits</th>
+                        <th class="col-date">Last hit</th>
+                        <th class="col-menu"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </x-slot:head>
                 @foreach ($redirects as $r)
-                    <x-admin.confirm name="delete-redirect-{{ $r->id }}" title="Delete this redirect?"
-                        message="{{ $r->source_path }} stops redirecting and starts returning a 404 again. Its {{ number_format($r->hits) }} recorded hits are deleted with it."
-                        confirm="Delete" :action="route('admin.extensions.seo.redirects.destroy', $r)" method="DELETE" />
+                    @php $rid = (int) $r->id; @endphp
+                    <tr data-redirect="{{ $rid }}" x-data="{ editing: false }" @class(['is-off' => ! $r->is_active])>
+                        <td class="is-wide" data-label="Redirect">
+                            <div x-show="! editing">
+                                <span class="mono mk-wrap mk-src">{{ $r->source_path }}</span>
+                                <span class="rowsub mono mk-wrap">
+                                    @if ((int) $r->status_code === 410)
+                                        410 Gone
+                                    @else
+                                        to {{ $r->destination_path }}@if ($r->preserve_query), keeping the query @endif
+                                    @endif
+                                </span>
+                                @if ($r->note)<span class="rowsub">{{ $r->note }}</span>@endif
+                                @unless ($r->is_active)<x-ui.badge state="neutral">Off</x-ui.badge>@endunless
+                            </div>
+                            <form method="POST" action="{{ route('admin.extensions.seo.redirects.update', $r) }}" x-show="editing" x-cloak class="mk-rowedit" autocomplete="off">
+                                @csrf
+                                @method('PUT')
+                                {{-- Plain controls, not the kit's field parts: those refill from the last
+                                     refused post, which belongs to one form, never to every row. --}}
+                                <div class="grid grid--2">
+                                    <div class="field">
+                                        <span class="label"><label for="r{{ $rid }}-source">Source path</label><span class="req" aria-hidden="true">*</span></span>
+                                        <input class="input input--row mono" id="r{{ $rid }}-source" type="text" name="source_path" value="{{ $r->source_path }}" required maxlength="255">
+                                    </div>
+                                    <div class="field">
+                                        <span class="label"><label for="r{{ $rid }}-destination">Destination</label></span>
+                                        <input class="input input--row mono" id="r{{ $rid }}-destination" type="text" name="destination_path" value="{{ $r->destination_path }}" maxlength="255">
+                                    </div>
+                                    <div class="field">
+                                        <span class="label"><label for="r{{ $rid }}-code">Status code</label></span>
+                                        <select class="select select--row" id="r{{ $rid }}-code" name="status_code">
+                                            @foreach ($codes as $code => $codeLabel)
+                                                <option value="{{ $code }}" @selected((string) $r->status_code === (string) $code)>{{ $codeLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <span class="label"><label for="r{{ $rid }}-note">Note</label></span>
+                                        <input class="input input--row" id="r{{ $rid }}-note" type="text" name="note" value="{{ $r->note }}" maxlength="255">
+                                    </div>
+                                </div>
+                                <div class="mk-switches">
+                                    @foreach (['preserve_query' => 'Keep the query string', 'is_active' => 'Active'] as $flag => $flagLabel)
+                                        <label class="switch" for="r{{ $rid }}-{{ $flag }}">
+                                            <input type="hidden" name="{{ $flag }}" value="0">
+                                            <input type="checkbox" role="switch" id="r{{ $rid }}-{{ $flag }}" name="{{ $flag }}" value="1" @checked((bool) $r->{$flag})>
+                                            <span class="switch__track" aria-hidden="true"></span>
+                                            <span>{{ $flagLabel }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <div class="form-acts mk-acts">
+                                    <x-ui.button size="row" variant="ghost" x-on:click="editing = false">Cancel</x-ui.button>
+                                    <x-ui.button type="submit" size="row" variant="primary">Save</x-ui.button>
+                                </div>
+                            </form>
+                        </td>
+                        <td class="num" data-label="Code"><span class="mono">{{ $r->status_code }}</span></td>
+                        <td class="num" data-label="Hits"><span class="mono">{{ number_format((int) $r->hits) }}</span></td>
+                        <td class="col-date" data-label="Last hit">
+                            @if ($r->last_hit_at)<span title="{{ $r->last_hit_at->format('Y-m-d H:i') }}">{{ $r->last_hit_at->diffForHumans() }}</span>@else<span class="mk-quiet">Never</span>@endif
+                        </td>
+                        <td class="col-menu" data-label="">
+                            <x-ui.row-menu :label="'Actions for '.$r->source_path" :id="'redirect-menu-'.$rid">
+                                <x-ui.menu-item icon="pencil" x-on:click="editing = true">Edit</x-ui.menu-item>
+                                <hr class="menu__sep">
+                                <form method="POST" action="{{ route('admin.extensions.seo.redirects.destroy', $r) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.menu-item icon="trash" type="submit" danger
+                                        :data-confirm="'Delete the redirect from '.$r->source_path.'?'"
+                                        :data-confirm-text="$r->source_path.' stops redirecting and returns a 404 again. Its '.number_format((int) $r->hits).' recorded hits go with it.'"
+                                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                                </form>
+                            </x-ui.row-menu>
+                        </td>
+                    </tr>
                 @endforeach
-            </div>
-
-            <x-admin.panel title="Add redirect"
-                note="301 passes link equity and is right for moved content. 302 keeps the old URL indexed, for a short-term move. 410 drops the URL from the index faster than a 404.">
-                <form method="POST" action="{{ route('admin.extensions.seo.redirects.store') }}">
-                    @csrf
-                    <x-admin.field name="source_path" label="Source path" required
-                        hint="Must start with /. Exact path match; query strings on the request are ignored for the lookup.">
-                        <input type="text" name="source_path" value="{{ old('source_path', $prefill['source_path'] ?? '') }}" required class="v-control v-mono">
-                    </x-admin.field>
-                    <div class="v-gap">
-                        <x-admin.field name="destination_path" label="Destination" hint="Leave blank only when the status code is 410.">
-                            <input type="text" name="destination_path" value="{{ old('destination_path', $prefill['destination_path'] ?? '') }}" class="v-control v-mono">
-                        </x-admin.field>
-                    </div>
-                    <div class="v-gap">
-                        <x-admin.field name="status_code" label="Status code" required>
-                            <select name="status_code" class="v-control">
-                                <option value="301">301 Permanent</option>
-                                <option value="302">302 Temporary</option>
-                                <option value="410">410 Gone</option>
-                            </select>
-                        </x-admin.field>
-                    </div>
-                    <div class="v-gap v-actrow">
-                        <label class="v-toggle">
-                            <input type="hidden" name="preserve_query" value="0">
-                            <input type="checkbox" name="preserve_query" value="1">
-                            <span class="v-toggle__track" aria-hidden="true"></span>
-                            Preserve query
-                        </label>
-                        <label class="v-toggle">
-                            <input type="hidden" name="is_active" value="0">
-                            <input type="checkbox" name="is_active" value="1" checked>
-                            <span class="v-toggle__track" aria-hidden="true"></span>
-                            Active
-                        </label>
-                    </div>
-                    <div class="v-gap">
-                        <x-admin.field name="note" label="Note (optional)">
-                            <input type="text" name="note" value="{{ old('note') }}" maxlength="255" class="v-control">
-                        </x-admin.field>
-                    </div>
-                    <div class="v-gap">
-                        <button type="submit" class="v-btn v-btn--primary">Add redirect</button>
-                    </div>
-                </form>
-            </x-admin.panel>
-        </div>
+            </x-ui.table>
+            <x-ui.pager :paginator="$redirects" :default="25" param="per" />
+        @endif
     </div>
-</x-admin.seo-shell>
+</x-seo::space>

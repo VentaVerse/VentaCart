@@ -1,36 +1,63 @@
+{{-- One kind of content's meta (products, categories, brands, blog posts or pages): a search by
+     name and the SEO status filter, then each active item with its picture, name (linking to its
+     own page), SEO status and meta title. Optimize asks the engine for a suggestion at once; a row
+     opens to show the current meta, or the waiting suggestion beside it with Accept and Reject.
+     Checking rows raises a bar whose Accept accepts the checked rows' waiting suggestions. The
+     Pages kind opens with the home page's meta, which Optimize can rewrite too. --}}
 @php
-    $entityTypeLabels2 = ['products' => 'Products', 'categories' => 'Categories', 'brands' => 'Brands', 'blog' => 'Blog', 'pages' => 'Pages'];
-    $vHeading = $entityTypeLabels2[$type] ?? ucfirst($type);
+    $headings = ['products' => 'Products', 'categories' => 'Categories', 'brands' => 'Brands', 'blog' => 'Blog', 'pages' => 'Pages'];
+    $heading = $headings[$type] ?? ucfirst($type);
+    $search = is_string($search) ? $search : '';
+    $status = is_string($status) ? $status : '';
+    $filtered = $search !== '' || $status !== '';
+    $list = route('admin.extensions.seo.entities', ['type' => $type]);
+    $fields = ['meta_title' => 'Meta title', 'meta_description' => 'Meta description', 'og_title' => 'Social title', 'og_description' => 'Social description'];
+    $states = ['pending' => ['warn', 'Waiting for review'], 'complete' => ['good', 'Complete'], 'partial' => ['warn', 'Partial'], 'missing' => ['bad', 'Missing']];
+    $rowStates = [];
+    foreach ($entities as $entity) {
+        $hasMeta = filled($entity->meta_title) && filled($entity->meta_description);
+        $hasPartial = filled($entity->meta_title) || filled($entity->meta_description);
+        $rowStates[$entity->id] = $pendingSuggestions->has($entity->id) ? 'pending' : ($hasMeta ? 'complete' : ($hasPartial ? 'partial' : 'missing'));
+    }
+    $pendingData = $pendingSuggestions->mapWithKeys(fn ($s, $k) => [$k => [
+        'id' => $s->id,
+        'suggested_meta_title' => $s->suggested_meta_title,
+        'suggested_meta_description' => $s->suggested_meta_description,
+        'suggested_og_title' => $s->suggested_og_title,
+        'suggested_og_description' => $s->suggested_og_description,
+        'current_meta_title' => $s->current_meta_title,
+        'current_meta_description' => $s->current_meta_description,
+        'current_og_title' => $s->current_og_title,
+        'current_og_description' => $s->current_og_description,
+    ]])->all();
+    $metaTitles = [];
+    foreach ($entities as $entity) {
+        $metaTitles[$entity->id] = (string) ($entity->meta_title ?? '');
+    }
 @endphp
-<x-admin.seo-shell :title="$vHeading" :active="$type">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">{{ $vHeading }}</h1>
-        </div>
-    </div>
-
-    <div class="v-settle">
+<x-seo::space :title="$heading" :active="$type" :line="'Meta titles and descriptions for '.strtolower($heading).'.'">
+    <div class="set-wide">
         @if ($type === 'pages')
-            <x-admin.panel title="Homepage" x-data="{
+            <section class="sheet" aria-labelledby="seo-home-title" x-data="{
                 loading: false,
                 suggestion: null,
                 error: null,
                 async optimize() {
                     this.loading = true; this.error = null; this.suggestion = null;
                     try {
-                        const res = await fetch('{{ route('admin.extensions.seo.optimize') }}', {
+                        const res = await fetch(@js(route('admin.extensions.seo.optimize')), {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' },
                             body: JSON.stringify({ entity_type: 'homepage', entity_id: 0 })
                         });
                         const data = await res.json();
-                        if (data.ok) { this.suggestion = data.suggestion; } else { this.error = data.message || data.error || 'Failed.'; }
-                    } catch (e) { this.error = 'Request failed.'; }
+                        if (data.ok) { this.suggestion = data.suggestion; } else { this.error = data.message || data.error || 'No suggestion was made.'; }
+                    } catch (e) { this.error = 'The request failed. Nothing was changed.'; }
                     this.loading = false;
                 },
                 async apply() {
-                    if (!this.suggestion) return;
-                    await fetch('{{ route('admin.extensions.seo.save-settings') }}', {
+                    if (! this.suggestion) return;
+                    await fetch(@js(route('admin.extensions.seo.save-settings')), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' },
                         body: JSON.stringify({
@@ -43,296 +70,245 @@
                     window.location.reload();
                 }
             }">
-                <x-slot:acts>
-                    <button type="button" class="v-btn v-btn--primary v-btn--sm" @click="optimize()" :disabled="loading"
-                            x-text="loading ? 'Optimizing…' : 'Optimize with AI'">Optimize with AI</button>
-                </x-slot:acts>
-
-                <dl class="v-facts">
-                    <dt>Meta title</dt>
-                    <dd>{{ $homepageMeta['default_meta_title'] ?? '(not set)' }}</dd>
-                    <dt>Meta description</dt>
-                    <dd>{{ Str::limit($homepageMeta['default_meta_description'] ?? '(not set)', 60) }}</dd>
-                </dl>
-
-                <p x-show="error" x-cloak class="v-field__error" x-text="error"></p>
-
-                <div x-show="suggestion" x-cloak class="v-gap">
-                    <div class="v-diff">
-                        <div class="v-diff__cols">
-                            <div>
-                                <div class="v-cell-quiet">Current meta title</div>
-                                <div class="v-diff__from" x-text="suggestion?.current_meta_title || '(empty)'"></div>
-                            </div>
-                            <div>
-                                <div class="v-cell-quiet">Suggested meta title</div>
-                                <div class="v-diff__to" x-text="suggestion?.suggested_meta_title || '(no change)'"></div>
-                            </div>
-                            <div>
-                                <div class="v-cell-quiet">Current meta description</div>
-                                <div class="v-diff__from" x-text="suggestion?.current_meta_description || '(empty)'"></div>
-                            </div>
-                            <div>
-                                <div class="v-cell-quiet">Suggested meta description</div>
-                                <div class="v-diff__to" x-text="suggestion?.suggested_meta_description || '(no change)'"></div>
-                            </div>
-                        </div>
-                        <div class="v-gap-sm v-actrow">
-                            <button type="button" class="v-btn v-btn--primary v-btn--sm" @click="apply()">Accept and apply</button>
-                            <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="suggestion = null">Dismiss</button>
-                        </div>
+                <div class="sheet__head">
+                    <h2 class="sheet__title" id="seo-home-title">Home page</h2>
+                    <div class="sheet__tools">
+                        <x-ui.button size="row" x-on:click="optimize()" x-bind:disabled="loading">
+                            <span x-text="loading ? 'Optimizing…' : 'Optimize'">Optimize</span>
+                        </x-ui.button>
                     </div>
                 </div>
-            </x-admin.panel>
+                <div class="kvs">
+                    <div class="kv"><span>Meta title</span><span class="mk-kv-text">{{ $homepageMeta['default_meta_title'] ?? 'Not set' }}</span></div>
+                    <div class="kv"><span>Meta description</span><span class="mk-kv-text">{{ \Illuminate\Support\Str::limit($homepageMeta['default_meta_description'] ?? 'Not set', 120) }}</span></div>
+                </div>
+                <p class="field__error" x-show="error" x-cloak><x-ui.icon name="alert" /><span x-text="error"></span></p>
+                <div x-show="suggestion" x-cloak class="mk-open">
+                    @foreach (['meta_title' => 'Meta title', 'meta_description' => 'Meta description'] as $field => $label)
+                        <div class="mk-diff">
+                            <p class="mk-diff__label">{{ $label }}</p>
+                            <div class="mk-diff__cols">
+                                <div class="mk-diff__from"><span class="mk-diff__tag">Current</span><span x-text="suggestion?.current_{{ $field }} || '(empty)'"></span></div>
+                                <div class="mk-diff__to"><span class="mk-diff__tag">Suggested</span><span x-text="suggestion?.suggested_{{ $field }} || '(no change)'"></span></div>
+                            </div>
+                        </div>
+                    @endforeach
+                    <div class="form-acts mk-acts">
+                        <x-ui.button size="row" variant="ghost" x-on:click="suggestion = null">Dismiss</x-ui.button>
+                        <x-ui.button size="row" variant="primary" x-on:click="apply()">Accept and apply</x-ui.button>
+                    </div>
+                </div>
+            </section>
         @endif
 
-        <x-admin.panel flush x-data="{
+        <div @class(['mk-gap' => $type === 'pages']) x-data="{
             selected: [],
             expanded: null,
             optimizing: null,
             suggestion: null,
             selectAll: false,
-            entityIds: {{ json_encode($entities->pluck('id')->toArray()) }},
-            pendingSuggestions: {{ json_encode($pendingSuggestions->mapWithKeys(fn($s, $k) => [$k => ['id' => $s->id, 'suggested_meta_title' => $s->suggested_meta_title, 'suggested_meta_description' => $s->suggested_meta_description, 'suggested_og_title' => $s->suggested_og_title, 'suggested_og_description' => $s->suggested_og_description, 'current_meta_title' => $s->current_meta_title, 'current_meta_description' => $s->current_meta_description, 'current_og_title' => $s->current_og_title, 'current_og_description' => $s->current_og_description]])) }},
+            entityIds: @js($entities->pluck('id')->values()->all()),
+            pendingSuggestions: @js((object) $pendingData),
+            states: @js((object) $rowStates),
+            metaTitles: @js((object) $metaTitles),
+            toast(state, text) {
+                document.dispatchEvent(new CustomEvent('ui:toast', { detail: { state, text } }));
+            },
             toggleAll() {
                 this.selected = this.selectAll ? [...this.entityIds] : [];
+            },
+            open(id) {
+                this.expanded = this.expanded === id ? null : id;
+                this.suggestion = this.pendingSuggestions[id] || null;
+            },
+            async post(url, body) {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' },
+                    body: body ? JSON.stringify(body) : undefined
+                });
+                return res.json();
             },
             async optimize(entityType, entityId) {
                 this.optimizing = entityId;
                 try {
-                    const res = await fetch('{{ route('admin.extensions.seo.optimize') }}', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' },
-                        body: JSON.stringify({ entity_type: entityType, entity_id: entityId })
-                    });
-                    const data = await res.json();
-                    this.optimizing = null;
+                    const data = await this.post(@js(route('admin.extensions.seo.optimize')), { entity_type: entityType, entity_id: entityId });
                     if (data.ok) {
                         this.suggestion = data.suggestion;
                         this.pendingSuggestions[entityId] = data.suggestion;
+                        this.states[entityId] = 'pending';
                         this.expanded = entityId;
-                        const badge = document.getElementById('status-badge-' + entityId);
-                        if (badge) {
-                            badge.className = 'v-badge v-badge--warn';
-                            badge.textContent = 'Pending review';
-                        }
                     } else {
-                        window.Alpine.store('toasts').push(data.error || 'Could not generate a suggestion.', 'bad');
+                        this.toast('bad', data.error || 'No suggestion was made.');
                     }
                 } catch (e) {
-                    this.optimizing = null;
-                    window.Alpine.store('toasts').push('Network error. Nothing was changed, try again.', 'bad');
+                    this.toast('bad', 'The request failed. Nothing was changed.');
                 }
+                this.optimizing = null;
             },
             async acceptSuggestion(suggestionId, entityId) {
                 try {
-                    const url = '{{ route('admin.extensions.seo.accept', ['suggestion' => 'SUGGESTION_ID']) }}'.replace('SUGGESTION_ID', suggestionId);
-                    const res = await fetch(url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' }
-                    });
-                    const data = await res.json();
+                    const data = await this.post(@js(route('admin.extensions.seo.accept', ['suggestion' => '__ID__'])).replace('__ID__', suggestionId));
                     if (data.ok) {
                         const accepted = this.pendingSuggestions[entityId];
                         delete this.pendingSuggestions[entityId];
                         this.expanded = null;
                         this.suggestion = null;
-                        const badge = document.getElementById('status-badge-' + entityId);
-                        if (badge) {
-                            badge.className = 'v-badge v-badge--good';
-                            badge.textContent = 'Complete';
-                        }
-                        const metaCell = document.getElementById('meta-title-' + entityId);
-                        if (metaCell && accepted?.suggested_meta_title) {
-                            metaCell.textContent = accepted.suggested_meta_title.length > 40
-                                ? accepted.suggested_meta_title.substring(0, 40) + '...'
-                                : accepted.suggested_meta_title;
-                        }
+                        this.states[entityId] = 'complete';
+                        if (accepted?.suggested_meta_title) this.metaTitles[entityId] = accepted.suggested_meta_title;
                     }
                 } catch (e) {
-                    window.Alpine.store('toasts').push('Network error. Nothing was changed, try again.', 'bad');
+                    this.toast('bad', 'The request failed. Nothing was changed.');
                 }
             },
             async rejectSuggestion(suggestionId, entityId) {
                 try {
-                    const url = '{{ route('admin.extensions.seo.reject', ['suggestion' => 'SUGGESTION_ID']) }}'.replace('SUGGESTION_ID', suggestionId);
-                    const res = await fetch(url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' }
-                    });
-                    const data = await res.json();
+                    const data = await this.post(@js(route('admin.extensions.seo.reject', ['suggestion' => '__ID__'])).replace('__ID__', suggestionId));
                     if (data.ok) {
                         delete this.pendingSuggestions[entityId];
                         this.expanded = null;
                         this.suggestion = null;
                     }
                 } catch (e) {
-                    window.Alpine.store('toasts').push('Network error. Nothing was changed, try again.', 'bad');
+                    this.toast('bad', 'The request failed. Nothing was changed.');
                 }
             }
         }">
-            <x-slot:acts>
-                <form method="GET" action="{{ route('admin.extensions.seo.entities', ['type' => $type]) }}" class="v-namerow">
-                    <input type="search" name="search" value="{{ $search }}" placeholder="Search by name…" aria-label="Search by name" class="v-control v-w-search">
-                    <select name="seo_status" aria-label="SEO status" class="v-control" onchange="this.form.submit()">
-                        <option value="">All statuses</option>
-                        <option value="complete" @selected($status === 'complete')>Complete</option>
-                        <option value="partial" @selected($status === 'partial')>Partial</option>
-                        <option value="missing" @selected($status === 'missing')>Missing</option>
-                        <option value="pending" @selected($status === 'pending')>Pending review</option>
-                    </select>
-                    @if ($search || $status)
-                        <a href="{{ route('admin.extensions.seo.entities', ['type' => $type]) }}" class="v-btn v-btn--ghost v-btn--sm">Clear</a>
+            <div class="ltools">
+                <form class="ltools__search ltools__search--wide" method="GET" action="{{ $list }}" role="search" aria-label="{{ $heading }}">
+                    <label class="lsearch">
+                        <span class="sr-only">Search by name</span>
+                        <x-ui.icon name="search" />
+                        <input class="input" type="search" name="search" value="{{ $search }}" placeholder="Name" maxlength="200">
+                    </label>
+                    <label class="lfilter">
+                        <span class="sr-only">SEO status</span>
+                        <select class="select" name="seo_status" data-list-filter="seo_status">
+                            <option value="">Any status</option>
+                            @foreach ($states as $key => [$state, $label])
+                                <option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <x-ui.button type="submit">Filter</x-ui.button>
+                </form>
+                @if ($filtered)
+                    <x-ui.button variant="ghost" class="ltools__clear" :href="$list">Clear filters</x-ui.button>
+                @endif
+            </div>
+
+            @if ($entities->total() === 0)
+                <section class="sheet" aria-label="{{ $heading }}">
+                    @if ($filtered)
+                        <x-ui.empty icon="search" title="Nothing matches" line="Try another name or status.">
+                            <x-ui.button :href="$list">Clear filters</x-ui.button>
+                        </x-ui.empty>
+                    @else
+                        <x-ui.empty icon="inbox" :title="'No active '.strtolower($heading)" line="Active content shows up here to optimize." />
                     @endif
-                </form>
-            </x-slot:acts>
-
-            <div class="v-bulkbar" x-show="selected.length > 0" x-cloak>
-                <span><strong x-text="selected.length"></strong> selected</span>
-                <form method="POST" action="{{ route('admin.extensions.seo.bulk-accept') }}" @submit.prevent="
-                    const form = $el;
-                    selected.forEach(id => {
-                        if (pendingSuggestions[id]) {
-                            const input = document.createElement('input');
-                            input.type = 'hidden';
-                            input.name = 'ids[]';
-                            input.value = pendingSuggestions[id].id;
-                            form.appendChild(input);
-                        }
-                    });
-                    form.submit();
-                ">
+                </section>
+            @else
+                <form method="POST" action="{{ route('admin.extensions.seo.bulk-accept') }}" class="bulk mk-bulk" x-show="selected.length > 0" x-cloak
+                    role="region" aria-label="Selected rows"
+                    @submit.prevent="
+                        const form = $el;
+                        selected.forEach((id) => {
+                            if (pendingSuggestions[id]) {
+                                const input = document.createElement('input');
+                                input.type = 'hidden';
+                                input.name = 'ids[]';
+                                input.value = pendingSuggestions[id].id;
+                                form.appendChild(input);
+                            }
+                        });
+                        form.submit();
+                    ">
                     @csrf
-                    <button type="submit" class="v-btn v-btn--primary v-btn--sm">Accept all pending</button>
+                    <span class="bulk__count" aria-live="polite"><span x-text="selected.length"></span> selected</span>
+                    <x-ui.button type="submit" variant="primary" size="row">Accept waiting suggestions</x-ui.button>
+                    <x-ui.button variant="ghost" size="row" class="bulk__clear" x-on:click="selected = []; selectAll = false">Clear</x-ui.button>
                 </form>
-            </div>
 
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
+                <x-ui.table :caption="$heading" phone="scroll" class="table-marketing table-seo">
+                    <x-slot:head>
                         <tr>
-                            <th>
-                                <label class="v-check">
-                                    <input type="checkbox" x-model="selectAll" @change="toggleAll()" aria-label="Select every row">
-                                </label>
-                            </th>
-                            <th>Image</th>
+                            <th class="col-check"><input type="checkbox" class="check" x-model="selectAll" @change="toggleAll()" aria-label="Select every row"></th>
                             <th>Name</th>
-                            <th>SEO status</th>
+                            <th class="col-status">SEO status</th>
                             <th>Meta title</th>
-                            <th class="v-cell-act"><span class="v-sr">Actions</span></th>
+                            <th class="col-menu"><span class="sr-only">Actions</span></th>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($entities as $entity)
-                            @php
-                                $entityName = $entityType === 'blog_post' || $entityType === 'page' ? $entity->title : $entity->name;
-                                $entityImage = $entityType === 'blog_post' ? $entity->featured_image : $entity->image;
-                                $hasPending = $pendingSuggestions->has($entity->id);
-                                $hasMeta = !empty($entity->meta_title) && !empty($entity->meta_description);
-                                $hasPartial = !empty($entity->meta_title) || !empty($entity->meta_description);
-                                if ($hasPending) { $badgeClass = 'v-badge--warn'; $badgeLabel = 'Pending review'; }
-                                elseif ($hasMeta) { $badgeClass = 'v-badge--good'; $badgeLabel = 'Complete'; }
-                                elseif ($hasPartial) { $badgeClass = 'v-badge--warn'; $badgeLabel = 'Partial'; }
-                                else { $badgeClass = 'v-badge--bad'; $badgeLabel = 'Missing'; }
-                            @endphp
-                            <tr class="v-row-click" @click="expanded = expanded === {{ $entity->id }} ? null : {{ $entity->id }}; suggestion = pendingSuggestions[{{ $entity->id }}] || null;">
-                                <td @click.stop>
-                                    <label class="v-check">
-                                        <input type="checkbox" value="{{ $entity->id }}" x-model.number="selected"
-                                               aria-label="Select {{ Str::limit($entityName, 50) }}">
-                                    </label>
-                                </td>
-                                <td>
+                    </x-slot:head>
+                    @foreach ($entities as $entity)
+                        @php
+                            $eid = (int) $entity->id;
+                            $entityName = in_array($entityType, ['blog_post', 'page'], true) ? $entity->title : $entity->name;
+                            $entityImage = $entityType === 'blog_post' ? $entity->featured_image : $entity->image;
+                            [$state, $stateLabel] = $states[$rowStates[$eid]];
+                        @endphp
+                        <tr data-entity="{{ $eid }}" :class="{ 'is-selected': selected.includes({{ $eid }}) }">
+                            <td class="col-check"><input type="checkbox" class="check" value="{{ $eid }}" x-model.number="selected" aria-label="Select {{ \Illuminate\Support\Str::limit($entityName, 50) }}"></td>
+                            <td>
+                                <span class="mk-name">
                                     @if ($entityImage)
-                                        <img src="{{ storage_url($entityImage) }}" alt="" class="v-thumb">
+                                        <img class="thumb" src="{{ storage_url($entityImage) }}" alt="" loading="lazy">
                                     @else
-                                        <span class="v-thumb v-thumb--blank"><x-admin.icon name="modules" /></span>
+                                        <span class="thumb thumb--none" aria-hidden="true"><x-ui.icon name="image" /></span>
                                     @endif
-                                </td>
-                                <td>
-                                    <a href="{{ route($editRoute, $entity) }}" @click.stop>{{ Str::limit($entityName, 50) }}</a>
-                                </td>
-                                <td>
-                                    <span id="status-badge-{{ $entity->id }}" class="v-badge {{ $badgeClass }}">{{ $badgeLabel }}</span>
-                                </td>
-                                <td class="v-cell-quiet" id="meta-title-{{ $entity->id }}">
-                                    {{ $entity->meta_title ? Str::limit($entity->meta_title, 40) : '-' }}
-                                </td>
-                                <td class="v-cell-act" @click.stop>
-                                    <button type="button" class="v-btn v-btn--secondary v-btn--sm"
-                                            @click="optimize('{{ $entityType }}', {{ $entity->id }})"
-                                            :disabled="optimizing === {{ $entity->id }}"
-                                            x-text="optimizing === {{ $entity->id }} ? 'Optimizing…' : 'Optimize'">Optimize</button>
-                                </td>
-                            </tr>
-
-                            <tr x-show="expanded === {{ $entity->id }}" x-cloak>
-                                <td colspan="6" class="v-cell-open">
-                                    <div class="v-namerow v-gap-sm">
-                                        <strong x-text="suggestion ? 'Suggested' : 'Current'"></strong>
-                                        <span class="v-actrow">
-                                            <template x-if="suggestion">
-                                                <span class="v-actrow">
-                                                    <button type="button" class="v-btn v-btn--primary v-btn--sm" @click="acceptSuggestion(suggestion.id, {{ $entity->id }})">Accept</button>
-                                                    <button type="button" class="v-btn v-btn--danger v-btn--sm" @click="rejectSuggestion(suggestion.id, {{ $entity->id }})">Reject</button>
-                                                </span>
-                                            </template>
-                                            <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="expanded = null">Close</button>
-                                        </span>
-                                    </div>
-
-                                    <template x-if="suggestion">
-                                        <div>
-                                            @foreach (['meta_title' => 'Meta title', 'meta_description' => 'Meta description', 'og_title' => 'OG title', 'og_description' => 'OG description'] as $field => $label)
-                                                <div class="v-diff">
-                                                    <div class="v-label">{{ $label }}</div>
-                                                    <div class="v-diff__cols">
-                                                        <div>
-                                                            <div class="v-cell-quiet">Current</div>
-                                                            <div class="v-diff__from" x-text="suggestion.current_{{ $field }} || '(empty)'"></div>
-                                                        </div>
-                                                        <div>
-                                                            <div class="v-cell-quiet">Suggested</div>
-                                                            <div class="v-diff__to" x-text="suggestion.suggested_{{ $field }} || '(no change)'"></div>
-                                                        </div>
-                                                    </div>
+                                    <a class="link" href="{{ route($editRoute, $entity) }}">{{ \Illuminate\Support\Str::limit($entityName, 60) }}</a>
+                                </span>
+                            </td>
+                            <td class="col-status">
+                                <span class="badge badge--{{ $state }}" :class="{ 'badge--good': states[{{ $eid }}] === 'complete', 'badge--warn': ['pending', 'partial'].includes(states[{{ $eid }}]), 'badge--bad': states[{{ $eid }}] === 'missing' }"
+                                    x-text="{ pending: 'Waiting for review', complete: 'Complete', partial: 'Partial', missing: 'Missing' }[states[{{ $eid }}]]">{{ $stateLabel }}</span>
+                            </td>
+                            <td><span class="mk-clip" x-text="metaTitles[{{ $eid }}] || 'Not set'" @class(['mk-quiet' => ! filled($entity->meta_title)]) :class="{ 'mk-quiet': ! metaTitles[{{ $eid }}] }">{{ filled($entity->meta_title) ? $entity->meta_title : 'Not set' }}</span></td>
+                            <td class="col-menu">
+                                <div class="mk-rowacts">
+                                    <x-ui.button size="row" variant="ghost" x-on:click="open({{ $eid }})" x-bind:aria-expanded="expanded === {{ $eid }} ? 'true' : 'false'" :aria-controls="'seo-open-'.$eid">
+                                        <span x-text="expanded === {{ $eid }} ? 'Close' : 'Details'">Details</span>
+                                    </x-ui.button>
+                                    <x-ui.button size="row" x-on:click="optimize({{ \Illuminate\Support\Js::from($entityType) }}, {{ $eid }})" x-bind:disabled="optimizing === {{ $eid }}">
+                                        <span x-text="optimizing === {{ $eid }} ? 'Optimizing…' : 'Optimize'">Optimize</span>
+                                    </x-ui.button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="mk-openrow" id="seo-open-{{ $eid }}" x-show="expanded === {{ $eid }}" x-cloak>
+                            <td colspan="5">
+                                <template x-if="suggestion">
+                                    <div>
+                                        @foreach ($fields as $field => $label)
+                                            <div class="mk-diff">
+                                                <p class="mk-diff__label">{{ $label }}</p>
+                                                <div class="mk-diff__cols">
+                                                    <div class="mk-diff__from"><span class="mk-diff__tag">Current</span><span x-text="suggestion.current_{{ $field }} || '(empty)'"></span></div>
+                                                    <div class="mk-diff__to"><span class="mk-diff__tag">Suggested</span><span x-text="suggestion.suggested_{{ $field }} || '(no change)'"></span></div>
                                                 </div>
-                                            @endforeach
+                                            </div>
+                                        @endforeach
+                                        <div class="form-acts mk-acts">
+                                            <x-ui.button size="row" variant="danger" x-on:click="rejectSuggestion(suggestion.id, {{ $eid }})">Reject</x-ui.button>
+                                            <x-ui.button size="row" variant="primary" x-on:click="acceptSuggestion(suggestion.id, {{ $eid }})">Accept</x-ui.button>
                                         </div>
-                                    </template>
-
-                                    <template x-if="!suggestion">
-                                        <div>
-                                            @foreach (['meta_title' => 'Meta title', 'meta_description' => 'Meta description', 'og_title' => 'OG title', 'og_description' => 'OG description'] as $field => $label)
-                                                <div class="v-well">
-                                                    <div class="v-label">{{ $label }}</div>
-                                                    <div>{{ $entity->getAttribute($field) ?: '(empty)' }}</div>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    </template>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6">
-                                    <div class="v-empty">
-                                        <p class="v-empty__title">No {{ $type }} found</p>
-                                        <p class="v-empty__line">{{ ($search || $status) ? 'Try adjusting your filters.' : 'There are no active ' . $type . ' to optimize.' }}</p>
-                                        @if ($search || $status)
-                                            <a href="{{ route('admin.extensions.seo.entities', ['type' => $type]) }}" class="v-btn v-btn--secondary v-btn--sm">Clear all filters</a>
-                                        @endif
                                     </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            @if ($entities->hasPages())
-                <x-admin.pager :paginator="$entities->withQueryString()" />
+                                </template>
+                                <template x-if="! suggestion">
+                                    <div>
+                                        @foreach ($fields as $field => $label)
+                                            <div class="mk-diff">
+                                                <p class="mk-diff__label">{{ $label }}</p>
+                                                <p class="mk-diff__same">{{ filled($entity->getAttribute($field)) ? $entity->getAttribute($field) : '(empty)' }}</p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </template>
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-ui.table>
+                <x-ui.pager :paginator="$entities" :default="20" param="per" />
             @endif
-        </x-admin.panel>
+        </div>
     </div>
-</x-admin.seo-shell>
+</x-seo::space>

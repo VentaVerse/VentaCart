@@ -1,3 +1,8 @@
+{{-- The review queue: every waiting suggestion, filtered by kind (All, then each kind that has one,
+     with its count). Each suggestion is a card: a checkbox, its kind and name, Accept and Reject,
+     then each field it changes, the current value beside the suggested one. Fields it would leave
+     as they are fold away behind a button. Checking suggestions raises the kit's bulk bar, whose
+     Accept posts the checked ones. --}}
 @php
     $entityTypeLabels = [
         'product' => 'Products',
@@ -6,149 +11,117 @@
         'blog_post' => 'Blog',
         'page' => 'Pages',
     ];
-
+    $kindLabels = ['product' => 'Product', 'category' => 'Category', 'brand' => 'Brand', 'blog_post' => 'Blog post', 'page' => 'Page'];
     $diffFieldDefs = [
-        'meta_title' => 'Meta Title',
-        'meta_description' => 'Meta Description',
+        'meta_title' => 'Meta title',
+        'meta_description' => 'Meta description',
         'meta_keywords' => 'Keywords',
-        'og_title' => 'OG Title',
-        'og_description' => 'OG Description',
+        'og_title' => 'Social title',
+        'og_description' => 'Social description',
         'slug' => 'Slug',
     ];
+    $line = match ((int) $totalPending) { 0 => 'Nothing is waiting.', 1 => '1 suggestion waiting.', default => number_format($totalPending).' suggestions waiting.' };
 @endphp
-<x-admin.seo-shell title="Review" active="review">
-    <div class="v-head">
-        <div class="v-head__body">
-            <h1 class="v-head__title">Review queue</h1>
-        </div>
-    </div>
-
-    <div class="v-settle">
-        <div class="v-tabs" role="tablist" aria-label="Content type">
-            <a href="{{ route('admin.extensions.seo.review') }}" class="v-tab" role="tab"
-               aria-selected="{{ $filter === 'all' ? 'true' : 'false' }}">All ({{ $totalPending }})</a>
-            @foreach ($entityTypeLabels as $key => $label)
-                @if (($counts[$key] ?? 0) > 0)
-                    <a href="{{ route('admin.extensions.seo.review', ['type' => $key]) }}" class="v-tab" role="tab"
-                       aria-selected="{{ $filter === $key ? 'true' : 'false' }}">{{ $label }} ({{ $counts[$key] }})</a>
-                @endif
-            @endforeach
-        </div>
+<x-seo::space title="Review queue" active="review" :line="$line">
+    <div class="set-wide">
+        @if ($totalPending > 0)
+            <div class="ltools">
+                <nav class="seg" aria-label="Kind">
+                    <a class="seg__opt" href="{{ route('admin.extensions.seo.review') }}" @if ($filter === 'all') aria-current="true" @endif>All<span class="mk-count mono">{{ number_format($totalPending) }}</span></a>
+                    @foreach ($entityTypeLabels as $key => $label)
+                        @if (($counts[$key] ?? 0) > 0)
+                            <a class="seg__opt" href="{{ route('admin.extensions.seo.review', ['type' => $key]) }}" @if ($filter === $key) aria-current="true" @endif>{{ $label }}<span class="mk-count mono">{{ number_format($counts[$key]) }}</span></a>
+                        @endif
+                    @endforeach
+                </nav>
+            </div>
+        @endif
 
         @if ($suggestions->isEmpty())
-            <x-admin.panel>
-                <div class="v-empty">
-                    <p class="v-empty__title">Queue clear</p>
-                    <p class="v-empty__line">Next generation run: {{ $seoTask?->schedule_description ?? 'not scheduled.' }}</p>
-                </div>
-            </x-admin.panel>
+            <section class="sheet" aria-label="Review queue">
+                <x-ui.empty icon="check-circle" title="The queue is clear"
+                    :line="$seoTask ? 'Next generation: '.$seoTask->schedule_description.'.' : 'No generation is scheduled.'" />
+            </section>
         @else
-            <div x-data="{ selected: [] }">
+            <form id="seo-bulk-accept" method="POST" action="{{ route('admin.extensions.seo.bulk-accept') }}">@csrf</form>
+            <div class="mk-cards" data-bulk-scope>
+                <x-ui.bulk-bar>
+                    <x-ui.button type="submit" variant="primary" size="row" form="seo-bulk-accept">Accept</x-ui.button>
+                </x-ui.bulk-bar>
                 @foreach ($suggestions as $suggestion)
                     @php
                         $entity = $suggestion->entity;
                         $entityName = $entity ? ($entity->name ?? $entity->title ?? 'Unknown') : 'Deleted';
-                        $typeLabel = $entityTypeLabels[$suggestion->entity_type] ?? \Illuminate\Support\Str::headline($suggestion->entity_type);
-
-                        $changedFields = [];
-                        $unchangedFields = [];
+                        $kind = $kindLabels[$suggestion->entity_type] ?? \Illuminate\Support\Str::headline((string) $suggestion->entity_type);
+                        $changed = [];
+                        $same = [];
                         foreach ($diffFieldDefs as $field => $label) {
                             $suggested = $suggestion->{"suggested_{$field}"};
                             if (! filled($suggested)) {
                                 continue;
                             }
                             $current = $suggestion->{"current_{$field}"};
-                            $row = ['field' => $field, 'label' => $label, 'current' => $current, 'suggested' => $suggested];
+                            $row = ['label' => $label, 'current' => $current, 'suggested' => $suggested];
                             if ($suggested !== $current) {
-                                $changedFields[] = $row;
+                                $changed[] = $row;
                             } else {
-                                $unchangedFields[] = $row;
+                                $same[] = $row;
                             }
                         }
+                        $headId = 'seo-sug-'.$suggestion->id;
                     @endphp
-                    <x-admin.panel x-data="{ showUnchanged: false }" class="v-gap">
-                        <x-slot:acts>
-                            <form method="POST" action="{{ route('admin.extensions.seo.accept', $suggestion) }}">
-                                @csrf
-                                <button type="submit" class="v-btn v-btn--primary v-btn--sm">Accept</button>
-                            </form>
-                            <form method="POST" action="{{ route('admin.extensions.seo.reject', $suggestion) }}">
-                                @csrf
-                                <button type="submit" class="v-btn v-btn--ghost v-btn--sm">Reject</button>
-                            </form>
-                        </x-slot:acts>
-                        <div class="v-namerow v-gap-sm">
-                            <label class="v-check">
-                                <input type="checkbox" value="{{ $suggestion->id }}" x-model.number="selected"
-                                       aria-label="Select {{ $entityName }} suggestion">
-                                <span class="v-badge v-badge--quiet">{{ $typeLabel }}</span>
-                                <strong>{{ $entityName }}</strong>
+                    <section class="sheet mk-sug" aria-labelledby="{{ $headId }}" data-suggestion="{{ $suggestion->id }}" x-data="{ showSame: false }">
+                        <div class="mk-sug__head">
+                            <label class="checkline mk-sug__pick">
+                                <input type="checkbox" class="check" name="ids[]" value="{{ $suggestion->id }}" form="seo-bulk-accept" data-row-check
+                                    aria-label="Select the suggestion for {{ $entityName }}">
                             </label>
-                            <span class="v-cell-quiet">Suggested {{ $suggestion->generated_at->diffForHumans() }}</span>
+                            <div class="mk-sug__who">
+                                <h2 class="sheet__title" id="{{ $headId }}">{{ $entityName }}</h2>
+                                <p class="rowsub">{{ $kind }}, suggested {{ $suggestion->generated_at?->diffForHumans() ?? 'just now' }}</p>
+                            </div>
+                            <div class="mk-sug__acts">
+                                <form method="POST" action="{{ route('admin.extensions.seo.reject', $suggestion) }}">
+                                    @csrf
+                                    <x-ui.button type="submit" size="row" variant="ghost">Reject</x-ui.button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.extensions.seo.accept', $suggestion) }}">
+                                    @csrf
+                                    <x-ui.button type="submit" size="row">Accept</x-ui.button>
+                                </form>
+                            </div>
                         </div>
 
-                        @forelse ($changedFields as $row)
-                            <div class="v-diff">
-                                <div class="v-label">{{ $row['label'] }}</div>
-                                <div class="v-diff__cols">
-                                    <div>
-                                        <div class="v-cell-quiet">Current</div>
-                                        <div class="v-diff__from">{{ $row['current'] ?: '(empty)' }}</div>
-                                    </div>
-                                    <div>
-                                        <div class="v-cell-quiet">Suggested</div>
-                                        <div class="v-diff__to">{{ $row['suggested'] }}</div>
-                                    </div>
+                        @forelse ($changed as $row)
+                            <div class="mk-diff">
+                                <p class="mk-diff__label">{{ $row['label'] }}</p>
+                                <div class="mk-diff__cols">
+                                    <div class="mk-diff__from"><span class="mk-diff__tag">Current</span>{{ filled($row['current']) ? $row['current'] : '(empty)' }}</div>
+                                    <div class="mk-diff__to"><span class="mk-diff__tag">Suggested</span>{{ $row['suggested'] }}</div>
                                 </div>
                             </div>
                         @empty
-                            <p class="v-cell-quiet">No changed fields. Every suggested value matches the current one.</p>
+                            <p class="note">Every suggested value matches the current one.</p>
                         @endforelse
 
-                        @if (! empty($unchangedFields))
-                            <div class="v-gap-sm">
-                                <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="showUnchanged = !showUnchanged">
-                                    <span x-show="!showUnchanged">Show {{ count($unchangedFields) }} unchanged field{{ count($unchangedFields) === 1 ? '' : 's' }}</span>
-                                    <span x-show="showUnchanged" x-cloak>Hide unchanged fields</span>
-                                </button>
-                            </div>
-                            <div x-show="showUnchanged" x-cloak>
-                                @foreach ($unchangedFields as $row)
-                                    <div class="v-well">
-                                        <div class="v-label">{{ $row['label'] }}</div>
-                                        <div class="v-cell-quiet">{{ $row['suggested'] }}</div>
+                        @if ($same !== [])
+                            <x-ui.button variant="ghost" size="row" class="mk-sug__more" x-on:click="showSame = ! showSame" x-bind:aria-expanded="showSame ? 'true' : 'false'">
+                                <span x-show="! showSame">Show {{ count($same) }} unchanged {{ count($same) === 1 ? 'field' : 'fields' }}</span>
+                                <span x-show="showSame" x-cloak>Hide unchanged fields</span>
+                            </x-ui.button>
+                            <div x-show="showSame" x-cloak>
+                                @foreach ($same as $row)
+                                    <div class="mk-diff">
+                                        <p class="mk-diff__label">{{ $row['label'] }}</p>
+                                        <p class="mk-diff__same">{{ $row['suggested'] }}</p>
                                     </div>
                                 @endforeach
                             </div>
                         @endif
-                    </x-admin.panel>
+                    </section>
                 @endforeach
-
-                <form method="POST" action="{{ route('admin.extensions.seo.bulk-accept') }}"
-                      class="v-bulkbar" x-show="selected.length > 0" x-cloak aria-label="Bulk actions"
-                      @submit.prevent="
-                          const form = $el;
-                          selected.forEach((id) => {
-                              const input = document.createElement('input');
-                              input.type = 'hidden';
-                              input.name = 'ids[]';
-                              input.value = id;
-                              form.appendChild(input);
-                          });
-                          form.submit();
-                      ">
-                    @csrf
-                    <span><strong x-text="selected.length"></strong> selected</span>
-                    <span class="v-actrow">
-                        <button type="button" class="v-btn v-btn--ghost v-btn--sm" @click="selected = []">Clear</button>
-                        <button type="submit" class="v-btn v-btn--primary v-btn--sm">Accept <span x-text="selected.length"></span> selected</button>
-                    </span>
-                </form>
             </div>
-
-            @if ($suggestions->hasPages())
-                <x-admin.pager :paginator="$suggestions" />
-            @endif
+            <x-ui.pager :paginator="$suggestions" :default="30" param="per" :choices="[50, 100]" />
         @endif
     </div>
-</x-admin.seo-shell>
+</x-seo::space>

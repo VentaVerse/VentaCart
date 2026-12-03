@@ -23,7 +23,7 @@ class SeoRedirectController extends Controller
             })
             ->orderByDesc('hits')
             ->orderByDesc('id')
-            ->paginate(25)
+            ->paginate(in_array($rows = (int) $request->input('per', 25), [25, 50, 100], true) ? $rows : 25)
             ->withQueryString();
 
         $prefill = [

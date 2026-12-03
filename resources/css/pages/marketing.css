@@ -46,3 +46,69 @@
 /* A list of checkboxes, two to a row on a wide screen. */
 .mk-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
 @media (max-width: 719px) { .mk-checks { grid-template-columns: minmax(0, 1fr); } }
+
+/* Blocks stacked in a page: a list under a toolbar or a sheet, a note after a list. */
+.mk-gap { margin-top: var(--stack-gap); }
+.ltools.mk-gap { margin-bottom: var(--space-4); }
+.mk-after { margin: var(--space-3) 0 0; font-size: var(--text-small); }
+.mk-subhead { margin: var(--stack-gap) 0 var(--space-3); font-size: var(--text-body); font-weight: var(--w-label); color: var(--ink); }
+.mk-subhead:first-child { margin-top: 0; }
+
+/* A form's own buttons at its end, and switches side by side under its fields. */
+.mk-acts { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.mk-switches { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin-top: var(--space-4); }
+
+/* A row edited in place: its form under the row's own text, and an inline box with its buttons. */
+.mk-rowedit { padding: var(--space-2) 0; }
+.mk-inline { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mk-inline .input { flex: 1 1 auto; min-width: 0; }
+.mk-src { display: block; font-weight: var(--w-label); }
+.mk-ref { font-size: var(--text-small); color: var(--ink-2); }
+
+/* A figure read against a good, middling or poor range. */
+.mk-tone--good { color: var(--good); }
+.mk-tone--warn { color: var(--warn); }
+.mk-tone--bad { color: var(--bad); }
+
+/* SEO content lists: the picture beside the name, a long meta title cut to one line, and the row
+   that opens under an item with its meta or the waiting suggestion. */
+.table-seo .col-check { width: 1%; }
+.mk-name { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.mk-clip { display: inline-block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.table .mk-openrow > td { background: var(--sunken); padding-top: var(--space-4); padding-bottom: var(--space-4); }
+.mk-open { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.mk-kv-text { max-width: 60ch; text-align: right; overflow-wrap: anywhere; }
+.bulk.mk-bulk[hidden], .bulk.mk-bulk[style*="none"] { display: none; }
+.bulk.mk-bulk { margin-bottom: var(--space-3); }
+
+/* The review queue: one card per suggestion, its head with the pick, the name and the actions,
+   then each changed field, current beside suggested. */
+.mk-cards { display: flex; flex-direction: column; gap: var(--space-3); }
+.mk-cards > .sheet + .sheet { margin-top: 0; }
+.mk-sug__head { display: flex; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
+.mk-sug__pick { padding-top: 2px; }
+.mk-sug__who { flex: 1; min-width: 0; }
+.mk-sug__who .sheet__title { overflow-wrap: anywhere; }
+.mk-sug__acts { display: flex; gap: var(--space-2); flex: none; }
+.mk-sug__more { margin-top: var(--space-3); }
+.mk-diff + .mk-diff { margin-top: var(--space-4); }
+.mk-diff__label { margin: 0 0 var(--space-2); font-size: var(--text-caption); font-weight: var(--w-label); color: var(--ink-3); }
+.mk-diff__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.mk-diff__from, .mk-diff__to { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.mk-diff__from { background: var(--sunken); color: var(--ink-2); }
+.mk-diff__to { background: var(--surface); border-color: var(--line-2); }
+.mk-diff__tag { display: block; margin-bottom: 2px; font-size: var(--text-caption); color: var(--ink-3); }
+.mk-diff__same { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+
+@media (max-width: 719px) {
+  .mk-sug__head { flex-wrap: wrap; }
+  .mk-sug__acts { width: 100%; justify-content: flex-end; }
+  .mk-diff__cols { grid-template-columns: minmax(0, 1fr); }
+  .mk-clip { max-width: 20ch; }
+  .mk-inline { flex-wrap: wrap; }
+}
+
+/* An overview's figures in one row on a wide pane, two to a row on a phone. */
+@media (min-width: 1024px) { .set-wide > .stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } }
+.table-seo .mk-name { min-width: 200px; }
+.table-seo .col-status { white-space: nowrap; }

@@ -18,7 +18,7 @@ class SeoNotFoundController extends Controller
             ->when($sort === 'recent', fn ($q) => $q->orderByDesc('last_hit_at'))
             ->when($sort === 'first', fn ($q) => $q->orderBy('first_hit_at'))
             ->when(! in_array($sort, ['recent', 'first'], true), fn ($q) => $q->orderByDesc('hits')->orderByDesc('last_hit_at'))
-            ->paginate(50)
+            ->paginate(in_array($rows = (int) $request->input('per', 50), [50, 100], true) ? $rows : 50)
             ->withQueryString();
 
         $totalLogged = NotFoundLog::count();
