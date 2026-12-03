@@ -1,65 +1,60 @@
-<x-admin.shell title="Blog Categories">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.blog.index') }}">Blog</a>
-                <span aria-hidden="true">/</span>
-                <span>Categories</span>
-            </div>
-            <h1 class="v-head__title">Blog Categories</h1>
-        </div>
-        <div class="v-head__actions">
-            <a href="{{ route('admin.blog.index') }}" class="v-btn v-btn--secondary">Posts</a>
-            <a href="{{ route('admin.blog-categories.create') }}" class="v-btn v-btn--primary">Add category</a>
-        </div>
-    </div>
+{{-- The blog categories list: each category with its slug, its posts and its place in the order,
+     and a row menu with Edit and Delete behind the kit's confirm. The categories are few, so the
+     list is one page. On a phone each category is a card. --}}
+@php
+    $total = $categories->count();
+    $line = match ($total) { 0 => null, 1 => '1 category.', default => $total.' categories.' };
+@endphp
+<x-admin.page title="Blog categories" :line="$line" :trail="[['Blog posts', route('admin.blog.index')]]" :styles="['resources/css/pages/content.css']">
+    @if ($total > 0)
+        <x-slot:actions>
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.blog-categories.create')">New category</x-ui.button>
+        </x-slot:actions>
+    @endif
 
-    <div class="v-settle">
-        <x-admin.panel flush>
-            <div class="v-tablewrap">
-                <table class="v-table">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Slug</th>
-                            <th class="v-cell-num">Posts</th>
-                            <th class="v-cell-num">Sort</th>
-                            <th class="v-cell-act"><span class="v-sr">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($categories as $category)
-                            <tr>
-                                <td><a href="{{ route('admin.blog-categories.edit', $category) }}" class="v-rowlink">{{ $category->name }}</a></td>
-                                <td class="v-mono v-cell-quiet">{{ $category->slug }}</td>
-                                <td class="v-cell-num v-mono">{{ $category->posts_count }}</td>
-                                <td class="v-cell-num v-mono">{{ $category->sort_order }}</td>
-                                <td class="v-cell-act">
-                                    <a href="{{ route('admin.blog-categories.edit', $category) }}" class="v-btn v-btn--ghost v-btn--sm">Edit</a>
-                                    <button type="button" class="v-btn v-btn--danger v-btn--sm"
-                                            @click="$dispatch('v-confirm', 'delete-blog-category-{{ $category->id }}')">Delete</button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5">
-                                    <div class="v-empty">
-                                        <p class="v-empty__title">No blog categories yet</p>
-                                        <a href="{{ route('admin.blog-categories.create') }}" class="v-btn v-btn--primary v-btn--sm">Create one</a>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-admin.panel>
-
-        @foreach ($categories as $category)
-            <x-admin.confirm name="delete-blog-category-{{ $category->id }}" title="Delete {{ $category->name }}?"
-                message="This cannot be undone." confirm="Delete" :action="route('admin.blog-categories.destroy', $category)" method="DELETE" />
-        @endforeach
-    </div>
-</x-admin.shell>
+    @if ($total === 0)
+        <section class="sheet" aria-label="Blog categories">
+            <x-ui.empty icon="folder" title="No blog categories yet" line="A category groups posts on the store's blog.">
+                <x-ui.button variant="primary" icon="plus" :href="route('admin.blog-categories.create')">New category</x-ui.button>
+            </x-ui.empty>
+        </section>
+    @else
+        <x-ui.table caption="Blog categories" phone="cards" class="table-content table-blog-categories">
+            <x-slot:head>
+                <tr>
+                    <th>Category</th>
+                    <th>Slug</th>
+                    <th class="num col-order">Posts</th>
+                    <th class="num col-order">Order</th>
+                    <th class="col-menu"><span class="sr-only">Actions</span></th>
+                </tr>
+            </x-slot:head>
+            @foreach ($categories as $category)
+                @php
+                    $id = (int) $category->id;
+                    $edit = route('admin.blog-categories.edit', $category);
+                @endphp
+                <tr data-blog-category="{{ $id }}">
+                    <td class="is-wide" data-label="Category"><a class="rowlink" href="{{ $edit }}">{{ $category->name }}</a></td>
+                    <td class="is-wide" data-label="Slug"><span class="mono content-url">{{ $category->slug }}</span></td>
+                    <td class="num" data-label="Posts"><span class="mono" data-posts>{{ number_format((int) $category->posts_count) }}</span></td>
+                    <td class="num" data-label="Order"><span class="mono">{{ $category->sort_order }}</span></td>
+                    <td class="col-menu" data-label="">
+                        <x-ui.row-menu :label="'Actions for '.$category->name" :id="'blog-category-menu-'.$id">
+                            <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>
+                            <hr class="menu__sep">
+                            <form method="POST" action="{{ route('admin.blog-categories.destroy', $category) }}">
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.menu-item icon="trash" type="submit" danger
+                                    :data-confirm="'Delete '.$category->name.'?'"
+                                    data-confirm-text="This cannot be undone."
+                                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+                            </form>
+                        </x-ui.row-menu>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    @endif
+</x-admin.page>
