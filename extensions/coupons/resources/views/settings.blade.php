@@ -1,6 +1,6 @@
 {{-- Coupons' settings, where Configure lands: the coupon line's place among the order totals,
-     saved from the header or the save bar. The coupons themselves are managed on the coupon list,
-     linked from the header. The extension's own actions sit in the header too. --}}
+     saved from the header or the save bar. The extension's own actions sit in the header too. The
+     coupons themselves are reached from their own menu entry, never through a second link here. --}}
 @php
     $formId = 'coupon-settings-form';
     $manager = app(\App\Services\ExtensionManager::class);
@@ -13,7 +13,6 @@
         @if ($module)
             @include('admin.extensions.partials.row-actions')
         @endif
-        <x-ui.button :href="route('admin.coupons.index')">Manage coupons</x-ui.button>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
     <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>

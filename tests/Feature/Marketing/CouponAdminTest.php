@@ -34,6 +34,23 @@ class CouponAdminTest extends TestCase
         $this->actingAs(User::factory()->create());
     }
 
+    /** The page header's own buttons, so the main menu's links do not count. */
+    private function headerActions(string $html): string
+    {
+        $start = strpos($html, 'class="phead__acts"');
+        $this->assertNotFalse($start, 'the page has a header with actions');
+
+        return substr($html, $start, strpos($html, 'class="banners"', $start) - $start);
+    }
+
+    public function test_the_settings_page_holds_no_second_door_to_the_coupon_list(): void
+    {
+        // The coupon list has its own menu entry; the settings header does not link to it again.
+        $html = $this->get(route('admin.coupons.settings'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('href="'.route('admin.coupons.index').'"', $this->headerActions($html));
+    }
+
     private function coupon(string $code, array $extra = []): Coupon
     {
         return Coupon::create(array_merge([
