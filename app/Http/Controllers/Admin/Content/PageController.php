@@ -12,19 +12,24 @@ class PageController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Page::query();
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
+        $status = $request->input('status');
+        $status = in_array($status, ['active', 'inactive'], true) ? $status : '';
+        $filtered = $search !== '' || $status !== '';
 
-        if ($request->filled('search')) {
-            $query->where('title', 'like', '%' . $request->input('search') . '%');
-        }
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 20);
+        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
 
-        if ($request->filled('status')) {
-            $query->where('is_active', $request->input('status') === 'active');
-        }
+        $pages = Page::query()
+            ->when($search !== '', fn ($q) => $q->where('title', 'like', '%' . $search . '%'))
+            ->when($status !== '', fn ($q) => $q->where('is_active', $status === 'active'))
+            ->orderBy('sort_order')->orderBy('title')->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
-        $pages = $query->orderBy('sort_order')->orderBy('title')->paginate(20)->withQueryString();
-
-        return view('admin.content.pages.index', compact('pages'));
+        return view('admin.content.pages.index', compact('pages', 'search', 'status', 'filtered'));
     }
 
     public function create()

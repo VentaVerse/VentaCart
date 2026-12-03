@@ -133,14 +133,14 @@ class AdminFrameTest extends TestCase
         $entries = $this->recordViteEntries();
         $this->actingAs($this->admin());
 
-        $html = $this->get(route('admin.pages.index'))->assertOk()->getContent();
+        $html = $this->get(route('admin.extensions.upload'))->assertOk()->getContent();
 
         $this->assertStringContainsString('<div class="shell" data-shell>', $html);
         $this->assertStringContainsString('<aside class="nav" id="admin-nav"', $html);
         $this->assertStringContainsString('data-nav-open', $html);
         $this->assertStringContainsString('<div class="v-admin" x-data data-confirm-own>', $html);
         $this->assertStringContainsString('<meta name="csrf-token"', $html);
-        $this->assertStringContainsString('<title>Pages: ', $html);
+        $this->assertStringContainsString('<title>Upload a package: ', $html);
         // The page draws its own head, so the layout draws none.
         $this->assertStringNotContainsString('class="phead', $html);
         // Exactly one confirm dialog and one toast region: the kit's.

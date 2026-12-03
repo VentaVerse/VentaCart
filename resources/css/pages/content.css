@@ -1,0 +1,29 @@
+/* The content pages: store pages, blog posts and blog categories, and the menus. The parts are
+   the kit's; this holds the few layout rules they share. */
+
+/* An editor record: the main column holds the title and the body, the side column holds the
+   status, the address, the SEO fields and the dates. On a wide screen the side column sits to the
+   right; below that it follows the body, two cards to a row, then one on a phone. */
+
+/* The body's box before the rich text editor takes it over, and the editor itself, drawn in the
+   kit's control edge. */
+.input.textarea.textarea--body { min-height: 450px; }
+.field .tox.tox-tinymce { border: 1px solid var(--line-2); border-radius: var(--radius-control); }
+.field .tox.tox-tinymce:focus-within { border-color: var(--focus); }
+
+/* The record's address in the store, under its slug: the whole link, broken anywhere it must. */
+.addr { display: flex; align-items: baseline; gap: var(--space-1); margin-top: var(--space-2); font-size: var(--text-small); min-width: 0; }
+.addr__link { min-width: 0; overflow-wrap: anywhere; }
+.addr .icon { flex: none; width: 14px; height: 14px; color: var(--ink-3); align-self: center; }
+
+/* The lists: an address column in mono, and the post list's title with its slug under it. */
+.content-url { overflow-wrap: anywhere; }
+.table .col-order { width: 88px; }
+.table .col-date { width: 132px; }
+
+/* On a phone each row is a card: its figures read from the left, under their labels, and the
+   table's fixed column widths step aside. */
+@media (max-width: 719px) {
+  .table-content .table--phone-cards td.num { align-items: flex-start; text-align: left; }
+  .table-content .table .col-order, .table-content .table .col-date, .table-content .table .col-status { width: auto; }
+}
