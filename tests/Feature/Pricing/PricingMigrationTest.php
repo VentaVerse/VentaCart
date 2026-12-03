@@ -222,18 +222,36 @@ class PricingMigrationTest extends TestCase
         $this->assertContains('rows match', $notes);
     }
 
-    public function test_a_price_the_exact_math_would_change_stops_the_move_before_any_schema_change(): void
+    public function test_a_half_centavo_rounded_up_by_the_exact_math_moves_and_is_listed(): void
     {
-        // 1.70 less 15 percent is 1.445: the old float rule gave 1.44, exact money gives 1.45.
+        // 1.70 less 15 percent is 1.445. Exact money rounds it half up to 1.45; the old float
+        // rule gave 1.44 where the float lands just below the half, and 1.45 where it does not.
         $product = $this->product('1.70', 'DEMO-002');
         $this->oldDiscount($product, null, ['price_type' => 'percent', 'value' => '15.00']);
+        $floatGave = number_format(round(1.70 * (1 - 15.00 / 100), 2), 2, '.', '');
 
-        $e = $this->refusal(fn () => $this->migrate());
+        $notes = $this->migrate();
 
-        $this->assertStringContainsString('Prices would change', $e->getMessage());
-        $this->assertStringContainsString('DEMO-002, group none, quantity 1: 1.44 before, 1.45 after', $e->getMessage());
-        $this->assertTrue(Schema::hasColumn('product_specials', 'date_start'));
-        $this->assertTrue(Schema::hasColumn('product_discounts', 'quantity'));
+        $this->assertTrue(Schema::hasColumn('product_discounts', 'min_quantity'));
+        $this->assertContains('rows match', $notes);
+        $this->assertNotNull(collect($notes)->first(fn (string $note) => str_starts_with($note, 'prices match')));
+        if ($floatGave === '1.44') {
+            $this->assertContains('1 prices rise by one centavo, a half centavo now rounded up:', $notes);
+            $this->assertContains('  DEMO-002, group none, quantity 1: 1.44 before, 1.45 after', $notes);
+        } else {
+            $this->assertEmpty(collect($notes)->filter(fn (string $note) => str_contains($note, 'rise by one centavo')));
+        }
+    }
+
+    public function test_only_a_rise_of_exactly_one_centavo_counts_as_rounding(): void
+    {
+        $migration = $this->migration();
+
+        $this->assertTrue($migration->roundedUpByOneCentavo('1.44', '1.45'));
+        $this->assertTrue($migration->roundedUpByOneCentavo('99.99', '100.00'));
+        $this->assertFalse($migration->roundedUpByOneCentavo('1.45', '1.44'), 'a price that would fall');
+        $this->assertFalse($migration->roundedUpByOneCentavo('1.44', '1.46'), 'a rise of two centavos');
+        $this->assertFalse($migration->roundedUpByOneCentavo('1.44', '1.44'));
     }
 
     public function test_a_rule_naming_a_missing_group_is_refused_before_any_change(): void

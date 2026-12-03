@@ -32,7 +32,10 @@ use Illuminate\Support\Facades\Schema;
  * run again. Before and after, every row is compared field by field, and every product and
  * buyable Variation is priced for each customer group (and none) at quantity 1 and at each
  * discount's minimum quantity: by a frozen copy of the old rule before, by the shared resolver
- * after. Any price that differs by even one centavo stops the move.
+ * after. The old rule rounded floats, so a percent that lands on exactly half a centavo could
+ * round down; the shared rule rounds it half up, the way most stores do. Such a price may rise
+ * by that one centavo, and each one is listed in the report. Any other difference stops the
+ * move.
  */
 return new class extends Migration
 {
@@ -412,11 +415,13 @@ return new class extends Migration
 
     /**
      * The prices before the move, by a frozen copy of the old rule. Each one is also priced by
-     * the shared rule's exact money math over the same rows, before anything changes: the old
-     * rule rounded floats, which can land a percent one centavo away from the exact price, and
-     * any such price stops the move here, while the schema is still as it was. Skipped, with a
-     * note, when a rule row is already for one group or Variation: the old rule never knew
-     * those, so it no longer describes the store's prices.
+     * the shared rule's exact money math over the same rows, before anything changes. The old
+     * rule rounded floats, so a percent landing on exactly half a centavo could come out one
+     * centavo below the exact price. That price is kept at the exact value, so the check after
+     * the move expects it, and it is listed in the report. Any other difference stops the move
+     * here, while the schema is still as it was. Skipped, with a note, when a rule row is
+     * already for one group or Variation: the old rule never knew those, so it no longer
+     * describes the store's prices.
      *
      * @return array{0: ?PriceMatrix, 1: list<array<string, mixed>>}
      */
@@ -439,7 +444,8 @@ return new class extends Migration
         $now = Carbon\Carbon::instance($at)->setTimezone((string) config('app.timezone', 'UTC'))->format('Y-m-d H:i:s');
 
         $changed = [];
-        $before = function (Model $product, ?Model $variation, ?int $groupId, int $qty) use ($specials, $discounts, $start, $end, $quantity, $now, &$changed): string {
+        $rounded = [];
+        $before = function (Model $product, ?Model $variation, ?int $groupId, int $qty) use ($specials, $discounts, $start, $end, $quantity, $now, &$changed, &$rounded): string {
             $regular = $variation === null ? $product->price : $variation->price;
             $running = $specials->get($product->getKey(), collect())->filter(fn (object $row) => ($row->{$start} === null || substr((string) $row->{$start}, 0, 19) <= $now)
                 && ($row->{$end} === null || substr((string) $row->{$end}, 0, 19) >= $now));
@@ -447,12 +453,22 @@ return new class extends Migration
 
             $old = $this->oldPrice((float) $product->price, (float) $regular, $qty, $groupId, $running, $rows, $quantity);
             $exact = $this->exactPrice((string) $product->price, (string) $regular, $qty, $groupId, $running, $rows, $quantity);
-            if ($old !== $exact) {
-                $sku = filled($product->sku) ? (string) $product->sku : 'Product '.$product->getKey();
-                $changed[] = sprintf('%s%s, group %s, quantity %d: %s before, %s after', $sku,
-                    $variation === null ? '' : ' (Variation '.$variation->getKey().')',
-                    $groupId === null ? 'none' : $groupId, $qty, $old, $exact);
+            if ($old === $exact) {
+                return $old;
             }
+
+            $sku = filled($product->sku) ? (string) $product->sku : 'Product '.$product->getKey();
+            $line = sprintf('%s%s, group %s, quantity %d: %s before, %s after', $sku,
+                $variation === null ? '' : ' (Variation '.$variation->getKey().')',
+                $groupId === null ? 'none' : $groupId, $qty, $old, $exact);
+
+            if ($this->roundedUpByOneCentavo($old, $exact)) {
+                $rounded[] = $line;
+
+                return $exact;
+            }
+
+            $changed[] = $line;
 
             return $old;
         };
@@ -473,7 +489,24 @@ return new class extends Migration
             ));
         }
 
+        if ($rounded !== []) {
+            $this->say(sprintf('%d prices rise by one centavo, a half centavo now rounded up:', count($rounded)));
+            foreach ($rounded as $line) {
+                $this->say('  '.$line);
+            }
+        }
+
         return [$matrix, $captured];
+    }
+
+    /**
+     * Whether the exact price is the old one plus exactly one centavo: a half centavo the old
+     * float rounding took down and the exact rule rounds up. Nothing else qualifies, so a price
+     * that would fall, or rise by more, still stops the move.
+     */
+    public function roundedUpByOneCentavo(string $old, string $exact): bool
+    {
+        return PriceMath::cents(PriceMath::units($exact)) - PriceMath::cents(PriceMath::units($old)) === 1;
     }
 
     /**
