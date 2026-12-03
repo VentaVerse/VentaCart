@@ -670,12 +670,18 @@ class ReskinWaveTest extends TestCase
             'sort_order' => 0,
         ]);
 
-        $routes = [
+        // The coupon list, its record and its settings are kit pages.
+        foreach ([
             route('admin.coupons.index'),
             route('admin.coupons.index', ['search' => 'SUMMER', 'type' => 'percent', 'status' => 'active']),
             route('admin.coupons.create'),
             route('admin.coupons.edit', $coupon),
-        ];
+            route('admin.coupons.settings'),
+        ] as $url) {
+            $this->get($url)->assertOk()->assertSee('class="phead__title"', false)->assertDontSee('v-head', false);
+        }
+
+        $routes = [];
 
         // The bank account editor is a kit record.
         $this->get(route('admin.bank-accounts.edit', $bankAccount))

@@ -62,34 +62,32 @@ class AdminCouponController extends Controller
 
     public function index(Request $request)
     {
-        $query = Coupon::query();
+        $search = $request->input('search');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 200) : '';
+        $type = $request->input('type');
+        $type = in_array($type, ['percent', 'fixed', 'free_shipping'], true) ? $type : '';
+        $status = $request->input('status');
+        $status = in_array($status, ['active', 'inactive', 'expired'], true) ? $status : '';
+        $filtered = $search !== '' || $type !== '' || $status !== '';
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
+        // The pager's rows choice, bounded to the sizes it offers.
+        $perPage = (int) $request->input('per', 25);
+        $perPage = in_array($perPage, [20, 25, 50, 100], true) ? $perPage : 25;
+
+        $coupons = Coupon::query()
+            ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('code', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%");
-            });
-        }
+                    ->orWhere('name', 'like', "%{$search}%");
+            }))
+            ->when($type !== '', fn ($q) => $q->where('type', $type))
+            ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when($status === 'expired', fn ($q) => $q->where('date_end', '<', now()->toDateString()))
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->input('type'));
-        }
-
-        if ($request->filled('status')) {
-            $status = $request->input('status');
-            if ($status === 'active') {
-                $query->where('is_active', true);
-            } elseif ($status === 'inactive') {
-                $query->where('is_active', false);
-            } elseif ($status === 'expired') {
-                $query->where('date_end', '<', now()->toDateString());
-            }
-        }
-
-        $coupons = $query->orderByDesc('created_at')->paginate(25)->withQueryString();
-
-        return view('coupons::index', compact('coupons'));
+        return view('coupons::index', compact('coupons', 'search', 'type', 'status', 'filtered'));
     }
 
     public function create()

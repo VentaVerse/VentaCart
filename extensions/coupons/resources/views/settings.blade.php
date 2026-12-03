@@ -1,33 +1,33 @@
-<x-admin.shell title="Coupons">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.extensions.order-totals') }}">Order Totals</a>
-                <span aria-hidden="true">/</span>
-                <span>Coupons</span>
-            </div>
-            <h1 class="v-head__title">Coupons</h1>
-            <p class="v-head__standing">Discount codes applied at checkout. Create and manage the codes under Marketing, Coupons.</p>
-        </div>
-        <div class="v-head__actions">
-            <a class="v-btn v-btn--secondary" href="{{ route('admin.coupons.index') }}">Manage coupons</a>
-            <x-admin.extension-switch name="coupons" />
-        </div>
-    </div>
+{{-- Coupons' settings, where Configure lands: the coupon line's place among the order totals,
+     saved from the header or the save bar. The coupons themselves are managed on the coupon list,
+     linked from the header. The extension's own actions sit in the header too. --}}
+@php
+    $formId = 'coupon-settings-form';
+    $manager = app(\App\Services\ExtensionManager::class);
+    $manifest = $manager->discovered()->get('coupons');
+    $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
+@endphp
+<x-admin.page title="Coupon settings" line="Discount codes customers apply at checkout."
+    :trail="[['Order totals', route('admin.extensions.order-totals')]]" :styles="['resources/css/pages/settings.css']">
+    <x-slot:actions>
+        @if ($module)
+            @include('admin.extensions.partials.row-actions')
+        @endif
+        <x-ui.button :href="route('admin.coupons.index')">Manage coupons</x-ui.button>
+        <x-ui.save-actions :form="$formId" />
+    </x-slot:actions>
+    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
-    <x-admin.form :action="route('admin.settings.update')">
-        <input type="hidden" name="group" value="totals">
-        <input type="hidden" name="_redirect" value="{{ route('admin.coupons.settings') }}">
-        <div class="v-settle">
-            <x-admin.panel title="Checkout"
-                note="Total lines run lowest sort order first. Coupons before store credit lets the discount land before credit is drawn.">
-                <x-admin.field name="settings[coupon_sort_order]" label="Sort order">
-                    <input type="number" name="settings[coupon_sort_order]" min="0" max="9999" step="1"
-                           class="v-control" value="{{ $sortOrder }}">
-                </x-admin.field>
-            </x-admin.panel>
-        </div>
-    </x-admin.form>
-</x-admin.shell>
+    <div class="pay-page">
+        <form id="{{ $formId }}" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">
+            @csrf
+            <input type="hidden" name="group" value="totals">
+            <input type="hidden" name="_redirect" value="{{ route('admin.coupons.settings') }}">
+
+            <x-ui.settings-sheet title="Checkout" line="Total lines run lowest sort order first. Coupons before store credit lets the discount land before credit is drawn.">
+                <x-ui.input name="settings[coupon_sort_order]" label="Sort order" type="number" min="0" max="9999" step="1" mono
+                    :value="(string) $sortOrder" />
+            </x-ui.settings-sheet>
+        </form>
+    </div>
+</x-admin.page>

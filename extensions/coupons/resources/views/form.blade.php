@@ -1,204 +1,241 @@
-<x-admin.shell :title="$coupon ? 'Edit Coupon' : 'New Coupon'">
-    <div class="v-head">
-        <div class="v-head__body">
-            <div class="v-head__trail">
-                <a href="{{ route('admin.extensions.index') }}">Extensions</a>
-                <span aria-hidden="true">/</span>
-                <a href="{{ route('admin.coupons.index') }}">Coupons</a>
-                <span aria-hidden="true">/</span>
-                <span>{{ $coupon->code ?? 'New' }}</span>
-            </div>
-            <h1 class="v-head__title">{{ $coupon ? $coupon->code : 'New coupon' }}</h1>
-        </div>
-    </div>
+{{-- The coupon page, one view for adding a coupon ($coupon null) and for one coupon. A record
+     editor: Save in the header and in the save bar, which says Discard on edit and Cancel on
+     create. The main column holds the code and name, the discount, and the restrictions; the side
+     column holds the status, who may use it and how often, and the dates it runs. Delete sits in
+     the header's overflow menu, behind the kit's confirm.
 
-    <x-admin.form :action="$coupon ? route('admin.coupons.update', $coupon) : route('admin.coupons.store')"
-                   :method="$coupon ? 'PUT' : 'POST'" class="v-settle">
-        {{-- Inner scope, never on the form element itself: the doctrine
-             form already carries x-data="vForm()". --}}
-        <div x-data="{
-                 type: '{{ old('type', $coupon?->type ?? 'percent') }}',
-                 generateCode() {
-                     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-                     let code = '';
-                     for (let i = 0; i < 10; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
-                     document.getElementById('code').value = code;
-                 }
-             }" class="v-settle">
-        <x-admin.panel title="Coupon">
-            <div class="v-grid v-grid--2">
-                <x-admin.field name="code" label="Code" required hint="Letters, numbers, and hyphens only; stored uppercased.">
-                    <span class="v-namerow">
-                        <input type="text" id="code" name="code" required maxlength="32" class="v-control v-mono" value="{{ old('code', $coupon?->code) }}">
-                        <button type="button" class="v-btn v-btn--secondary" @click="generateCode(); touch()">Generate</button>
-                    </span>
-                </x-admin.field>
-                <x-admin.field name="name" label="Name" required>
-                    <input type="text" name="name" required class="v-control" value="{{ old('name', $coupon?->name) }}">
-                </x-admin.field>
-            </div>
-            <div class="v-gap v-actrow">
-                <label class="v-toggle">
-                    <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $coupon?->is_active ?? true))>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    <span>Active</span>
-                    <x-admin.help text="An inactive coupon cannot be applied at checkout." />
-                </label>
-            </div>
-        </x-admin.panel>
+     The type decides which discount fields show. Each restriction (products, categories, brands)
+     is a set of chips with a search that asks the server; the chosen ids post as one JSON list
+     per restriction. That hidden value is written by the server too, so the save bar's first
+     reading of the form matches what the page later holds, and adding or removing a chip raises
+     an input event so the bar sees the change. --}}
+@php
+    $creating = $coupon === null;
+    $formId = 'coupon-form';
+    $list = route('admin.coupons.index');
+    $title = $creating ? 'New coupon' : $coupon->code;
+    $saveLabel = $creating ? 'Create coupon' : 'Save';
+    $failed = $errors->any();
+    $type = (string) old('type', $coupon?->type ?? 'percent');
+    $line = null;
+    if (! $creating) {
+        $uses = (int) $coupon->times_used;
+        $line = match ($uses) { 0 => 'Not used yet.', 1 => 'Used once.', default => 'Used '.number_format($uses).' times.' };
+    }
+    $stamp = null;
+    if (! $creating) {
+        $stamp = '<span>ID <span class="mono">'.e((string) $coupon->id).'</span></span>';
+        if (filled($coupon->source)) {
+            $stamp .= '<span aria-hidden="true">&middot;</span><span>From '.e((string) $coupon->source).'</span>';
+        }
+        if ($coupon->created_at) {
+            $stamp .= '<span aria-hidden="true">&middot;</span><span>Created <span class="mono">'.e($coupon->created_at->format('Y-m-d')).'</span></span>';
+        }
+        if ($coupon->updated_at) {
+            $stamp .= '<span aria-hidden="true">&middot;</span><span>Updated <span class="mono">'.e($coupon->updated_at->format('Y-m-d')).'</span></span>';
+        }
+        $stamp = new \Illuminate\Support\HtmlString($stamp);
+    }
+    $pickers = [
+        ['type' => 'product', 'label' => 'Products', 'one' => 'product', 'url' => route('admin.coupons.search-products'), 'hint' => 'Search by name or SKU'],
+        ['type' => 'category', 'label' => 'Categories', 'one' => 'category', 'url' => route('admin.coupons.search-categories'), 'hint' => 'Search by name'],
+        ['type' => 'brand', 'label' => 'Brands', 'one' => 'brand', 'url' => route('admin.coupons.search-brands'), 'hint' => 'Search by name'],
+    ];
+    $groupOptions = $customerGroups->mapWithKeys(fn ($g) => [(string) $g->id => $g->name])->all();
+@endphp
+<x-admin.page :title="$title" :line="$line" :stamp="$stamp" :trail="[['Coupons', $list]]" :styles="['resources/css/pages/marketing.css']">
+    <x-slot:actions>
+        @unless ($creating)
+            <x-ui.row-menu :label="'More actions for '.$coupon->code" id="coupon-more">
+                <form method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        :data-confirm="'Delete '.$coupon->code.'?'"
+                        data-confirm-text="This permanently removes the coupon and its usage history. This cannot be undone."
+                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
+        @endunless
+        <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
+    </x-slot:actions>
+    <x-slot:savebar>
+        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
+    </x-slot:savebar>
+    @if ($failed)
+        <x-slot:banners>
+            <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
+        </x-slot:banners>
+    @endif
 
-        <x-admin.panel title="Discount">
-            <div class="v-grid v-grid--2">
-                <x-admin.field name="type" label="Type" required>
-                    <select name="type" x-model="type" class="v-control">
-                        <option value="percent">Percentage discount</option>
-                        <option value="fixed">Fixed amount discount</option>
-                        <option value="free_shipping">Free shipping</option>
-                    </select>
-                </x-admin.field>
-                <div x-show="type !== 'free_shipping'">
-                    <label class="v-field">
-                        <span class="v-field__label" x-text="type === 'percent' ? 'Discount (%)' : 'Discount amount'"></span>
-                        <input type="number" name="discount_value" step="0.01" min="0" class="v-control v-mono" value="{{ old('discount_value', $coupon?->discount_value) }}">
-                    </label>
-                    @error('discount_value') <span class="v-field__error">{{ $message }}</span> @enderror
-                </div>
-            </div>
-            <div class="v-gap v-grid v-grid--2">
-                <x-admin.field name="min_order_total" label="Minimum order total" hint="Leave blank for no minimum.">
-                    <input type="number" name="min_order_total" step="0.01" min="0" class="v-control v-mono" value="{{ old('min_order_total', $coupon?->min_order_total) }}">
-                </x-admin.field>
-                <div x-show="type === 'percent'">
-                    <x-admin.field name="max_discount" label="Max discount cap" hint="Caps a percent discount at this amount; blank means no cap.">
-                        <input type="number" name="max_discount" step="0.01" min="0" class="v-control v-mono" value="{{ old('max_discount', $coupon?->max_discount) }}">
-                    </x-admin.field>
-                </div>
-            </div>
-            <div class="v-gap v-actrow">
-                <label class="v-toggle">
-                    <input type="hidden" name="free_shipping" value="0">
-                    <input type="checkbox" name="free_shipping" value="1" @checked(old('free_shipping', $coupon?->free_shipping ?? false))>
-                    <span class="v-toggle__track" aria-hidden="true"></span>
-                    <span>Grant free shipping</span>
-                    <x-admin.help text="Free shipping is added on top of the discount." />
-                </label>
-            </div>
-        </x-admin.panel>
+    <form id="{{ $formId }}" method="POST" novalidate autocomplete="off"
+          action="{{ $creating ? route('admin.coupons.store') : route('admin.coupons.update', $coupon) }}"
+          data-save-mode="page" @if ($failed) data-start-dirty @endif>
+        @csrf
+        @unless ($creating)
+            @method('PUT')
+        @endunless
 
-        <x-admin.panel title="Restrictions"
-            note="Left empty, the coupon applies to everything. Add entries and it applies only to those.">
-            @foreach ([
-                ['type' => 'product', 'label' => 'Products', 'url' => route('admin.coupons.search-products')],
-                ['type' => 'category', 'label' => 'Categories', 'url' => route('admin.coupons.search-categories')],
-                ['type' => 'brand', 'label' => 'Brands', 'url' => route('admin.coupons.search-brands')],
-            ] as $r)
-                <div @class(['v-gap' => ! $loop->first]) x-data="{
-                    items: {{ json_encode($restrictions[$r['type']] ?? []) }},
-                    query: '',
-                    results: [],
-                    loading: false,
-                    open: false,
-                    async search() {
-                        if (this.query.length < 2) { this.results = []; return; }
-                        this.loading = true;
-                        const res = await fetch('{{ $r['url'] }}?q=' + encodeURIComponent(this.query));
-                        this.results = await res.json();
-                        this.open = true;
-                        this.loading = false;
-                    },
-                    add(item) {
-                        if (!this.items.find(i => i.id === item.id)) {
-                            this.items.push(item);
-                        }
-                        this.query = '';
-                        this.results = [];
-                        this.open = false;
-                    },
-                    remove(id) {
-                        this.items = this.items.filter(i => i.id !== id);
-                    }
-                }">
-                    <label class="v-field">
-                        <span class="v-field__label">{{ $r['label'] }}</span>
-                        <input type="hidden" name="restriction_{{ $r['type'] }}s" :value="JSON.stringify(items.map(i => i.id))">
-                        <span class="v-combo">
-                            <input type="text" x-model="query" @input.debounce.300ms="search()"
-                                   @focus="if (results.length) open = true" @click.outside="open = false"
-                                   aria-label="Search {{ strtolower($r['label']) }}" class="v-control">
-                            <span x-show="open && results.length > 0" x-cloak class="v-combo__menu">
-                                <template x-for="result in results" :key="result.id">
-                                    <button type="button" class="v-combo__opt" @click="add(result); touch()"
-                                            :disabled="!!items.find(i => i.id === result.id)">
-                                        <span class="v-combo__main">
-                                            <span x-text="result.label"></span>
-                                            <span class="v-cell-quiet v-mono" x-text="'#' + result.id"></span>
-                                        </span>
-                                    </button>
+        <div class="pform pform--record pform--main-first" x-data="{ type: @js($type) }">
+            <div class="pform__main">
+                <section class="sheet" aria-labelledby="coupon-code-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="coupon-code-title">Coupon</h2></div>
+                    <div class="grid grid--2">
+                        <x-ui.field for="code" label="Code" required help="Letters, numbers and hyphens. Saved in capitals." :error="$errors->first('code') ?: null" error-id="code-error">
+                            <div class="mk-code" x-data="{
+                                generate() {
+                                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                                    let code = '';
+                                    for (let i = 0; i < 10; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+                                    this.$refs.code.value = code;
+                                    this.$refs.code.dispatchEvent(new Event('input', { bubbles: true }));
+                                }
+                            }">
+                                <input class="input mono" type="text" id="code" name="code" x-ref="code" required maxlength="32"
+                                    value="{{ old('code', $coupon?->code) }}"
+                                    @error('code') aria-invalid="true" aria-describedby="code-error" @enderror>
+                                <x-ui.button x-on:click="generate()">Generate</x-ui.button>
+                            </div>
+                        </x-ui.field>
+                        <x-ui.input name="name" label="Name" required maxlength="128" :value="$coupon?->name" help="For you; customers see the code." />
+                    </div>
+                </section>
+
+                <section class="sheet" aria-labelledby="coupon-discount-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="coupon-discount-title">Discount</h2></div>
+                    <div class="grid grid--2">
+                        <x-ui.select name="type" label="Type" required x-model="type" :value="$type"
+                            :options="['percent' => 'Percentage discount', 'fixed' => 'Fixed amount discount', 'free_shipping' => 'Free shipping']" />
+                        <div x-show="type !== 'free_shipping'" @if ($type === 'free_shipping') style="display: none" @endif>
+                            @php $discountError = $errors->first('discount_value') ?: null; @endphp
+                            <div class="field">
+                                <span class="label"><label for="f-discount-value" x-text="type === 'percent' ? 'Discount (%)' : 'Discount amount'">{{ $type === 'percent' ? 'Discount (%)' : 'Discount amount' }}</label></span>
+                                <input class="input mono num" type="number" id="f-discount-value" name="discount_value" step="0.01" min="0"
+                                    value="{{ old('discount_value', $coupon?->discount_value) }}"
+                                    @if ($discountError) aria-invalid="true" aria-describedby="f-discount-value-error" @endif>
+                                @if ($discountError)
+                                    <p class="field__error" id="f-discount-value-error"><x-ui.icon name="alert" />{{ $discountError }}</p>
+                                @endif
+                            </div>
+                        </div>
+                        <x-ui.input name="min_order_total" label="Minimum order total" type="number" step="0.01" min="0" mono num
+                            :value="$coupon?->min_order_total" help="Leave blank for no minimum." />
+                        <div x-show="type === 'percent'" @if ($type !== 'percent') style="display: none" @endif>
+                            <x-ui.input name="max_discount" label="Largest discount" type="number" step="0.01" min="0" mono num
+                                :value="$coupon?->max_discount" help="Caps a percent discount at this amount. Leave blank for no cap." />
+                        </div>
+                    </div>
+                    <div class="mk-under">
+                        <x-ui.switch name="free_shipping" label="Also grant free shipping" :checked="(bool) ($coupon?->free_shipping ?? false)" />
+                        <p class="note note--under">Free shipping is given on top of the discount.</p>
+                    </div>
+                </section>
+
+                <section class="sheet" aria-labelledby="coupon-restrictions-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="coupon-restrictions-title">Restrictions</h2></div>
+                    <p class="note mk-lead">Left empty, the coupon applies to everything. Add entries and it applies only to those.</p>
+                    @foreach ($pickers as $r)
+                        @php
+                            $chosen = array_values($restrictions[$r['type']] ?? []);
+                            $ids = array_map(fn ($i) => (int) $i['id'], $chosen);
+                            $fieldId = 'f-restrict-'.$r['type'];
+                        @endphp
+                        <div class="mk-pick" x-data="{
+                                items: @js($chosen),
+                                query: '',
+                                results: [],
+                                open: false,
+                                searched: false,
+                                async search() {
+                                    if (this.query.trim().length < 2) { this.results = []; this.searched = false; return; }
+                                    try {
+                                        const res = await fetch(@js($r['url']) + '?q=' + encodeURIComponent(this.query.trim()), { headers: { Accept: 'application/json' } });
+                                        this.results = res.ok ? await res.json() : [];
+                                    } catch (e) {
+                                        this.results = [];
+                                    }
+                                    this.searched = true;
+                                    this.open = true;
+                                },
+                                changed() {
+                                    this.$nextTick(() => this.$root.dispatchEvent(new Event('input', { bubbles: true })));
+                                },
+                                add(item) {
+                                    if (! this.items.find(i => i.id === item.id)) this.items.push(item);
+                                    this.query = '';
+                                    this.results = [];
+                                    this.open = false;
+                                    this.searched = false;
+                                    this.changed();
+                                },
+                                remove(id) {
+                                    this.items = this.items.filter(i => i.id !== id);
+                                    this.changed();
+                                },
+                            }">
+                            <input type="hidden" name="restriction_{{ $r['type'] }}s" value="{{ json_encode($ids) }}" :value="JSON.stringify(items.map(i => i.id))">
+                            <div class="field csearch" @click.outside="open = false">
+                                <span class="label"><label for="{{ $fieldId }}">{{ $r['label'] }}</label></span>
+                                <input class="input" id="{{ $fieldId }}" type="text" autocomplete="off" placeholder="{{ $r['hint'] }}"
+                                    x-model="query" @input.debounce.300ms="search()" @focus="if (results.length) open = true" @keydown.escape="open = false"
+                                    role="combobox" aria-controls="{{ $fieldId }}-options" aria-autocomplete="list" :aria-expanded="open && results.length > 0 ? 'true' : 'false'">
+                                <ul class="menu csearch__list" id="{{ $fieldId }}-options" role="listbox" aria-label="{{ $r['label'] }}" x-show="open && results.length > 0" x-cloak>
+                                    <template x-for="result in results" :key="result.id">
+                                        <li role="option" :aria-selected="items.some(i => i.id === result.id) ? 'true' : 'false'">
+                                            <button type="button" class="menu__item" :disabled="items.some(i => i.id === result.id)"
+                                                @mousedown.prevent="add(result)" @keydown.enter.prevent="add(result)" x-text="result.label"></button>
+                                        </li>
+                                    </template>
+                                </ul>
+                                <p class="note note--under" x-show="open && searched && results.length === 0" x-cloak>No {{ $r['one'] }} matches.</p>
+                            </div>
+                            <ul class="cchips mk-chips" aria-label="Chosen {{ strtolower($r['label']) }}">
+                                @foreach ($chosen as $item)
+                                    <li class="cchip" x-show="false">
+                                        <span class="cchip__path">{{ $item['label'] }}</span>
+                                    </li>
+                                @endforeach
+                                <template x-for="item in items" :key="item.id">
+                                    <li class="cchip">
+                                        <span class="cchip__path" x-text="item.label"></span>
+                                        <button type="button" class="vchip__x" :aria-label="'Remove ' + item.label" @click="remove(item.id)"><x-ui.icon name="x" /></button>
+                                    </li>
                                 </template>
-                            </span>
-                        </span>
-                    </label>
-                    <template x-for="item in items" :key="item.id">
-                        <span class="v-pickband v-gap-sm">
-                            <span class="v-pickband__who"><strong x-text="item.label"></strong></span>
-                            <button type="button" class="v-row__x" @click="remove(item.id); touch()" :aria-label="'Remove ' + item.label">
-                                <x-admin.icon name="x" />
-                            </button>
-                        </span>
-                    </template>
-                </div>
-            @endforeach
-        </x-admin.panel>
-
-        <x-admin.panel title="Eligibility and limits">
-            <div class="v-grid v-grid--2">
-                <x-admin.field name="customer_eligibility" label="Who can use" required>
-                    <select name="customer_eligibility" class="v-control">
-                        <option value="all" @selected(old('customer_eligibility', $coupon?->customer_eligibility) === 'all')>Everyone</option>
-                        <option value="logged_in" @selected(old('customer_eligibility', $coupon?->customer_eligibility) === 'logged_in')>Logged-in customers</option>
-                        <option value="guest" @selected(old('customer_eligibility', $coupon?->customer_eligibility) === 'guest')>Guests only</option>
-                    </select>
-                </x-admin.field>
-                <x-admin.field name="customer_group_id" label="Customer group">
-                    <select name="customer_group_id" class="v-control">
-                        <option value="">All groups</option>
-                        @foreach ($customerGroups as $group)
-                            <option value="{{ $group->id }}" @selected((int) old('customer_group_id', $coupon?->customer_group_id) === $group->id)>{{ $group->name }}</option>
-                        @endforeach
-                    </select>
-                </x-admin.field>
-                <x-admin.field name="usage_limit" label="Total usage limit" hint="Leave blank for unlimited.">
-                    <input type="number" name="usage_limit" min="1" class="v-control v-mono" value="{{ old('usage_limit', $coupon?->usage_limit) }}">
-                </x-admin.field>
-                <x-admin.field name="usage_per_customer" label="Per customer limit" hint="Leave blank for unlimited.">
-                    <input type="number" name="usage_per_customer" min="1" class="v-control v-mono" value="{{ old('usage_per_customer', $coupon?->usage_per_customer) }}">
-                </x-admin.field>
-                <x-admin.field name="date_start" label="Start date">
-                    <input type="date" name="date_start" class="v-control v-mono" value="{{ old('date_start', $coupon?->date_start?->format('Y-m-d')) }}">
-                </x-admin.field>
-                <x-admin.field name="date_end" label="End date">
-                    <input type="date" name="date_end" class="v-control v-mono" value="{{ old('date_end', $coupon?->date_end?->format('Y-m-d')) }}">
-                </x-admin.field>
+                            </ul>
+                        </div>
+                    @endforeach
+                </section>
             </div>
-        </x-admin.panel>
 
-        @if ($coupon)
-            <x-admin.panel title="Info">
-                <dl class="v-facts">
-                    <dt>Times used</dt>
-                    <dd class="v-mono">{{ $coupon->times_used }}</dd>
-                    @if ($coupon->source)
-                        <dt>Source</dt>
-                        <dd>{{ $coupon->source }}</dd>
-                    @endif
-                    <dt>Created</dt>
-                    <dd>{{ $coupon->created_at->format('M d, Y') }}</dd>
-                    <dt>Updated</dt>
-                    <dd>{{ $coupon->updated_at->format('M d, Y') }}</dd>
-                </dl>
-            </x-admin.panel>
-        @endif
+            <aside class="pform__side" aria-label="Status, use and dates">
+                <section class="sheet card" aria-labelledby="coupon-status-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="coupon-status-title">Status</h2></div>
+                    <x-ui.switch name="is_active" label="Active" :checked="(bool) ($coupon?->is_active ?? true)" />
+                    <p class="note note--under">An inactive coupon cannot be applied at checkout.</p>
+                </section>
+
+                <section class="sheet card" aria-labelledby="coupon-use-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="coupon-use-title">Who and how often</h2></div>
+                    <div class="stack">
+                        <x-ui.select name="customer_eligibility" label="Who can use it" required :value="$coupon?->customer_eligibility ?? 'all'"
+                            :options="['all' => 'Everyone', 'logged_in' => 'Signed-in customers', 'guest' => 'Guests only']" />
+                        <x-ui.select name="customer_group_id" label="Customer group" placeholder="All groups"
+                            :options="$groupOptions" :value="$coupon?->customer_group_id" />
+                        <x-ui.input name="usage_limit" label="Total uses" type="number" min="1" step="1" mono num
+                            :value="$coupon?->usage_limit" help="Leave blank for no limit." />
+                        <x-ui.input name="usage_per_customer" label="Uses per customer" type="number" min="1" step="1" mono num
+                            :value="$coupon?->usage_per_customer" help="Leave blank for no limit." />
+                    </div>
+                </section>
+
+                <section class="sheet card" aria-labelledby="coupon-dates-title">
+                    <div class="sheet__head"><h2 class="sheet__title" id="coupon-dates-title">Dates</h2></div>
+                    <div class="stack">
+                        <x-ui.input name="date_start" label="Starts" type="date" mono :value="$coupon?->date_start?->format('Y-m-d')" help="Leave blank to start now." />
+                        <x-ui.input name="date_end" label="Ends" type="date" mono :value="$coupon?->date_end?->format('Y-m-d')" help="Leave blank to run with no end." />
+                    </div>
+                </section>
+            </aside>
         </div>
-    </x-admin.form>
-</x-admin.shell>
+    </form>
+</x-admin.page>

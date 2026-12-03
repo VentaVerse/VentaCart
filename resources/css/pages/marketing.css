@@ -1,0 +1,23 @@
+/* The marketing pages: coupons, reviews, abandoned carts, email campaigns and SMS, and the SEO
+   pages. The parts are the kit's; this holds the few layout rules they share. */
+
+/* A value with nothing in it (no discount, no end date) reads quieter than one that has. */
+.mk-quiet { color: var(--ink-3); }
+.mk-dates { font-size: var(--text-small); white-space: nowrap; }
+
+/* A record's code box with its Generate button beside it. */
+.mk-code { display: flex; gap: var(--space-2); min-width: 0; }
+.mk-code .input { flex: 1 1 auto; min-width: 0; }
+
+/* A switch under a card's fields, and a card's opening note. */
+.mk-under { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.mk-lead { margin: 0 0 var(--space-4); }
+
+/* A picker: a search over the server's list, then the chosen entries as chips. */
+.mk-pick + .mk-pick { margin-top: var(--space-5); }
+.mk-chips { margin: var(--space-3) 0 0; }
+
+@media (max-width: 719px) {
+  .table-marketing .table--phone-cards td.num { align-items: flex-start; text-align: left; }
+  .mk-dates { white-space: normal; }
+}
