@@ -45,7 +45,7 @@ Every key lives in `config/media.php`.
 | `routes.prefix` | `admin` | The path prefix of the page and endpoints. |
 | `routes.middleware` | `web`, `auth`, `admin.session.cap` | The middleware every library route carries, before its own rate limiter. |
 | `guard` | null (the default guard) | The guard the signed-in admin is read from. |
-| `layout` | `admin.shell` | The component the library page extends. |
+| `layout` | the app's own admin page component, set per app in media.layout | The component the library page extends. |
 | `picker` | the UI kit's `label`, `req`, `help`, `btns`, `btn` classes | The classes the image field's label, required mark, help mark, button row and buttons take; `help_component` names a component that draws the help instead. A key left out gives the field's own plain look. |
 | `unused_folder` | `catalog` | The folder under the root whose unused files the page counts. Null hides that panel. |
 
