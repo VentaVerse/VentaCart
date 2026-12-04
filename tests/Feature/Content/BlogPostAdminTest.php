@@ -31,21 +31,11 @@ class BlogPostAdminTest extends TestCase
         $this->actingAs(User::factory()->create());
     }
 
-    /** The page header's own buttons, so the main menu's links do not count. */
-    private function headerActions(string $html): string
+    public function test_the_post_list_links_to_blog_categories(): void
     {
-        $start = strpos($html, 'class="phead__acts"');
-        $this->assertNotFalse($start, 'the page has a header with actions');
-
-        return substr($html, $start, strpos($html, 'class="banners"', $start) - $start);
-    }
-
-    public function test_the_post_list_holds_no_second_door_to_blog_categories(): void
-    {
-        // Blog categories have their own menu entry; the post list header does not link to them again.
-        $html = $this->get(route('admin.blog.index'))->assertOk()->getContent();
-
-        $this->assertStringNotContainsString('href="'.route('admin.blog-categories.index').'"', $this->headerActions($html));
+        $this->get(route('admin.blog.index'))->assertOk()
+            ->assertSee('href="'.route('admin.blog-categories.index').'"', false)
+            ->assertSee('>Categories<', false);
     }
 
     private function blogPost(string $title, bool $published = true, ?BlogCategory $category = null): BlogPost

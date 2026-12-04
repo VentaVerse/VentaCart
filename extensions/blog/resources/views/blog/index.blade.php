@@ -18,6 +18,7 @@
         @if ($module)
             @include('admin.extensions.partials.row-actions')
         @endif
+        <x-ui.button :href="route('admin.blog-categories.index')">Categories</x-ui.button>
         <x-ui.button icon="settings" :href="route('admin.blog.settings')">Settings</x-ui.button>
         @unless ($firstUse)
             <x-ui.button variant="primary" icon="plus" :href="route('admin.blog.create')">New post</x-ui.button>
