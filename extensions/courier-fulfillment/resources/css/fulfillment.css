@@ -1,7 +1,7 @@
 /* Courier Fulfillment: what only the queue and its pages have, in the UI kit's tokens. The
    lists, tables, badges, buttons, drawer and modal are the kit's own; this file carries the
    queue's order groups, the tracking stepper, the booking modal's courier cards and two widths,
-   whose logo is whose, and the row image's hover preview. */
+   and whose logo is whose. The item pictures open larger through the kit's picture zoom. */
 
 /* ------------------------------------------------------------------ the toolbar */
 .fq-tools { margin-bottom: var(--space-3); }
@@ -19,18 +19,20 @@
 /* ------------------------------------------------------------------ the orders */
 /* One group per order (the kit's grouped table): the head row, one row per item, and the
    total, courier, status and actions beside the items. */
-.fq-table .fq-col-products { min-width: 300px; }
+.fq-table .fq-col-products { min-width: 280px; }
 .fq-table .fq-col-qty { width: 64px; }
 .fq-table .fq-col-price { width: 112px; }
 .fq-table .fq-col-total { width: 132px; }
-.fq-table .fq-col-courier { width: 150px; min-width: 120px; }
-.fq-table .fq-col-status { width: 170px; min-width: 130px; }
+.fq-table .fq-col-courier { width: 130px; min-width: 110px; }
+.fq-table .fq-col-status { width: 150px; min-width: 150px; }
 .fq-table .fq-col-act { width: 1%; white-space: nowrap; padding-left: 0; }
-.fq-table .tgroup > tr:not(.tgroup__head) > td { padding-top: 12px; padding-bottom: 12px; }
-.fq-table .tgroup > tr > td.fq-col-qty, .fq-table .tgroup > tr > td.fq-col-price, .fq-table td.tgroup__span { padding-top: 14px; }
+.fq-table .tgroup > tr:not(.tgroup__head) > td { padding-top: 10px; padding-bottom: 10px; }
+.fq-table .tgroup > tr > td.fq-col-qty, .fq-table .tgroup > tr > td.fq-col-price, .fq-table td.tgroup__span { padding-top: 13px; }
 .fq-table td.fq-col-total .rowsub { white-space: nowrap; }
 .fq-table td.fq-col-courier { overflow-wrap: anywhere; }
-.fq-qty, .fq-total { font-weight: var(--w-label); }
+.fq-qty { font-size: 15px; font-weight: var(--w-title); }
+.fq-col-price .mono { font-size: 14px; }
+.fq-total { font-size: 14px; font-weight: var(--w-title); }
 .fq-status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* A click on the group opens the order; the links and controls inside it keep their own. */
@@ -39,7 +41,7 @@
 
 .fq-link { color: var(--brand-text); border-radius: 4px; }
 .fq-link:hover { color: var(--brand-text-hover); text-decoration: underline; text-underline-offset: 3px; }
-.fq-courier { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-weight: var(--w-label); }
+.fq-courier { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: 14px; font-weight: var(--w-label); }
 .fq-courier + .fq-link { display: inline-block; margin-top: 2px; font-size: var(--text-small); }
 .fq-error { display: block; font-size: 12px; color: var(--bad); }
 
@@ -48,20 +50,41 @@
   display: flex; flex-direction: column; gap: 1px; margin-top: var(--space-2);
   padding: 6px 8px; border-radius: var(--radius-mark);
   background: var(--warn-wash); font-size: 12px; max-width: 360px;
+  /* Its one line never widens the items column; it takes the width the column has. */
+  contain: inline-size;
 }
 .fq-note__key { font-weight: var(--w-label); color: var(--warn); }
 .fq-note__text { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The picking list: read against the parcel on the bench, so the pictures are larger than in
-   a list where the name does the identifying. */
-.fq-item { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
-.fq-item .thumb { width: 48px; height: 48px; }
-.fq-item__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-.fq-item__name { line-height: 1.35; }
-.fq-item__meta { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+/* The picking list: read against the parcel on the bench, so the pictures are large and open
+   larger still in the kit's picture zoom. Name, then SKU, then the Variation as tags of a type
+   and a value. */
+.fq-item { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.fq-item .fq-pic {
+  flex: none; z-index: var(--z-raised);
+  width: 86px; min-height: 56px;
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background: #FFFFFF;
+  transition: border-color var(--motion-fast) var(--ease);
+}
+.fq-item .fq-pic:hover, .fq-item .fq-pic.is-open { border-color: var(--edge); }
+.fq-item .fq-pic .thumb { display: block; width: 100%; height: 100%; aspect-ratio: 1 / 1; border: 0; border-radius: 0; object-fit: cover; }
+.fq-item > .thumb--none { width: 86px; height: 56px; border-radius: 8px; }
+.fq-item__text { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1 1 auto; padding-top: 3px; }
+.fq-item__name {
+  font-size: 14px; font-weight: var(--w-label); line-height: 1.35; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.fq-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--ink-2); }
 .fq-fact__key { color: var(--ink-3); }
-.fq-fact__sep { color: var(--line-2); user-select: none; }
-.fq-fact .mono { font-size: var(--text-caption); }
+.fq-fact .mono { font-size: 12.5px; color: var(--ink-2); }
+.fq-var {
+  display: inline-flex; align-items: stretch; overflow: hidden;
+  border: 1px solid var(--line-2); border-radius: var(--radius-mark);
+  font-size: 12.5px; line-height: 20px;
+}
+.fq-var__name { padding: 0 7px; background: var(--sunken); color: var(--ink-3); border-right: 1px solid var(--line-2); }
+.fq-var__value { padding: 0 7px; color: var(--ink); font-weight: var(--w-label); }
 
 .fq-chip {
   display: inline-flex; align-items: center; height: 20px; padding: 0 7px;
@@ -72,22 +95,6 @@
 /* One main button and the row menu, side by side; the menu keeps its place when there is
    no button. */
 .fq-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
-
-/* The row image's hover preview. */
-.fq-zoomable { cursor: zoom-in; transition: border-color var(--motion-fast) var(--ease); }
-.fq-zoomable:hover { border-color: var(--brand-mark); }
-.fq-zoom {
-  position: fixed; z-index: var(--z-popover);
-  width: 260px; height: 260px; padding: 6px;
-  background: var(--surface); border: 1px solid var(--line-2);
-  border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
-  pointer-events: none;
-}
-.fq-zoom img { width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius-control); background: #FFFFFF; }
-@media (hover: none), (pointer: coarse) {
-  .fq-zoom { display: none; }
-  .fq-zoomable { cursor: default; }
-}
 
 /* Phone: the head row stays the separator, the items stack under it, then the total, courier
    and status, then the main button across the card. */
@@ -100,10 +107,8 @@
   .fq-table .fq-col-act .fq-acts { width: 100%; justify-content: flex-start; }
   .fq-table .fq-col-act .fq-acts > .btn { flex: 1 1 auto; height: var(--hit-touch); }
   .fq-table .tgroup:hover > tr:not(.tgroup__head) > td { background: none; }
-  .fq-item .thumb { width: 44px; height: 44px; }
   .fq-note { max-width: none; }
-  .fq-item__meta { flex-direction: column; gap: 0; }
-  .fq-fact__sep { display: none; }
+  .fq-item__meta { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 
 /* ------------------------------------------------------------------ the drawer */

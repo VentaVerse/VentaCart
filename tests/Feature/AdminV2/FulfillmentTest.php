@@ -8,6 +8,11 @@ use App\Models\OrderProduct;
 use App\Models\OrderStatus;
 use Extensions\CourierFulfillment\PlacementMap;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\VariantType;
+use App\Models\VariantTypeValue;
+use App\Support\Media\MediaCache;
+use App\Support\Media\MediaUrl;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\ExtensionManager;
@@ -17,10 +22,12 @@ use Extensions\CourierFulfillment\Jobs\ProcessCourierWebhookJob;
 use Extensions\CourierFulfillment\Models\PickupAddress;
 use Extensions\CourierFulfillment\StatusMapper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Media\Fixtures\InteractsWithMedia;
 use Tests\Support\FakeCourierFulfillment;
 use Tests\TestCase;
 
@@ -39,6 +46,7 @@ use Tests\TestCase;
  */
 class FulfillmentTest extends TestCase
 {
+    use InteractsWithMedia;
     use RefreshDatabase;
 
     private string $prefix;
@@ -967,40 +975,73 @@ class FulfillmentTest extends TestCase
     }
 
     /**
-     * Owner ruling 2026-08-19: hovering a picking row's photo holds it up
-     * at a size that can be checked against the parcel in hand. The panel
-     * is position:fixed because the table wrapper clips both axes.
+     * A picking row's photo is the kit's picture zoom: a button that opens a larger copy beside
+     * it, so it can be checked against the parcel in hand. The larger copy is the library's
+     * preview size when one has been made, else the original, and is left off when it would be
+     * the small picture again. A line with no picture keeps the placeholder. Nothing of the
+     * queue's own earlier hover preview is left on the page.
      */
-    public function test_picking_row_photos_carry_the_hover_preview(): void
+    public function test_picking_row_photos_open_in_the_kit_picture_zoom(): void
     {
+        $this->setUpMedia();
         $this->installExtension();
         $this->actingAs(User::factory()->create());
 
+        $photo = UploadedFile::fake()->image('photo.jpg', 600, 600);
+        $jpeg = (string) $photo->get();
+        $this->putFile('catalog/demo/cable.jpg', $jpeg);
+        $this->putFile('catalog/demo/lamp.jpg', $jpeg);
+        $media = app(MediaCache::class);
+        $preview = $media->url('catalog/demo/cable.jpg', 'preview');
+        $this->assertNotNull($preview);
+        $this->assertStringContainsString('/cache/', $preview);
+
         $order = $this->makeBookableOrder();
         $product = Product::create(['store_id' => 1, 'name' => 'Patch Cable', 'slug' => 'patch-cable', 'price' => 500]);
-
-        OrderProduct::create([
-            'order_id' => $order->id, 'product_id' => $product->id,
-            'name' => 'Patch Cable', 'sku' => 'QB-SL-10',
-            'image' => 'catalog/demo/cable.jpg',
-            'price' => 500, 'quantity' => 1, 'total' => 500,
-        ]);
+        foreach ([
+            ['Patch Cable', 'catalog/demo/cable.jpg'],
+            ['Demo Lamp', 'catalog/demo/lamp.jpg'],
+            ['Demo Shade', 'catalog/demo/not-on-disk.jpg'],
+            ['Demo Hook', null],
+        ] as [$name, $image]) {
+            OrderProduct::create([
+                'order_id' => $order->id, 'name' => $name, 'sku' => 'DEMO-001', 'image' => $image,
+                'price' => 500, 'quantity' => 1, 'total' => 500,
+            ]);
+        }
 
         $html = $this->get($this->queueUrl())->assertOk()->getContent();
 
-        // The photo asks to be hovered, and both ends of the interaction
-        // are wired.
-        $this->assertStringContainsString('fq-zoomable', $html);
-        $this->assertStringContainsString('showZoom(', $html);
-        $this->assertStringContainsString('hideZoom()', $html);
-        // The panel it opens into exists once, outside the clipped table.
-        $this->assertSame(1, substr_count($html, 'class="fq-zoom"'));
+        $button = fn (string $name, string $zoomAttr) => '/<button type="button" class="thumb-zoom fq-pic" aria-label="Show a larger picture of '
+            . $name . '" data-zoom-name="' . $name . '"' . $zoomAttr . '><img src="([^"]+)" alt="" class="thumb" loading="lazy" decoding="async" width="86" height="86"><\/button>/';
+
+        // The preview copy, when the library has made one.
+        $this->assertMatchesRegularExpression($button('Patch Cable', ' data-zoom-src="' . preg_quote(e($preview), '/') . '"'), $html);
+        // Else the original, beside a small copy of its own.
+        preg_match($button('Demo Lamp', ' data-zoom-src="' . preg_quote(e(MediaUrl::for('catalog/demo/lamp.jpg')), '/') . '"'), $html, $lamp);
+        $this->assertNotEmpty($lamp);
+        $this->assertStringContainsString('/cache/', $lamp[1]);
+        // A picture with no copy shows its original already, so it names no larger one.
+        $this->assertMatchesRegularExpression($button('Demo Shade', ''), $html);
+        $this->assertSame(3, substr_count($html, 'class="thumb-zoom fq-pic"'));
+        $this->assertSame(2, substr_count($html, 'data-zoom-src="'));
+        // No picture: the placeholder, not a button.
+        $this->assertMatchesRegularExpression('/<span class="thumb thumb--none">.*?<\/span>\s*<span class="fq-item__text">\s*<span class="fq-item__name">Demo Hook<\/span>/s', $html);
+
+        // A click on the picture opens the zoom, not the order: the row's handler skips buttons.
+        $this->assertStringContainsString("event.target.closest('a, button,", $html);
+
+        // No app-side zoom left.
+        foreach (['fq-zoom', 'fq-zoomable', 'showZoom', 'hideZoom', 'data-full=', 'zoom.src'] as $gone) {
+            $this->assertStringNotContainsString($gone, $html);
+        }
     }
 
     /**
-     * Owner ruling 2026-08-19: the picking row names both facts behind
-     * their own keys, identifier first — "SKU: X | Variant: Y" — with the
-     * rule between them present only when there are two facts to separate.
+     * The picking row names the SKU behind its key, then the Variation as tags of a type and a
+     * value. The types come from the line's Variation while its values still spell the stored
+     * label; otherwise, and for a line with only a label, the label shows whole as one value
+     * tag. A line with no Variation shows no tag.
      */
     public function test_the_picking_row_labels_the_sku_and_the_variation(): void
     {
@@ -1008,30 +1049,61 @@ class FulfillmentTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $order = $this->makeBookableOrder();
-        $product = Product::create(['store_id' => 1, 'name' => 'Patch Cable', 'slug' => 'patch-cable', 'price' => 500]);
+        $product = Product::create(['store_id' => 1, 'name' => 'Demo Phone', 'slug' => 'demo-phone', 'price' => 500]);
+        $color = VariantType::create(['product_id' => $product->id, 'name' => 'Color', 'sort_order' => 0]);
+        $storage = VariantType::create(['product_id' => $product->id, 'name' => 'Storage', 'sort_order' => 1]);
+        $graphite = VariantTypeValue::create(['variant_type_id' => $color->id, 'value' => 'Graphite', 'sort_order' => 0]);
+        $pink = VariantTypeValue::create(['variant_type_id' => $color->id, 'value' => 'Pink', 'sort_order' => 1]);
+        $gb256 = VariantTypeValue::create(['variant_type_id' => $storage->id, 'value' => '256GB', 'sort_order' => 0]);
+        $variant = ProductVariant::create(['product_id' => $product->id, 'sku' => 'DEMO-001-256', 'price' => 500, 'quantity' => 1]);
+        // Attached storage first: the tags follow the stored label's order, not the pivot's.
+        $variant->values()->attach([$gb256->id, $graphite->id]);
+        $edited = ProductVariant::create(['product_id' => $product->id, 'sku' => 'DEMO-001-PNK', 'price' => 500, 'quantity' => 1]);
+        $edited->values()->attach([$pink->id, $gb256->id]);
 
         OrderProduct::create([
-            'order_id' => $order->id, 'product_id' => $product->id,
-            'name' => 'Patch Cable', 'sku' => 'QB-SL-10', 'variant_label' => '10 Ft',
+            'order_id' => $order->id, 'product_id' => $product->id, 'product_variant_id' => $variant->id,
+            'name' => 'Demo Phone', 'sku' => 'DEMO-001-256', 'variant_label' => 'Graphite / 256GB',
             'price' => 500, 'quantity' => 1, 'total' => 500,
         ]);
-        // A line with no variation must not render a dangling separator.
+        // Its Variation now spells another label than the one it was sold under.
+        OrderProduct::create([
+            'order_id' => $order->id, 'product_id' => $product->id, 'product_variant_id' => $edited->id,
+            'name' => 'Demo Case', 'sku' => 'DEMO-002', 'variant_label' => 'Pink / 128GB',
+            'price' => 500, 'quantity' => 1, 'total' => 500,
+        ]);
+        // A label with no Variation record behind it.
         OrderProduct::create([
             'order_id' => $order->id, 'product_id' => $product->id,
-            'name' => 'Plain Pedal', 'sku' => 'VALETON-GP5',
+            'name' => 'Patch Cable', 'sku' => 'DEMO-003', 'variant_label' => '10 Ft',
+            'price' => 500, 'quantity' => 1, 'total' => 500,
+        ]);
+        OrderProduct::create([
+            'order_id' => $order->id, 'product_id' => $product->id,
+            'name' => 'Plain Pedal', 'sku' => 'DEMO-004',
             'price' => 500, 'quantity' => 1, 'total' => 500,
         ]);
 
         $html = $this->get($this->queueUrl())->assertOk()->getContent();
 
-        $this->assertStringContainsString('SKU:', $html);
-        $this->assertStringContainsString('Variant:', $html);
-        $this->assertStringContainsString('QB-SL-10', $html);
-        // The variation keeps its chip; the key sits beside it, not inside.
-        $this->assertStringContainsString('fq-variant', $html);
+        $sku = fn (string $code) => '<span class="fq-fact"><span class="fq-fact__key">SKU:</span> <span class="mono">' . $code . '</span></span>';
+        $this->assertSame(4, substr_count($html, '<span class="fq-fact__key">SKU:</span>'));
 
-        // One separator for the one line that carries both facts.
-        $this->assertSame(1, substr_count($html, 'fq-fact__sep'));
+        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-001-256'), '/') . '\s*'
+            . preg_quote('<span class="fq-var"><span class="fq-var__name">Color</span><span class="fq-var__value">Graphite</span></span>', '/') . '\s*'
+            . preg_quote('<span class="fq-var"><span class="fq-var__name">Storage</span><span class="fq-var__value">256GB</span></span>', '/') . '\s*<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-002'), '/') . '\s*'
+            . preg_quote('<span class="fq-var"><span class="fq-var__value">Pink / 128GB</span></span>', '/') . '\s*<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-003'), '/') . '\s*'
+            . preg_quote('<span class="fq-var"><span class="fq-var__value">10 Ft</span></span>', '/') . '\s*<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-004'), '/') . '\s*<\/span>/', $html);
+        $this->assertSame(4, substr_count($html, '<span class="fq-var">'));
+        $this->assertSame(2, substr_count($html, '<span class="fq-var__name">'));
+
+        // The old wording and its separator are gone.
+        $this->assertStringNotContainsString('Variant:', $html);
+        $this->assertStringNotContainsString('fq-variant', $html);
+        $this->assertStringNotContainsString('fq-fact__sep', $html);
     }
 
     /**

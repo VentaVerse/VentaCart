@@ -439,35 +439,35 @@
                                 @else
                                     @php
                                         $itemImage = $item->image ?? $item->product?->image;
+                                        $itemName = $item->name ?: 'Unnamed product';
                                         // The line's SKU is already the Variation's own when one was picked.
                                         $itemSku = trim((string) $item->sku);
-                                        $itemVariant = trim((string) $item->variant_label);
+                                        $itemTags = \Extensions\CourierFulfillment\Support\VariationTags::for($item);
+                                        $itemThumb = $itemImage ? $media->url($itemImage, 'thumb', true) : null;
+                                        // The zoom's larger copy: the library's preview size when it has
+                                        // made one, else the original. Looked up, never made here, so a
+                                        // page of rows does not wait on copies nobody may open.
+                                        $itemZoom = $itemThumb ? ($media->existing($itemImage, 'preview') ?? \App\Support\Media\MediaUrl::for($itemImage)) : null;
                                     @endphp
                                     <td class="fq-col-products">
                                         <div class="fq-item">
-                                            @if ($itemImage)
-                                                {{-- The small copy in the list; the zoom asks for the full one,
-                                                     because looking closer is the point of it at a packing desk. --}}
-                                                <img src="{{ $media->url($itemImage, 'thumb', true) }}" data-full="{{ \App\Support\Media\MediaUrl::for($itemImage) }}"
-                                                     alt="" class="thumb fq-zoomable" loading="lazy" decoding="async" width="48" height="48"
-                                                     @mouseenter="showZoom($event.currentTarget)"
-                                                     @mouseleave="hideZoom()">
+                                            @if ($itemThumb)
+                                                <button type="button" class="thumb-zoom fq-pic" aria-label="Show a larger picture of {{ $itemName }}" data-zoom-name="{{ $itemName }}"@if ($itemZoom && $itemZoom !== $itemThumb) data-zoom-src="{{ $itemZoom }}"@endif><img src="{{ $itemThumb }}" alt="" class="thumb" loading="lazy" decoding="async" width="86" height="86"></button>
                                             @else
                                                 <span class="thumb thumb--none"><x-ui.icon name="box" /></span>
                                             @endif
                                             <span class="fq-item__text">
-                                                <span class="fq-item__name">{{ $item->name ?: 'Unnamed product' }}</span>
-                                                @if ($itemSku !== '' || $itemVariant !== '')
+                                                <span class="fq-item__name">{{ $itemName }}</span>
+                                                @if ($itemSku !== '' || $itemTags !== [])
                                                     <span class="fq-item__meta">
                                                         @if ($itemSku !== '')
                                                             <span class="fq-fact"><span class="fq-fact__key">SKU:</span> <span class="mono">{{ $itemSku }}</span></span>
                                                         @endif
-                                                        @if ($itemSku !== '' && $itemVariant !== '')
-                                                            <span class="fq-fact__sep" aria-hidden="true">|</span>
-                                                        @endif
-                                                        @if ($itemVariant !== '')
-                                                            <span class="fq-fact"><span class="fq-fact__key">Variant:</span> <span class="fq-variant">{{ $itemVariant }}</span></span>
-                                                        @endif
+                                                        {{-- The Variation as tags of a type and a value; a label whose
+                                                             types are unknown shows as one value tag. --}}
+                                                        @foreach ($itemTags as $tag)
+                                                            <span class="fq-var">@if ($tag['name'] !== '')<span class="fq-var__name">{{ $tag['name'] }}</span>@endif<span class="fq-var__value">{{ $tag['value'] }}</span></span>
+                                                        @endforeach
                                                     </span>
                                                 @endif
                                                 {{-- The customer's own words, under the first item where a packer
@@ -1212,14 +1212,6 @@
                 </div>
             </div>
         @endif
-
-        {{-- The row image held up to the light. Fixed, because the table's scroller clips
-             anything positioned inside it; it never takes the pointer. --}}
-        <div class="fq-zoom" x-show="zoom.src" x-cloak aria-hidden="true"
-             x-transition.opacity.duration.120ms
-             :style="`left:${zoom.x}px; top:${zoom.y}px`">
-            <img :src="zoom.src" alt="">
-        </div>
     </div>
 
     @push('scripts')
@@ -1305,9 +1297,6 @@
                 // says why.
                 checkedCouriers: @js($checkedCourierNames),
                 options: @js($courierOptions),
-                // The hovered row image, held at a size a packer can
-                // actually check against the thing in their hands.
-                zoom: { src: null, x: 0, y: 0 },
                 // The store's collection points, and which one the server
                 // would choose unaided. Held here so step 2 can confirm the
                 // chosen address's street lines beneath the name.
@@ -1328,29 +1317,11 @@
                 // to the old path fails with a 405, so the route name is what
                 // keeps every action URL right.
                 urlBase: '{{ route('admin.fulfillment.index') }}',
-                // Hover preview. Opens beside the thumb, flips to its other
-                // side rather than run off the viewport, and clamps so a row
-                // near the top or bottom still shows the whole image. Never
-                // on a touch or coarse pointer, where "hover" is a tap that
-                // would fight the row's own controls.
-                showZoom(el) {
-                    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-                    const size = 260, gap = 12, edge = 8;
-                    const r = el.getBoundingClientRect();
-                    let x = r.right + gap;
-                    if (x + size > window.innerWidth - edge) x = r.left - gap - size;
-                    const y = Math.max(edge, Math.min(
-                        r.top + (r.height / 2) - (size / 2),
-                        window.innerHeight - size - edge
-                    ));
-                    this.zoom = { src: el.dataset.full || el.currentSrc || el.src, x: Math.max(edge, x), y };
-                },
-                hideZoom() { this.zoom = { ...this.zoom, src: null }; },
                 // A click on an order's group opens the order, unless it landed on a link, a
-                // control, the row menu or a picture, or ends a text selection.
+                // control (the picture zoom is a button), the row menu, or ends a text selection.
                 openRow(event) {
                     if (event.defaultPrevented || event.button !== 0) return;
-                    if (event.target.closest('a, button, input, select, textarea, label, form, .menu, .fq-zoomable')) return;
+                    if (event.target.closest('a, button, input, select, textarea, label, form, .menu')) return;
                     if (String(window.getSelection ? window.getSelection() : '') !== '') return;
                     const link = event.currentTarget.querySelector('[data-order-link]');
                     if (!link) return;
