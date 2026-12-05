@@ -77,6 +77,18 @@ class MediaReferencesTest extends TestCase
         $this->assertSame([$path => ['total' => 1, 'label' => 'products']], MediaReferences::summary([$path]));
     }
 
+    public function test_a_brand_image_counts_as_in_use(): void
+    {
+        $path = 'media/brands/demo-brand.jpg';
+        DB::table('brands')->insert([
+            'store_id' => 1, 'name' => 'Demo Brand', 'slug' => 'demo-brand', 'image' => $path,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->assertSame([$path => 1], MediaReferences::inUse([$path]));
+        $this->assertSame([$path => ['brands' => 1]], MediaReferences::usage([$path]));
+    }
+
     public function test_two_kinds_of_user_give_no_single_label(): void
     {
         $path = 'media/products/demo-001.jpg';
