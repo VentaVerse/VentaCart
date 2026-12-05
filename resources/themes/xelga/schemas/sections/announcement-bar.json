@@ -113,9 +113,26 @@
         {
           "value": "large",
           "label": "Large"
+        },
+        {
+          "value": "custom",
+          "label": "Custom"
         }
       ],
       "control": "segmented"
+    },
+    {
+      "key": "custom_text_size",
+      "type": "range",
+      "label": "Custom text size",
+      "default": 16,
+      "min": 10,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "visible_if": {
+        "text_size": "custom"
+      }
     },
     {
       "key": "scheme",

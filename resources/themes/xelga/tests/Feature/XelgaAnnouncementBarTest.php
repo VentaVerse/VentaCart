@@ -366,8 +366,8 @@ class XelgaAnnouncementBarTest extends TestCase
         $this->assertStringContainsString('.s-announcement[data-text-size="medium"] { font-size: var(--fs-body); }', $css);
         $this->assertStringContainsString('.s-announcement[data-text-size="large"] { font-size: var(--fs-h3); }', $css);
         $this->assertMatchesRegularExpression('/\.s-announcement\[data-font="heading"\] \{[^}]*font-family: var\(--font-heading\);/', $css);
-        // The arrows are sized in em, so they grow with the text.
-        $this->assertMatchesRegularExpression('/\.announce__btn \{[^}]*width: max\(40px, 2\.5em\);/', $css);
+        // The arrows are sized in em, so they grow with the text, up to a share of a narrow bar's width.
+        $this->assertMatchesRegularExpression('/\.announce__btn \{[^}]*width: max\(40px, min\(2\.5em, 16cqi\)\);/', $css);
     }
 
     public function test_a_font_or_text_size_that_is_not_a_choice_falls_back_to_the_default(): void
@@ -383,6 +383,86 @@ class XelgaAnnouncementBarTest extends TestCase
         $settings = $this->draft('header')['sections']['announcement-1']['settings'];
         $this->assertSame('body', $settings['font']);
         $this->assertSame('small', $settings['text_size']);
+    }
+
+    public function test_the_custom_text_size_is_a_range_shown_only_for_custom(): void
+    {
+        $settings = \Themes\Xelga\Catalog\Catalog::section('announcement-bar')->settings();
+        $this->assertContains('custom', $settings['text_size']->optionValues());
+        $custom = $settings['custom_text_size'];
+        $this->assertSame('range', $custom->type);
+        $this->assertSame(16, $custom->default);
+        $this->assertSame(10.0, $custom->min());
+        $this->assertSame(40.0, $custom->max());
+        $this->assertSame(['text_size' => 'custom'], $custom->raw['visible_if']);
+
+        // Shipped bands and store templates store no custom size either.
+        $files = [base_path('resources/themes/xelga/store-templates/_defaults/header.json'), ...glob(base_path('resources/themes/xelga/store-templates/*/store.json'))];
+        foreach ($files as $file) {
+            $this->assertStringNotContainsString('"custom_text_size"', (string) file_get_contents($file), $file);
+        }
+    }
+
+    public function test_a_custom_text_size_reaches_the_bar_in_pixels(): void
+    {
+        foreach ([10, 20, 40] as $px) {
+            $tag = $this->publishedBarTag(['text_size' => 'custom', 'custom_text_size' => $px]);
+            $this->assertStringContainsString('data-text-size="custom"', $tag, (string) $px);
+            $this->assertStringContainsString("data-custom-text-size=\"{$px}\"", $tag, (string) $px);
+            $this->assertStringNotContainsString('style=', $tag, (string) $px);
+        }
+
+        // The number reaches CSS through the generated attribute rules, never a printed style.
+        $ranges = (string) file_get_contents(base_path('resources/themes/xelga/css/generated/ranges.css'));
+        foreach (range(10, 40) as $px) {
+            $this->assertStringContainsString(".s-announcement[data-custom-text-size=\"{$px}\"]{--custom-text-size:{$px}}", $ranges);
+        }
+        $this->assertStringContainsString('.s-announcement[data-text-size="custom"] { font-size: calc(var(--custom-text-size, 16) * 1px); }', $this->stylesheet());
+    }
+
+    public function test_a_custom_size_without_custom_chosen_leaves_the_bar_at_its_default_size(): void
+    {
+        $tag = $this->publishedBarTag(['custom_text_size' => 30]);
+        $this->assertStringContainsString('data-text-size="small"', $tag);
+        // Only the Custom choice reads the number.
+        $this->assertMatchesRegularExpression('/\[data-custom-text-size="30"\]\{--custom-text-size:30\}/', (string) file_get_contents(base_path('resources/themes/xelga/css/generated/ranges.css')));
+        $this->assertDoesNotMatchRegularExpression('/\.s-announcement \{[^}]*--custom-text-size/', $this->stylesheet());
+    }
+
+    public function test_a_custom_text_size_out_of_range_is_kept_in_range_and_garbage_falls_back(): void
+    {
+        $cases = [
+            [4, 10, 'Kept between 10 and 40 in steps of 1.'],
+            [400, 40, 'Kept between 10 and 40 in steps of 1.'],
+            [-12, 10, 'Kept between 10 and 40 in steps of 1.'],
+            [18.6, 19, 'Kept between 10 and 40 in steps of 1.'],
+            ['24', 24, 'Kept between 10 and 40 in steps of 1.'],
+            ['20px; color: red', 16, 'Not a number; the default was used.'],
+            ['"><script>alert(1)</script>', 16, 'Not a number; the default was used.'],
+            [true, 16, 'Not a number; the default was used.'],
+            [['20'], 16, 'Not a number; the default was used.'],
+        ];
+        $version = 0;
+        foreach ($cases as [$given, $kept, $note]) {
+            $header = $this->defaults('header');
+            $header['sections']['announcement-1']['settings'] = ['text_size' => 'custom', 'custom_text_size' => $given] + $header['sections']['announcement-1']['settings'];
+
+            $response = $this->saveDraft($this->admin(), 'header', $header, $version++)->assertOk();
+
+            $adjusted = collect((array) $response->json('data.adjusted'))->firstWhere('path', 'content.sections.announcement-1.settings.custom_text_size');
+            $this->assertNotNull($adjusted, var_export($given, true));
+            $this->assertSame($note, $adjusted['reason'], var_export($given, true));
+            $saved = $this->draft('header')['sections']['announcement-1']['settings'];
+            $this->assertSame($kept, $saved['custom_text_size'], var_export($given, true));
+            $this->assertSame('custom', $saved['text_size']);
+        }
+
+        // A whole number in range is kept as given, with no note.
+        $header = $this->defaults('header');
+        $header['sections']['announcement-1']['settings'] = ['text_size' => 'custom', 'custom_text_size' => 28] + $header['sections']['announcement-1']['settings'];
+        $response = $this->saveDraft($this->admin(), 'header', $header, $version)->assertOk();
+        $this->assertNotContains('content.sections.announcement-1.settings.custom_text_size', array_column((array) $response->json('data.adjusted'), 'path'));
+        $this->assertSame(28, $this->draft('header')['sections']['announcement-1']['settings']['custom_text_size']);
     }
 
     public function test_the_linter_refuses_shared_groups_in_an_extension_section(): void

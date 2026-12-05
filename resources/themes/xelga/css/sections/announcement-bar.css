@@ -15,6 +15,10 @@
 .s-announcement[data-text-size="medium"] { font-size: var(--fs-body); }
 .s-announcement[data-text-size="large"] { font-size: var(--fs-h3); }
 
+/* Custom: the size typed in the panel, as whole pixels. css/generated/ranges.css
+   turns the saved number into --custom-text-size, so no style is printed in the page. */
+.s-announcement[data-text-size="custom"] { font-size: calc(var(--custom-text-size, 16) * 1px); }
+
 /* Heading font: the face of the store's headings, without their capitals or tight tracking, which hurt short lines. */
 .s-announcement[data-font="heading"] {
   font-family: var(--font-heading);
@@ -58,16 +62,18 @@
   text-underline-offset: .25em;
 }
 
+/* Arrows grow with the text and never shrink below their tap size. On a
+   narrow bar a large size would leave the message too little room, so they
+   stop growing at a share of the bar's width. */
 .announce__btn {
   display: none;
-  width: max(40px, 2.5em);
-  height: max(40px, 2.5em);
+  width: max(40px, min(2.5em, 16cqi));
+  height: max(40px, min(2.5em, 16cqi));
 }
 
-/* Arrows grow with the text, and never shrink below their tap size. */
 .announce__btn .icon {
-  width: max(1rem, 1.25em);
-  height: max(1rem, 1.25em);
+  width: max(1rem, min(1.25em, 8cqi));
+  height: max(1rem, min(1.25em, 8cqi));
 }
 
 /* Static: every message in one line, wrapping on small screens */
