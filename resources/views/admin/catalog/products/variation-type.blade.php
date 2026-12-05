@@ -14,7 +14,7 @@
                     <input class="input vchip__in" type="text" x-model="type.values[valueIndex]" :name="'variant_types[' + typeIndex + '][values][' + valueIndex + ']'"
                         placeholder="Value" :aria-label="value === '' ? 'Value' : value + ' value'" @input="generateCombinations()">
                     <button type="button" class="vchip__x" :aria-label="value === '' ? 'Remove this value' : 'Remove ' + value"
-                        @click="type.values.splice(valueIndex, 1); generateCombinations(); touch()"><x-ui.icon name="x" /></button>
+                        @click="removeValue(type, typeIndex, valueIndex)"><x-ui.icon name="x" /></button>
                 </span>
             </template>
             <x-ui.button variant="ghost" size="row" icon="plus" x-on:click="type.values.push(''); touch()">Add value</x-ui.button>

@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\VariantType;
+use App\Support\CatalogAdapters\StoredVariations;
 use App\Support\Costs\ProductCost;
 use Extensions\ErpSync\Http\CostField;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ErpVariantController extends Controller
 {
@@ -117,8 +119,9 @@ class ErpVariantController extends Controller
 
     /**
      * POST /api/v1/products/{sku}/variants
-     * Create variants on an existing product.
-     * Expects variant_types + variants arrays.
+     * Set the Variations of an existing product: each row updates the stored Variation it
+     * matches (by SKU, then option values), the rest are created, and stored ones no row
+     * matches are removed. Expects variant_types + variants arrays.
      */
     public function store(Request $request, string $sku): JsonResponse
     {
@@ -144,60 +147,88 @@ class ErpVariantController extends Controller
             'variants.*.value_keys.*' => 'required|string',
         ]);
 
-        // Delete existing variant types and variants
-        $product->variants()->delete();
-        $product->variantTypes()->delete();
+        $created = DB::transaction(function () use ($product, $validated) {
+            // Read before the types are rebuilt: a stored Variation's option values are named
+            // through its types, which the next line deletes.
+            $stored = StoredVariations::read($product);
 
-        // Create variant types
-        $typeValueMap = [];
-        foreach ($validated['variant_types'] as $typeIndex => $typeData) {
-            $variantType = $product->variantTypes()->create([
-                'name' => $typeData['name'],
-                'sort_order' => $typeIndex,
-            ]);
+            // The types and their values are rebuilt; the Variations are matched (by SKU, then
+            // by option values, see VariationMatcher) so each keeps its id, and with it its
+            // specials, discounts, costs, photo, cart lines and order lines.
+            $product->variantTypes()->delete();
 
-            foreach ($typeData['values'] as $valueIndex => $valueText) {
-                $typeValue = $variantType->values()->create([
-                    'value' => $valueText,
-                    'sort_order' => $valueIndex,
+            // Create variant types
+            $typeValueMap = [];
+            $valueNames = [];
+            foreach ($validated['variant_types'] as $typeIndex => $typeData) {
+                $variantType = $product->variantTypes()->create([
+                    'name' => $typeData['name'],
+                    'sort_order' => $typeIndex,
                 ]);
-                $typeValueMap["{$typeIndex}_{$valueIndex}"] = $typeValue->id;
-            }
-        }
 
-        // Create variants
-        $created = [];
-        foreach ($validated['variants'] as $variantData) {
-            $variant = $product->variants()->create([
-                'sku' => $variantData['sku'],
-                'price' => $variantData['price'],
-                'quantity' => $variantData['quantity'] ?? 0,
-                ...CostField::columns($variantData['cost'] ?? null),
-                'weight' => $variantData['weight'] ?? null,
-                'is_active' => $variantData['status'] ?? true,
-            ]);
-
-            // Attach variant type values
-            $valueIds = [];
-            foreach ($variantData['value_keys'] as $key) {
-                if (isset($typeValueMap[$key])) {
-                    $valueIds[] = $typeValueMap[$key];
+                foreach ($typeData['values'] as $valueIndex => $valueText) {
+                    $typeValue = $variantType->values()->create([
+                        'value' => $valueText,
+                        'sort_order' => $valueIndex,
+                    ]);
+                    $typeValueMap["{$typeIndex}_{$valueIndex}"] = $typeValue->id;
+                    $valueNames["{$typeIndex}_{$valueIndex}"] = StoredVariations::valueKey($typeData['name'], $valueText);
                 }
             }
-            $variant->values()->attach($valueIds);
 
-            $created[] = [
-                'id' => $variant->id,
-                'sku' => $variant->sku,
-                'price' => $variant->price,
-                'quantity' => $variant->quantity,
-            ];
-        }
+            $rows = [];
+            foreach ($validated['variants'] as $index => $variantData) {
+                $rows[$index] = [
+                    'sku' => $variantData['sku'],
+                    'values' => array_values(array_intersect_key($valueNames, array_flip($variantData['value_keys']))),
+                ];
+            }
+            $match = $stored->match($rows);
 
-        $product->update(['has_variants' => true]);
-        $product->syncStockFromVariants();
-        // A product with Variations holds no cost of its own; each Variation carries its own.
-        app(ProductCost::class)->refresh($product);
+            // Update each matched Variation, create the rest
+            $created = [];
+            foreach ($validated['variants'] as $index => $variantData) {
+                $variant = $stored->forRow($product, $match, $index);
+                $variant->sku = $variantData['sku'];
+                $variant->fill([
+                    'price' => $variantData['price'],
+                    'quantity' => $variantData['quantity'] ?? 0,
+                    ...CostField::columns($variantData['cost'] ?? null),
+                    'weight' => $variantData['weight'] ?? null,
+                    'is_active' => $variantData['status'] ?? true,
+                ]);
+                $variant->save();
+
+                // Attach variant type values
+                $valueIds = [];
+                foreach ($variantData['value_keys'] as $key) {
+                    if (isset($typeValueMap[$key])) {
+                        $valueIds[] = $typeValueMap[$key];
+                    }
+                }
+                // sync, not attach: a matched Variation may still hold links.
+                $variant->values()->sync($valueIds);
+
+                $created[] = [
+                    'id' => $variant->id,
+                    'sku' => $variant->sku,
+                    'price' => $variant->price,
+                    'quantity' => $variant->quantity,
+                ];
+            }
+
+            // The stored Variations no row is.
+            if ($match->unmatched !== []) {
+                $product->variants()->whereKey($match->unmatched)->delete();
+            }
+
+            $product->update(['has_variants' => true]);
+            $product->syncStockFromVariants();
+            // A product with Variations holds no cost of its own; each Variation carries its own.
+            app(ProductCost::class)->refresh($product);
+
+            return $created;
+        });
 
         $data = [
             'product_id' => $product->id,

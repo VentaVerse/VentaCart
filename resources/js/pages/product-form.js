@@ -8,6 +8,7 @@
 
 import { initPriceRows } from '../admin/price-rows.js';
 import { showOwnCost, ownCost } from '../admin/cost-fields.js';
+import { dropValue } from '../admin/variation-keys.js';
 //
 // The kit's save pattern watches the form's input and change events. A control Alpine changes
 // without such an event (a chip added, a row removed) calls touch(), which raises one after the
@@ -97,6 +98,13 @@ function productForm() {
             this.variationTypes.push({ name: '', values: [''] });
         },
 
+        removeValue(type, typeIndex, valueIndex) {
+            type.values.splice(valueIndex, 1);
+            this.variations = dropValue(this.variations, typeIndex, valueIndex);
+            this.generateCombinations();
+            this.touch();
+        },
+
         removeVariationType(index) {
             this.variationTypes.splice(index, 1);
             this.generateCombinations();
@@ -134,6 +142,8 @@ function productForm() {
                 const keys = combo.map((c) => c.key);
                 const existing = previous[keys.join('|')];
                 return {
+                    // The stored Variation the row was drawn from, so the save keeps its id.
+                    id: existing?.id ?? null,
                     label: combo.map((c) => c.value).join(' / '),
                     value_keys: keys,
                     sku: existing?.sku || '',

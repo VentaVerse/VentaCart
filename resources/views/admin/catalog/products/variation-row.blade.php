@@ -1,6 +1,6 @@
 {{-- One row of the combinations table, drawn for each entry of variations on the Variations tab.
      Its values go as variants[i][value_keys][], the type and value positions that name the
-     combination. The price modifier is signed; the row's price is the product's price with it
+     combination, and a stored row's id as variants[i][id]. The price modifier is signed; the row's price is the product's price with it
      applied, shown beside it and posted as variants[i][price]. Cost and additional cost are the
      row's own, blank or 0 for no cost. A row the server refused carries
      its message under the SKU. One root element, as an Alpine loop needs. --}}
@@ -19,6 +19,8 @@
     </td>
     <td class="pin pin-2">
         <span class="vname" x-text="variation.label"></span>
+        {{-- The stored Variation this row was drawn from; a new row posts none. --}}
+        <input type="hidden" :name="'variants[' + vIndex + '][id]'" :value="variation.id || ''" :disabled="!variation.id">
         <template x-for="(key, kIndex) in variation.value_keys" :key="kIndex">
             <input type="hidden" :name="'variants[' + vIndex + '][value_keys][' + kIndex + ']'" :value="key">
         </template>

@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\Tag;
 use App\Models\VariantType;
 use App\Models\VariantTypeValue;
+use App\Support\CatalogAdapters\StoredVariations;
 use App\Support\Costs\CostFields;
 use App\Support\Costs\ProductCost;
 use App\Support\Media\MediaImage;
@@ -204,6 +205,7 @@ class ProductController extends Controller
 
             $modifier = (float) $v->price_modifier;
             return [
+                'id' => $v->id,
                 'sku' => $v->sku,
                 'price' => $v->price,
                 'modifier_sign' => $modifier < 0 ? '-' : '+',
@@ -536,6 +538,9 @@ class ProductController extends Controller
             'variant_types.*.values' => ['required', 'array', 'min:1'],
             'variant_types.*.values.*' => ['required', 'string', 'max:100'],
             'variants' => ['nullable', 'array'],
+            // The stored Variation the row was drawn from. Only a match aid: an id that is not
+            // one of this product's Variations is ignored by the save, never trusted.
+            'variants.*.id' => ['nullable', 'integer', 'min:1'],
             'variants.*.sku' => ['required', 'string', 'max:100'],
             'variants.*.quantity' => ['nullable', 'integer', 'min:0'],
             'variants.*.modifier_sign' => ['nullable', 'in:+,-'],
@@ -702,12 +707,17 @@ class ProductController extends Controller
             return;
         }
 
+        // Read before the types are rebuilt: a stored Variation's option values are named
+        // through its types, which the next line deletes.
+        $stored = StoredVariations::read($product);
+
         // The types and their values ARE rebuilt: nothing outside this product
         // references them, and the pivot is re-attached below.
         $product->variantTypes()->delete();
 
         // Create variant types and their values
         $typeValueMap = [];
+        $valueNames = [];
         foreach ($variantTypesData as $typeIndex => $typeData) {
             if (empty($typeData['name'])) {
                 continue;
@@ -729,16 +739,30 @@ class ProductController extends Controller
                 ]);
 
                 $typeValueMap["{$typeIndex}_{$valueIndex}"] = $typeValue->id;
+                $valueNames["{$typeIndex}_{$valueIndex}"] = StoredVariations::valueKey($typeData['name'], $valueText);
             }
         }
 
-        // Create variant combinations
-        $keptIds = [];
-
-        foreach ($variantsData as $variantData) {
-            if (empty($variantData['sku'])) {
+        // Which stored Variation each row is: by its id, then its SKU, then its option values
+        // (see VariationMatcher). A routine edit must not hand a Variation a new id, because
+        // its specials, discounts, costs, cart lines and order lines all point at that id.
+        $rows = [];
+        foreach ($variantsData as $index => $variantData) {
+            if (! is_array($variantData) || empty($variantData['sku'])) {
                 continue;
             }
+            $values = [];
+            foreach ((array) ($variantData['value_keys'] ?? []) as $key) {
+                if (is_string($key) && isset($valueNames[$key])) {
+                    $values[] = $valueNames[$key];
+                }
+            }
+            $rows[$index] = ['id' => $variantData['id'] ?? null, 'sku' => $variantData['sku'], 'values' => $values];
+        }
+        $match = $stored->match($rows);
+
+        foreach ($rows as $index => $row) {
+            $variantData = $variantsData[$index];
 
             $weight = !empty($variantData['weight']) ? $variantData['weight'] : null;
 
@@ -779,25 +803,14 @@ class ProductController extends Controller
                 }
             }
 
-            // Matched, not recreated.
-            //
-            // This method used to delete every variant and build them again,
-            // so a routine product edit churned every variant id. Order lines
-            // carry product_variant_id with ON DELETE SET NULL, which means
-            // each save quietly cut the link between an order and the exact
-            // colourway it sold: the denormalised sku and label on the line
-            // survived, the machine link did not. legacy_oc_id went the same
-            // way, and so did anything else the form does not round-trip.
-            //
-            // SKU is the identity: it is required, unique across the store,
-            // and it is what the ERP matches on too.
-            $variant = $product->variants()->firstOrNew(['sku' => $variantData['sku']]);
+            // Matched, not recreated: a stored Variation is updated in place, so anything the
+            // form does not round-trip (legacy_oc_id, the links that point at its id) stays.
+            $variant = $stored->forRow($product, $match, $index);
+            $variant->sku = $variantData['sku'];
             $variant->fill($fields);
             // The Variation's cost reads its product's price without another query.
             $variant->setRelation('product', $product);
             $variant->save();
-
-            $keptIds[] = $variant->id;
 
             // Attach variant type values
             $valueIds = [];
@@ -811,8 +824,10 @@ class ProductController extends Controller
             $variant->values()->sync($valueIds);
         }
 
-        // Only what the merchant actually removed on screen.
-        $product->variants()->whereNotIn('id', $keptIds)->delete();
+        // Only what the merchant actually removed on screen: the stored Variations no row is.
+        if ($match->unmatched !== []) {
+            $product->variants()->whereKey($match->unmatched)->delete();
+        }
 
         $product->update(['has_variants' => $product->variants()->count() > 0]);
     }

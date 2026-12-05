@@ -8,6 +8,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Support\CatalogAdapters\StoredVariations;
 use Extensions\ErpSync\Http\CostField;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -647,19 +648,16 @@ class ErpProductController extends Controller
      */
     private function syncVariantsFromErp(Product $product, array $variants): void
     {
-        // What the merchant set by hand, kept when the ERP says nothing about
-        // it. A variant photo is merchandising, chosen in the admin, so the
-        // ERP overrides it only when it actually sends one.
-        $keptImages = $product->variants()->pluck('image', 'sku')->filter()->all();
+        // Read before the types are rebuilt: a stored Variation's option values are named
+        // through its types, which the next line deletes.
+        $stored = StoredVariations::read($product);
 
         // The types and their values are rebuilt; nothing outside this product
-        // references them and the pivot is re-synced below. The VARIANTS are
-        // matched by SKU rather than recreated: order lines carry
-        // product_variant_id with ON DELETE SET NULL, so recreating them cut
-        // an order's link to the exact colourway it sold on every push, and
-        // took legacy_oc_id with it.
+        // references them and the pivot is re-synced below. The Variations are
+        // matched instead (by SKU, then by option value, see VariationMatcher):
+        // order lines, cart lines, specials, discounts and costs all point at a
+        // Variation id, so recreating one cuts all of those links.
         $product->variantTypes()->delete();
-        $keptIds = [];
 
         // Group by option_name to build variant types
         // e.g. "Color" => ["Red", "Blue"], "Size" => ["S", "M"]
@@ -693,22 +691,35 @@ class ErpProductController extends Controller
             }
         }
 
-        // Create each variant and attach its type values
-        foreach ($variants as $v) {
-            $variant = $product->variants()->updateOrCreate(
-                ['sku' => $v['sku']],
-                [
-                    'price' => $v['price'],
-                    // A cost the push leaves out keeps what is stored.
-                    ...(array_key_exists('cost', $v) ? CostField::columns($v['cost']) : []),
-                    'quantity' => $v['quantity'] ?? 0,
-                    'weight' => $v['weight'] ?? null,
-                    'is_active' => $v['status'] ?? true,
-                    'image' => $this->resolveVariantImage($v, $keptImages),
-                ]
-            );
+        // The payload carries no Variation ids, so a row is matched by its SKU, then by its
+        // one option value.
+        $rows = [];
+        foreach ($variants as $index => $v) {
+            $rows[$index] = [
+                'sku' => $v['sku'],
+                'values' => [StoredVariations::valueKey($v['option_name'], $v['name'])],
+            ];
+        }
+        $match = $stored->match($rows);
 
-            $keptIds[] = $variant->id;
+        // Update each matched Variation, create the rest, and attach their type values
+        foreach ($variants as $index => $v) {
+            $variant = $stored->forRow($product, $match, $index);
+            // A Variation photo is merchandising, chosen in the admin, so the ERP
+            // overrides it only when it actually sends one.
+            $keptImage = $variant->exists ? $variant->image : null;
+
+            $variant->sku = $v['sku'];
+            $variant->fill([
+                'price' => $v['price'],
+                // A cost the push leaves out keeps what is stored.
+                ...(array_key_exists('cost', $v) ? CostField::columns($v['cost']) : []),
+                'quantity' => $v['quantity'] ?? 0,
+                'weight' => $v['weight'] ?? null,
+                'is_active' => $v['status'] ?? true,
+                'image' => $this->resolveVariantImage($v, $keptImage),
+            ]);
+            $variant->save();
 
             $valueKey = "{$v['option_name']}:{$v['name']}";
             $variant->values()->sync(
@@ -716,8 +727,10 @@ class ErpProductController extends Controller
             );
         }
 
-        // Only what this push actually dropped.
-        $product->variants()->whereNotIn('id', $keptIds)->delete();
+        // Only what this push actually dropped: the stored Variations no row is.
+        if ($match->unmatched !== []) {
+            $product->variants()->whereKey($match->unmatched)->delete();
+        }
 
         // Sync product quantity (switched-on variants only) and flag
         $product->update(['has_variants' => true]);
@@ -828,10 +841,9 @@ class ErpProductController extends Controller
      * of the rule for the product's own images, where a missing one means the
      * whole push is rejected.
      */
-    private function resolveVariantImage(array $variant, array $keptImages): ?string
+    private function resolveVariantImage(array $variant, ?string $kept): ?string
     {
         $given = $variant['image'] ?? null;
-        $kept = $keptImages[$variant['sku']] ?? null;
 
         if ($given === null || $given === '') {
             return $kept;
