@@ -14,7 +14,7 @@
      page are the kit's own (data-confirm). --}}
 @php
     $vFramed = \App\Support\AdminFrame::embedded();
-    $vFavicon = \App\Support\StoreIdentity::faviconUrl();
+    $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
     $vSuccess = session('success');
     $vStyles = [
         ...\App\Support\AdminShell::frameEntries(),

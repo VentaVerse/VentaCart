@@ -31,7 +31,7 @@
     $vGroups = \App\Support\SettingsNav::shellGroups($vUser, $active);
     $vDocTitle = ($title === 'Settings' && $vItem !== null && ! $landing) ? $vItem['label'] : $title;
     $vFramed = \App\Support\AdminFrame::embedded();
-    $vFavicon = \App\Support\StoreIdentity::faviconUrl();
+    $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
     $vSuccess = session('success');
     $vStyles = [
         ...\App\Support\AdminShell::frameEntries(),

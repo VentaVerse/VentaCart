@@ -60,7 +60,7 @@ class StoreIdentityAssetsTest extends TestCase
     public function test_logo_upload_stores_the_file_and_writes_the_setting(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->image('anything.png', 480, 120),
         ])->assertRedirect(route('admin.settings.section', 'general'));
 
@@ -70,19 +70,19 @@ class StoreIdentityAssetsTest extends TestCase
         $this->assertStringStartsWith('identity/', $path);
         $this->assertStringEndsWith('.png', $path);
         Storage::disk('public')->assertExists($path);
-        $this->assertSame('New Gear Day', $this->setting('site_name'));
+        $this->assertSame('Demo Store', $this->setting('site_name'));
     }
 
     public function test_favicon_upload_accepts_png_and_ico_and_safe_svg(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'favicon' => UploadedFile::fake()->image('f.png', 64, 64),
         ])->assertSessionHasNoErrors();
         $this->assertStringEndsWith('.png', (string) $this->setting('favicon'));
 
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'favicon' => $this->icoFile(),
         ])->assertSessionHasNoErrors();
         $this->assertStringEndsWith('.ico', (string) $this->setting('favicon'));
@@ -90,7 +90,7 @@ class StoreIdentityAssetsTest extends TestCase
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
             .'<rect width="16" height="16" fill="#1E4368"/></svg>';
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'favicon' => UploadedFile::fake()->createWithContent('m.svg', $svg),
         ])->assertSessionHasNoErrors();
         $this->assertStringEndsWith('.svg', (string) $this->setting('favicon'));
@@ -101,7 +101,7 @@ class StoreIdentityAssetsTest extends TestCase
     {
         // Real PNG bytes wearing a filename that wants to be executed.
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->image('shell.php.png', 64, 64),
         ])->assertSessionHasNoErrors();
 
@@ -116,14 +116,14 @@ class StoreIdentityAssetsTest extends TestCase
     public function test_replacing_the_logo_deletes_the_previous_file(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->image('one.png', 300, 100),
         ]);
         $first = (string) $this->setting('logo');
         Storage::disk('public')->assertExists($first);
 
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->image('two.png', 300, 100),
         ]);
         $second = (string) $this->setting('logo');
@@ -138,7 +138,7 @@ class StoreIdentityAssetsTest extends TestCase
     public function test_removing_an_asset_clears_the_setting_and_deletes_the_file(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->image('one.png', 300, 100),
             'favicon' => UploadedFile::fake()->image('f.png', 32, 32),
         ]);
@@ -159,7 +159,7 @@ class StoreIdentityAssetsTest extends TestCase
 
     public function test_only_the_two_marks_are_removable(): void
     {
-        $this->putSetting('site_name', 'New Gear Day');
+        $this->putSetting('site_name', 'Demo Store');
 
         // The route constraint refuses anything else, so the request never
         // reaches the controller and no other identity row can be wiped.
@@ -168,7 +168,7 @@ class StoreIdentityAssetsTest extends TestCase
         $response = $this->delete('/'.config('admin.prefix', 'admin').'/settings/identity/site_name');
 
         $this->assertTrue($response->isClientError());
-        $this->assertSame('New Gear Day', $this->setting('site_name'));
+        $this->assertSame('Demo Store', $this->setting('site_name'));
     }
 
     // -------------------------------------------------------------- rejection
@@ -176,7 +176,7 @@ class StoreIdentityAssetsTest extends TestCase
     public function test_a_non_image_is_rejected(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->createWithContent('logo.png', '<?php echo "hi";'),
         ])->assertSessionHasErrors('logo');
 
@@ -187,7 +187,7 @@ class StoreIdentityAssetsTest extends TestCase
     public function test_an_oversized_file_is_rejected(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->image('huge.png', 400, 120)->size(4096),
         ])->assertSessionHasErrors('logo');
 
@@ -201,7 +201,7 @@ class StoreIdentityAssetsTest extends TestCase
             .'<script>alert(1)</script><rect width="16" height="16"/></svg>';
 
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'favicon' => UploadedFile::fake()->createWithContent('bad.svg', $svg),
         ])->assertSessionHasErrors('favicon');
 
@@ -214,7 +214,7 @@ class StoreIdentityAssetsTest extends TestCase
             .'<rect width="16" height="16" onload="alert(1)"/></svg>';
 
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'favicon' => UploadedFile::fake()->createWithContent('bad.svg', $svg),
         ])->assertSessionHasErrors('favicon');
     }
@@ -224,7 +224,7 @@ class StoreIdentityAssetsTest extends TestCase
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16"/></svg>';
 
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'logo' => UploadedFile::fake()->createWithContent('logo.svg', $svg),
         ])->assertSessionHasErrors('logo');
     }
@@ -232,7 +232,7 @@ class StoreIdentityAssetsTest extends TestCase
     public function test_a_favicon_far_larger_than_an_icon_is_rejected(): void
     {
         $this->post(route('admin.settings.identity.update'), [
-            'site_name' => 'New Gear Day',
+            'site_name' => 'Demo Store',
             'favicon' => UploadedFile::fake()->image('f.png', 1200, 1200),
         ])->assertSessionHasErrors('favicon');
     }
@@ -262,17 +262,17 @@ class StoreIdentityAssetsTest extends TestCase
         $this->assertStringNotContainsString('class="nav__name"', $html);
     }
 
-    public function test_the_sidebar_falls_back_to_the_mark_when_no_logo_is_set(): void
+    public function test_the_sidebar_wears_the_application_logo_when_no_logo_is_set(): void
     {
         $this->putSetting('logo', null);
         $this->putSetting('site_name', 'Demo Store');
 
         $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
-        // No logo: the letter mark, then the store's name.
-        $this->assertStringContainsString('<span class="nav__mark" aria-hidden="true">D</span>', $html);
-        $this->assertStringContainsString('<span class="nav__name">Demo Store</span>', $html);
-        $this->assertStringNotContainsString('class="nav__logo"', $html);
+        // No upload yet: the application's logo, named for the store.
+        $this->assertStringContainsString('<img class="nav__logo" src="' . asset('images/brand/ventacart-logo.png') . '" alt="Demo Store">', $html);
+        $this->assertStringNotContainsString('class="nav__mark"', $html);
+        $this->assertFileExists(public_path('images/brand/ventacart-logo.png'));
     }
 
     public function test_the_sidebar_falls_back_when_the_file_is_missing_from_disk(): void
@@ -282,8 +282,22 @@ class StoreIdentityAssetsTest extends TestCase
 
         $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
-        $this->assertStringContainsString('class="nav__mark"', $html);
+        $this->assertStringContainsString(asset('images/brand/ventacart-logo.png'), $html);
         $this->assertStringNotContainsString('identity/gone.png', $html);
+    }
+
+    public function test_the_admin_wears_the_application_icon_but_the_storefront_does_not(): void
+    {
+        $this->putSetting('favicon', null);
+        $this->putSetting('logo', null);
+
+        $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
+
+        $this->assertStringContainsString(asset('images/brand/ventacart-icon.png'), $html);
+        $this->assertFileExists(public_path('images/brand/ventacart-icon.png'));
+        // A shop never wears the platform's marks.
+        $this->assertNull(\App\Support\StoreIdentity::logoUrl());
+        $this->assertNull(\App\Support\StoreIdentity::faviconUrl());
     }
 
     public function test_the_admin_head_links_the_favicon(): void

@@ -71,9 +71,10 @@ class AdminShell
             'nav' => $user instanceof User ? self::nav(AdminNav::groups($user), NavBadges::counts()) : [],
             'home' => Route::has('admin.dashboard') ? route('admin.dashboard') : url('/'),
             // The person signed in runs a store; the store's own name and
-            // logo (the ones set under General) are what the admin wears.
+            // logo (the ones set under Branding) are what the admin wears,
+            // with the application's logo until one is uploaded.
             'brand' => StoreIdentity::name(),
-            'logo' => StoreIdentity::logoUrl(),
+            'logo' => StoreIdentity::adminLogoUrl(),
             'user' => $user,
             'accountUrl' => Route::has('admin.profile.edit') ? route('admin.profile.edit') : null,
             'passwordUrl' => Route::has('password.update') ? route('password.update') : null,

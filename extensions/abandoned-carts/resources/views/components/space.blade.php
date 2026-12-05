@@ -34,7 +34,7 @@
     $vLine = $line ?? ($back === null ? ($item['line'] ?? null) : null);
     $vBack = is_array($back) && count($back) === 2 ? array_values($back) : null;
     $vFramed = \App\Support\AdminFrame::embedded();
-    $vFavicon = \App\Support\StoreIdentity::faviconUrl();
+    $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
     $vSuccess = session('success');
     $vError = session('error');
     $vStyles = [

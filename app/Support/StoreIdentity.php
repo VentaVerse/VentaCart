@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Storage;
  * logo and one favicon (group 'identity', paths on the public disk),
  * resolved here for the storefront and the admin alike, so the two can
  * never disagree about what the store is called or which mark it wears.
- * The admin holds that one logo on a light plate rather than asking for a
- * second, reversed copy of it.
+ * Until the store uploads its own, the admin wears the application's logo
+ * and icon; the storefront shows the store's name alone.
  *
  * The one thing this adds over an inline settings lookup is an existence
  * check. A settings row outlives the file it names: a logo deleted from
@@ -52,6 +52,23 @@ class StoreIdentity
     public static function faviconUrl(): ?string
     {
         return static::resolve()['favicon'];
+    }
+
+    /**
+     * The logo the admin wears: the store's own, else the application's.
+     * A fresh install has no upload yet, and a letter mark alone reads as
+     * unfinished; the storefront never falls back to it, since a shop must
+     * not wear the platform's mark.
+     */
+    public static function adminLogoUrl(): string
+    {
+        return static::logoUrl() ?? asset('images/brand/ventacart-logo.png');
+    }
+
+    /** The browser icon the admin wears: the store's own, else the application's. */
+    public static function adminFaviconUrl(): string
+    {
+        return static::faviconUrl() ?? asset('images/brand/ventacart-icon.png');
     }
 
     /** First character of the store's name, for the fallback mark. */

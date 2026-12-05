@@ -428,7 +428,7 @@ class AdminFrameTest extends TestCase
 
     // ------------------------------------------------------------- brand and sign-in
 
-    public function test_the_sign_in_page_shows_the_store_name_with_no_logo(): void
+    public function test_the_sign_in_page_shows_the_application_logo_until_the_store_uploads_one(): void
     {
         User::factory()->create();
         Setting::updateOrCreate(['group' => 'identity', 'key' => 'site_name'], ['value' => 'Demo Store']);
@@ -439,8 +439,7 @@ class AdminFrameTest extends TestCase
 
         $html = $this->get(route('login'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('~<div class="auth__brand">\s*<span class="auth__name">Demo Store</span>\s*</div>~', $html);
-        $this->assertStringNotContainsString('auth__logo', $html);
+        $this->assertStringContainsString('<img class="auth__logo" src="' . asset('images/brand/ventacart-logo.png') . '" alt="Demo Store">', $html);
         $this->assertStringContainsString('<h1 class="auth__title">Sign in</h1>', $html);
         $this->assertStringContainsString('<title>Sign in: Demo Store</title>', $html);
         $this->assertStringNotContainsString('class="nav"', $html);

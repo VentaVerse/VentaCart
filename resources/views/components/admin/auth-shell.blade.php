@@ -8,7 +8,7 @@
     $vShell = \App\Support\AdminShell::props(null);
     $vStoreName = (string) $vShell['brand'];
     $vLogo = $vShell['logo'];
-    $vFavicon = \App\Support\StoreIdentity::faviconUrl();
+    $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
     $vStatus = session('status');
 @endphp
 <!DOCTYPE html>

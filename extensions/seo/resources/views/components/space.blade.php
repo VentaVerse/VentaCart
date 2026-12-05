@@ -43,7 +43,7 @@
     $vHeading = $heading ?? $item['label'] ?? $title;
     $vLine = $line ?? ($item['line'] ?? null);
     $vFramed = \App\Support\AdminFrame::embedded();
-    $vFavicon = \App\Support\StoreIdentity::faviconUrl();
+    $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
     $vSuccess = session('success');
     $vError = session('error');
     $vStyles = [
