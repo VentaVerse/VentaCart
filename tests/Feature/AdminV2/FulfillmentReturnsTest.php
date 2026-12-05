@@ -264,4 +264,19 @@ class FulfillmentReturnsTest extends TestCase
             ->assertSee('Failed Delivery') // humanized raw status (no labels configured -> ucwords fallback)
             ->assertSeeInOrder(['Failed Delivery', optional($order->created_at)->format('M d, Y')]);
     }
+
+    public function test_a_courier_status_code_reads_as_the_couriers_own_words_before_any_refresh(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->installExtension();
+
+        $this->makeOrder('5001', 'SPXPH-DEMO-001', 'spx', [
+            'timeline' => [['status' => '5001', 'at' => 1000]],
+        ]);
+
+        $this->get($this->returnsUrl())
+            ->assertOk()
+            ->assertSee('Pickup Failed')
+            ->assertDontSee('>5001<', false);
+    }
 }

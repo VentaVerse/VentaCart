@@ -12,7 +12,14 @@
         if (! array_key_exists($provider, $statusLabelsByProvider)) {
             $raw = \App\Models\Setting::where('group', 'courier')->where('key', $provider.'_status_labels')->value('value');
             $decoded = $raw ? (json_decode($raw, true) ?: []) : [];
-            $statusLabelsByProvider[$provider] = is_array($decoded) ? $decoded : [];
+            $labels = is_array($decoded) ? $decoded : [];
+            // A courier with a fixed vocabulary reads right before anyone presses Refresh; the
+            // cached labels still win for any code they cover.
+            $courierInstance = \Extensions\CourierFulfillment\CourierManager::get($provider);
+            if ($courierInstance && method_exists($courierInstance, 'statusLabels')) {
+                $labels += $courierInstance->statusLabels();
+            }
+            $statusLabelsByProvider[$provider] = $labels;
         }
 
         return $statusLabelsByProvider[$provider][$status] ?? ucwords(str_replace('_', ' ', $status));
