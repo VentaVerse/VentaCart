@@ -440,7 +440,7 @@ function startDescriptionEditor() {
         remove_script_host: true,
         setup(editor) {
             // The editor lives outside the form's input events; it writes back to the textarea
-            // and raises input on every edit, so the save bar and the leave guard see it.
+            // and raises input on every edit, so the dirty check and the leave guard see it.
             editor.on('input change undo redo', () => {
                 editor.save();
                 raiseInput();

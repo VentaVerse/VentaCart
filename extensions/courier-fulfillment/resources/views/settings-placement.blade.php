@@ -1,7 +1,7 @@
 {{-- Status Mapping: each order status with the queue tab it sits in, whether reaching it emails
      the customer, and how many orders hold it. Statuses not placed yet come first, with Suggest
      tabs filling their empty selects from each row's suggestion without saving. One form, saved
-     from the header or the save bar. --}}
+     from the header. --}}
 @php
     $formId = 'placement-form';
     // The empty value is a real choice, and its label says the one thing that is not obvious:
@@ -16,7 +16,6 @@
 @endphp
 <x-courier-fulfillment::space title="Status mapping" active="status-mapping">
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <x-ui.form :id="$formId" :action="route('admin.fulfillment.settings.placement.update')" autocomplete="off">
         @foreach ($sections as [$sheetTitle, $sheetLine, $rows, $isUnplaced])

@@ -83,7 +83,7 @@ export function registerMenuTree(Alpine) {
                 this.items = [...this.items];
                 this.say(message + '. Save to keep it.');
                 // The payload field takes the new arrangement on the next redraw; the form is told
-                // after it, so the save bar compares the arrangement as it now stands.
+                // after it, so the dirty check compares the arrangement as it now stands.
                 this.$nextTick(() => {
                     root.dispatchEvent(new Event('change', { bubbles: true }));
                     this.refocus(id, action);

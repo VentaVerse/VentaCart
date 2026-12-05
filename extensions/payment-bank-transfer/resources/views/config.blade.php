@@ -1,5 +1,5 @@
 {{-- Bank Transfer's configuration: the checkout label and the order status a transfer checkout
-     takes, saved from the page's save bar; then the bank accounts offered at checkout, each with
+     takes, saved from the page header; then the bank accounts offered at checkout, each with
      its QR code, a row menu with Edit and Delete behind the kit's confirm, and Add account. --}}
 <form id="pay-config-form" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">
     @csrf

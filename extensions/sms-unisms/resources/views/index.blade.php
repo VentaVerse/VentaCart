@@ -3,7 +3,7 @@
      address and the on switch, then two checks that post without saving: the connection test and
      a test message to a number you type. Status and message holds the template book: each
      template is the text one order status sends, with a live preview rendered by the server.
-     Both tabs are one form, saved from the header or the save bar; a refused save opens the tab
+     Both tabs are one form, saved from the header; a refused save opens the tab
      of its first error. Log lists every attempt, opened for its payload and response. The
      extension's own actions sit in the header. --}}
 @php
@@ -25,7 +25,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
@@ -100,7 +99,7 @@
 
             <div role="tabpanel" id="sms-panel-messages" aria-labelledby="sms-tab-messages" @if ($open !== 'messages') hidden @endif>
                 {{-- Every template is a set of real fields in this one form, so adding, editing and
-                     deleting only raise the save bar, and Discard puts everything back. Only the
+                     deleting only mark the form changed, and Save writes them all. Only the
                      chosen template shows; the rest stay in the form, hidden. --}}
                 <section class="sheet" aria-labelledby="sms-templates-title"
                     x-data="{

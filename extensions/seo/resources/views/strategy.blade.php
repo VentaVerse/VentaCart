@@ -1,6 +1,6 @@
 {{-- The strategy: what the engine knows about the store when it writes (the store, its market, its
      voice, and the phrases to use and to avoid). Every generated title and description draws on
-     it. One form, saved from the header or the save bar. --}}
+     it. One form, saved from the header. --}}
 @php
     $formId = 'seo-strategy-form';
     $areas = [
@@ -15,7 +15,6 @@
     <x-slot:actions>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <form id="{{ $formId }}" method="POST" action="{{ route('admin.extensions.seo.save-strategy') }}" autocomplete="off" data-save-mode="page">
         @csrf

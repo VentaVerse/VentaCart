@@ -1,5 +1,5 @@
 {{-- An admin user's page, for adding a user ($user null) or for one user, in the settings pane.
-     One page form; Save sits in the header and in the save bar, and Delete in the header's
+     One page form; Save sits in the header, and Delete in the header's
      overflow menu behind the kit's confirm (never on your own page). A saved user's page has no
      password field until Change password is pressed, so a browser finds no sign-in form to fill
      with the admin's own saved details. --}}
@@ -28,9 +28,6 @@
         @endif
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($errors->any())
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

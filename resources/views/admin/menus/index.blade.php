@@ -1,7 +1,7 @@
 {{-- Content > Menus: the store's menus, which the theme draws. A switch of real links picks the
      menu the page edits, so it works with JavaScript off. The menu's items are a tree arranged with
      each row's move buttons; the arrangement (order and nesting) is the page's one save, from the
-     header or the save bar. Each item opens its own page to edit, and Add an item is its own form
+     header. Each item opens its own page to edit, and Add an item is its own form
      under the tree. Add a menu, Rename and Delete menu each have their own small form: Add a menu
      and Rename in kit modals, Delete menu behind the kit's confirm. --}}
 @php
@@ -34,7 +34,6 @@
         </x-ui.row-menu>
         <x-ui.save-actions form="menu-arrange-form" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar form="menu-arrange-form" /></x-slot:savebar>
     @if (is_string(session('error')) && session('error') !== '')
         <x-slot:banners>
             <x-ui.banner state="bad" data-refusal><strong>{{ session('error') }}</strong></x-ui.banner>

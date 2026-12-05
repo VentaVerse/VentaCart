@@ -61,9 +61,6 @@
         @stack('head')
     </x-slot:head>
 
-    @isset($savebar)
-        <x-slot:savebar>{{ $savebar }}</x-slot:savebar>
-    @endisset
 
     <x-ui.settings-shell title="SEO" :groups="$groups" :list-url="route('admin.extensions.seo.dashboard')"
         :heading="$vHeading" :line="$vLine">

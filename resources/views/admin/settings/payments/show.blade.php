@@ -1,8 +1,8 @@
 {{-- One payment method's page, under a link back to Payments, in two tabs (the open one is in
      the address, ?tab=): Configuration, the method extension's own form, and Availability, the
-     method's one availability rule. Each tab's form saves from its own save bar. The header
-     carries the method's extension actions, the same main button and row menu as the
-     Extensions list. --}}
+     method's one availability rule. Each tab's form has its own header Save, shown only while
+     that form has changes. The header also carries the method's extension actions, the same
+     main button and row menu as the Extensions list. --}}
 @php
     $tabs = ['config' => 'Configuration', 'availability' => 'Availability'];
     $open = array_key_exists((string) request('tab'), $tabs) ? (string) request('tab') : 'config';
@@ -11,15 +11,13 @@
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
 @endphp
 <x-admin.page :title="$name" :line="$description" :trail="[['Payments', route('admin.payment-settings.index')]]" :styles="['resources/css/pages/settings.css']">
-    @if ($module)
-        <x-slot:actions>
+    <x-slot:actions>
+        @if ($module)
             @include('admin.extensions.partials.row-actions')
-        </x-slot:actions>
-    @endif
-    <x-slot:savebar>
-        <x-ui.savebar form="pay-config-form" />
-        <x-ui.savebar form="pay-availability-form" />
-    </x-slot:savebar>
+        @endif
+        <x-ui.button type="submit" variant="primary" form="pay-config-form" data-when-dirty hidden>Save</x-ui.button>
+        <x-ui.button type="submit" variant="primary" form="pay-availability-form" data-when-dirty hidden>Save</x-ui.button>
+    </x-slot:actions>
     @if ($errors->any() || (is_string(session('error')) && session('error') !== ''))
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>{{ session('error') ?: 'Nothing was saved. Check the fields marked below.' }}</strong></x-ui.banner>

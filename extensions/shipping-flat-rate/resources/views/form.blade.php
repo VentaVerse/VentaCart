@@ -1,6 +1,6 @@
 {{-- One flat rate, for adding one ($rate null) and for one on file. A record under a link back
      to Flat Rate: the name shoppers see, the cost, its geo zone and customer group, its order
-     and whether it is active. Save in the header and the save bar, Delete in the overflow menu
+     and whether it is active. Save in the header, Delete in the overflow menu
      behind the kit's confirm. The fields post as before. --}}
 @php
     $creating = $rate === null;
@@ -28,9 +28,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

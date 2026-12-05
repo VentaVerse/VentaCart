@@ -8,7 +8,6 @@
 @endphp
 <x-admin.settings-shell active="general" :landing="$landing ?? false">
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <x-ui.form :id="$formId" :action="route('admin.settings.identity.update')" autocomplete="off">
         <x-ui.settings-sheet title="Store" line="The name shoppers see, and how they reach you.">

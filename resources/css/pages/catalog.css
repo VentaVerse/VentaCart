@@ -10,9 +10,6 @@
 .seo-opt__item + .seo-opt__item { margin-top: var(--space-3); }
 .seo-opt__acts { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 
-/* The category list: the header's Save order shows only while the arranged order is unsaved. */
-body:not(.is-dirty) .order-save { display: none; }
-
 /* On a phone the counts take only their figures' width, so a name keeps whole words, and a
    name with no second line sits level with its picture. */
 @media (max-width: 719px) {

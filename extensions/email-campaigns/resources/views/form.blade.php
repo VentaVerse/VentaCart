@@ -2,7 +2,7 @@
      holds the message: on a new campaign a template to start from, then the subject and the body
      with its placeholders. The side column holds the audience and its two live figures (how many
      it holds, and how many will get the email once those who opted out are left out). Save draft
-     and Send now (behind the kit's confirm) sit in the header, and the save bar saves a draft;
+     and Send now (behind the kit's confirm) sit in the header;
      Save as template and a test send to your own address sit in the overflow menu. Both post
      without leaving the page, so nothing typed is lost. A sent campaign is a record: read only,
      with no actions. --}}
@@ -35,9 +35,6 @@
                 data-confirm-text="Everyone in the audience who has not opted out of email gets it right away. This cannot be undone."
                 data-confirm-label="Send now">Send now</x-ui.button>
         </x-slot:actions>
-        <x-slot:savebar>
-            <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" save-label="Save draft" />
-        </x-slot:savebar>
     @endunless
     @if ($failed || $locked)
         <x-slot:banners>

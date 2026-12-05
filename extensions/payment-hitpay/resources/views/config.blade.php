@@ -1,7 +1,7 @@
 {{-- HitPay's configuration: the checkout label, the mode, that mode's API key and salt, and the
      order status a paid checkout takes. A saved key is never sent back to the page: its field
-     stays blank with a hint naming the last four, and a blank field keeps it. Saved from the
-     page's save bar. --}}
+     stays blank with a hint naming the last four, and a blank field keeps it. Saved from the page
+     header. --}}
 @php
     $mode = $settings['payment']['hitpay_mode'] ?? 'sandbox';
     // A masked value is asterisks plus the last four; a value that no longer decrypts is fully

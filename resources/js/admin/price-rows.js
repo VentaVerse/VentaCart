@@ -4,7 +4,7 @@
  * save. With it the spare row stays hidden (still in the form, and blank, so it is dropped) until
  * Add, and an empty list shows its empty state. A new row takes a key no row of its list has, so
  * each row keeps the key its errors come back under. Every change raises a bubbling input event,
- * so the page's save bar sees it.
+ * so the page's dirty check sees it.
  *
  * The pure helpers are exported for tests; initPriceRows() wires a page.
  */

@@ -16,7 +16,7 @@ use Tests\TestCase;
 /**
  * The coupon list, the coupon page and the coupon settings, drawn with the admin UI kit: the
  * list's search and filters, its rows, menu and pager, and its empty states; the record with Save
- * in the header and the save bar, the restriction pickers filled from the saved restrictions, and
+ * in the header, the restriction pickers filled from the saved restrictions, and
  * Delete in the overflow menu; and the settings page's one sheet. The writes are the same as
  * before.
  */
@@ -133,7 +133,7 @@ class CouponAdminTest extends TestCase
         $this->assertStringNotContainsString('type="search" name="search"', $html);
     }
 
-    public function test_the_new_coupon_page_is_a_kit_record_with_cancel_in_the_save_bar(): void
+    public function test_the_new_coupon_page_is_a_kit_record_with_no_cancel(): void
     {
         $html = $this->get(route('admin.coupons.create'))->assertOk()->getContent();
 
@@ -142,7 +142,7 @@ class CouponAdminTest extends TestCase
         $this->assertStringContainsString('data-save-mode="page"', $html);
         $this->assertStringContainsString('action="'.route('admin.coupons.store').'"', $html);
         $this->assertStringContainsString('Create coupon', $html);
-        $this->assertStringContainsString('data-cancel', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringNotContainsString('coupon-more', $html);
         foreach (['restriction_products', 'restriction_categorys', 'restriction_brands'] as $name) {
             $this->assertStringContainsString('name="'.$name.'" value="[]"', $html);
@@ -169,7 +169,7 @@ class CouponAdminTest extends TestCase
         $this->assertStringContainsString('name="restriction_categorys" value="['.$category->id.']"', $html);
         $this->assertStringContainsString('name="restriction_brands" value="['.$brand->id.']"', $html);
         $this->assertStringContainsString('Demo Pedal (DEMO-001)', $html);
-        $this->assertStringContainsString('data-discard', $html);
+        $this->assertStringNotContainsString('data-discard', $html);
         // Delete sits in the header's overflow menu, behind the kit's confirm.
         $this->assertMatchesRegularExpression('/id="coupon-more".*?action="'.preg_quote(route('admin.coupons.destroy', $coupon), '/').'".*?data-confirm="Delete WELCOME10\?"/s', $html);
     }

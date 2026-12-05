@@ -1,5 +1,5 @@
-{{-- Order statuses, in the settings pane: every status as an editable row, saved together from
-     the header or the save bar, and a short form to add a status under the list. Each row says
+{{-- Order statuses, in the settings pane: every status as an editable row, saved together from the
+     header, and a short form to add a status under the list. Each row says
      whether the status deducts stock (stock leaves inventory at it, and comes back when an order
      moves to a status without it), counts as revenue, lets the customer cancel (and the status a
      cancellation changes to), its tone, its place in the list, and whether it is the default; the
@@ -18,9 +18,6 @@
         <x-slot:actions>
             <x-ui.save-actions :form="$formId" />
         </x-slot:actions>
-        <x-slot:savebar>
-            <x-ui.savebar :form="$formId" />
-        </x-slot:savebar>
     @endif
     @if ($rowsFailed || $addFailed)
         <x-slot:banners>

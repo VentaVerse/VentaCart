@@ -337,11 +337,11 @@ class MenuComposerTest extends TestCase
 
         $this->assertStringContainsString('<h1 class="phead__title">Menus</h1>', $html);
         $this->assertStringNotContainsString('v-head', $html);
-        // The arrangement form is the page's save, from the header and the save bar.
+        // The arrangement form is the page's save, from the header.
         $this->assertStringContainsString('<form id="menu-arrange-form" method="POST" action="' . route('admin.menus.arrange', $this->main) . '" data-save-mode="page"', $html);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="menu-arrange-form"/', $html);
-        $this->assertStringContainsString('data-savebar-for="menu-arrange-form"', $html);
-        // Its payload starts as the saved arrangement, so the save bar stays down until a row moves.
+        // Its payload starts as the saved arrangement, so the form stays unchanged until a row
+        // moves.
         $payload = json_encode(['items' => [['id' => $top->id, 'parent_id' => null], ['id' => $used->id, 'parent_id' => $top->id]]]);
         $this->assertStringContainsString('name="payload" value="' . e($payload) . '"', $html);
         // A row deletes through the one item delete form, behind the kit's confirm.
@@ -359,7 +359,7 @@ class MenuComposerTest extends TestCase
         $html = $this->get(route('admin.menus.items.edit', $used))->assertOk()->getContent();
         $this->assertStringContainsString('<h1 class="phead__title">Used</h1>', $html);
         $this->assertStringContainsString('<form id="menu-item-form" method="POST" action="' . route('admin.menus.items.update', $used) . '"', $html);
-        $this->assertStringContainsString('data-savebar-for="menu-item-form"', $html);
+        $this->assertMatchesRegularExpression('/type="submit"[^>]*form="menu-item-form"/', $html);
         $this->assertMatchesRegularExpression(
             '/<form method="POST" action="' . preg_quote(route('admin.menus.items.destroy', $used), '/') . '">.*?name="_method" value="DELETE".*?data-confirm="Delete Used\?"/s',
             $html,

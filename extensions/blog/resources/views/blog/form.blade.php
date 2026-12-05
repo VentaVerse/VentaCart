@@ -1,6 +1,6 @@
 {{-- The blog post record, one view for adding a post ($post null) and for one post. An editor
-     record, the same shape as a store page: Save in the header and in the save bar, which says
-     Discard on edit and Cancel on create. The main column holds the title, the body (which the
+     record, the same shape as a store page: Save in the header. The main column holds the title,
+     the body (which the
      rich text editor takes over, resources/js/pages/content-editor.js) and the excerpt. The side
      column holds Status (published, and the publishing date), Address, Organize (category and
      tags), the featured image and SEO, with the SEO extension's suggestions when that extension is
@@ -43,9 +43,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

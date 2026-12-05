@@ -1,6 +1,6 @@
 {{-- One reminder template, for adding one ($emailTemplate null) and for one on file: a record in
      the pane, under a link back to the templates. Its name, slug (set once, on create), subject and
-     body (in the rich text editor), saved from the header or the save bar, then the placeholders
+     body (in the rich text editor), saved from the header, then the placeholders
      it understands, each copied with a click. Delete sits in the overflow menu behind the kit's
      confirm. --}}
 @php
@@ -28,9 +28,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
@@ -91,13 +88,13 @@
                 setup: function (editor) {
                     var form = document.getElementById(@js($formId));
                     // The editor tidies the body as it loads; that tidied body counts as loaded,
-                    // so opening the page does not raise the save bar.
+                    // so opening the page does not mark the form changed.
                     editor.on('init', function () {
                         editor.save();
                         if (form) form.dispatchEvent(new CustomEvent('ui:rebase', { detail: { name: 'body' } }));
                     });
                     // The editor lives outside the form's input events; it syncs back to the
-                    // textarea and tells the form on every edit, so the save bar and the leave
+                    // textarea and tells the form on every edit, so the dirty check and the leave
                     // guard see its changes.
                     editor.on('input change undo redo', function () {
                         editor.save();

@@ -1,5 +1,5 @@
 {{-- Abandoned carts' settings: whether reminder emails go out and whether carts with nothing in
-     stock are skipped, saved from the header or the save bar, and where the sending is scheduled.
+     stock are skipped, saved from the header, and where the sending is scheduled.
      The extension's own actions sit in the header. --}}
 @php
     $formId = 'abandoned-cart-settings-form';
@@ -14,7 +14,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <form id="{{ $formId }}" method="POST" action="{{ route('admin.abandoned-carts.settings.update') }}" autocomplete="off" data-save-mode="page">
         @csrf

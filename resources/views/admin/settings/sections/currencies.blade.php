@@ -1,5 +1,5 @@
 {{-- Currencies, in the settings pane: every currency as an editable row (name, symbol, rate, on)
-     saved together from the header or the save bar, each row's menu for Make default and Delete,
+     saved together from the header, each row's menu for Make default and Delete,
      and a short form to add a currency under the list. Make default is its own action because it
      recalculates every rate against the new default. The default currency's rate is always 1 and
      it is always on, so those two controls are locked on its row. --}}
@@ -21,11 +21,6 @@
             <x-ui.save-actions :form="$formId" />
         @endif
     </x-slot:actions>
-    @if ($currencies->isNotEmpty())
-        <x-slot:savebar>
-            <x-ui.savebar :form="$formId" />
-        </x-slot:savebar>
-    @endif
     @if ($rowsFailed || $addFailed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

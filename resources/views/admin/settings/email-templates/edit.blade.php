@@ -1,5 +1,5 @@
 {{-- One email template, in the settings pane: its subject and body (in the rich text editor),
-     saved from the header or the save bar; a test send of it to your own address, with sample
+     saved from the header; a test send of it to your own address, with sample
      order and customer data so every placeholder reads as something; what the template is; and
      the placeholders it understands, each copied with a click. --}}
 @php
@@ -12,9 +12,6 @@
     <x-slot:actions>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" />
-    </x-slot:savebar>
     @if ($errors->any())
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
@@ -77,13 +74,13 @@
                 setup: function (editor) {
                     var form = document.getElementById(@js($formId));
                     // The editor tidies the body as it loads; that tidied body counts as loaded,
-                    // so opening the page does not raise the save bar.
+                    // so opening the page does not mark the form changed.
                     editor.on('init', function () {
                         editor.save();
                         if (form) form.dispatchEvent(new CustomEvent('ui:rebase', { detail: { name: 'body' } }));
                     });
                     // The editor lives outside the form's input events; it syncs back to the
-                    // textarea and tells the form on every edit, so the save bar and the leave
+                    // textarea and tells the form on every edit, so the dirty check and the leave
                     // guard see its changes.
                     editor.on('input change undo redo', function () {
                         editor.save();

@@ -13,7 +13,7 @@ use Tests\TestCase;
  * The brand list and the brand page, drawn with the admin UI kit: the header
  * with New brand, the search, the table with each brand's menu, the bulk bar,
  * the pager and the empty states; then the record with its Details, SEO,
- * Status and Image, and Save in the header and the save bar.
+ * Status and Image, and Save in the header.
  */
 class BrandListTest extends TestCase
 {
@@ -155,7 +155,7 @@ class BrandListTest extends TestCase
         $this->get(route('admin.brands.index', ['per' => 100000]))->assertOk()->assertDontSee('Demo Brand 21');
     }
 
-    public function test_the_new_brand_page_creates_or_cancels(): void
+    public function test_the_new_brand_page_creates_or_goes_back(): void
     {
         $html = $this->get(route('admin.brands.create'))->assertOk()->getContent();
 
@@ -164,7 +164,9 @@ class BrandListTest extends TestCase
         $this->assertStringContainsString('action="' . route('admin.brands.store') . '"', $html);
         $this->assertStringContainsString('data-save-mode="page"', $html);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="brand-form">\s*<svg[^>]*>.*?<\/svg>\s*Create brand/s', $html);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.brands.index'), '/') . '"[^>]*data-cancel/', $html);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.brands.index'), '/') . '"/', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringNotContainsString('More actions for', $html);
         foreach (['Details', 'SEO', 'Status', 'Image'] as $title) {
             $this->assertMatchesRegularExpression('/<h2 class="sheet__title" id="brand-[a-z]+-title">' . $title . '<\/h2>/', $html);
@@ -177,7 +179,7 @@ class BrandListTest extends TestCase
         $this->assertStringNotContainsString('role="tablist"', $html);
     }
 
-    public function test_the_brand_page_saves_discards_and_deletes_from_its_header(): void
+    public function test_the_brand_page_saves_and_deletes_from_its_header(): void
     {
         $brand = $this->brand('Demo Brand', ['meta_title' => 'Demo title']);
 
@@ -188,7 +190,7 @@ class BrandListTest extends TestCase
         $this->assertStringContainsString('action="' . route('admin.brands.update', $brand) . '"', $html);
         $this->assertStringContainsString('name="_method" value="PUT"', $html);
         $this->assertStringContainsString('value="Demo title"', $html);
-        $this->assertStringContainsString('data-discard', $html);
+        $this->assertStringNotContainsString('data-discard', $html);
         $this->assertStringContainsString('aria-label="More actions for Demo Brand"', $html);
         $this->assertMatchesRegularExpression(
             '/<form method="POST" action="' . preg_quote(route('admin.brands.destroy', $brand), '/') . '">.*?data-confirm="Delete Demo Brand\?"/s',

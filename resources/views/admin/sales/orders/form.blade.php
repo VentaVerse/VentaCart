@@ -1,5 +1,5 @@
 {{-- The one order form, for a new order ($order null) and for an edit. A record editor: Save in
-     the header and in the save bar, which says Discard on edit and Cancel on create.
+     the header.
 
      Main: Lines (the product lookup and custom lines, each priced from the customer's group) and
      Totals (shipping and the coupon). Side: Customer, Shipping (the address and the shipping
@@ -125,9 +125,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed>

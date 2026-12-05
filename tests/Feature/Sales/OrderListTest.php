@@ -299,7 +299,9 @@ class OrderListTest extends TestCase
         $this->assertStringContainsString('name="notify_admin"', $create);
         $this->assertStringNotContainsString('name="notify_customer"', $edit);
         $this->assertStringNotContainsString('name="notify_admin"', $edit);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.orders.index'), '/') . '"[^>]*data-cancel/', $create);
-        $this->assertStringContainsString('data-discard', $edit);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.orders.index'), '/') . '"/', $create);
+        $this->assertStringNotContainsString('data-cancel', $create);
+        $this->assertStringNotContainsString('data-discard', $edit);
     }
 }

@@ -1,5 +1,5 @@
 {{-- A method's weight tiers, edited as rows: from and to in kilograms and the cost. Lives inside
-     an Alpine scope holding rates, addRate() and changed() (which tells the save bar a row came
+     an Alpine scope holding rates, addRate() and changed() (which tells the form a row came
      or went). $prefix is the field name the rows post under; $costLabel names the cost column. --}}
 <div class="wb-tiers">
     <div class="wb-tiers__head">

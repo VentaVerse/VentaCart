@@ -15,7 +15,7 @@ kit is a set of files that stay byte-identical in both apps:
   one file each app keeps its own, for its accent and sidebar colors),
 - `resources/js/ui/`, `resources/fonts/ui/`,
 - `resources/views/components/ui/` (`x-ui.*`: button, field, input, select,
-  switch, table, pager, modal, drawer, confirm, toast, savebar, settings
+  switch, table, pager, modal, drawer, confirm, toast, save actions, settings
   shell and sheet, and the rest),
 - `resources/views/layouts/admin.blade.php` and `resources/views/layouts/admin/`
   (the frame: sidebar, header, account menu, theme switch, phone drawer,
@@ -61,9 +61,9 @@ the same app entries:
 The standard page. The layout draws the page header from `title`, `line` and
 the `actions` slot; `trail` (the page's ancestors, each `[label, url]`) and
 `stamp` (a record's ids and dates) go to the layout as they are; `banners`
-sit under the header and `savebar` holds the page's save bar. `styles` adds
-the page's own entries after the frame's. The content sits straight in the
-kit's content region, so only the kit's styles and the page's own apply.
+sit under the header. `styles` adds the page's own entries after the frame's.
+The content sits straight in the kit's content region, so only the kit's
+styles and the page's own apply.
 
 `header` false draws no page header, for a page that draws its own. The
 media library uses it: its view is shared with the sister app, so it draws its
@@ -77,7 +77,8 @@ group) is an `x-admin.page` whose form is a `.pform` grid: the fields in
 `.pform__main`, and a side column (`.pform__side`) with the record's status,
 visibility and other short facts in sheets. Below 1200px the side card follows
 the form; on a phone it shows on the first tab only. One form, one save: the
-header's Save and the save bar submit the same form.
+header's Save (`x-ui.save-actions`) is the only Save, and the back link in the
+header is the way out, warning first when there are unsaved edits.
 
 ### `x-admin.settings-shell`
 

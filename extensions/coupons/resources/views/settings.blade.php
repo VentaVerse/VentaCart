@@ -1,5 +1,5 @@
 {{-- Coupons' settings, where Configure lands: the coupon line's place among the order totals,
-     saved from the header or the save bar. The coupons themselves are managed on the coupon list,
+     saved from the header. The coupons themselves are managed on the coupon list,
      linked from the header. The extension's own actions sit in the header too. --}}
 @php
     $formId = 'coupon-settings-form';
@@ -16,7 +16,6 @@
         <x-ui.button :href="route('admin.coupons.index')">Manage coupons</x-ui.button>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <div class="pay-page">
         <form id="{{ $formId }}" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">

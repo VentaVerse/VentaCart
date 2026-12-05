@@ -1,5 +1,5 @@
 {{-- Store credit's settings, where Configure lands: the credit line's place among the order totals,
-     saved from the header or the save bar. Credit is granted or taken on each customer's own page;
+     saved from the header. Credit is granted or taken on each customer's own page;
      the ledger of every entry is linked from the header, beside the extension's own actions. --}}
 @php
     $formId = 'store-credit-settings-form';
@@ -16,7 +16,6 @@
         <x-ui.button :href="route('admin.store-credit.ledger')">Ledger</x-ui.button>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <div class="pay-page">
         <form id="{{ $formId }}" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">

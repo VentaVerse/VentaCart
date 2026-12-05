@@ -1,14 +1,14 @@
 {{-- The coupon page, one view for adding a coupon ($coupon null) and for one coupon. A record
-     editor: Save in the header and in the save bar, which says Discard on edit and Cancel on
-     create. The main column holds the code and name, the discount, and the restrictions; the side
+     editor: Save in the header. The main column holds the code and name, the discount, and the
+     restrictions; the side
      column holds the status, who may use it and how often, and the dates it runs. Delete sits in
      the header's overflow menu, behind the kit's confirm.
 
      The type decides which discount fields show. Each restriction (products, categories, brands)
      is a set of chips with a search that asks the server; the chosen ids post as one JSON list
-     per restriction. That hidden value is written by the server too, so the save bar's first
+     per restriction. That hidden value is written by the server too, so the dirty check's first
      reading of the form matches what the page later holds, and adding or removing a chip raises
-     an input event so the bar sees the change. --}}
+     an input event so the dirty check sees the change. --}}
 @php
     $creating = $coupon === null;
     $formId = 'coupon-form';
@@ -59,9 +59,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

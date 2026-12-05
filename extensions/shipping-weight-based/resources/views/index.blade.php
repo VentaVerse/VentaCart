@@ -1,7 +1,7 @@
 {{-- Weight Based, the extension's page: its methods priced by cart weight, each a sheet with its
      zones, groups, tier count and status, opened in place to edit its names, order, Active, geo
-     zones, customer groups and weight tiers. Every method saves together from the header or the
-     save bar. Each method's menu opens it on its own page, duplicates it, or deletes it behind
+     zones, customer groups and weight tiers. Every method saves together from the header. Each
+     method's menu opens it on its own page, duplicates it, or deletes it behind
      the kit's confirm. New method and the extension's own actions sit in the header. --}}
 @php
     $formId = 'weight-methods-form';
@@ -21,9 +21,6 @@
         @endif
         <x-ui.button variant="primary" icon="plus" :href="route('admin.weight-based-methods.create')">New method</x-ui.button>
     </x-slot:actions>
-    @if ($weightMethods->isNotEmpty())
-        <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
-    @endif
 
     @if ($weightMethods->isEmpty())
         <section class="sheet" aria-label="Weight-based methods">

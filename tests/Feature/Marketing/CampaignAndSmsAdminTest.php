@@ -118,7 +118,7 @@ class CampaignAndSmsAdminTest extends TestCase
             $this->assertStringContainsString('id="sms-panel-'.$tab.'"', $html);
         }
         $this->assertMatchesRegularExpression('/<form id="sms-form"[^>]*novalidate/', $html);
-        $this->assertStringContainsString('data-savebar-for="sms-form"', $html);
+        $this->assertMatchesRegularExpression('/<button(?=[^>]*type="submit")(?=[^>]*form="sms-form")[^>]*>/', $html);
         $this->assertStringContainsString('name="sender_id"', $html);
         $this->assertStringContainsString('Nothing sent yet', $html);
         $this->assertStringNotContainsString('v-head', $html);

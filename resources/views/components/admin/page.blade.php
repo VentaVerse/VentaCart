@@ -4,9 +4,9 @@
      the kit's content region, so only the kit's styles and the page's own apply to it. header
      false draws no page header, for a page that draws its own (the media library, whose view
      is shared with another app); the title then only names the document. The banners slot goes
-     under the page header; trail (the page's ancestors, each [label, url]), stamp (a record's
-     ids and dates) and the savebar slot go to the layout as they are; styles are the page's own
-     further Vite entries.
+     under the page header; trail (the page's ancestors, each [label, url]) and stamp (a record's
+     ids and dates) go to the layout as they are; styles are the page's own further Vite
+     entries.
 
      The app's own pieces come along (AdminShell::frameEntries()): the command palette (the
      header search opens it), the success flash handed to the kit's toasts, the frame bridge when
@@ -35,9 +35,6 @@
     @endisset
     @isset($banners)
         <x-slot:banners>{{ $banners }}</x-slot:banners>
-    @endisset
-    @isset($savebar)
-        <x-slot:savebar>{{ $savebar }}</x-slot:savebar>
     @endisset
 
     {{ $slot }}

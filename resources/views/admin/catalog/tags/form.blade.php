@@ -1,7 +1,7 @@
-{{-- The tag page, one view for adding a tag ($tag null) and for one tag. A record editor: Save in
-     the header and in the save bar, which says Discard on edit and Cancel on create. The line under
-     the title says where the tag is used. Details holds the name; the slug is made from it on
-     every save. Delete sits in the header's overflow menu, behind the kit's confirm. --}}
+{{-- The tag page, one view for adding a tag ($tag null) and for one tag. A record editor: Save
+     in the header. The line under the title says where the tag is used. Details holds the name;
+     the slug is made from it on every save. Delete sits in the header's overflow menu, behind the
+     kit's confirm. --}}
 @php
     $creating = $tag === null;
     $formId = 'tag-form';
@@ -41,9 +41,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

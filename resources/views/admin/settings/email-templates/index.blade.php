@@ -1,5 +1,5 @@
 {{-- The email templates, in the settings pane: each template with its slug under its name, who
-     receives it, and its on switch. The switches save together from the header or the save bar;
+     receives it, and its on switch. The switches save together from the header;
      a template that is off falls back to the built-in wording. Each name opens the template. --}}
 @php
     $formId = 'templates-form';
@@ -9,9 +9,6 @@
         <x-slot:actions>
             <x-ui.save-actions :form="$formId" />
         </x-slot:actions>
-        <x-slot:savebar>
-            <x-ui.savebar :form="$formId" />
-        </x-slot:savebar>
     @endif
 
     @if ($templates->isEmpty())

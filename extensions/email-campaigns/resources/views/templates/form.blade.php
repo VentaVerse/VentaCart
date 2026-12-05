@@ -1,6 +1,6 @@
 {{-- One saved campaign template, for adding one ($template null) and for one on file: its name,
-     subject and body with the placeholders, saved from the header or the save bar (Cancel on
-     create, Discard on edit). Delete sits in the overflow menu, behind the kit's confirm. --}}
+     subject and body with the placeholders, saved from the header. Delete sits in the overflow
+     menu, behind the kit's confirm. --}}
 @php
     $creating = $template === null;
     $formId = 'campaign-template-form';
@@ -26,9 +26,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

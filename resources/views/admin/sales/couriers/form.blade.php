@@ -1,6 +1,6 @@
-{{-- One courier, for adding one ($courier null) and for one on file. A record: Save in the header
-     and the save bar (Discard on edit, Cancel on create), Delete in the header's overflow menu
-     behind the kit's confirm. The fields post as before. --}}
+{{-- One courier, for adding one ($courier null) and for one on file. A record: Save in the
+     header, Delete in the header's overflow menu behind the kit's confirm. The fields post as
+     before. --}}
 @php
     $creating = $courier === null;
     $formId = 'courier-form';
@@ -26,9 +26,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

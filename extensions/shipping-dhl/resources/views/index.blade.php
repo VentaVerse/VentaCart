@@ -1,6 +1,6 @@
 {{-- DHL Express, the extension's page: its credentials (a saved key or password is never sent back
      to the page; its field stays blank with a hint naming the last characters, and a blank field
-     keeps it), saved from the header or the save bar, and a connection test that asks DHL for one
+     keeps it), saved from the header, and a connection test that asks DHL for one
      live quote with the saved credentials. The extension's own actions sit in the header. --}}
 @php
     $formId = 'dhl-form';
@@ -15,7 +15,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <div class="pay-page">
         <form id="{{ $formId }}" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">

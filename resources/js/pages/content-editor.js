@@ -4,9 +4,9 @@
 // the tables, embeds and images these pages already hold.
 //
 // The editor lives outside the form's own input events, so it writes its HTML back into the
-// textarea and raises input on the form on every edit; the save bar and the leave guard see it.
+// textarea and raises input on the form on every edit; the dirty check and the leave guard see it.
 // It tidies the HTML as it loads, and that tidied body counts as loaded, so opening the page does
-// not raise the save bar. It takes the admin's light or dark look, and follows a change of mode.
+// not mark the form changed. It takes the admin's light or dark look, and follows a change of mode.
 
 const COMMON = {
     branding: false,

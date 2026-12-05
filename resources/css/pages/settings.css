@@ -156,10 +156,6 @@
 }
 [role="tabpanel"] > form + form,
 [role="tabpanel"] > .sheet + form { margin-top: 26px; }
-/* Each tab's switches are their own form; the save bar shows only the one with changes. */
-body:not(:has(#countries-form.is-dirty)) .savebar [data-savebar-for="countries-form"],
-body:not(:has(#zones-form.is-dirty)) .savebar [data-savebar-for="zones-form"],
-body:not(:has(#geo-zones-form.is-dirty)) .savebar [data-savebar-for="geo-zones-form"] { display: none; }
 
 /* A geo zone's entries: the country, its zone, and Remove, on one line. */
 .set-sheet__body > .gz-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }

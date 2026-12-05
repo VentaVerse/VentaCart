@@ -1,6 +1,6 @@
 {{-- A message body in the rich text editor, with the placeholders above it: each inserts its
      token where the cursor is. The editor writes its HTML back into the textarea and tells the
-     form on every edit, so the save bar and the leave guard see it; the body it tidies on load
+     form on every edit, so the dirty check and the leave guard see it; the body it tidies on load
      counts as loaded. Expects $formId, $value and $tokens; $locked shows the body read only. --}}
 @php
     $locked = $locked ?? false;

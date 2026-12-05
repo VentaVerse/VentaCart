@@ -94,7 +94,7 @@ class AbandonedCartAdminTest extends TestCase
         $html = $this->get(route('admin.abandoned-carts.rules.create'))->assertOk()->getContent();
         $this->assertStringContainsString('<h1 class="phead__title">New rule</h1>', $html);
         $this->assertStringContainsString('id="rule-form"', $html);
-        $this->assertStringContainsString('data-cancel', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringNotContainsString('Order confirmation', $html);
 
         $this->from(route('admin.abandoned-carts.rules.create'))->post(route('admin.abandoned-carts.rules.store'), [

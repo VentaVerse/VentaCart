@@ -52,9 +52,6 @@
         @stack('head')
     </x-slot:head>
 
-    @isset($savebar)
-        <x-slot:savebar>{{ $savebar }}</x-slot:savebar>
-    @endisset
 
     <x-ui.settings-shell title="Abandoned carts" :groups="$groups" :list-url="route('admin.abandoned-carts.index')"
         :heading="$vBack === null ? $vHeading : null" :line="$vBack === null ? $vLine : null" @class(['set-shell--record' => $vBack !== null])>

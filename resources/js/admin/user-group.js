@@ -1,7 +1,8 @@
 // The user group page's permission marks and its guard against locking yourself out.
 //
 // Marks: a button with data-mark="on" or "off" ticks or clears every permission box in its
-// nearest [data-mark-scope], or in the whole form (Grant all and Clear all, in the sheet's head). Each changed box fires change, so the save bar and the counts follow.
+// nearest [data-mark-scope], or in the whole form (Grant all and Clear all, in the sheet's head).
+// Each changed box fires change, so the dirty check and the counts follow.
 //
 // Guard: on the group the admin is in themselves (data-own-group), a save that clears any
 // permission the group holds now stops and asks first, through the kit's confirm, opened by the

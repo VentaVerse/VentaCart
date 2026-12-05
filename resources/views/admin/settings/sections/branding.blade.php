@@ -24,7 +24,6 @@
 @endphp
 <x-admin.settings-shell active="branding">
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <x-ui.form :id="$formId" :action="route('admin.settings.identity.update')" enctype="multipart/form-data" autocomplete="off">
         @foreach ($marks as $mark)

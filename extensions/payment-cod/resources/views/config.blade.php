@@ -1,5 +1,5 @@
 {{-- Cash on Delivery's configuration: the checkout label, the order status a COD checkout
-     takes, and its place among the methods. Saved from the page's save bar. --}}
+     takes, and its place among the methods. Saved from the page header. --}}
 <form id="pay-config-form" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">
     @csrf
     <input type="hidden" name="group" value="payment">

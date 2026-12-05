@@ -1,6 +1,6 @@
 {{-- One menu item's page: a kit record under Menus and its menu. The item's fields by kind, where
      it sits (top level or under another top-level item) and whether it shows. Save sits in the
-     header and the save bar; saving returns to the menu. Delete sits in the header's overflow
+     header; saving returns to the menu. Delete sits in the header's overflow
      menu, behind the kit's confirm. --}}
 @php
     $formId = 'menu-item-form';
@@ -24,9 +24,6 @@
         </x-ui.row-menu>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

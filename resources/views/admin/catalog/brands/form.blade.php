@@ -1,5 +1,5 @@
 {{-- The brand page, one view for adding a brand ($brand null) and for one brand. A record editor:
-     Save in the header and in the save bar, which says Discard on edit and Cancel on create. The
+     Save in the header. The
      main column holds Details and SEO; the side panel holds Status and the image, picked from the
      media library. Delete sits in the header's overflow menu, behind the kit's confirm. --}}
 @php
@@ -29,9 +29,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

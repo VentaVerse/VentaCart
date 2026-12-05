@@ -126,7 +126,9 @@ class PageAdminTest extends TestCase
         $this->assertStringContainsString('action="' . route('admin.pages.store') . '"', $html);
         $this->assertStringContainsString('data-save-mode="page"', $html);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="page-form">\s*<svg[^>]*>.*?<\/svg>\s*Create page/s', $html);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.pages.index'), '/') . '"[^>]*data-cancel/', $html);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.pages.index'), '/') . '"/', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringNotContainsString('More actions for', $html);
 
         // The title and the body in the main column; Status, Address and SEO beside it.
@@ -161,7 +163,7 @@ class PageAdminTest extends TestCase
         $this->assertStringContainsString('Updated <span class="mono">' . $page->updated_at->format('Y-m-d') . '</span>', $html);
         $this->assertStringContainsString('action="' . route('admin.pages.update', $page) . '"', $html);
         $this->assertStringContainsString('name="_method" value="PUT"', $html);
-        $this->assertStringContainsString('data-discard', $html);
+        $this->assertStringNotContainsString('data-discard', $html);
         $this->assertStringContainsString('href="' . url('/about-us') . '" target="_blank" rel="noopener">' . url('/about-us') . '</a>', $html);
         $this->assertStringContainsString('aria-label="More actions for About us"', $html);
         $this->assertMatchesRegularExpression('/<a href="' . preg_quote(url('/about-us'), '/') . '" class="menu__item" target="_blank" rel="noopener">.*?View in store<\/a>/s', $html);

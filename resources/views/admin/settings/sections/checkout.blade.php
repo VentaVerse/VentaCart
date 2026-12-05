@@ -7,7 +7,6 @@
 @endphp
 <x-admin.settings-shell active="checkout">
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <x-ui.form :id="$formId" :action="route('admin.settings.update')" autocomplete="off">
         <input type="hidden" name="_redirect" value="{{ route('admin.settings.section', 'checkout') }}">

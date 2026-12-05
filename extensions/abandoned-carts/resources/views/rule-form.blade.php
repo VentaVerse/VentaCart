@@ -1,6 +1,6 @@
 {{-- One rule, for adding one ($rule null) and for one on file: a record in the pane, under a link
-     back to the rules. Save sits in the header and the save bar (Cancel on create, Discard on
-     edit), Delete in the overflow menu behind the kit's confirm. Only active reminder templates
+     back to the rules. Save sits in the header, Delete in the overflow menu behind the kit's
+     confirm. Only active reminder templates
      are offered; a rule whose template has since been switched off still shows it. --}}
 @php
     $creating = $rule === null;
@@ -33,9 +33,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

@@ -13,7 +13,7 @@ use Tests\TestCase;
 /**
  * The blog categories list and record drawn with the admin UI kit: New category in the header,
  * each category with its slug, posts and order and a row menu that deletes behind the kit's
- * confirm; the record with Details, Save in the header and the save bar, and Delete in the
+ * confirm; the record with Details, Save in the header, and Delete in the
  * overflow menu. The writes are as before.
  */
 class BlogCategoryAdminTest extends TestCase
@@ -66,7 +66,9 @@ class BlogCategoryAdminTest extends TestCase
         $this->assertStringContainsString('<h1 class="phead__title">New category</h1>', $html);
         $this->assertStringContainsString('<form id="blog-category-form" method="POST"', $html);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="blog-category-form">\s*<svg[^>]*>.*?<\/svg>\s*Create category/s', $html);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.blog-categories.index'), '/') . '"[^>]*data-cancel/', $html);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.blog-categories.index'), '/') . '"/', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
 
         $this->post(route('admin.blog-categories.store'), ['name' => 'How to', 'sort_order' => 3])
             ->assertRedirect(route('admin.blog-categories.index'));

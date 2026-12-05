@@ -1,6 +1,6 @@
 {{-- Reviews' settings, where Configure lands: the review request mail (whether it is sent, the
      order status and delay that trigger it, its template and the customer groups it goes to) and
-     the coupon sent when a review is approved. One form, saved from the header or the save bar.
+     the coupon sent when a review is approved. One form, saved from the header.
      The extension's own actions sit in the header. The empty group marker keeps "no group
      checked" a real answer, so unchecking every group is saved. --}}
 @php
@@ -21,7 +21,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <div class="pay-page">
         <form id="{{ $formId }}" method="POST" action="{{ route('admin.settings.update') }}" autocomplete="off" data-save-mode="page">

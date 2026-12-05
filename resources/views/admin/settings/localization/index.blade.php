@@ -1,14 +1,15 @@
 {{-- Localization, in the settings pane, in three tabs (the open one is in the address, ?tab=):
      - Countries: every country with its codes, sort and zone count, and its on switch; a search
-       narrows the list as you type. The switches save together from the save bar. Edit opens one
+       narrows the list as you type. The switches save together from the header. Edit opens one
        shared editor for the country's name, codes and sort.
      - Zones: the zones of one country (chosen above the list), each with its code and on switch,
        saved together; Edit opens one shared editor, Delete asks first. A short form adds a zone.
      - Geo zones: each geo zone with its description, entry count and sort, and its on switch,
        saved together; its name opens its page, and Delete asks first. A short form adds one.
-     Each tab's switches are their own form; the save bar shows the one with changes. The country
-     list holds every country, so its rows carry no script of their own: one editor serves them
-     all and the dimmed state of a switched-off row is drawn by CSS. --}}
+     Each tab's switches are their own form, with its own header Save that shows only while that
+     form has changes. The country list holds every country, so its rows carry no script of
+     their own: one editor serves them all and the dimmed state of a switched-off row is drawn
+     by CSS. --}}
 @php
     $tabs = ['countries' => 'Countries', 'zones' => 'Zones', 'geo-zones' => 'Geo zones'];
     $open = array_key_exists($tab, $tabs) ? $tab : 'countries';
@@ -16,11 +17,11 @@
     $list = route('admin.localization.index');
 @endphp
 <x-admin.settings-shell active="localization" line="The countries and zones the store ships to, and the geo zones that scope rates and rules.">
-    <x-slot:savebar>
-        <x-ui.savebar form="countries-form" />
-        <x-ui.savebar form="zones-form" />
-        <x-ui.savebar form="geo-zones-form" />
-    </x-slot:savebar>
+    <x-slot:actions>
+        <x-ui.button type="submit" variant="primary" form="countries-form" data-when-dirty hidden>Save</x-ui.button>
+        <x-ui.button type="submit" variant="primary" form="zones-form" data-when-dirty hidden>Save</x-ui.button>
+        <x-ui.button type="submit" variant="primary" form="geo-zones-form" data-when-dirty hidden>Save</x-ui.button>
+    </x-slot:actions>
 
     <div class="set-wide" x-data="{ edit: { url: '', name: '', iso2: '', iso3: '', phone: '', sort: 0, code: '', active: true } }">
         <div class="tabs" role="tablist" aria-label="Localization sections" data-tabs="tab">

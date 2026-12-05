@@ -1,7 +1,7 @@
 {{-- The chosen menu's items as a tree, then Add an item. The arrangement (order and nesting) is the
      page's save scope: the rows are drawn by vMenuTree (resources/js/admin/menu-tree.js) from the
      tree, and its payload rides one hidden field, which starts with the saved arrangement so the
-     save bar stays down until a row moves. Each row's Delete submits the one item delete form
+     form stays unchanged until a row moves. Each row's Delete submits the one item delete form
      below, at that item's address, behind the kit's confirm; it never sits inside another form's
      fields. Adding an item is its own record, saved by its own button. --}}
 @php

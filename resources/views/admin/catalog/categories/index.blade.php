@@ -6,7 +6,7 @@
      is dropped sets its place and how far left or right its level; or with the arrow keys, Up
      and Down among its siblings, Right under the sibling above, Left one level out. Nothing is
      saved as it moves: the arranged order sits in the order form's one field, every category
-     with its level, and is saved from the header or the save bar like any edit. A filtered list
+     with its level, and is saved from the header like any edit. A filtered list
      is not the whole tree, so it offers no arranging. The moves are the kit's tree list
      (data-tree), which keeps each row's path and subcategory count current as it moves. --}}
 @php
@@ -35,16 +35,11 @@
     @unless ($firstUse)
         <x-slot:actions>
             @if ($reorder)
-                <x-ui.button type="submit" :form="$orderForm" class="order-save">Save order</x-ui.button>
+                <x-ui.button type="submit" :form="$orderForm" data-when-dirty hidden>Save order</x-ui.button>
             @endif
             <x-ui.button variant="primary" icon="plus" :href="route('admin.categories.create')">New category</x-ui.button>
         </x-slot:actions>
     @endunless
-    @if ($reorder)
-        <x-slot:savebar>
-            <x-ui.savebar :form="$orderForm" save-label="Save order" />
-        </x-slot:savebar>
-    @endif
     @if ($errors->has('ids') || $errors->has('ids.*') || $errors->has('active') || $errors->has('order'))
         <x-slot:banners>
             <x-ui.banner state="bad" data-refusal><strong>{{ $errors->first('ids') ?: ($errors->first('ids.*') ?: ($errors->first('active') ?: $errors->first('order'))) }}</strong></x-ui.banner>

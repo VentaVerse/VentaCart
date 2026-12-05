@@ -39,7 +39,7 @@
 
 {{-- The method's one availability rule: what it says now, in sentences, then the rule's fields.
      Order limits, the conditions that must all match, and the ones that hide the method. The
-     rule is its own form, saved from the save bar; Delete rule removes it behind the kit's
+     rule is its own form, saved from the header; Delete rule removes it behind the kit's
      confirm, and the method is then available everywhere. --}}
 <x-ui.settings-sheet title="Availability rule" id="sheet-rule-now">
     @if ($restriction && count($sentences) > 0)

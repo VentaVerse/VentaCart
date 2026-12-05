@@ -1,6 +1,6 @@
 {{-- One geo zone, in the settings pane: its name, sort, description and on switch, then its
      entries (each a country, optionally narrowed to one of its zones), all in one form saved from
-     the header or the save bar. Naming the zone and choosing its entries are one piece of work,
+     the header. Naming the zone and choosing its entries are one piece of work,
      so they are one save. A country's zones are fetched when it is chosen. --}}
 @php
     $formId = 'geo-zone-form';
@@ -17,9 +17,6 @@
         </x-ui.row-menu>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" />
-    </x-slot:savebar>
     @if ($errors->any())
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
@@ -86,7 +83,7 @@
                     },
 
                     // The entries' hidden fields change without an input event, so the form is
-                    // told once they have been drawn; the save bar and the leave guard follow.
+                    // told once they have been drawn; the dirty check and the leave guard follow.
                     touch() {
                         this.$nextTick(() => this.$root.closest('form')?.dispatchEvent(new Event('input', { bubbles: true })));
                     },

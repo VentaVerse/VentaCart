@@ -1,6 +1,6 @@
 {{-- A user group's page, for adding a group ($group null) or for one group, in the settings pane.
      One page form: the name and description, then the permissions, by the admin's sections and,
-     inside each, by what they gate. Save sits in the header and in the save bar; Duplicate and
+     inside each, by what they gate. Save sits in the header; Duplicate and
      Delete sit in the header's overflow menu (Delete only for a group no one is in, and never for
      Super Admin). Super Admin always holds every permission, so its boxes are read only.
 
@@ -59,9 +59,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($errors->any())
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

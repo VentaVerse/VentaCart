@@ -102,9 +102,9 @@ class CategoryListTest extends TestCase
         $this->assertStringContainsString('<input type="hidden" name="order" id="category-order-field" value="' . e($order) . '">', $html);
         // No row menu moves: the handle's arrow keys do that.
         $this->assertStringNotContainsString('Move up', $html);
-        // Saved from the header and the save bar.
-        $this->assertMatchesRegularExpression('/<div class="phead__acts">\s*<button type="submit" class="btn btn--secondary order-save" form="category-order">\s*<svg[^>]*>.*?<\/svg>\s*Save order/s', $html);
-        $this->assertStringContainsString('data-savebar-for="category-order"', $html);
+        // Saved from the header, whose Save order shows only while the order has changed.
+        $this->assertMatchesRegularExpression('/<div class="phead__acts">\s*<button(?=[^>]*type="submit")(?=[^>]*form="category-order")(?=[^>]*data-when-dirty)(?=[^>]*hidden)[^>]*>(?:(?!<\/button>).)*Save order\s*<\/button>/s', $html);
+        $this->assertStringNotContainsString('order-save', $html);
     }
 
     public function test_search_keeps_the_matching_paths_in_tree_order_and_turns_reordering_off(): void

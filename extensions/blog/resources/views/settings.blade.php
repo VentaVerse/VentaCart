@@ -1,5 +1,5 @@
 {{-- The blog's settings: how the store's blog pages list their posts. One kit form in settings
-     sheets, saved from the header or the save bar. The header carries the extension's own actions,
+     sheets, saved from the header. The header carries the extension's own actions,
      the same main button and row menu as the Extensions list. --}}
 @php
     $formId = 'blog-settings-form';
@@ -15,7 +15,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
     @if ($errors->any())
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

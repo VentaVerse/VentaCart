@@ -39,7 +39,7 @@
             if (mt && s.suggested_meta_title) mt.value = s.suggested_meta_title;
             if (md && s.suggested_meta_description) md.value = s.suggested_meta_description;
             this.suggestion = null;
-            // The form's save bar and leave guard read input events.
+            // The form's dirty check and leave guard read input events.
             (mt || md)?.form?.dispatchEvent(new Event('input', { bubbles: true }));
         }
     }">

@@ -42,9 +42,6 @@
             @endif
             <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
         </x-slot:actions>
-        <x-slot:savebar>
-            <x-ui.savebar :form="$formId" :cancel="$editing ? null : $list" :save-label="$saveLabel" />
-        </x-slot:savebar>
     @endif
 
     @if (! $country)

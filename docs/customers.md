@@ -205,7 +205,7 @@ A door that saves goes back with the message flashed as `status`; an address doo
 
 The views live in `resources/views/admin/customers` and are read as `customers::customers.*` and `customers::customer-groups.*`. They use the admin UI kit's parts (`x-ui.*`) and `resources/css/pages/customers.css`.
 
-Each page renders `<x-dynamic-component :component="config('customers.layout')">` with `title`, `line`, `trail` (a list of `[label, url]`), `stamp`, `header` (true: the layout draws the page header) and `styles` (the page's Vite entries, here `resources/css/pages/customers.css`), and the slots `actions`, `banners` and `savebar`. The app's layout component accepts these.
+Each page renders `<x-dynamic-component :component="config('customers.layout')">` with `title`, `line`, `trail` (a list of `[label, url]`), `stamp`, `header` (true: the layout draws the page header) and `styles` (the page's Vite entries, here `resources/css/pages/customers.css`), and the slots `actions` and `banners`. The app's layout component accepts these.
 
 ### The app's partials
 

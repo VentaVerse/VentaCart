@@ -1,6 +1,6 @@
 {{-- Fulfillment settings: the queue's switch, the three order statuses the queue applies, the
-     payment methods that book as COD, and the courier status poll. One form, saved from the
-     header or the save bar; the poll's schedule saves with it. Disable sits in the header's
+     payment methods that book as COD, and the courier status poll. One form, saved from the header;
+     the poll's schedule saves with it. Disable sits in the header's
      overflow menu: disabling removes these pages, so it leaves for the extensions list. --}}
 @php
     $formId = 'fulfillment-settings-form';
@@ -22,7 +22,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     {{-- The module places no status on its own, so until a status is placed under To Handover
          and chosen below there is nowhere to move a booked order, and booking is refused. --}}

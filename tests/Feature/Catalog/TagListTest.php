@@ -13,7 +13,7 @@ use Tests\TestCase;
 /**
  * The tag list and the tag page, drawn with the admin UI kit: the header with New tag, the
  * search, the table with each tag's slug, product count and menu, the pager and the empty
- * states; then the record with its Details, Save in the header and the save bar, and Delete in
+ * states; then the record with its Details, Save in the header, and Delete in
  * the header's overflow menu. The writes are the same as before.
  */
 class TagListTest extends TestCase
@@ -137,7 +137,7 @@ class TagListTest extends TestCase
         $this->get(route('admin.tags.index', ['page' => 2]))->assertOk()->assertSee('Demo Tag 51');
     }
 
-    public function test_the_new_tag_page_creates_or_cancels(): void
+    public function test_the_new_tag_page_creates_or_goes_back(): void
     {
         $html = $this->get(route('admin.tags.create'))->assertOk()->getContent();
 
@@ -148,7 +148,9 @@ class TagListTest extends TestCase
         preg_match('/<form id="tag-form".*?<\/form>/s', $html, $form);
         $this->assertStringNotContainsString('name="_method"', $form[0]);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="tag-form">\s*<svg[^>]*>.*?<\/svg>\s*Create tag/s', $html);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.tags.index'), '/') . '"[^>]*data-cancel/', $html);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.tags.index'), '/') . '"/', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringNotContainsString('More actions for', $html);
         $this->assertMatchesRegularExpression('/<h2 class="sheet__title" id="tag-details-title">Details<\/h2>/', $html);
         $this->assertStringContainsString('name="name"', $html);
@@ -172,7 +174,7 @@ class TagListTest extends TestCase
         $this->assertStringContainsString('name="_method" value="PUT"', $html);
         $this->assertMatchesRegularExpression('/name="name" value="Bestseller"/', $html);
         $this->assertStringContainsString('Slug: bestseller.', $html);
-        $this->assertStringContainsString('data-discard', $html);
+        $this->assertStringNotContainsString('data-discard', $html);
         $this->assertStringContainsString('aria-label="More actions for Bestseller"', $html);
         $this->assertMatchesRegularExpression(
             '/<form method="POST" action="' . preg_quote(route('admin.tags.destroy', $tag), '/') . '">.*?name="_method" value="DELETE".*?data-confirm="Delete Bestseller\?"/s',

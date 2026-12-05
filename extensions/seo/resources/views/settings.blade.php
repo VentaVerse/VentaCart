@@ -1,6 +1,6 @@
 {{-- The SEO engine's settings: its connections (the AI service's key and model, and Google Search
      Console's site address and credentials), the rules a scheduled run follows, and whether
-     suggestions are applied without review. One form, saved from the header or the save bar; a
+     suggestions are applied without review. One form, saved from the header; a
      saved key is never sent back to the page, and a blank key field keeps it. The connection
      tests and the credentials upload are forms of their own, outside the settings form, since
      forms do not nest. The extension's own actions sit in the header. --}}
@@ -25,7 +25,6 @@
         @endif
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     <form id="test-claude-form" method="POST" action="{{ route('admin.extensions.seo.test-claude') }}" hidden>@csrf</form>
     <form id="test-gsc-form" method="POST" action="{{ route('admin.extensions.seo.test-gsc') }}" hidden>@csrf</form>

@@ -1,7 +1,7 @@
 {{-- One courier's own settings page, drawn from its settingsSchema() with its actions (Test
      Connection, Refresh statuses) and its order status mapping, so a new courier gets this page
      without a view of its own. The header carries the courier's state; the webhook URL, when the
-     courier pushes updates, sits above the form. One form, saved from the header or the save bar;
+     courier pushes updates, sits above the form. One form, saved from the header;
      the page's other actions post their own small forms. --}}
 @php
     $formId = 'courier-settings-form';
@@ -19,7 +19,6 @@
         </span>
         <x-ui.save-actions :form="$formId" />
     </x-slot:actions>
-    <x-slot:savebar><x-ui.savebar :form="$formId" /></x-slot:savebar>
 
     {{-- Forms cannot nest, so the page's other actions post these, by form="". --}}
     <form id="refresh-statuses-form" method="POST" action="{{ route('admin.fulfillment.settings.refresh-statuses', $key) }}" hidden>@csrf</form>
@@ -110,8 +109,8 @@
                     @endphp
                     {{-- The pouch presets, edited as rows. Only the hidden input posts: the rows as
                          JSON, the same setting and format a text field would send. After a row is
-                         added, removed or edited, the hidden input reports a change so the save bar
-                         counts it. --}}
+                         added, removed or edited, the hidden input reports a change so the dirty
+                         check counts it. --}}
                     <div class="set-sheet__pad" x-data="{ presets: {{ \Illuminate\Support\Js::from($pouchPresets) }}, sync() { this.$nextTick(() => this.$refs.pouchJson.dispatchEvent(new Event('change', { bubbles: true }))); } }" @input="sync()">
                         <span class="label">
                             Pouch presets

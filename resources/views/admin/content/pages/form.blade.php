@@ -1,6 +1,6 @@
 {{-- The store page record, one view for adding a page ($page null) and for one page. An editor
-     record: Save in the header and in the save bar, which says Discard on edit and Cancel on
-     create. The main column holds the title and the body, which the rich text editor takes over
+     record: Save in the header. The main column holds the title and the body, which the rich text
+     editor takes over
      (resources/js/pages/content-editor.js). The side column holds Status (shown in the store, and its
      place among the pages), Address (the slug and the link it makes) and SEO. View in store and
      Delete sit in the header's overflow menu, Delete behind the kit's confirm. --}}
@@ -38,9 +38,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

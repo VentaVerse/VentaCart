@@ -1,6 +1,6 @@
 {{-- The blog category record, one view for adding a category ($category null) and for one
-     category. A record editor: Save in the header and in the save bar, which says Discard on edit
-     and Cancel on create. Details holds the name, the slug and its place in the order. Delete sits
+     category. A record editor: Save in the header. Details holds the name, the slug and its place
+     in the order. Delete sits
      in the header's overflow menu, behind the kit's confirm. --}}
 @php
     $creating = $category === null;
@@ -27,9 +27,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>

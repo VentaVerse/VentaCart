@@ -111,7 +111,9 @@ class BlogPostAdminTest extends TestCase
         $this->assertStringContainsString('<form id="post-form" method="POST"', $html);
         $this->assertStringContainsString('action="' . route('admin.blog.store') . '"', $html);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="post-form">\s*<svg[^>]*>.*?<\/svg>\s*Create post/s', $html);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.blog.index'), '/') . '"[^>]*data-cancel/', $html);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.blog.index'), '/') . '"/', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringContainsString('<div class="pform pform--record pform--main-first">', $html);
 
         preg_match('/<div class="pform__main">(.*?)<aside class="pform__side"/s', $html, $main);
@@ -144,7 +146,7 @@ class BlogPostAdminTest extends TestCase
         $this->assertStringContainsString('<h1 class="phead__title">Hello from Demo Store</h1>', $html);
         $this->assertStringContainsString('<span>ID <span class="mono">' . $post->id . '</span></span>', $html);
         $this->assertStringContainsString('name="_method" value="PUT"', $html);
-        $this->assertStringContainsString('data-discard', $html);
+        $this->assertStringNotContainsString('data-discard', $html);
         $address = route('blog.show', $post->slug);
         $this->assertStringContainsString('href="' . $address . '" target="_blank" rel="noopener">' . $address . '</a>', $html);
         $this->assertMatchesRegularExpression('/<a href="' . preg_quote($address, '/') . '" class="menu__item" target="_blank" rel="noopener">.*?View in store<\/a>/s', $html);

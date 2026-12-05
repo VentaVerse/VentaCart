@@ -51,9 +51,6 @@
     @isset($banners)
         <x-slot:banners>{{ $banners }}</x-slot:banners>
     @endisset
-    @isset($savebar)
-        <x-slot:savebar>{{ $savebar }}</x-slot:savebar>
-    @endisset
 
     <x-ui.settings-shell :groups="$vGroups" :list-url="route('admin.settings.index')" :landing="$landing"
         :heading="$vBack === null ? $vHeading : null" :line="$vBack === null ? $vLine : null" @class(['set-shell--record' => $vBack !== null])>

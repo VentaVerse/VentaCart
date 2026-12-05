@@ -7,7 +7,7 @@
 @endphp
 {{-- Scheduled tasks: the one line the server's cron runs, and the tasks it starts. Each task is a
      row: its name (which opens its timetable) with its last run under it, its timetable, and its
-     on switch; the switches save together from the header or the save bar. The row menu runs it
+     on switch; the switches save together from the header. The row menu runs it
      now (behind the kit's confirm, only while it is on) or edits its timetable, which saves on its
      own. --}}
 <x-admin.settings-shell active="scheduled-tasks">
@@ -15,9 +15,6 @@
         <x-slot:actions>
             <x-ui.save-actions form="tasks-form" />
         </x-slot:actions>
-        <x-slot:savebar>
-            <x-ui.savebar form="tasks-form" />
-        </x-slot:savebar>
     @endif
     {{-- None of the tasks run at all unless this line is in the server's crontab. --}}
     <x-ui.settings-sheet title="Cron line" line="Add this line to your hosting panel once. Every scheduled task runs from it.">

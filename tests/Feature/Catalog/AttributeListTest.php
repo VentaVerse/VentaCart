@@ -14,7 +14,7 @@ use Tests\TestCase;
  * The attribute list and the attribute page, drawn with the admin UI kit: the header with
  * New attribute, the search, the table with a heading row per group and each attribute's
  * menu, the pager and the empty states; then the record with its Details and Where it shows,
- * and Save in the header and the save bar.
+ * and Save in the header.
  */
 class AttributeListTest extends TestCase
 {
@@ -156,7 +156,7 @@ class AttributeListTest extends TestCase
             ->assertSee('<span class="group-row__count">21 attributes</span>', false);
     }
 
-    public function test_the_new_attribute_page_creates_or_cancels(): void
+    public function test_the_new_attribute_page_creates_or_goes_back(): void
     {
         AttributeGroup::create(['name' => 'Farm']);
 
@@ -169,7 +169,9 @@ class AttributeListTest extends TestCase
         preg_match('/<form id="attribute-form".*?<\/form>/s', $html, $form);
         $this->assertStringNotContainsString('name="_method"', $form[0]);
         $this->assertMatchesRegularExpression('/type="submit"[^>]*form="attribute-form">\s*<svg[^>]*>.*?<\/svg>\s*Create attribute/s', $html);
-        $this->assertMatchesRegularExpression('/<a href="' . preg_quote(route('admin.attributes.index'), '/') . '"[^>]*data-cancel/', $html);
+        // The way out is the header's back link to the list; there is no Cancel.
+        $this->assertMatchesRegularExpression('/<a class="phead__back" href="' . preg_quote(route('admin.attributes.index'), '/') . '"/', $html);
+        $this->assertStringNotContainsString('data-cancel', $html);
         $this->assertStringNotContainsString('More actions for', $html);
         $this->assertStringNotContainsString('ID <span class="mono">', $html);
         foreach (['Details', 'Where it shows'] as $title) {
@@ -189,7 +191,7 @@ class AttributeListTest extends TestCase
         $this->assertStringNotContainsString('role="tablist"', $html);
     }
 
-    public function test_the_attribute_page_saves_discards_and_deletes_from_its_header(): void
+    public function test_the_attribute_page_saves_and_deletes_from_its_header(): void
     {
         $attribute = $this->attribute('Origin', 'Farm', ['sort_order' => 3, 'is_filterable' => true]);
         $product = Product::create(['store_id' => 1, 'name' => 'Demo Coffee', 'slug' => 'demo-coffee', 'sku' => 'DEMO-001', 'price' => 10]);
@@ -208,7 +210,7 @@ class AttributeListTest extends TestCase
         $this->assertMatchesRegularExpression('/name="is_filterable" value="1"[^>]*checked/', $html);
         $this->assertDoesNotMatchRegularExpression('/name="show_on_card" value="1"[^>]*checked/', $html);
         $this->assertStringContainsString('In filter addresses: origin', $html);
-        $this->assertStringContainsString('data-discard', $html);
+        $this->assertStringNotContainsString('data-discard', $html);
         $this->assertStringContainsString('aria-label="More actions for Origin"', $html);
         $this->assertMatchesRegularExpression(
             '/<form method="POST" action="' . preg_quote(route('admin.attributes.destroy', $attribute), '/') . '">.*?name="_method" value="DELETE".*?data-confirm="Delete Origin\?"/s',

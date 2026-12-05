@@ -1421,7 +1421,7 @@ class ReskinWaveTest extends TestCase
             ->assertSee('name="filter" value="all"', false);
 
         // Courier settings route (mounted separately under Settings > Modules)
-        // renders in the v settings space since the savebar sweep.
+        // renders in the settings space.
         $this->get('/' . config('admin.prefix', 'admin') . '/extensions/courier-fulfillment')
             ->assertOk()
             ->assertSee('<div class="shell" data-shell>', false);

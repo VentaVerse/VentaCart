@@ -1,5 +1,5 @@
 {{-- The order's status for every reader; the change form only for an admin who may edit orders.
-     Every change writes a history entry, so the button says what it does and no save bar is
+     Every change writes a history entry, so the button says what it does and no page Save is
      involved. The courier and tracking number ride along with the change.
 
      The email box starts unticked: a person changing a status by hand decides whether to write.

@@ -1,6 +1,6 @@
 {{-- The attribute page, one view for adding an attribute ($attribute null) and for one attribute.
-     A record editor: Save in the header and in the save bar, which says Discard on edit and Cancel
-     on create. The main column holds Details; the side panel holds where it shows. The group is
+     A record editor: Save in the header. The main column holds Details; the side panel holds where
+     it shows. The group is
      typed by name, with the existing groups offered: a new name starts a group. Delete sits in the
      header's overflow menu, behind the kit's confirm. The two flags are checkboxes that send their
      name only when ticked, as the attribute writer reads them. --}}
@@ -34,9 +34,6 @@
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
-    <x-slot:savebar>
-        <x-ui.savebar :form="$formId" :cancel="$creating ? $list : null" :save-label="$saveLabel" />
-    </x-slot:savebar>
     @if ($failed)
         <x-slot:banners>
             <x-ui.banner state="bad" data-save-failed><strong>Nothing was saved. Check the fields marked below.</strong></x-ui.banner>
