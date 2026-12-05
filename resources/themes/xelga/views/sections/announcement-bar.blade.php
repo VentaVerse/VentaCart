@@ -10,7 +10,7 @@
 @endphp
 @if ($messages !== [] || $context->preview)
     <div class="s {{ $section['class'] }} {{ $settings['scheme'] }}" @include('xelga::snippets.section-attrs')
-         data-interval="{{ $settings['interval'] }}" data-show-arrows="{{ $settings['show_arrows'] ? 'true' : 'false' }}"
+         data-interval="{{ $settings['interval'] }}" data-font="{{ $settings['font'] }}" data-text-size="{{ $settings['text_size'] }}" data-show-arrows="{{ $settings['show_arrows'] ? 'true' : 'false' }}"
          role="region" aria-label="{{ $section['label'] }}">
         <div class="s__inner announce">
             <button type="button" class="icon-btn announce__btn" data-announce-prev aria-label="Previous message"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>

@@ -11,6 +11,17 @@
   border-block-end: 1px solid color-mix(in srgb, var(--c-border) 60%, transparent);
 }
 
+/* Text size steps along the theme's type scale; Small is the bar's own size. */
+.s-announcement[data-text-size="medium"] { font-size: var(--fs-body); }
+.s-announcement[data-text-size="large"] { font-size: var(--fs-h3); }
+
+/* Heading font: the face of the store's headings, without their capitals or tight tracking, which hurt short lines. */
+.s-announcement[data-font="heading"] {
+  font-family: var(--font-heading);
+  font-stretch: var(--heading-stretch);
+  font-weight: var(--font-heading-weight);
+}
+
 .announce {
   display: flex;
   align-items: center;
@@ -49,8 +60,14 @@
 
 .announce__btn {
   display: none;
-  width: 40px;
-  height: 40px;
+  width: max(40px, 2.5em);
+  height: max(40px, 2.5em);
+}
+
+/* Arrows grow with the text, and never shrink below their tap size. */
+.announce__btn .icon {
+  width: max(1rem, 1.25em);
+  height: max(1rem, 1.25em);
 }
 
 /* Static: every message in one line, wrapping on small screens */
@@ -127,8 +144,8 @@
 
 .s-announcement[data-variant="marquee"] .announce__msg::after {
   content: "";
-  width: 4px;
-  height: 4px;
+  width: max(4px, .3em);
+  height: max(4px, .3em);
   margin-inline-start: 1.5rem;
   background: currentColor;
   border-radius: 50%;

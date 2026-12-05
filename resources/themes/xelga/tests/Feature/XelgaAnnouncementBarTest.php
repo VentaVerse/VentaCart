@@ -302,6 +302,89 @@ class XelgaAnnouncementBarTest extends TestCase
         }
     }
 
+    /** Publishes the shipped header with these Announcement bar settings and returns the bar's opening tag as a shopper sees it. */
+    private function publishedBarTag(array $settings): string
+    {
+        $header = $this->defaults('header');
+        $header['sections']['announcement-1']['settings'] = $settings + $header['sections']['announcement-1']['settings'];
+        $admin = $this->admin();
+        $version = (int) (Document::where('handle', 'header')->value('draft_version') ?? 0);
+        $this->saveDraft($admin, 'header', $header, $version)->assertOk();
+        $this->publish($admin, ['header' => $version + 1])->assertOk();
+        $this->asGuest();
+        Storefront::forgetRequestState();
+
+        $html = (string) $this->get('/')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<div class="s s-announcement[^"]*"[^>]*>/', $html, $m), 'The Announcement bar is missing.');
+
+        return $m[0];
+    }
+
+    private function stylesheet(): string
+    {
+        return (string) file_get_contents(base_path('resources/themes/xelga/css/sections/announcement-bar.css'));
+    }
+
+    public function test_font_and_text_size_default_to_the_look_saved_stores_already_have(): void
+    {
+        $settings = \Themes\Xelga\Catalog\Catalog::section('announcement-bar')->settings();
+        $this->assertSame('body', $settings['font']->default);
+        $this->assertSame('small', $settings['text_size']->default);
+
+        // Shipped bands and store templates store neither key, so they read the defaults.
+        $files = [base_path('resources/themes/xelga/store-templates/_defaults/header.json'), ...glob(base_path('resources/themes/xelga/store-templates/*/store.json'))];
+        foreach ($files as $file) {
+            $json = (string) file_get_contents($file);
+            $this->assertStringContainsString('"show_arrows"', $json, $file);
+            $this->assertStringNotContainsString('"text_size"', $json, $file);
+            $this->assertDoesNotMatchRegularExpression('/"font"\s*:/', $json, $file);
+        }
+
+        $tag = $this->publishedBarTag([]);
+        $this->assertStringContainsString('data-font="body"', $tag);
+        $this->assertStringContainsString('data-text-size="small"', $tag);
+
+        // Small and Body add nothing: the bar keeps its own size and the page's font.
+        $css = $this->stylesheet();
+        $this->assertMatchesRegularExpression('/\.s-announcement \{[^}]*font-size: var\(--fs-xs\);/', $css);
+        $this->assertStringNotContainsString('data-text-size="small"', $css);
+        $this->assertStringNotContainsString('data-font="body"', $css);
+    }
+
+    public function test_each_font_and_text_size_reaches_the_bar(): void
+    {
+        foreach (['body', 'heading'] as $font) {
+            foreach (['small', 'medium', 'large'] as $size) {
+                $tag = $this->publishedBarTag(['font' => $font, 'text_size' => $size]);
+                $this->assertStringContainsString("data-font=\"{$font}\"", $tag, "{$font} {$size}");
+                $this->assertStringContainsString("data-text-size=\"{$size}\"", $tag, "{$font} {$size}");
+            }
+        }
+
+        // Each larger size is a step of the theme's type scale, and the heading font is the font pair's.
+        $css = $this->stylesheet();
+        $this->assertStringContainsString('.s-announcement[data-text-size="medium"] { font-size: var(--fs-body); }', $css);
+        $this->assertStringContainsString('.s-announcement[data-text-size="large"] { font-size: var(--fs-h3); }', $css);
+        $this->assertMatchesRegularExpression('/\.s-announcement\[data-font="heading"\] \{[^}]*font-family: var\(--font-heading\);/', $css);
+        // The arrows are sized in em, so they grow with the text.
+        $this->assertMatchesRegularExpression('/\.announce__btn \{[^}]*width: max\(40px, 2\.5em\);/', $css);
+    }
+
+    public function test_a_font_or_text_size_that_is_not_a_choice_falls_back_to_the_default(): void
+    {
+        $header = $this->defaults('header');
+        $header['sections']['announcement-1']['settings'] += ['font' => 'comic', 'text_size' => '<b>huge</b>'];
+
+        $response = $this->saveDraft($this->admin(), 'header', $header, 0)->assertOk();
+
+        $paths = array_column((array) $response->json('data.adjusted'), 'path');
+        $this->assertContains('content.sections.announcement-1.settings.font', $paths);
+        $this->assertContains('content.sections.announcement-1.settings.text_size', $paths);
+        $settings = $this->draft('header')['sections']['announcement-1']['settings'];
+        $this->assertSame('body', $settings['font']);
+        $this->assertSame('small', $settings['text_size']);
+    }
+
     public function test_the_linter_refuses_shared_groups_in_an_extension_section(): void
     {
         $this->assertSame([], CatalogLinter::checkExtension('sample-extension'));
