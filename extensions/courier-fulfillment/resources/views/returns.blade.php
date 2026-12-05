@@ -1,7 +1,8 @@
 {{-- Returns: the parcels coming back, or stuck in a failed courier state. A monitoring list
      only; booking, cancelling and the tracking drawer stay on the queue. Each row is its order,
      the courier and tracking number, the shipment's status, the courier's last event and when
-     the order was placed. --}}
+     the order was created. The column headings show even when nothing is coming back, with the
+     empty box inside the table, and the pager is the queue's own. --}}
 @php
     // The same cached status labels the queue reads, never a live call.
     $statusLabelsByProvider = [];
@@ -28,74 +29,89 @@
         'neutral' => 'neutral', 'success' => 'good', 'warning' => 'warn',
         'danger' => 'bad', 'info' => 'info',
     ][$tone] ?? 'neutral';
-    $total = $orders->total();
-    $line = match ($total) { 0 => null, 1 => '1 parcel coming back or failed.', default => number_format($total).' parcels coming back or failed.' };
 @endphp
-<x-admin.page title="Returns" :line="$line" :trail="[['Fulfillment', route('admin.fulfillment.index')]]" :styles="['extensions/courier-fulfillment/resources/css/fulfillment.css']">
-    @if ($total === 0)
-        <section class="sheet" aria-label="Returns">
-            <x-ui.empty icon="truck" title="Nothing coming back" line="No parcel is on its way back to you or stuck in a failed courier state." />
+<x-admin.page title="Returns" line="On their way back, or stuck in a failed courier state" :trail="[['Fulfillment', route('admin.fulfillment.index')]]" :styles="['extensions/courier-fulfillment/resources/css/fulfillment.css']">
+    <x-slot:actions>
+        <x-ui.button :href="route('admin.fulfillment.index')">All shipments</x-ui.button>
+    </x-slot:actions>
+
+    <div class="fq-settle">
+        <section class="sheet sheet--table fq-sheet" aria-label="Returns">
+            <div class="fq-tablewrap">
+                <table class="fq-table fq-returns">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th class="fq-col-courier">Courier</th>
+                            <th class="fq-col-status">Status</th>
+                            <th>Last event</th>
+                            <th>Created</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($orders as $order)
+                            @php
+                                $orderCourier = $order->courier_provider ? \Extensions\CourierFulfillment\CourierManager::get($order->courier_provider) : null;
+                                // The queue's own words for the phase, so a shipment never reads two ways.
+                                $spinePhase = \Extensions\CourierFulfillment\FulfillmentService::phaseFor($order);
+                                $spineTone = \Extensions\CourierFulfillment\Support\PhaseTone::toneFor($spinePhase);
+                                $spineLabel = \Extensions\CourierFulfillment\Support\PhaseTone::labelFor($spinePhase);
+                                // The newest event the courier reported, checked as the drawer checks it.
+                                $meta = $order->courier_meta ? (json_decode($order->courier_meta, true) ?: []) : [];
+                                $lastEvent = null;
+                                foreach (is_array($meta['timeline'] ?? null) ? $meta['timeline'] : [] as $event) {
+                                    if (! is_array($event) || ! isset($event['status'], $event['at']) || ! is_int($event['at'])) {
+                                        continue;
+                                    }
+                                    if ($lastEvent === null || $event['at'] > $lastEvent['at']) {
+                                        $lastEvent = $event;
+                                    }
+                                }
+                                $lastAt = $lastEvent ? \Carbon\Carbon::createFromTimestamp($lastEvent['at'])->timezone(config('app.timezone'))->format('M j, Y g:ia') : null;
+                            @endphp
+                            <tr class="fq-line" data-order="{{ $order->id }}">
+                                <td class="fq-ret-order">
+                                    <a class="fq-rowlink mono" href="{{ route('admin.orders.show', $order) }}">#{{ $order->id }}</a>
+                                </td>
+                                <td class="fq-col-courier" data-label="Courier">
+                                    <span class="fq-lead">{{ $orderCourier?->getName() ?? (strtoupper((string) $order->courier_provider) ?: '-') }}</span>
+                                    @if ($order->courier_tracking_number)
+                                        <span class="fq-quiet mono fq-block">{{ $order->courier_tracking_number }}</span>
+                                    @endif
+                                </td>
+                                <td class="fq-col-status" data-label="Status">
+                                    <span class="fq-cellstack">
+                                        <x-ui.badge :state="$badgeTone($spineTone)">{{ $spineLabel }}</x-ui.badge>
+                                        @if ($order->courier_status)
+                                            <span class="fq-cellstack__note">{{ $humanizeStatus((string) $order->courier_status, $order->courier_provider) }}</span>
+                                        @endif
+                                    </span>
+                                </td>
+                                <td class="fq-ret-event" data-label="Last event">
+                                    @if ($lastEvent)
+                                        <span class="fq-ret-value">{{ $humanizeStatus((string) $lastEvent['status'], $order->courier_provider) }}
+                                            <span class="fq-quiet fq-block">{{ $lastAt }}</span></span>
+                                    @else
+                                        <span class="fq-quiet">-</span>
+                                    @endif
+                                </td>
+                                <td class="fq-quiet fq-ret-created">{{ optional($order->created_at)->format('M d, Y g:ia') }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5">
+                                    <div class="fq-empty">
+                                        <p class="fq-empty__title">Nothing coming back</p>
+                                        <p class="fq-empty__line">No orders are currently returning to you or stuck in a failed courier state.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </section>
-    @else
-        <x-ui.table caption="Returns" class="fq-returns">
-            <x-slot:head>
-                <tr>
-                    <th>Order</th>
-                    <th>Courier</th>
-                    <th>Status</th>
-                    <th class="hide-phone">Last event</th>
-                    <th class="hide-phone">Placed</th>
-                </tr>
-            </x-slot:head>
-            @foreach ($orders as $order)
-                @php
-                    $orderCourier = $order->courier_provider ? \Extensions\CourierFulfillment\CourierManager::get($order->courier_provider) : null;
-                    // The queue's own words for the phase, so a shipment never reads two ways.
-                    $spinePhase = \Extensions\CourierFulfillment\FulfillmentService::phaseFor($order);
-                    $spineTone = \Extensions\CourierFulfillment\Support\PhaseTone::toneFor($spinePhase);
-                    $spineLabel = \Extensions\CourierFulfillment\Support\PhaseTone::labelFor($spinePhase);
-                    // The newest event the courier reported, checked as the drawer checks it.
-                    $meta = $order->courier_meta ? (json_decode($order->courier_meta, true) ?: []) : [];
-                    $lastEvent = null;
-                    foreach (is_array($meta['timeline'] ?? null) ? $meta['timeline'] : [] as $event) {
-                        if (! is_array($event) || ! isset($event['status'], $event['at']) || ! is_int($event['at'])) {
-                            continue;
-                        }
-                        if ($lastEvent === null || $event['at'] > $lastEvent['at']) {
-                            $lastEvent = $event;
-                        }
-                    }
-                    $lastAt = $lastEvent ? \Carbon\Carbon::createFromTimestamp($lastEvent['at'])->timezone(config('app.timezone'))->format('M j, Y g:ia') : null;
-                @endphp
-                <tr data-order="{{ $order->id }}">
-                    <td>
-                        <a class="rowlink mono" href="{{ route('admin.orders.show', $order) }}">#{{ $order->id }}</a>
-                        <span class="rowsub mono phone-only">{{ optional($order->created_at)->format('M d, Y') }}</span>
-                    </td>
-                    <td>
-                        <span class="fq-courier">{{ $orderCourier?->getName() ?? (strtoupper((string) $order->courier_provider) ?: '-') }}</span>
-                        @if ($order->courier_tracking_number)
-                            <span class="rowsub mono">{{ $order->courier_tracking_number }}</span>
-                        @endif
-                    </td>
-                    <td>
-                        <x-ui.badge :state="$badgeTone($spineTone)">{{ $spineLabel }}</x-ui.badge>
-                        @if ($order->courier_status)
-                            <span class="rowsub">{{ $humanizeStatus((string) $order->courier_status, $order->courier_provider) }}</span>
-                        @endif
-                    </td>
-                    <td class="hide-phone">
-                        @if ($lastEvent)
-                            {{ $humanizeStatus((string) $lastEvent['status'], $order->courier_provider) }}
-                            <span class="rowsub mono">{{ $lastAt }}</span>
-                        @else
-                            <span class="rowsub">None yet</span>
-                        @endif
-                    </td>
-                    <td class="hide-phone"><span class="mono">{{ optional($order->created_at)->format('M d, Y g:ia') }}</span></td>
-                </tr>
-            @endforeach
-        </x-ui.table>
-        <x-ui.pager :paginator="$orders" :default="25" param="per_page" :choices="[50, 100]" />
-    @endif
+
+        @include('courier-fulfillment::partials.pager', ['paginator' => $orders])
+    </div>
 </x-admin.page>

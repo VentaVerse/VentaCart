@@ -273,7 +273,6 @@
         );
     }
 
-    $total = $orders->total();
 @endphp
 <x-admin.page title="Fulfillment" :styles="$styles">
     <x-slot:actions>
@@ -588,47 +587,7 @@
                 </div>
             </section>
 
-            {{-- The range shown, the pages around this one with both ends always reachable, then
-                 Previous and Next. Each address is echoed once, the one escape a browser undoes. --}}
-            @if ($total > 0)
-                @php
-                    $lastPage = $orders->lastPage();
-                    $thisPage = $orders->currentPage();
-                    $pageWindow = collect(range(max(1, $thisPage - 1), min($lastPage, $thisPage + 1)))
-                        ->prepend(1)->push($lastPage)->unique()->sort()->values();
-                    $previousPage = 0;
-                @endphp
-                <nav class="fq-pager" aria-label="Pages">
-                    <span class="mono">{{ number_format($orders->firstItem() ?? 0) }} to {{ number_format($orders->lastItem() ?? 0) }} of {{ number_format($total) }}</span>
-                    <span class="fq-pager__steps">
-                        @if ($lastPage > 1)
-                            <span class="fq-pager__pages">
-                                @foreach ($pageWindow as $pageNumber)
-                                    @if ($previousPage && $pageNumber > $previousPage + 1)
-                                        <span class="fq-pager__gap" aria-hidden="true">&hellip;</span>
-                                    @endif
-                                    @if ($pageNumber === $thisPage)
-                                        <span class="fq-pager__n is-on" aria-current="page">{{ $pageNumber }}</span>
-                                    @else
-                                        <a href="{{ $orders->url($pageNumber) }}" class="fq-pager__n" aria-label="Page {{ $pageNumber }}">{{ $pageNumber }}</a>
-                                    @endif
-                                    @php $previousPage = $pageNumber; @endphp
-                                @endforeach
-                            </span>
-                        @endif
-                        @if ($orders->previousPageUrl())
-                            <a href="{{ $orders->previousPageUrl() }}" class="btn btn--secondary btn--row" rel="prev">Previous</a>
-                        @else
-                            <span class="btn btn--secondary btn--row" aria-disabled="true">Previous</span>
-                        @endif
-                        @if ($orders->nextPageUrl())
-                            <a href="{{ $orders->nextPageUrl() }}" class="btn btn--secondary btn--row" rel="next">Next</a>
-                        @else
-                            <span class="btn btn--secondary btn--row" aria-disabled="true">Next</span>
-                        @endif
-                    </span>
-                </nav>
-            @endif
+            @include('courier-fulfillment::partials.pager', ['paginator' => $orders])
         </div>
 
         {{-- The tracking drawer: the stepper, the tracking history, the order's facts and the

@@ -236,6 +236,32 @@ class FulfillmentReturnsTest extends TestCase
 
         $response = $this->get($this->returnsUrl());
         $response->assertOk()->assertSee('Nothing coming back');
+
+        // The headings stay over the empty box, inside the table, and no pager is drawn.
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/<th>Order<\/th>.*?<th[^>]*>Courier<\/th>.*?<th[^>]*>Status<\/th>.*?<th>Last event<\/th>.*?<th>Created<\/th>.*?<div class="fq-empty">\s*<p class="fq-empty__title">Nothing coming back<\/p>/s', $html);
+        $this->assertStringNotContainsString('class="fq-pager"', $html);
+    }
+
+    /**
+     * The page names what it lists, leads back to every shipment, and pages its rows with the
+     * queue's own pager.
+     */
+    public function test_the_page_names_its_list_and_pages_with_the_queue_pager(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->installExtension();
+
+        $this->makeOrder('failed_delivery', 'QX-F-300');
+        $this->makeOrder('returned', 'QX-R-300');
+
+        $this->get($this->returnsUrl())
+            ->assertOk()
+            ->assertSee('On their way back, or stuck in a failed courier state')
+            ->assertSee('All shipments')
+            ->assertSee('href="' . route('admin.fulfillment.index') . '"', false)
+            ->assertSee('1 to 2 of 2')
+            ->assertDontSee('Placed');
     }
 
     // ------------------------------------------------------------------

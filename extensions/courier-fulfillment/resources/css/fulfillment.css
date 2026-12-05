@@ -140,6 +140,7 @@
 
 .fq-empty { padding: 30px 20px; text-align: center; border: 1px dashed var(--line-2); border-radius: var(--radius-control); }
 .fq-empty__title { margin: 0; font-size: var(--text-body); font-weight: 620; }
+.fq-empty__line { margin: 3px 0 0; font-size: var(--text-small); color: var(--ink-3); }
 
 /* The pager: the range on the left, the pages and the two steps on the right. */
 .fq-pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -164,16 +165,38 @@
 }
 .fq-total { font-size: 14px; font-weight: var(--w-title); }
 
-/* The Returns list names each courier the way the queue does. */
-.fq-courier { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: 14px; font-weight: var(--w-label); }
+/* The Returns list: one row per parcel in the queue's table. On a phone each row stacks, the
+   order number and created date on its first line, then the courier, status and last event on
+   labelled lines, so nothing wraps into a narrow column or scrolls sideways. */
+.fq-returns tbody > tr:last-child > td { border-bottom: 0; }
+@media (max-width: 719px) {
+  .fq-sheet:has(.fq-returns) { padding-top: 8px; }
+  /* With nothing coming back the headings stay over the empty box, as on a wide screen. */
+  .fq-returns:has(tr[data-order]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fq-returns:has(tr[data-order]), .fq-returns:has(tr[data-order]) tbody { display: block; }
+  .fq-returns th { padding: 8px; }
+  .fq-returns tr[data-order] {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px;
+    padding: 10px 0 12px; border-bottom: 1px solid var(--line);
+  }
+  .fq-returns tbody > tr[data-order]:last-child { border-bottom: 0; }
+  .fq-returns tr[data-order] > td { display: block; width: auto; min-width: 0; padding: 0 16px; border-bottom: 0; }
+  .fq-returns td.fq-ret-order { grid-row: 1; grid-column: 1; }
+  .fq-returns td.fq-ret-created { grid-row: 1; grid-column: 2; text-align: right; font-size: 12px; }
+  .fq-returns tr[data-order] > td[data-label] { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+  .fq-returns tr[data-order] > td[data-label]::before { content: attr(data-label); flex: none; min-width: 72px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+  .fq-returns .fq-lead, .fq-returns .fq-block { display: inline; }
+  .fq-returns .fq-ret-value { flex: 1 1 0; min-width: 0; }
+  .fq-returns .fq-cellstack { flex: 1 1 0; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+}
 
 /* Phone: no sideways scroll. Each order keeps its band, its items stack under it with their
    quantities, then the total, courier and status each on a labelled line, then the actions in
    a row across the width. */
 @media (max-width: 719px) {
   .fq-sheet { padding-top: 0; }
-  .fq-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .fq-table, .fq-table tbody { display: block; }
+  .fq-table:not(.fq-returns) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fq-table:not(.fq-returns), .fq-table:not(.fq-returns) tbody { display: block; }
   .fq-table .fq-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .fq-table .fq-order > tr { display: contents; }
   .fq-table .fq-order > tr > td { display: block; min-width: 0; width: auto; border-bottom: 0; }
