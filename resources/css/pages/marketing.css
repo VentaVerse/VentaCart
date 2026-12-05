@@ -23,8 +23,6 @@
 }
 
 /* A segment's count, after its label. */
-.mk-count { margin-left: var(--space-2); font-size: var(--text-caption); color: var(--ink-3); }
-.seg__opt[aria-current="true"] .mk-count { color: var(--ink-2); }
 
 /* An email address or other long word in a cell breaks rather than widening the table. */
 .mk-wrap { overflow-wrap: anywhere; }

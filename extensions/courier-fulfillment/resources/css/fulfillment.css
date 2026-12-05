@@ -7,11 +7,6 @@
 .fq-tools { margin-bottom: var(--space-3); }
 .fq-tools + .fq-tools { margin-bottom: var(--space-4); }
 .fq-seg { max-width: 100%; }
-.fq-count {
-  font-family: var(--font-mono); font-size: 11px; color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.seg__opt[aria-current="true"] .fq-count { color: var(--ink-2); }
 
 /* The parcels waiting per courier, on To Handover. */
 .fq-tally {

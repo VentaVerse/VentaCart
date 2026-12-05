@@ -232,6 +232,7 @@ class FulfillmentPlacementMembershipTest extends TestCase
         $response = $this->get($this->queueUrl());
         $response->assertOk()
             ->assertSee('data-count-for="unpaid">1<', false)
+            ->assertSee('<span class="seg__count seg__count--warn" data-count-for="unpaid">1</span>', false)
             ->assertSee('data-count-for="to_pack">2<', false)
             ->assertSee('data-count-for="to_handover">1<', false)
             ->assertSee('data-count-for="to_ship">3<', false)

@@ -322,7 +322,9 @@
             <nav class="seg fq-seg" aria-label="Fulfillment status">
                 @foreach ($phaseTabs as $key => $label)
                     <a class="seg__opt" href="{{ $tabUrl($key) }}" @if ($filter === $key) aria-current="true" @endif data-tab="{{ $key }}">
-                        {{ $label }}<span class="fq-count" data-count-for="{{ $key }}">{{ number_format($phaseCounts[$key] ?? 0) }}</span>
+                        @php $count = (int) ($phaseCounts[$key] ?? 0); @endphp
+                        {{-- A parcel that failed or was lost or damaged needs the merchant; unpaid orders wait on the buyer. --}}
+                        {{ $label }}<span @class(['seg__count', 'is-zero' => $count === 0, 'seg__count--bad' => $count > 0 && in_array($key, ['failed', 'lost_damaged'], true), 'seg__count--warn' => $count > 0 && $key === 'unpaid']) data-count-for="{{ $key }}">{{ number_format($count) }}</span>
                     </a>
                 @endforeach
             </nav>
@@ -346,7 +348,8 @@
                 <nav class="seg" aria-label="To Ship step">
                     @foreach ($subTabs as $key => $label)
                         <a class="seg__opt" href="{{ $tabUrl('to_ship', $key) }}" @if ($sub === $key) aria-current="true" @endif data-tab="{{ $key }}">
-                            {{ $label }}<span class="fq-count" data-count-for="{{ $key }}">{{ number_format($phaseCounts[$key] ?? 0) }}</span>
+                            @php $count = (int) ($phaseCounts[$key] ?? 0); @endphp
+                            {{ $label }}<span @class(['seg__count', 'is-zero' => $count === 0]) data-count-for="{{ $key }}">{{ number_format($count) }}</span>
                         </a>
                     @endforeach
                 </nav>

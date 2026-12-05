@@ -303,6 +303,8 @@ class FulfillmentQueueTest extends TestCase
         $response->assertSee('data-count-for="shipping">2<', false); // the in-transit one + the returning one, both Shipped-placed
         $response->assertSee('data-count-for="delivered">1<', false);
         $response->assertSee('data-count-for="failed">1<', false);
+        // A failed parcel needs the merchant, so its count takes the bad tone.
+        $response->assertSee('<span class="seg__count seg__count--bad" data-count-for="failed">1</span>', false);
         $response->assertSee('data-count-for="cancelled">2<', false);
 
         // `returning` is deliberately not a tab (ERP rule: returns are a

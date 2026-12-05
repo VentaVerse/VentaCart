@@ -27,10 +27,10 @@
         @if ($totalPending > 0)
             <div class="ltools">
                 <nav class="seg" aria-label="Kind">
-                    <a class="seg__opt" href="{{ route('admin.extensions.seo.review') }}" @if ($filter === 'all') aria-current="true" @endif>All<span class="mk-count mono">{{ number_format($totalPending) }}</span></a>
+                    <a class="seg__opt" href="{{ route('admin.extensions.seo.review') }}" @if ($filter === 'all') aria-current="true" @endif>All<span @class(['seg__count', 'is-zero' => (int) $totalPending === 0])>{{ number_format($totalPending) }}</span></a>
                     @foreach ($entityTypeLabels as $key => $label)
                         @if (($counts[$key] ?? 0) > 0)
-                            <a class="seg__opt" href="{{ route('admin.extensions.seo.review', ['type' => $key]) }}" @if ($filter === $key) aria-current="true" @endif>{{ $label }}<span class="mk-count mono">{{ number_format($counts[$key]) }}</span></a>
+                            <a class="seg__opt" href="{{ route('admin.extensions.seo.review', ['type' => $key]) }}" @if ($filter === $key) aria-current="true" @endif>{{ $label }}<span @class(['seg__count', 'is-zero' => (int) $counts[$key] === 0])>{{ number_format($counts[$key]) }}</span></a>
                         @endif
                     @endforeach
                 </nav>

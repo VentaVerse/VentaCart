@@ -62,7 +62,7 @@ class ReviewAdminTest extends TestCase
 
         $this->assertStringContainsString('<h1 class="phead__title">Reviews</h1>', $html);
         $this->assertStringContainsString('<p class="phead__line">1 review waiting.</p>', $html);
-        $this->assertMatchesRegularExpression('/data-tab="pending">\s*Pending<span class="mk-count mono">1<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/data-tab="pending">\s*Pending<span class="seg__count seg__count--warn">1<\/span>/', $html);
         $this->assertMatchesRegularExpression('/aria-current="true"\s+data-tab="pending"/', $html);
         $this->assertStringContainsString('href="'.route('admin.reviews.settings').'"', $html);
         $this->assertStringContainsString('placeholder="Product, customer or title"', $html);

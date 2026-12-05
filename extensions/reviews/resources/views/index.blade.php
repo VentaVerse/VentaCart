@@ -21,7 +21,9 @@
         <nav class="seg" aria-label="Review status">
             @foreach ($tabs as $key => $label)
                 <a class="seg__opt" href="{{ route('admin.reviews.index', ['tab' => $key]) }}" @if ($tab === $key) aria-current="true" @endif data-tab="{{ $key }}">
-                    {{ $label }}<span class="mk-count mono">{{ number_format((int) ($counts[$key] ?? 0)) }}</span>
+                    @php $count = (int) ($counts[$key] ?? 0); @endphp
+                    {{-- Reviews waiting for approval need the merchant. --}}
+                    {{ $label }}<span @class(['seg__count', 'is-zero' => $count === 0, 'seg__count--warn' => $count > 0 && $key === 'pending'])>{{ number_format($count) }}</span>
                 </a>
             @endforeach
         </nav>

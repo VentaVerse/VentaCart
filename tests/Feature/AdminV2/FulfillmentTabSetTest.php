@@ -315,7 +315,8 @@ class FulfillmentTabSetTest extends TestCase
         $this->get($this->queueUrl() . '?filter=lost_damaged')
             ->assertOk()
             ->assertSee('QX-LOST-1')
-            ->assertSee('data-count-for="lost_damaged">1<', false);
+            ->assertSee('data-count-for="lost_damaged">1<', false)
+            ->assertSee('<span class="seg__count seg__count--bad" data-count-for="lost_damaged">1</span>', false);
 
         // And nowhere else.
         $this->get($this->queueUrl() . '?filter=failed')
