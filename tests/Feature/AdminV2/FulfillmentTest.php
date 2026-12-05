@@ -8,9 +8,6 @@ use App\Models\OrderProduct;
 use App\Models\OrderStatus;
 use Extensions\CourierFulfillment\PlacementMap;
 use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Models\VariantType;
-use App\Models\VariantTypeValue;
 use App\Support\Media\MediaCache;
 use App\Support\Media\MediaUrl;
 use App\Models\Setting;
@@ -975,8 +972,8 @@ class FulfillmentTest extends TestCase
     }
 
     /**
-     * A picking row's photo is the kit's picture zoom: a button that opens a larger copy beside
-     * it, so it can be checked against the parcel in hand. The larger copy is the library's
+     * A picking row's photo is a 56px picture in the kit's picture zoom: a button that opens a
+     * larger copy beside it, so it can be checked against the parcel in hand. The larger copy is the library's
      * preview size when one has been made, else the original, and is left off when it would be
      * the small picture again. A line with no picture keeps the placeholder. Nothing of the
      * queue's own earlier hover preview is left on the page.
@@ -1013,7 +1010,7 @@ class FulfillmentTest extends TestCase
         $html = $this->get($this->queueUrl())->assertOk()->getContent();
 
         $button = fn (string $name, string $zoomAttr) => '/<button type="button" class="thumb-zoom fq-pic" aria-label="Show a larger picture of '
-            . $name . '" data-zoom-name="' . $name . '"' . $zoomAttr . '><img src="([^"]+)" alt="" class="thumb" loading="lazy" decoding="async" width="86" height="86"><\/button>/';
+            . $name . '" data-zoom-name="' . $name . '"' . $zoomAttr . '><img src="([^"]+)" alt="" class="fq-thumb" loading="lazy" decoding="async" width="56" height="56"><\/button>/';
 
         // The preview copy, when the library has made one.
         $this->assertMatchesRegularExpression($button('Patch Cable', ' data-zoom-src="' . preg_quote(e($preview), '/') . '"'), $html);
@@ -1026,10 +1023,7 @@ class FulfillmentTest extends TestCase
         $this->assertSame(3, substr_count($html, 'class="thumb-zoom fq-pic"'));
         $this->assertSame(2, substr_count($html, 'data-zoom-src="'));
         // No picture: the placeholder, not a button.
-        $this->assertMatchesRegularExpression('/<span class="thumb thumb--none">.*?<\/span>\s*<span class="fq-item__text">\s*<span class="fq-item__name">Demo Hook<\/span>/s', $html);
-
-        // A click on the picture opens the zoom, not the order: the row's handler skips buttons.
-        $this->assertStringContainsString("event.target.closest('a, button,", $html);
+        $this->assertMatchesRegularExpression('/<span class="fq-thumb fq-thumb--blank">.*?<\/span>\s*<span class="fq-item__text">\s*Demo Hook/s', $html);
 
         // No app-side zoom left.
         foreach (['fq-zoom', 'fq-zoomable', 'showZoom', 'hideZoom', 'data-full=', 'zoom.src'] as $gone) {
@@ -1038,10 +1032,9 @@ class FulfillmentTest extends TestCase
     }
 
     /**
-     * The picking row names the SKU behind its key, then the Variation as tags of a type and a
-     * value. The types come from the line's Variation while its values still spell the stored
-     * label; otherwise, and for a line with only a label, the label shows whole as one value
-     * tag. A line with no Variation shows no tag.
+     * The picking row names the SKU and the Variation, each behind its own key, with the
+     * Variation's stored label on a chip. The rule between the two facts shows only on a line
+     * that has both.
      */
     public function test_the_picking_row_labels_the_sku_and_the_variation(): void
     {
@@ -1049,61 +1042,29 @@ class FulfillmentTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $order = $this->makeBookableOrder();
-        $product = Product::create(['store_id' => 1, 'name' => 'Demo Phone', 'slug' => 'demo-phone', 'price' => 500]);
-        $color = VariantType::create(['product_id' => $product->id, 'name' => 'Color', 'sort_order' => 0]);
-        $storage = VariantType::create(['product_id' => $product->id, 'name' => 'Storage', 'sort_order' => 1]);
-        $graphite = VariantTypeValue::create(['variant_type_id' => $color->id, 'value' => 'Graphite', 'sort_order' => 0]);
-        $pink = VariantTypeValue::create(['variant_type_id' => $color->id, 'value' => 'Pink', 'sort_order' => 1]);
-        $gb256 = VariantTypeValue::create(['variant_type_id' => $storage->id, 'value' => '256GB', 'sort_order' => 0]);
-        $variant = ProductVariant::create(['product_id' => $product->id, 'sku' => 'DEMO-001-256', 'price' => 500, 'quantity' => 1]);
-        // Attached storage first: the tags follow the stored label's order, not the pivot's.
-        $variant->values()->attach([$gb256->id, $graphite->id]);
-        $edited = ProductVariant::create(['product_id' => $product->id, 'sku' => 'DEMO-001-PNK', 'price' => 500, 'quantity' => 1]);
-        $edited->values()->attach([$pink->id, $gb256->id]);
+        $product = Product::create(['store_id' => 1, 'name' => 'Patch Cable', 'slug' => 'patch-cable', 'price' => 500]);
 
         OrderProduct::create([
-            'order_id' => $order->id, 'product_id' => $product->id, 'product_variant_id' => $variant->id,
-            'name' => 'Demo Phone', 'sku' => 'DEMO-001-256', 'variant_label' => 'Graphite / 256GB',
+            'order_id' => $order->id, 'product_id' => $product->id,
+            'name' => 'Patch Cable', 'sku' => 'DEMO-001', 'variant_label' => 'Graphite / 256GB',
             'price' => 500, 'quantity' => 1, 'total' => 500,
         ]);
-        // Its Variation now spells another label than the one it was sold under.
-        OrderProduct::create([
-            'order_id' => $order->id, 'product_id' => $product->id, 'product_variant_id' => $edited->id,
-            'name' => 'Demo Case', 'sku' => 'DEMO-002', 'variant_label' => 'Pink / 128GB',
-            'price' => 500, 'quantity' => 1, 'total' => 500,
-        ]);
-        // A label with no Variation record behind it.
+        // A line with no Variation must not render a dangling separator.
         OrderProduct::create([
             'order_id' => $order->id, 'product_id' => $product->id,
-            'name' => 'Patch Cable', 'sku' => 'DEMO-003', 'variant_label' => '10 Ft',
-            'price' => 500, 'quantity' => 1, 'total' => 500,
-        ]);
-        OrderProduct::create([
-            'order_id' => $order->id, 'product_id' => $product->id,
-            'name' => 'Plain Pedal', 'sku' => 'DEMO-004',
+            'name' => 'Plain Pedal', 'sku' => 'DEMO-002',
             'price' => 500, 'quantity' => 1, 'total' => 500,
         ]);
 
         $html = $this->get($this->queueUrl())->assertOk()->getContent();
 
-        $sku = fn (string $code) => '<span class="fq-fact"><span class="fq-fact__key">SKU:</span> <span class="mono">' . $code . '</span></span>';
-        $this->assertSame(4, substr_count($html, '<span class="fq-fact__key">SKU:</span>'));
+        $this->assertSame(2, substr_count($html, '<span class="fq-metakey">SKU:</span>'));
+        $this->assertStringContainsString('<span class="fq-metakey">SKU:</span> <span class="mono fq-quiet">DEMO-001</span>', $html);
+        $this->assertStringContainsString('<span class="fq-metakey">Variant:</span> <span class="fq-variant">Graphite / 256GB</span>', $html);
+        $this->assertSame(1, substr_count($html, '<span class="fq-metakey">Variant:</span>'));
 
-        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-001-256'), '/') . '\s*'
-            . preg_quote('<span class="fq-var"><span class="fq-var__name">Color</span><span class="fq-var__value">Graphite</span></span>', '/') . '\s*'
-            . preg_quote('<span class="fq-var"><span class="fq-var__name">Storage</span><span class="fq-var__value">256GB</span></span>', '/') . '\s*<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-002'), '/') . '\s*'
-            . preg_quote('<span class="fq-var"><span class="fq-var__value">Pink / 128GB</span></span>', '/') . '\s*<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-003'), '/') . '\s*'
-            . preg_quote('<span class="fq-var"><span class="fq-var__value">10 Ft</span></span>', '/') . '\s*<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/' . preg_quote($sku('DEMO-004'), '/') . '\s*<\/span>/', $html);
-        $this->assertSame(4, substr_count($html, '<span class="fq-var">'));
-        $this->assertSame(2, substr_count($html, '<span class="fq-var__name">'));
-
-        // The old wording and its separator are gone.
-        $this->assertStringNotContainsString('Variant:', $html);
-        $this->assertStringNotContainsString('fq-variant', $html);
-        $this->assertStringNotContainsString('fq-fact__sep', $html);
+        // One separator, for the one line that carries both facts.
+        $this->assertSame(1, substr_count($html, 'class="fq-metasep"'));
     }
 
     /**

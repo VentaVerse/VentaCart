@@ -173,9 +173,9 @@ class FulfillmentFinalFixesTest extends TestCase
             ->assertSee('data-count-for="to_pack">1<', false)
             ->assertSee('data-count-for="cancelled">0<', false)
             ->assertSee('data-count-for="to_handover">0<', false)
-            // Counts are the kit's pills: quiet at zero, and a failed or lost parcel stands out.
-            ->assertSee('<span class="seg__count is-zero" data-count-for="cancelled">0</span>', false)
-            ->assertSee('<span class="seg__count is-zero" data-count-for="failed">0</span>', false)
+            // Each count is a plain number beside its tab, zero included.
+            ->assertSee('<span class="fq-tab__count" data-count-for="cancelled">0</span>', false)
+            ->assertSee('<span class="fq-tab__count" data-count-for="failed">0</span>', false)
             ->assertDontSee('fq-count', false)
             ->assertSee('SPEPH000000000CXL')
             // The dead booking does not block a fresh one.

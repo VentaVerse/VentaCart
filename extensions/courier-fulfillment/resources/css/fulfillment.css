@@ -1,114 +1,207 @@
 /* Courier Fulfillment: what only the queue and its pages have, in the UI kit's tokens. The
-   lists, tables, badges, buttons, drawer and modal are the kit's own; this file carries the
-   queue's order groups, the tracking stepper, the booking modal's courier cards and two widths,
-   and whose logo is whose. The item pictures open larger through the kit's picture zoom. */
+   buttons, fields, badges, drawer and modal are the kit's own; this file carries the queue's
+   tab rows, its filter bar, its order bands and item rows, its pager, the tracking stepper, the
+   booking modal's courier cards and two widths, and whose logo is whose. The item pictures open
+   larger through the kit's picture zoom. */
 
-/* ------------------------------------------------------------------ the toolbar */
-.fq-tools { margin-bottom: var(--space-3); }
-.fq-tools + .fq-tools { margin-bottom: var(--space-4); }
-.fq-seg { max-width: 100%; }
+/* ------------------------------------------------------------------ the tab rows */
+/* The status tabs: underlined, with a quiet count, wrapping onto more lines rather than hiding
+   tabs past the edge. Returns sits at the far end as a link to its own page. */
+.fq-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line-2);
+}
+.fq-tab {
+  display: inline-flex; align-items: baseline;
+  padding: 9px 14px; margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: var(--text-body); font-weight: 560; color: var(--ink-2);
+  white-space: nowrap;
+}
+.fq-tab:hover { color: var(--ink); }
+.fq-tab[aria-current="page"] { color: var(--brand-text); border-bottom-color: var(--brand-fill); font-weight: 620; }
+.fq-tab:focus-visible { outline-offset: var(--focus-offset-inset); }
+.fq-tab__count { margin-left: 7px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+.fq-tab[aria-current="page"] .fq-tab__count { color: var(--brand-text); }
+.fq-tabs__aside {
+  margin-left: auto; align-self: center;
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: var(--text-small); font-weight: 590; color: var(--ink-2);
+}
+.fq-tabs__aside:hover { color: var(--ink); }
+.fq-tabs__aside svg { width: 12px; height: 12px; }
+/* To Ship's two steps: nested under the row above, so no rule of its own. */
+.fq-tabs--sub { margin-bottom: 0; border-bottom: 0; }
+@media (pointer: coarse) { .fq-tab { min-height: var(--hit-touch); align-items: center; } }
+
+/* The blocks under the tabs space themselves, so the tally, the filter bar, the orders and the
+   pager always keep the same gap. */
+.fq-settle > * + * { margin-top: 18px; }
+.fq-settle--sub { margin-top: 16px; }
 
 /* The parcels waiting per courier, on To Handover. */
-.fq-tally {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
-  margin: 0 0 var(--space-4); font-size: var(--text-small); color: var(--ink-2);
-}
-.fq-tally__label { color: var(--ink-3); }
-.fq-tally__item .mono { color: var(--ink); font-weight: var(--w-label); }
+.fq-tally { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin: 0; font-size: 13px; }
+.fq-tally__label { color: var(--ink-3); font-size: 12px; }
+.fq-tally__item { display: inline-flex; align-items: baseline; gap: 6px; }
+.fq-tally__count { font-family: var(--font-mono); font-weight: var(--w-title); }
+
+/* The filter bar: the search across the width, the page size and Search beside it. */
+.fq-filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.fq-filterbar__grow { flex: 1; min-width: 220px; }
+.fq-filterbar__size { width: auto; max-width: 200px; flex: 0 1 200px; }
 
 /* ------------------------------------------------------------------ the orders */
-/* One group per order (the kit's grouped table): the head row, one row per item, and the
-   total, courier, status and actions beside the items. */
-.fq-table .fq-col-products { min-width: 280px; }
-.fq-table .fq-col-qty { width: 64px; }
-.fq-table .fq-col-price { width: 112px; }
-.fq-table .fq-col-total { width: 132px; }
-.fq-table .fq-col-courier { width: 130px; min-width: 110px; }
-.fq-table .fq-col-status { width: 150px; min-width: 150px; }
-.fq-table .fq-col-act { width: 1%; white-space: nowrap; padding-left: 0; }
-.fq-table .tgroup > tr:not(.tgroup__head) > td { padding-top: 10px; padding-bottom: 10px; }
-.fq-table .tgroup > tr > td.fq-col-qty, .fq-table .tgroup > tr > td.fq-col-price, .fq-table td.tgroup__span { padding-top: 13px; }
-.fq-table td.fq-col-total .rowsub { white-space: nowrap; }
-.fq-table td.fq-col-courier { overflow-wrap: anywhere; }
-.fq-qty { font-size: 15px; font-weight: var(--w-title); }
-.fq-col-price .mono { font-size: 14px; }
-.fq-total { font-size: 14px; font-weight: var(--w-title); }
-.fq-status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-
-/* A click on the group opens the order; the links and controls inside it keep their own. */
-.fq-table .tgroup { cursor: pointer; }
-.fq-table .tgroup:hover > tr:not(.tgroup__head) > td { background: var(--hover); }
-
-.fq-link { color: var(--brand-text); border-radius: 4px; }
-.fq-link:hover { color: var(--brand-text-hover); text-decoration: underline; text-underline-offset: 3px; }
-.fq-courier { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: 14px; font-weight: var(--w-label); }
-.fq-courier + .fq-link { display: inline-block; margin-top: 2px; font-size: var(--text-small); }
-.fq-error { display: block; font-size: 12px; color: var(--bad); }
-
-/* The store message: one line under the first item, the drawer holds the rest. */
-.fq-note {
-  display: flex; flex-direction: column; gap: 1px; margin-top: var(--space-2);
-  padding: 6px 8px; border-radius: var(--radius-mark);
-  background: var(--warn-wash); font-size: 12px; max-width: 360px;
-  /* Its one line never widens the items column; it takes the width the column has. */
-  contain: inline-size;
+/* One band of order facts above one row per item; the total, courier, status and actions span
+   the item rows beside them. */
+.fq-sheet { padding-top: 12px; }
+.fq-table { width: 100%; border-collapse: collapse; font-size: var(--text-body); }
+.fq-table th {
+  padding: 8px 12px; text-align: left; white-space: nowrap;
+  font-size: 12px; font-weight: 560; color: var(--ink-3);
+  border-bottom: 1px solid var(--line-2);
 }
-.fq-note__key { font-weight: var(--w-label); color: var(--warn); }
-.fq-note__text { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.fq-table .fq-order > tr:last-child > td { border-bottom: 0; }
+.fq-table .fq-order + .fq-order > .fq-tier > td { border-top: 1px solid var(--line); }
+.fq-table tbody tr.fq-line:hover { background: var(--hover); }
+.fq-table .fq-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fq-col-product { min-width: 16rem; }
+.fq-col-courier, .fq-col-status { width: 170px; }
+.fq-col-act { text-align: right; white-space: nowrap; }
 
-/* The picking list: read against the parcel on the bench, so the pictures are large and open
-   larger still in the kit's picture zoom. Name, then SKU, then the Variation as tags of a type
-   and a value. */
-.fq-item { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.fq-item .fq-pic {
-  flex: none; z-index: var(--z-raised);
-  width: 86px; min-height: 56px;
-  border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
-  background: #FFFFFF;
+/* The band: small capitals for the labels, the customer and order as links. */
+.fq-table .fq-tier > td {
+  padding: 6px 12px; background: var(--sunken);
+  font-size: 12px; font-weight: 630; letter-spacing: .04em; color: var(--ink-2);
+}
+.fq-tierrow { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.fq-tierrow__side { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.fq-tierlabel { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); }
+/* The customer's message: its own full-width line under the facts, one line long, with a brass
+   label so a row that carries one is told apart at a glance. */
+.fq-tierrow__note { flex-basis: 100%; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.fq-tierlabel--note { color: var(--brand-text); white-space: nowrap; }
+.fq-tierrow__notetext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.fq-rowlink { color: var(--ink); font-weight: 600; }
+.fq-rowlink:hover { color: var(--brand-text); }
+
+/* Figures and codes in the queue sit a step under the text around them, as numbers in a
+   dense list should. */
+.fq-table .mono, .fq-pager > .mono { font-size: .92em; }
+/* A shipment still in motion, neither done nor wrong, reads in the brass of work in hand. */
+.fq-table .badge--info { padding: 0 4px; border-radius: var(--radius-tick); background: var(--brand-wash); color: var(--brand-text); }
+
+.fq-quiet { color: var(--ink-2); }
+.fq-block { display: block; }
+.fq-lead { display: block; font-weight: 590; }
+
+/* The picking row is read against the parcel on the bench, so its picture is larger than in
+   any list where the name does the identifying. */
+.fq-item { display: flex; align-items: center; gap: 12px; }
+.fq-item .fq-pic { flex: none; }
+.fq-thumb {
+  display: block; flex: none; width: 56px; height: 56px;
+  border: 1px solid var(--line); border-radius: var(--radius-mark);
+  object-fit: cover; background: #FFFFFF;
   transition: border-color var(--motion-fast) var(--ease);
 }
-.fq-item .fq-pic:hover, .fq-item .fq-pic.is-open { border-color: var(--edge); }
-.fq-item .fq-pic .thumb { display: block; width: 100%; height: 100%; aspect-ratio: 1 / 1; border: 0; border-radius: 0; object-fit: cover; }
-.fq-item > .thumb--none { width: 86px; height: 56px; border-radius: 8px; }
-.fq-item__text { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1 1 auto; padding-top: 3px; }
-.fq-item__name {
-  font-size: 14px; font-weight: var(--w-label); line-height: 1.35; color: var(--ink);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+.fq-pic:hover .fq-thumb, .fq-pic.is-open .fq-thumb { border-color: var(--brand-fill); }
+.fq-thumb--blank { display: grid; place-items: center; color: var(--ink-3); }
+.fq-thumb--blank svg { width: 24px; height: 24px; }
+/* The identifier then the Variation, each behind a quieter key; the rule between the two is
+   quieter still. Each key stays with its value when a narrow column wraps. */
+.fq-item__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; }
+.fq-metafact { display: inline-flex; align-items: center; gap: 5px; }
+.fq-metakey { font-size: 11.5px; color: var(--ink-3); }
+.fq-metasep { color: var(--line-2); user-select: none; }
+.fq-variant {
+  display: inline-block; padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--brand-fill) 38%, transparent); border-radius: var(--radius-mark);
+  background: var(--brand-wash);
+  font-size: 11.5px; font-weight: 600; line-height: 1.55; color: var(--brand-text);
 }
-.fq-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--ink-2); }
-.fq-fact__key { color: var(--ink-3); }
-.fq-fact .mono { font-size: 12.5px; color: var(--ink-2); }
-.fq-var {
-  display: inline-flex; align-items: stretch; overflow: hidden;
-  border: 1px solid var(--line-2); border-radius: var(--radius-mark);
-  font-size: 12.5px; line-height: 20px;
-}
-.fq-var__name { padding: 0 7px; background: var(--sunken); color: var(--ink-3); border-right: 1px solid var(--line-2); }
-.fq-var__value { padding: 0 7px; color: var(--ink); font-weight: var(--w-label); }
 
+/* How a parcel was arranged, not a system state. */
+.fq-factchip {
+  display: inline-block; margin-block: 2px; padding: 1px 6px;
+  border: 1px solid var(--line); border-radius: var(--radius-mark); background: var(--sunken);
+  font-size: 10px; font-weight: var(--w-title); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3);
+}
+
+.fq-cellstack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.fq-cellstack__note { font-size: 12px; color: var(--ink-3); }
+.fq-cellstack__error { font-size: 12px; color: var(--bad); }
+
+/* Every action the row offers, one under another at the same width. */
+.fq-actstack { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 122px; }
+.fq-actstack form { display: contents; }
+.fq-actstack .btn { width: 100%; justify-content: center; }
+
+.fq-empty { padding: 30px 20px; text-align: center; border: 1px dashed var(--line-2); border-radius: var(--radius-control); }
+.fq-empty__title { margin: 0; font-size: var(--text-body); font-weight: 620; }
+
+/* The pager: the range on the left, the pages and the two steps on the right. */
+.fq-pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.fq-pager__steps { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fq-pager__pages { display: flex; align-items: center; gap: 4px; }
+.fq-pager__n {
+  display: inline-grid; place-items: center; min-width: 32px; height: var(--control-h-row); padding: 0 8px;
+  border-radius: var(--radius-mark); font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2);
+}
+.fq-pager__n:hover { background: var(--hover); color: var(--ink); }
+.fq-pager__n.is-on { background: var(--sunken); color: var(--ink); font-weight: var(--w-title); }
+.fq-pager__gap { color: var(--ink-3); }
+.fq-pager .btn[aria-disabled="true"] { color: var(--ink-3); border-color: var(--line-2); cursor: default; }
+.fq-pager .btn[aria-disabled="true"]:hover { background: var(--surface); }
+
+/* The booking modal's small tags (a courier card's mode or verdict, the locked Insure box) and
+   its rider total. */
 .fq-chip {
   display: inline-flex; align-items: center; height: 20px; padding: 0 7px;
   border-radius: var(--radius-tick); background: var(--sunken); border: 1px solid var(--line);
   font-size: 11px; font-weight: var(--w-label); color: var(--ink-2); white-space: nowrap;
 }
+.fq-total { font-size: 14px; font-weight: var(--w-title); }
 
-/* One main button and the row menu, side by side; the menu keeps its place when there is
-   no button. */
-.fq-acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+/* The Returns list names each courier the way the queue does. */
+.fq-courier { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: 14px; font-weight: var(--w-label); }
 
-/* Phone: the head row stays the separator, the items stack under it, then the total, courier
-   and status, then the main button across the card. */
+/* Phone: no sideways scroll. Each order keeps its band, its items stack under it with their
+   quantities, then the total, courier and status each on a labelled line, then the actions in
+   a row across the width. */
 @media (max-width: 719px) {
-  .fq-table .fq-col-products, .fq-table .fq-col-qty, .fq-table .fq-col-price, .fq-table .fq-col-total,
-  .fq-table .fq-col-courier, .fq-table .fq-col-status, .fq-table .fq-col-act { width: auto; min-width: 0; }
-  .fq-table .tgroup > tr:not(.tgroup__head) > td { padding-bottom: 0; }
-  .fq-table .fq-status { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-2); }
-  .fq-table .table--grouped.table--phone-cards .tgroup > tr > td.fq-col-act { padding-top: 12px; white-space: normal; }
-  .fq-table .fq-col-act .fq-acts { width: 100%; justify-content: flex-start; }
-  .fq-table .fq-col-act .fq-acts > .btn { flex: 1 1 auto; height: var(--hit-touch); }
-  .fq-table .tgroup:hover > tr:not(.tgroup__head) > td { background: none; }
-  .fq-note { max-width: none; }
-  .fq-item__meta { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .fq-sheet { padding-top: 0; }
+  .fq-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fq-table, .fq-table tbody { display: block; }
+  .fq-table .fq-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .fq-table .fq-order > tr { display: contents; }
+  .fq-table .fq-order > tr > td { display: block; min-width: 0; width: auto; border-bottom: 0; }
+  .fq-table .fq-order > .fq-tier > td { grid-column: 1 / -1; order: 0; }
+  .fq-table .fq-order > .fq-line > td { order: 1; }
+  .fq-table .fq-order > .fq-line > td.fq-col-product { padding-right: 0; }
+  .fq-table .fq-order > .fq-line > td.fq-span {
+    order: 2; grid-column: 1 / -1;
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+    padding-top: 4px; padding-bottom: 4px; text-align: left;
+  }
+  .fq-table .fq-order > .fq-line > td.fq-span[data-label]::before {
+    content: attr(data-label); flex: none; min-width: 64px;
+    font-size: 12px; font-weight: 600; color: var(--ink-3);
+  }
+  .fq-table .fq-order > .fq-line > td.fq-col-total { border-top: 1px solid var(--line); padding-top: 10px; }
+  .fq-table .fq-order > .fq-line > td.fq-col-act { order: 3; padding-top: 10px; padding-bottom: 14px; white-space: normal; }
+  .fq-table .fq-col-total .fq-block { display: inline; }
+  .fq-table .fq-col-courier .fq-lead, .fq-table .fq-col-courier .fq-block { display: inline; }
+  .fq-table .fq-cellstack { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .fq-actstack { flex-direction: row; flex-wrap: wrap; min-width: 0; width: 100%; }
+  .fq-actstack .btn { width: auto; flex: 1 1 auto; height: var(--hit-touch); }
+  .fq-table .fq-order + .fq-order > .fq-tier > td { border-top: 1px solid var(--line-2); }
+  .fq-tablewrap { overflow: hidden; }
+  .fq-col-product { min-width: 0; }
+  .fq-item__meta { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .fq-metasep { display: none; }
+  .fq-tabs__aside { margin-left: 0; padding: 9px 14px; }
 }
 
 /* ------------------------------------------------------------------ the drawer */

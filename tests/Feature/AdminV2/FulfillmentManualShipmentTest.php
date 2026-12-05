@@ -705,7 +705,7 @@ class FulfillmentManualShipmentTest extends TestCase
         $response->assertOk();
         // Named plainly, with the quiet marker beside it.
         $response->assertSee('LBC Express');
-        $response->assertSee('class="fq-chip" data-manual-chip>Manual<', false);
+        $response->assertSee('class="fq-factchip" data-manual-chip>Manual<', false);
         // The tracking link stays clickable, built from the template.
         $response->assertSee('https://lbconline.lbcexpress.com/tracking/LBC-QUEUE-1', false);
         $response->assertSee('LBC-QUEUE-1');
@@ -740,7 +740,7 @@ class FulfillmentManualShipmentTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('LBC Express');
-        $response->assertSee('class="fq-chip" data-manual-chip>Manual<', false);
+        $response->assertSee('class="fq-factchip" data-manual-chip>Manual<', false);
         $response->assertSee('Clear shipment');
     }
 
