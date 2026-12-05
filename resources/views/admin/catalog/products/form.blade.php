@@ -52,6 +52,17 @@
             $variantErrors[(int) $m[1]] = $messages[0];
         }
     }
+
+    // The brand as last submitted when the save was refused, otherwise as
+    // stored. Its name is looked up, so a refused save still shows the brand
+    // the merchant picked rather than an empty field holding a hidden id.
+    $vBrandId = old('brand_id', $product?->brand_id);
+    $vBrandId = is_scalar($vBrandId) && ctype_digit((string) $vBrandId) ? (int) $vBrandId : null;
+    $vBrandName = match (true) {
+        $vBrandId === null => '',
+        $vBrandId === $product?->brand_id => (string) $product?->brand?->name,
+        default => (string) \App\Models\Brand::whereKey($vBrandId)->value('name'),
+    };
 @endphp
 <x-admin.shell :title="$product ? 'Edit Product' : 'Create Product'" active="catalog">
     <div class="v-head">
@@ -262,7 +273,6 @@
                         @include('admin.catalog.products.partials.image_manager', [
                             'existingImages' => $existingImages,
                             'pimToken' => $pimToken,
-                            'defaultFolder' => $product?->brand?->slug ? 'products/' . $product->brand->slug : 'products',
                         ])
                     </x-admin.panel>
                 </div>
@@ -781,8 +791,8 @@
         function brandSearch() {
             return {
                 search: '',
-                selectedId: '{{ old('brand_id', $product?->brand_id ?? '') }}',
-                selectedName: '{{ old('brand_id', $product?->brand_id) ? ($product?->brand?->name ?? '') : '' }}',
+                selectedId: {{ \Illuminate\Support\Js::from((string) ($vBrandId ?? '')) }},
+                selectedName: {{ \Illuminate\Support\Js::from($vBrandName) }},
                 results: [],
                 open: false,
                 loading: false,
