@@ -15,8 +15,8 @@
         @if ($module)
             @include('admin.extensions.partials.row-actions')
         @endif
-        <x-ui.button type="submit" variant="primary" form="pay-config-form" data-when-dirty hidden>Save</x-ui.button>
-        <x-ui.button type="submit" variant="primary" form="pay-availability-form" data-when-dirty hidden>Save</x-ui.button>
+        <x-ui.button type="submit" variant="primary" form="pay-config-form" class="tab-save">Save</x-ui.button>
+        <x-ui.button type="submit" variant="primary" form="pay-availability-form" class="tab-save">Save</x-ui.button>
     </x-slot:actions>
     @if ($errors->any() || (is_string(session('error')) && session('error') !== ''))
         <x-slot:banners>

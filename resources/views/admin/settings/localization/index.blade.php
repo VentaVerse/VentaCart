@@ -18,9 +18,13 @@
 @endphp
 <x-admin.settings-shell active="localization" line="The countries and zones the store ships to, and the geo zones that scope rates and rules.">
     <x-slot:actions>
-        <x-ui.button type="submit" variant="primary" form="countries-form" data-when-dirty hidden>Save</x-ui.button>
-        <x-ui.button type="submit" variant="primary" form="zones-form" data-when-dirty hidden>Save</x-ui.button>
-        <x-ui.button type="submit" variant="primary" form="geo-zones-form" data-when-dirty hidden>Save</x-ui.button>
+        <x-ui.button type="submit" variant="primary" form="countries-form" class="tab-save">Save</x-ui.button>
+        @if ($zones->isNotEmpty())
+            <x-ui.button type="submit" variant="primary" form="zones-form" class="tab-save">Save</x-ui.button>
+        @endif
+        @if ($geoZones->isNotEmpty())
+            <x-ui.button type="submit" variant="primary" form="geo-zones-form" class="tab-save">Save</x-ui.button>
+        @endif
     </x-slot:actions>
 
     <div class="set-wide" x-data="{ edit: { url: '', name: '', iso2: '', iso3: '', phone: '', sort: 0, code: '', active: true } }">

@@ -221,3 +221,11 @@
 .upload-head { margin: var(--stack-gap) 0 var(--space-3); font-size: var(--text-body); font-weight: var(--w-label); }
 .upload-name, .upload-why { overflow-wrap: anywhere; }
 .upload-why { max-width: 60ch; white-space: normal; }
+
+/* A page with one form per tab shows one header Save, for the open tab: a Save always in view,
+   as on every other edit page, that never saves a form the owner cannot see. */
+body:has(#loc-panel-countries[hidden]) .tab-save[form="countries-form"],
+body:has(#loc-panel-zones[hidden]) .tab-save[form="zones-form"],
+body:has(#loc-panel-geo-zones[hidden]) .tab-save[form="geo-zones-form"],
+body:has(#pay-panel-config[hidden]) .tab-save[form="pay-config-form"],
+body:has(#pay-panel-availability[hidden]) .tab-save[form="pay-availability-form"] { display: none; }
