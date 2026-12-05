@@ -451,6 +451,76 @@ class FulfillmentQueueTest extends TestCase
     // phaseTally()'s joined combos query) with a numeric q.
     // ------------------------------------------------------------------
 
+    /**
+     * Each order is one group of the kit's grouped table: a head row that opens with the order
+     * number, one row per item with its quantity and unit price, and the total, courier, status
+     * and actions beside the items in the first item row. The queue has no bulk actions, so no
+     * row carries a pick box.
+     */
+    public function test_each_order_is_one_group_with_its_number_first_and_its_facts_beside_the_items(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->installExtension();
+
+        $twoItems = $this->makeOrder();
+        \App\Models\OrderProduct::create([
+            'order_id' => $twoItems->id, 'name' => 'Demo Lamp', 'sku' => 'DEMO-001',
+            'price' => 450, 'quantity' => 2, 'total' => 900,
+        ]);
+        \App\Models\OrderProduct::create([
+            'order_id' => $twoItems->id, 'name' => 'Demo Shade', 'sku' => 'DEMO-002',
+            'price' => 200, 'quantity' => 1, 'total' => 200,
+        ]);
+        $noItems = $this->makeOrder();
+
+        $html = $this->get($this->queueUrl())->assertOk()->getContent();
+
+        $this->assertStringContainsString('class="table table--phone-cards table--grouped"', $html);
+        $this->assertSame(2, substr_count($html, '<tbody class="tgroup"'));
+        $this->assertSame(2, substr_count($html, '<tr class="tgroup__head">'));
+
+        // The head row: the order number first, linking to the order, then the customer, the
+        // item count and the created date.
+        $this->assertMatchesRegularExpression(
+            '/<tbody class="tgroup" data-order="' . $twoItems->id . '"[^>]*>\s*<tr class="tgroup__head">\s*<td colspan="7">\s*<div class="tgroup__bar">\s*<div class="tgroup__lead">\s*<span class="tgroup__key">Order<\/span>\s*<a class="tgroup__title" href="' . preg_quote(route('admin.orders.show', $twoItems), '/') . '" data-order-link>#' . $twoItems->id . '<\/a>.*?<span class="tgroup__val">Jane Doe<\/span>\s*<span class="tgroup__note">2 items<\/span>.*?<span class="tgroup__key">Created<\/span>/s',
+            $html
+        );
+
+        // Item rows carry the quantity and unit price; the first one also holds the four
+        // cells beside the items, spanning both rows, and the second holds none.
+        preg_match('/<tbody class="tgroup" data-order="' . $twoItems->id . '".*?<\/tbody>/s', $html, $group);
+        $this->assertNotEmpty($group);
+        $this->assertSame(4, substr_count($group[0], 'tgroup__span"'));
+        $this->assertSame(4, substr_count($group[0], 'rowspan="2"'));
+        foreach (['Total', 'Courier', 'Status', ''] as $label) {
+            $this->assertMatchesRegularExpression('/tgroup__span" rowspan="2" data-label="' . $label . '"/', $group[0]);
+        }
+        $this->assertStringContainsString('&times;2', $group[0]);
+        $this->assertStringContainsString(store_money(450), $group[0]);
+        $this->assertStringContainsString(store_money(200), $group[0]);
+        $this->assertMatchesRegularExpression('/Demo Shade.*?<\/tr>/s', $group[0]);
+        $this->assertDoesNotMatchRegularExpression('/Demo Shade.*?tgroup__span/s', $group[0]);
+
+        // An order with no item lines still gets one row, so its facts have somewhere to sit.
+        preg_match('/<tbody class="tgroup" data-order="' . $noItems->id . '".*?<\/tbody>/s', $html, $empty);
+        $this->assertStringContainsString('No items recorded', $empty[0]);
+        $this->assertSame(4, substr_count($empty[0], 'rowspan="1"'));
+
+        // No pick box anywhere in the table, and no select-all in its head.
+        preg_match('/<table class="table[^"]*table--grouped".*?<\/table>/s', $html, $table);
+        $this->assertStringNotContainsString('type="checkbox"', $table[0]);
+        $this->assertStringNotContainsString('data-row-check', $table[0]);
+        $this->assertStringNotContainsString('data-all-check', $table[0]);
+        $this->assertStringNotContainsString('<th class="fq-col-order">', $table[0]);
+        foreach (['Products', 'Qty', 'Price', 'Total', 'Courier', 'Status'] as $heading) {
+            $this->assertMatchesRegularExpression('/<th[^>]*>' . $heading . '<\/th>/', $table[0]);
+        }
+
+        // A click on the group opens the order, through the head row's link.
+        $this->assertStringContainsString('@click="openRow($event)"', $html);
+        $this->assertStringContainsString('openRow(event)', $html);
+    }
+
     public function test_numeric_search_does_not_500_the_stage_joined_tally(): void
     {
         $this->actingAs(User::factory()->create());

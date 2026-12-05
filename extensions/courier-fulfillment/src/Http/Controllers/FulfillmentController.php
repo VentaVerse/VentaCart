@@ -183,7 +183,7 @@ class FulfillmentController extends Controller
                 // the line itself, live product image as the fallback.
                 // Weight columns too: the booking form prefills the parcel
                 // weight from them (Support\OrderWeight).
-                $q->select('id', 'order_id', 'product_id', 'product_variant_id', 'name', 'sku', 'image', 'variant_label', 'quantity')
+                $q->select('id', 'order_id', 'product_id', 'product_variant_id', 'name', 'sku', 'image', 'variant_label', 'price', 'quantity')
                     ->with(['product:id,image,weight,weight_unit', 'productVariant:id,weight']);
             }])
             ->withCount('products')

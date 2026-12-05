@@ -1,8 +1,9 @@
 {{-- The fulfillment queue: the status filter (eight placements, To Ship split into To Pack and
-     To Handover), the search, then one table row per order with its items, total, courier,
-     status, one main button and the row menu, and the pager. A row's actions come
-     from the tab its own order status is placed under, so the All view shows each row with the
-     actions of the tab it really belongs to. The drawer shows a booked parcel's tracking; the
+     To Handover), the search, then one table group per order (a head row with the order and
+     customer, one row per item, and beside the items the total, courier, status, one main
+     button and the row menu), and the pager. An order's actions come from the tab its own
+     order status is placed under, so the All view shows each order with the actions of the tab
+     it really belongs to. The drawer shows a booked parcel's tracking; the
      booking modal is the courier-first two-step booking. Every action that changes an order asks
      first through the kit's confirm. --}}
 @php
@@ -376,11 +377,16 @@
                 @endif
             </section>
         @else
-            <x-ui.table caption="Orders" phone="cards" class="fq-table">
+            {{-- One group per order: its head row names the order and separates it from the one
+                 above, one row per item follows, and the total, courier, status and actions sit
+                 beside the items in the first item row. A click anywhere in the group that is not
+                 on a link or control opens the order (openRow). --}}
+            <x-ui.table grouped caption="Orders" phone="cards" class="fq-table">
                 <x-slot:head>
                     <tr>
-                        <th class="fq-col-order">Order</th>
-                        <th class="fq-col-items">Items</th>
+                        <th class="fq-col-products">Products</th>
+                        <th class="num fq-col-qty">Qty</th>
+                        <th class="num fq-col-price">Price</th>
                         <th class="num fq-col-total">Total</th>
                         <th class="fq-col-courier">Courier</th>
                         <th class="fq-col-status">Status</th>
@@ -392,44 +398,50 @@
                         $order = $row['order'];
                         $id = (int) $order->id;
                         $items = $order->products;
+                        $lineCount = $items->count();
+                        $span = max(1, $lineCount);
+                        $hasMessage = trim((string) $order->comment) !== '';
                         $rowJs = \Illuminate\Support\Js::from($row['rowData']);
                         $drawerLabel = $row['creating'] ? 'Creating…' : (($row['creationFailed'] && ! $order->courier_tracking_number) ? 'Details' : 'Tracking');
                         $main = $row['canBook'] ? 'book' : ($row['offersWaybill'] ? 'waybill' : ($row['offersDrawer'] ? 'drawer' : null));
                         $hasDanger = $row['offersCancelBooking'] || $row['offersCancelOrder'] || $row['offersClearManual'];
                     @endphp
-                    <tr data-order="{{ $id }}">
-                        <td class="fq-col-order is-wide" data-label="">
-                            <a class="rowlink mono" href="{{ route('admin.orders.show', $order) }}">#{{ $id }}</a>
-                            <span class="rowsub fq-who">
-                                @if ($row['customerUrl'])
-                                    <a class="fq-link" href="{{ $row['customerUrl'] }}">{{ $row['customerName'] }}</a>
+                    <tbody class="tgroup" data-order="{{ $id }}" @click="openRow($event)">
+                        <tr class="tgroup__head">
+                            <td colspan="7">
+                                <div class="tgroup__bar">
+                                    <div class="tgroup__lead">
+                                        <span class="tgroup__key">Order</span>
+                                        <a class="tgroup__title" href="{{ route('admin.orders.show', $order) }}" data-order-link>#{{ $id }}</a>
+                                        <span class="tgroup__break" aria-hidden="true"></span>
+                                        <span class="tgroup__key">Customer</span>
+                                        @if ($row['customerUrl'])
+                                            <a class="tgroup__val fq-link" href="{{ $row['customerUrl'] }}">{{ $row['customerName'] }}</a>
+                                        @else
+                                            <span class="tgroup__val">{{ $row['customerName'] }}</span>
+                                        @endif
+                                        <span class="tgroup__note">{{ $lineCount }} {{ $lineCount === 1 ? 'item' : 'items' }}</span>
+                                    </div>
+                                    <div class="tgroup__end">
+                                        <span class="tgroup__key">Created</span>
+                                        <span class="tgroup__date">{{ optional($order->created_at)->format('M d, Y g:ia') }}</span>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        @foreach ($items->isEmpty() ? [null] : $items as $item)
+                            <tr>
+                                @if ($item === null)
+                                    <td class="fq-col-products" colspan="3"><span class="rowsub">No items recorded</span></td>
                                 @else
-                                    {{ $row['customerName'] }}
-                                @endif
-                            </span>
-                            <span class="rowsub mono">{{ optional($order->created_at)->format('M d, Y g:ia') }}</span>
-                            {{-- The customer's own words, where a packer reads them before the parcel
-                                 is sealed. One line; the drawer and the order page hold the rest. --}}
-                            @if (trim((string) $order->comment) !== '')
-                                <span class="fq-note" title="{{ $order->comment }}" data-store-message>
-                                    <span class="fq-note__key">Message to Store</span>
-                                    <span class="fq-note__text">{{ $order->comment }}</span>
-                                </span>
-                            @endif
-                        </td>
-                        <td class="fq-col-items is-wide" data-label="Items">
-                            @if ($items->isEmpty())
-                                <span class="rowsub">No items recorded</span>
-                            @else
-                                <ul class="fq-items">
-                                    @foreach ($items as $item)
-                                        @php
-                                            $itemImage = $item->image ?? $item->product?->image;
-                                            // The line's SKU is already the Variation's own when one was picked.
-                                            $itemSku = trim((string) $item->sku);
-                                            $itemVariant = trim((string) $item->variant_label);
-                                        @endphp
-                                        <li class="fq-item">
+                                    @php
+                                        $itemImage = $item->image ?? $item->product?->image;
+                                        // The line's SKU is already the Variation's own when one was picked.
+                                        $itemSku = trim((string) $item->sku);
+                                        $itemVariant = trim((string) $item->variant_label);
+                                    @endphp
+                                    <td class="fq-col-products">
+                                        <div class="fq-item">
                                             @if ($itemImage)
                                                 {{-- The small copy in the list; the zoom asks for the full one,
                                                      because looking closer is the point of it at a packing desk. --}}
@@ -455,108 +467,122 @@
                                                         @endif
                                                     </span>
                                                 @endif
+                                                {{-- The customer's own words, under the first item where a packer
+                                                     reads them before the parcel is sealed. One line; the drawer
+                                                     and the order page hold the rest. --}}
+                                                @if ($loop->first && $hasMessage)
+                                                    <span class="fq-note" title="{{ $order->comment }}" data-store-message>
+                                                        <span class="fq-note__key">Message to Store</span>
+                                                        <span class="fq-note__text">{{ $order->comment }}</span>
+                                                    </span>
+                                                @endif
                                             </span>
-                                            <span class="fq-item__qty mono">&times;{{ max(1, (int) $item->quantity) }}</span>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                        </td>
-                        <td class="num fq-col-total" data-label="Total">
-                            <span class="mono">{{ store_money($order->total) }}</span>
-                            <span class="rowsub">{{ $row['isCod'] ? 'COD' : ucwords(str_replace('_', ' ', (string) $order->payment_method)) }}</span>
-                        </td>
-                        <td class="fq-col-courier" data-label="Courier">
-                            @if ($order->courier_tracking_number)
-                                <span class="fq-courier">{{ $row['orderCourier']?->getName() ?? strtoupper((string) $order->courier_provider) }}</span>
-                                @if ($row['trackingUrl'])
-                                    <a class="fq-link mono" href="{{ $row['trackingUrl'] }}" target="_blank" rel="noopener">{{ $order->courier_tracking_number }}</a>
-                                @else
-                                    <span class="rowsub mono">{{ $order->courier_tracking_number }}</span>
+                                        </div>
+                                    </td>
+                                    <td class="num fq-col-qty"><span class="mono fq-qty">&times;{{ max(1, (int) $item->quantity) }}</span></td>
+                                    <td class="num fq-col-price"><span class="mono">{{ store_money($item->price) }}</span></td>
                                 @endif
-                            @elseif ($row['manuallyShipped'])
-                                {{-- A parcel arranged by hand: the courier named as plainly as an
-                                     integrated one, marked Manual so nobody looks for a waybill. --}}
-                                <span class="fq-courier">{{ $row['manualCourierName'] }} <span class="fq-chip" data-manual-chip>Manual</span></span>
-                                @if ($order->tracking_number)
-                                    @if ($row['manualTrackingUrl'])
-                                        <a class="fq-link mono" href="{{ $row['manualTrackingUrl'] }}" target="_blank" rel="noopener">{{ $order->tracking_number }}</a>
-                                    @else
-                                        <span class="rowsub mono">{{ $order->tracking_number }}</span>
-                                    @endif
+                                @if ($loop->first)
+                                    <td class="num fq-col-total tgroup__span" rowspan="{{ $span }}" data-label="Total">
+                                        <span class="mono fq-total">{{ store_money($order->total) }}</span>
+                                        <span class="rowsub">{{ $row['isCod'] ? 'COD' : ucwords(str_replace('_', ' ', (string) $order->payment_method)) }}</span>
+                                    </td>
+                                    <td class="fq-col-courier tgroup__span" rowspan="{{ $span }}" data-label="Courier">
+                                        @if ($order->courier_tracking_number)
+                                            <span class="fq-courier">{{ $row['orderCourier']?->getName() ?? strtoupper((string) $order->courier_provider) }}</span>
+                                            @if ($row['trackingUrl'])
+                                                <a class="fq-link mono" href="{{ $row['trackingUrl'] }}" target="_blank" rel="noopener">{{ $order->courier_tracking_number }}</a>
+                                            @else
+                                                <span class="rowsub mono">{{ $order->courier_tracking_number }}</span>
+                                            @endif
+                                        @elseif ($row['manuallyShipped'])
+                                            {{-- A parcel arranged by hand: the courier named as plainly as an
+                                                 integrated one, marked Manual so nobody looks for a waybill. --}}
+                                            <span class="fq-courier">{{ $row['manualCourierName'] }} <span class="fq-chip" data-manual-chip>Manual</span></span>
+                                            @if ($order->tracking_number)
+                                                @if ($row['manualTrackingUrl'])
+                                                    <a class="fq-link mono" href="{{ $row['manualTrackingUrl'] }}" target="_blank" rel="noopener">{{ $order->tracking_number }}</a>
+                                                @else
+                                                    <span class="rowsub mono">{{ $order->tracking_number }}</span>
+                                                @endif
+                                            @endif
+                                        @else
+                                            <span class="rowsub">None</span>
+                                        @endif
+                                    </td>
+                                    <td class="fq-col-status tgroup__span" rowspan="{{ $span }}" data-label="Status">
+                                        <span class="fq-status">
+                                            @if ($row['hasCourierData'])
+                                                {{-- A booked order reports its shipment's phase. --}}
+                                                <x-ui.badge :state="$badgeTone($row['spineTone'])">{{ $row['spineLabel'] }}</x-ui.badge>
+                                            @else
+                                                {{-- Never booked: the order status is the honest answer. --}}
+                                                <x-ui.badge state="neutral">{{ $order->status?->name ?? 'Missing' }}</x-ui.badge>
+                                            @endif
+                                            @if ($order->courier_status)
+                                                <span class="rowsub">{{ $humanizeStatus((string) $order->courier_status, $order->courier_provider) }}</span>
+                                            @endif
+                                            @if ($row['creationError'])
+                                                <span class="fq-error" title="{{ $row['creationError'] }}">{{ \Illuminate\Support\Str::limit($row['creationError'], 90) }}</span>
+                                            @endif
+                                        </span>
+                                    </td>
+                                    <td class="fq-col-act tgroup__span" rowspan="{{ $span }}" data-label="">
+                                        <div class="fq-acts">
+                                            @if ($main === 'book')
+                                                <button type="button" class="btn btn--primary btn--row" data-row-main="book" @click="openBooking({{ $rowJs }})">Book</button>
+                                            @elseif ($main === 'waybill')
+                                                <x-ui.button size="row" data-row-main="waybill" :data-waybill="$id" :href="route('admin.fulfillment.label', $order)" target="_blank" rel="noopener">Print waybill</x-ui.button>
+                                            @elseif ($main === 'drawer')
+                                                <button type="button" class="btn btn--secondary btn--row" data-row-main="drawer" @click="openDrawer({{ $rowJs }})">{{ $drawerLabel }}</button>
+                                            @endif
+                                            <x-ui.row-menu :label="'Actions for order #'.$id" :id="'fq-menu-'.$id">
+                                                <x-ui.menu-item icon="eye" :href="route('admin.orders.show', $order)">View order</x-ui.menu-item>
+                                                @if ($row['offersDrawer'] && $main !== 'drawer')
+                                                    <button type="button" class="menu__item" @click="openDrawer({{ $rowJs }})"><x-ui.icon name="truck" />{{ $drawerLabel }}</button>
+                                                @endif
+                                                @if ($row['offersWaybill'] && $main !== 'waybill')
+                                                    <x-ui.menu-item icon="file" :data-waybill="$id" :href="route('admin.fulfillment.label', $order)" target="_blank" rel="noopener">Print waybill</x-ui.menu-item>
+                                                @endif
+                                                @if ($hasDanger)
+                                                    <hr class="menu__sep">
+                                                @endif
+                                                @if ($row['offersCancelBooking'])
+                                                    <form method="POST" action="{{ route('admin.fulfillment.cancel', $order) }}">
+                                                        @csrf
+                                                        <x-ui.menu-item icon="x" type="submit" danger data-action="cancel-fulfillment-{{ $id }}"
+                                                            :data-confirm="'Cancel the booking for order #'.$id.'?'"
+                                                            :data-confirm-text="$row['localCancelNotice']
+                                                                ? 'This cancels the booking in this store only. '.$row['localCancelNotice'].' The tracking number stays used, and the order returns to To Pack for rebooking.'
+                                                                : 'This cancels the courier booking. The order returns to To Pack for rebooking.'"
+                                                            data-confirm-label="Cancel booking">Cancel booking</x-ui.menu-item>
+                                                    </form>
+                                                @endif
+                                                @if ($row['offersCancelOrder'])
+                                                    <form method="POST" action="{{ route('admin.fulfillment.cancel-order', $order) }}">
+                                                        @csrf
+                                                        <x-ui.menu-item icon="x" type="submit" danger data-action="cancel-order-{{ $id }}"
+                                                            :data-confirm="'Cancel order #'.$id.'?'"
+                                                            data-confirm-text="This sets the order status to your cancel status, returning any reserved stock, and moves it to the Cancelled tab. No courier is contacted."
+                                                            data-confirm-label="Cancel order">Cancel order</x-ui.menu-item>
+                                                    </form>
+                                                @endif
+                                                @if ($row['offersClearManual'])
+                                                    <form method="POST" action="{{ route('admin.fulfillment.clear-manual', $order) }}">
+                                                        @csrf
+                                                        <x-ui.menu-item icon="x" type="submit" danger data-action="clear-manual-{{ $id }}"
+                                                            :data-confirm="'Clear the recorded shipment for order #'.$id.'?'"
+                                                            data-confirm-text="This forgets the courier, tracking number and tracking link, and returns the order to To Pack. No courier is contacted."
+                                                            data-confirm-label="Clear shipment">Clear shipment</x-ui.menu-item>
+                                                    </form>
+                                                @endif
+                                            </x-ui.row-menu>
+                                        </div>
+                                    </td>
                                 @endif
-                            @else
-                                <span class="rowsub">None</span>
-                            @endif
-                        </td>
-                        <td class="fq-col-status" data-label="Status">
-                            @if ($row['hasCourierData'])
-                                {{-- A booked row reports its shipment's phase. --}}
-                                <x-ui.badge :state="$badgeTone($row['spineTone'])">{{ $row['spineLabel'] }}</x-ui.badge>
-                            @else
-                                {{-- Never booked: the order status is the honest answer. --}}
-                                <x-ui.badge state="neutral">{{ $order->status?->name ?? 'Missing' }}</x-ui.badge>
-                            @endif
-                            @if ($order->courier_status)
-                                <span class="rowsub">{{ $humanizeStatus((string) $order->courier_status, $order->courier_provider) }}</span>
-                            @endif
-                            @if ($row['creationError'])
-                                <span class="fq-error" title="{{ $row['creationError'] }}">{{ \Illuminate\Support\Str::limit($row['creationError'], 90) }}</span>
-                            @endif
-                        </td>
-                        <td class="fq-col-act" data-label="">
-                            <div class="fq-acts">
-                                @if ($main === 'book')
-                                    <button type="button" class="btn btn--primary btn--row" data-row-main="book" @click="openBooking({{ $rowJs }})">Book</button>
-                                @elseif ($main === 'waybill')
-                                    <x-ui.button size="row" data-row-main="waybill" :data-waybill="$id" :href="route('admin.fulfillment.label', $order)" target="_blank" rel="noopener">Print waybill</x-ui.button>
-                                @elseif ($main === 'drawer')
-                                    <button type="button" class="btn btn--secondary btn--row" data-row-main="drawer" @click="openDrawer({{ $rowJs }})">{{ $drawerLabel }}</button>
-                                @endif
-                                <x-ui.row-menu :label="'Actions for order #'.$id" :id="'fq-menu-'.$id">
-                                    <x-ui.menu-item icon="eye" :href="route('admin.orders.show', $order)">View order</x-ui.menu-item>
-                                    @if ($row['offersDrawer'] && $main !== 'drawer')
-                                        <button type="button" class="menu__item" @click="openDrawer({{ $rowJs }})"><x-ui.icon name="truck" />{{ $drawerLabel }}</button>
-                                    @endif
-                                    @if ($row['offersWaybill'] && $main !== 'waybill')
-                                        <x-ui.menu-item icon="file" :data-waybill="$id" :href="route('admin.fulfillment.label', $order)" target="_blank" rel="noopener">Print waybill</x-ui.menu-item>
-                                    @endif
-                                    @if ($hasDanger)
-                                        <hr class="menu__sep">
-                                    @endif
-                                    @if ($row['offersCancelBooking'])
-                                        <form method="POST" action="{{ route('admin.fulfillment.cancel', $order) }}">
-                                            @csrf
-                                            <x-ui.menu-item icon="x" type="submit" danger data-action="cancel-fulfillment-{{ $id }}"
-                                                :data-confirm="'Cancel the booking for order #'.$id.'?'"
-                                                :data-confirm-text="$row['localCancelNotice']
-                                                    ? 'This cancels the booking in this store only. '.$row['localCancelNotice'].' The tracking number stays used, and the order returns to To Pack for rebooking.'
-                                                    : 'This cancels the courier booking. The order returns to To Pack for rebooking.'"
-                                                data-confirm-label="Cancel booking">Cancel booking</x-ui.menu-item>
-                                        </form>
-                                    @endif
-                                    @if ($row['offersCancelOrder'])
-                                        <form method="POST" action="{{ route('admin.fulfillment.cancel-order', $order) }}">
-                                            @csrf
-                                            <x-ui.menu-item icon="x" type="submit" danger data-action="cancel-order-{{ $id }}"
-                                                :data-confirm="'Cancel order #'.$id.'?'"
-                                                data-confirm-text="This sets the order status to your cancel status, returning any reserved stock, and moves it to the Cancelled tab. No courier is contacted."
-                                                data-confirm-label="Cancel order">Cancel order</x-ui.menu-item>
-                                        </form>
-                                    @endif
-                                    @if ($row['offersClearManual'])
-                                        <form method="POST" action="{{ route('admin.fulfillment.clear-manual', $order) }}">
-                                            @csrf
-                                            <x-ui.menu-item icon="x" type="submit" danger data-action="clear-manual-{{ $id }}"
-                                                :data-confirm="'Clear the recorded shipment for order #'.$id.'?'"
-                                                data-confirm-text="This forgets the courier, tracking number and tracking link, and returns the order to To Pack. No courier is contacted."
-                                                data-confirm-label="Clear shipment">Clear shipment</x-ui.menu-item>
-                                        </form>
-                                    @endif
-                                </x-ui.row-menu>
-                            </div>
-                        </td>
-                    </tr>
+                            </tr>
+                        @endforeach
+                    </tbody>
                 @endforeach
             </x-ui.table>
             <x-ui.pager :paginator="$orders" :default="25" param="per_page" :choices="[10, 50]" />
@@ -1317,6 +1343,20 @@
                     this.zoom = { src: el.dataset.full || el.currentSrc || el.src, x: Math.max(edge, x), y };
                 },
                 hideZoom() { this.zoom = { ...this.zoom, src: null }; },
+                // A click on an order's group opens the order, unless it landed on a link, a
+                // control, the row menu or a picture, or ends a text selection.
+                openRow(event) {
+                    if (event.defaultPrevented || event.button !== 0) return;
+                    if (event.target.closest('a, button, input, select, textarea, label, form, .menu, .fq-zoomable')) return;
+                    if (String(window.getSelection ? window.getSelection() : '') !== '') return;
+                    const link = event.currentTarget.querySelector('[data-order-link]');
+                    if (!link) return;
+                    if (event.metaKey || event.ctrlKey) {
+                        window.open(link.href, '_blank', 'noopener');
+                    } else {
+                        window.location.assign(link.href);
+                    }
+                },
                 get current() { return this.options[this.courier] ?? {name:'',services:[],parcels:[],payments:[]}; },
                 // The chosen origin's street lines. Compared as strings:
                 // a select's value is always one, the ids are integers.
