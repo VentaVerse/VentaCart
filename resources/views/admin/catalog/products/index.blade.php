@@ -182,7 +182,7 @@
                     <td>
                         <div class="pname">
                             @if ($thumb)
-                                <img class="thumb" src="{{ $thumb }}" alt="" loading="lazy" decoding="async" width="36" height="36">
+                                <img class="thumb" src="{{ $thumb }}" alt="" loading="lazy" decoding="async" width="56" height="56">
                             @else
                                 <span class="thumb thumb--none" aria-hidden="true"><x-ui.icon name="image" /></span>
                             @endif
@@ -233,7 +233,7 @@
                             <div class="pname pname--child">
                                 <span class="pname__tree" aria-hidden="true"></span>
                                 @if ($variationThumb)
-                                    <img class="thumb" src="{{ $variationThumb }}" alt="" loading="lazy" decoding="async" width="36" height="36">
+                                    <img class="thumb" src="{{ $variationThumb }}" alt="" loading="lazy" decoding="async" width="56" height="56">
                                 @endif
                                 <span class="pname__text">
                                     <a class="pname__name rowlink" href="{{ $edit }}?tab=variations">{{ $variationName !== '' ? $variationName : 'Variation' }}</a>

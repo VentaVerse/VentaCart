@@ -45,3 +45,6 @@
 .pattrs__group:not([hidden]) ~ [data-attr-none], .pattrs__group:not([hidden]) ~ .pattrs__add { margin-top: var(--space-5); }
 .pattrs__option { display: flex; justify-content: space-between; gap: var(--space-3); }
 .pattrs__group-name { color: var(--ink-3); font-size: var(--text-small); white-space: nowrap; }
+
+/* List pictures large enough to tell products apart at a glance; phones still hide them above. */
+.table-products .table .thumb { width: 56px; height: 56px; }
