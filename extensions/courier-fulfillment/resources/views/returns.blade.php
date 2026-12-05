@@ -30,7 +30,7 @@
         'danger' => 'bad', 'info' => 'info',
     ][$tone] ?? 'neutral';
 @endphp
-<x-admin.page title="Returns" line="On their way back, or stuck in a failed courier state" :trail="[['Fulfillment', route('admin.fulfillment.index')]]" :styles="['extensions/courier-fulfillment/resources/css/fulfillment.css']">
+<x-admin.page title="Returns" line="On their way back, or stuck in a failed courier state" :trail="[['Sales', route('admin.orders.index')], ['Fulfillment', route('admin.fulfillment.index')]]" :styles="['extensions/courier-fulfillment/resources/css/fulfillment.css']">
     <x-slot:actions>
         <x-ui.button :href="route('admin.fulfillment.index')">All shipments</x-ui.button>
     </x-slot:actions>
