@@ -253,9 +253,11 @@ class StoreIdentityAssetsTest extends TestCase
 
         $html = (string) $this->blade('<x-admin.page title="T">body</x-admin.page>');
 
-        // The kit's brand draws the logo alone on its plate; the store's
-        // name is the image's text.
-        $this->assertStringContainsString('<span class="nav__plate"><img class="nav__logo" src="' . asset('storage/identity/logo-x.png') . '" alt="Demo Store"></span>', $html);
+        // The kit's brand draws the logo straight on the nav, with no plate
+        // behind it, since a plate cannot suit every logo; the store's name is
+        // the image's text.
+        $this->assertStringContainsString('<img class="nav__logo" src="' . asset('storage/identity/logo-x.png') . '" alt="Demo Store">', $html);
+        $this->assertStringNotContainsString('nav__plate', $html);
         $this->assertStringNotContainsString('class="nav__mark"', $html);
         $this->assertStringNotContainsString('class="nav__name"', $html);
     }
