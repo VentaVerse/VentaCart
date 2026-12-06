@@ -7,7 +7,7 @@
     $manifest = $manager->discovered()->get('coupons');
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
 @endphp
-<x-admin.page title="Coupon settings" line="Discount codes customers apply at checkout."
+<x-admin.page title="Coupon settings"
     :trail="[['Order totals', route('admin.extensions.order-totals')]]" :styles="['resources/css/pages/settings.css']">
     <x-slot:actions>
         @if ($module)

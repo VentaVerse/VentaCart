@@ -16,7 +16,6 @@
         <h2 class="sheet__title" id="customer-credit-title">Store credit</h2>
         <span class="sheet__meta sheet__tools">Balance <span class="mono">{{ number_format($creditBalance, 2) }}</span></span>
     </div>
-    <p class="note">Credit applies itself at checkout until the balance runs out.</p>
 
     @if ($mayAdjust)
         <x-ui.form id="store-credit-form" mode="beside" save-label="Apply" save-variant="secondary" :action="route('admin.store-credit.adjust')" class="kvs--after">

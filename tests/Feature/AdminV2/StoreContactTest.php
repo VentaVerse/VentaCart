@@ -82,7 +82,7 @@ class StoreContactTest extends TestCase
 
         $this->get(route('admin.settings.section', 'general'))
             ->assertOk()
-            ->assertSee('how they reach you', false)
+            ->assertDontSee('how they reach you', false)
             ->assertSee('value="hello@example.com"', false)
             ->assertSee('value="+63 912 345 6789"', false)
             ->assertSee('Makati City, Metro Manila');

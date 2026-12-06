@@ -56,7 +56,7 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Coupons">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No coupons match" line="Try another code, type or status.">
+                <x-ui.empty icon="search" title="No coupons match">
                     <x-ui.button :href="$list">Clear filters</x-ui.button>
                 </x-ui.empty>
             @else

@@ -46,8 +46,6 @@
                         </span>
                     </div>
                 </div>
-            @else
-                <p class="note">The generation task is not set up yet. It appears under Scheduled tasks once the extension's task row exists.</p>
             @endif
         </section>
 
@@ -69,7 +67,7 @@
                 </tr>
             @empty
                 <tr><td colspan="4" data-label="">
-                    <x-ui.empty icon="inbox" title="No suggestions yet" line="Optimize a product from its list, or wait for the next scheduled run." />
+                    <x-ui.empty icon="inbox" title="No suggestions yet" />
                 </td></tr>
             @endforelse
         </x-ui.table>
@@ -92,7 +90,7 @@
             </x-ui.table>
         @else
             <section class="sheet mk-gap" aria-label="Search Console">
-                <x-ui.empty icon="search" title="Search Console is not connected" line="Connect it to see the queries people find the store with.">
+                <x-ui.empty icon="search" title="Search Console is not connected">
                     <x-ui.button :href="route('admin.extensions.seo.settings')">Engine settings</x-ui.button>
                 </x-ui.empty>
             </section>

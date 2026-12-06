@@ -3,7 +3,7 @@
      confirm. Expects $rules. --}}
 @if ($rules->isEmpty())
     <section class="sheet" aria-label="Free shipping rules">
-        <x-ui.empty icon="truck" title="No free shipping rules yet" line="A rule waives shipping by itself when its conditions are met.">
+        <x-ui.empty icon="truck" title="No free shipping rules yet">
             <x-ui.button variant="primary" icon="plus" :href="route('admin.free-shipping-rules.create')">New rule</x-ui.button>
         </x-ui.empty>
     </section>

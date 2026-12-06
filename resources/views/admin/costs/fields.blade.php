@@ -6,8 +6,8 @@
 
      The including page passes product (or null), symbol (the currency symbol, or ''),
      hasVariations, editable and cameBack. While the product has Variations the boxes are hidden
-     and disabled, so they are never posted, and the note shows instead; the page script swaps the
-     two as rows come and go (cost-fields.js). Without editable the boxes are read only. --}}
+     and disabled, so they are never posted; the page script hides and shows them as rows come and
+     go (cost-fields.js). Without editable the boxes are read only. --}}
 @php
     $figures = \App\Support\Costs\CostFigures::shown($product, $cameBack ? (array) old() : null, (string) $symbol);
 @endphp
@@ -27,4 +27,3 @@
         </dl>
     @endif
 </div>
-<p class="note span-all" data-variation-cost-note @unless ($hasVariations) hidden @endunless>Each Variation has its own cost, on the Variations tab.</p>

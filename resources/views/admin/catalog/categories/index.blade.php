@@ -77,16 +77,16 @@
         <section class="sheet" aria-label="Categories">
             @if ($filtered)
                 @if ($status === null)
-                    <x-ui.empty icon="search" title="No categories match this search" line="Try another name.">
+                    <x-ui.empty icon="search" title="No categories match this search">
                         <x-ui.button :href="$list">Clear search</x-ui.button>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="search" title="No categories match these filters" line="Try another search or status.">
+                    <x-ui.empty icon="search" title="No categories match these filters">
                         <x-ui.button :href="$list">Clear filters</x-ui.button>
                     </x-ui.empty>
                 @endif
             @else
-                <x-ui.empty icon="box" title="No categories yet" line="Categories sort products into a tree.">
+                <x-ui.empty icon="box" title="No categories yet">
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.categories.create')">New category</x-ui.button>
                 </x-ui.empty>
             @endif

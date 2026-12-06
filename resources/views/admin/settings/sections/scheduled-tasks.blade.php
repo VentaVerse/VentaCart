@@ -17,7 +17,7 @@
         </x-slot:actions>
     @endif
     {{-- None of the tasks run at all unless this line is in the server's crontab. --}}
-    <x-ui.settings-sheet title="Cron line" line="Add this line to your hosting panel once. Every scheduled task runs from it.">
+    <x-ui.settings-sheet title="Cron line">
         <div class="set-sheet__pad">
             <div class="set-code">
                 <textarea id="cron-line" class="set-code__text" rows="1" readonly aria-label="Cron line" spellcheck="false" data-select-all>{{ $crontabLine }}</textarea>
@@ -36,13 +36,13 @@
         </div>
     </x-ui.settings-sheet>
 
-    <x-ui.settings-sheet title="Tasks" :line="'Each task runs on its own timetable. Times are in '.$tz.'.'">
+    <x-ui.settings-sheet title="Tasks">
         <div class="set-tasks" x-data="scheduledTasksTab({
                 updateUrlTemplate: @js(route('admin.scheduled-tasks.update', ['scheduledTask' => '__ID__'])),
                 runUrlTemplate: @js(route('admin.scheduled-tasks.runNow', ['scheduledTask' => '__ID__'])),
             })">
             @if ($scheduledTasks->isEmpty())
-                <x-ui.empty icon="history" title="No scheduled tasks yet" line="Tasks that core and the extensions register show here." />
+                <x-ui.empty icon="history" title="No scheduled tasks yet" />
             @else
                 <x-ui.form id="tasks-form" mode="supplied" method="PUT" :action="route('admin.scheduled-tasks.update-all')">
                     <div class="tscroll">

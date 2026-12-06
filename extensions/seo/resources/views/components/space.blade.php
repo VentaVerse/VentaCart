@@ -3,32 +3,32 @@
      pages (Search Console, redirects, 404s) and the setup (strategy and the engine settings).
 
      active: the list item this page belongs to.
-     heading and line: the pane's title and the sentence under it; the item's own by default.
+     heading: the pane's title, the item's label by default; line: a sentence under it.
      title: the document title, when it is not the heading. --}}
 @props(['title' => 'SEO', 'active' => null, 'heading' => null, 'line' => null])
 @php
     $seoUrl = fn (string $name, array $params = []) => route('admin.extensions.seo.'.$name, $params);
     $groups = [
         ['label' => 'Work', 'items' => [
-            ['key' => 'dashboard', 'label' => 'Overview', 'line' => 'Meta coverage, the queue and traffic at a glance.', 'icon' => 'dashboard', 'url' => $seoUrl('dashboard'), 'keywords' => ['dashboard', 'health']],
-            ['key' => 'review', 'label' => 'Review queue', 'line' => 'Accept or reject waiting suggestions.', 'icon' => 'check-circle', 'url' => $seoUrl('review'), 'keywords' => ['suggestions', 'accept']],
-            ['key' => 'slugs', 'label' => 'Slugs', 'line' => 'The address of each product, category, brand and page.', 'icon' => 'link', 'url' => $seoUrl('slugs'), 'keywords' => ['url', 'address']],
+            ['key' => 'dashboard', 'label' => 'Overview', 'icon' => 'dashboard', 'url' => $seoUrl('dashboard'), 'keywords' => ['dashboard', 'health']],
+            ['key' => 'review', 'label' => 'Review queue', 'icon' => 'check-circle', 'url' => $seoUrl('review'), 'keywords' => ['suggestions', 'accept']],
+            ['key' => 'slugs', 'label' => 'Slugs', 'icon' => 'link', 'url' => $seoUrl('slugs'), 'keywords' => ['url', 'address']],
         ]],
         ['label' => 'Content', 'items' => [
-            ['key' => 'products', 'label' => 'Products', 'line' => 'Product meta titles and descriptions.', 'icon' => 'box', 'url' => $seoUrl('entities', ['type' => 'products'])],
-            ['key' => 'categories', 'label' => 'Categories', 'line' => 'Category meta titles and descriptions.', 'icon' => 'folder', 'url' => $seoUrl('entities', ['type' => 'categories'])],
-            ['key' => 'brands', 'label' => 'Brands', 'line' => 'Brand meta titles and descriptions.', 'icon' => 'layers', 'url' => $seoUrl('entities', ['type' => 'brands'])],
-            ['key' => 'blog', 'label' => 'Blog', 'line' => 'Blog post meta titles and descriptions.', 'icon' => 'file', 'url' => $seoUrl('entities', ['type' => 'blog'])],
-            ['key' => 'pages', 'label' => 'Pages', 'line' => 'The home page and store pages.', 'icon' => 'file', 'url' => $seoUrl('entities', ['type' => 'pages']), 'keywords' => ['home page']],
+            ['key' => 'products', 'label' => 'Products', 'icon' => 'box', 'url' => $seoUrl('entities', ['type' => 'products'])],
+            ['key' => 'categories', 'label' => 'Categories', 'icon' => 'folder', 'url' => $seoUrl('entities', ['type' => 'categories'])],
+            ['key' => 'brands', 'label' => 'Brands', 'icon' => 'layers', 'url' => $seoUrl('entities', ['type' => 'brands'])],
+            ['key' => 'blog', 'label' => 'Blog', 'icon' => 'file', 'url' => $seoUrl('entities', ['type' => 'blog'])],
+            ['key' => 'pages', 'label' => 'Pages', 'icon' => 'file', 'url' => $seoUrl('entities', ['type' => 'pages']), 'keywords' => ['home page']],
         ]],
         ['label' => 'Traffic', 'items' => [
-            ['key' => 'search-console', 'label' => 'Search Console', 'line' => 'Top queries and pages from Google.', 'icon' => 'search', 'url' => $seoUrl('search-console'), 'keywords' => ['google', 'queries']],
-            ['key' => 'redirects', 'label' => 'Redirects', 'line' => 'Old addresses sent to new ones.', 'icon' => 'arrow-up', 'url' => $seoUrl('redirects.index'), 'keywords' => ['301', '410']],
-            ['key' => 'not-found', 'label' => '404s', 'line' => 'Addresses visitors asked for that do not exist.', 'icon' => 'alert', 'url' => $seoUrl('not-found.index'), 'keywords' => ['missing', 'not found']],
+            ['key' => 'search-console', 'label' => 'Search Console', 'icon' => 'search', 'url' => $seoUrl('search-console'), 'keywords' => ['google', 'queries']],
+            ['key' => 'redirects', 'label' => 'Redirects', 'icon' => 'arrow-up', 'url' => $seoUrl('redirects.index'), 'keywords' => ['301', '410']],
+            ['key' => 'not-found', 'label' => '404s', 'icon' => 'alert', 'url' => $seoUrl('not-found.index'), 'keywords' => ['missing', 'not found']],
         ]],
         ['label' => 'Setup', 'items' => [
-            ['key' => 'strategy', 'label' => 'Strategy', 'line' => 'What the engine knows about the store.', 'icon' => 'pencil', 'url' => $seoUrl('strategy'), 'keywords' => ['keywords', 'voice']],
-            ['key' => 'settings', 'label' => 'Engine settings', 'line' => 'Connections, rules and scheduling.', 'icon' => 'settings', 'url' => $seoUrl('settings'), 'keywords' => ['api', 'model', 'rules']],
+            ['key' => 'strategy', 'label' => 'Strategy', 'icon' => 'pencil', 'url' => $seoUrl('strategy'), 'keywords' => ['keywords', 'voice']],
+            ['key' => 'settings', 'label' => 'Engine settings', 'icon' => 'settings', 'url' => $seoUrl('settings'), 'keywords' => ['api', 'model', 'rules']],
         ]],
     ];
     $item = null;
@@ -41,7 +41,6 @@
         }
     }
     $vHeading = $heading ?? $item['label'] ?? $title;
-    $vLine = $line ?? ($item['line'] ?? null);
     $vFramed = \App\Support\AdminFrame::embedded();
     $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
     $vSuccess = session('success');
@@ -63,7 +62,7 @@
 
 
     <x-ui.settings-shell title="SEO" :groups="$groups" :list-url="route('admin.extensions.seo.dashboard')"
-        :heading="$vHeading" :line="$vLine">
+        :heading="$vHeading" :line="$line">
         @isset($actions)
             <x-slot:actions>{{ $actions }}</x-slot:actions>
         @endisset

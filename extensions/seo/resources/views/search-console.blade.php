@@ -18,7 +18,7 @@
     <div class="set-wide">
         @if (! $gscConfigured)
             <section class="sheet" aria-label="Search Console">
-                <x-ui.empty icon="search" title="Search Console is not connected" line="Add the site address and the service account credentials to see real query performance here.">
+                <x-ui.empty icon="search" title="Search Console is not connected">
                     <x-ui.button :href="route('admin.extensions.seo.settings')">Engine settings</x-ui.button>
                 </x-ui.empty>
             </section>

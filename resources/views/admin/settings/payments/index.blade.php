@@ -5,7 +5,7 @@
 @php
     $tones = ['success' => 'good', 'warning' => 'warn', 'danger' => 'bad', 'neutral' => 'neutral'];
 @endphp
-<x-admin.page title="Payments" line="How buyers pay. Where a method may appear is set on its page's Availability tab.">
+<x-admin.page title="Payments">
     @if ($noMethodEnabled)
         <x-slot:banners>
             <x-ui.banner state="warn" data-no-payment-method><strong>No payment method is enabled.</strong> The storefront cannot check out until one below is enabled.</x-ui.banner>
@@ -14,7 +14,7 @@
 
     @if ($cards->isEmpty())
         <section class="sheet" aria-label="Payments">
-            <x-ui.empty icon="wallet" title="No payment extensions" line="Upload a payment extension under Extensions to add one." />
+            <x-ui.empty icon="wallet" title="No payment extensions" />
         </section>
     @else
         <x-ui.table caption="Payments" class="ex-list" data-payments>

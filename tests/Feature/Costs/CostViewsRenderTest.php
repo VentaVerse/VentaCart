@@ -45,7 +45,6 @@ class CostViewsRenderTest extends TestCase
         $this->assertStringContainsString('data-cost-figures', $html);
         // 600 + 60 + 12.345
         $this->assertStringContainsString('₱672.35', $html);
-        $this->assertMatchesRegularExpression('/<p class="note span-all" data-variation-cost-note\s+hidden/', $html);
         $this->assertStringNotContainsString('disabled', $html);
     }
 
@@ -56,13 +55,13 @@ class CostViewsRenderTest extends TestCase
         $this->assertSame(4, substr_count($html, '>no cost</dd>'));
     }
 
-    public function test_with_variations_the_boxes_are_hidden_and_disabled_and_the_note_shows(): void
+    public function test_with_variations_the_boxes_are_hidden_and_disabled(): void
     {
         $html = $this->render(CostRows::product(), true);
 
         $this->assertMatchesRegularExpression('/<div data-own-cost\s+hidden/', $html);
         $this->assertSame(3, preg_match_all('/<input[^>]+name="cost_[a-z]+"[^>]+disabled/', $html));
-        $this->assertMatchesRegularExpression('/<p class="note span-all" data-variation-cost-note\s*>Each Variation has its own cost, on the Variations tab.<\/p>/', $html);
+        $this->assertStringNotContainsString('data-variation-cost-note', $html);
     }
 
     public function test_without_editable_the_boxes_are_read_only(): void

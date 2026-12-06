@@ -27,11 +27,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Ledger">
             @if ($search !== '')
-                <x-ui.empty icon="search" title="No entries match" line="Try another name or email.">
+                <x-ui.empty icon="search" title="No entries match">
                     <x-ui.button :href="$list">Clear search</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="wallet" title="No entries yet" line="Grant credit from a customer's page and it shows up here." />
+                <x-ui.empty icon="wallet" title="No entries yet" />
             @endif
         </section>
     @else

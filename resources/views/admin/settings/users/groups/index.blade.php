@@ -14,7 +14,7 @@
 
     @if ($groups->isEmpty())
         <section class="sheet" aria-label="User groups">
-            <x-ui.empty icon="users" title="No user groups yet" line="A user group says what the admin accounts in it may open and change.">
+            <x-ui.empty icon="users" title="No user groups yet">
                 <x-ui.button variant="primary" icon="plus" :href="$create">New user group</x-ui.button>
             </x-ui.empty>
         </section>

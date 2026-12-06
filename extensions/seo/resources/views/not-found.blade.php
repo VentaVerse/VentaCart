@@ -49,11 +49,11 @@
         @if ($logs->total() === 0)
             <section class="sheet" aria-label="404s">
                 @if ($search !== '')
-                    <x-ui.empty icon="search" title="No paths match" line="Try another part of the address.">
+                    <x-ui.empty icon="search" title="No paths match">
                         <x-ui.button :href="$list">Clear filter</x-ui.button>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="check-circle" title="No 404s logged yet" line="When visitors or crawlers ask for a missing address, it shows up here." />
+                    <x-ui.empty icon="check-circle" title="No 404s logged yet" />
                 @endif
             </section>
         @else

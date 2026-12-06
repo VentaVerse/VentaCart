@@ -26,4 +26,4 @@
         </li>
     </template>
 </ol>
-<x-ui.empty icon="image" title="No images yet" line="Add images from the media library." class="empty--flush" x-show="items.length === 0" />
+<x-ui.empty icon="image" title="No images yet" class="empty--flush" x-show="items.length === 0" />

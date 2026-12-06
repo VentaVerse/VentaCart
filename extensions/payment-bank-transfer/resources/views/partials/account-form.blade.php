@@ -49,7 +49,7 @@
             <x-ui.switch name="is_active" label="Active" :checked="(bool) ($bankAccount?->is_active ?? true)" />
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="At checkout" line="Shown to the customer after the order is placed.">
+        <x-ui.settings-sheet title="At checkout">
             <x-ui.field for="f-qr_image" label="QR code image" help="Up to 2 MB." :error="$errors->first('qr_image') ?: null" error-id="f-qr_image-error">
                 <input type="file" id="f-qr_image" name="qr_image" accept="image/*" class="input">
             </x-ui.field>

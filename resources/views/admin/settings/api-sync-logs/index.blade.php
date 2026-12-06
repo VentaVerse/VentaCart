@@ -67,11 +67,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="ERP sync log">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No calls match these filters" line="Try another endpoint, method or status.">
+                <x-ui.empty icon="search" title="No calls match these filters">
                     <x-ui.button :href="$list">Clear filters</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="log" title="No calls logged yet" line="Calls the ERP makes to this store's API are listed here." />
+                <x-ui.empty icon="log" title="No calls logged yet" />
             @endif
         </section>
     @else

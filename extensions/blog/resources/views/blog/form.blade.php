@@ -81,7 +81,6 @@
                     <div class="stack">
                         <div>
                             <x-ui.switch name="is_published" label="Published" :checked="$post?->is_published ?? false" />
-                            <p class="note note--under">A draft is hidden from the store.</p>
                             @error('is_published')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                         </div>
                         <x-ui.input name="published_at" label="Published date" type="datetime-local" mono

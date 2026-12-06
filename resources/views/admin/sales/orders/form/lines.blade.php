@@ -109,5 +109,4 @@
         </ul>
         <p class="note oform__msg" role="status" aria-live="polite" x-text="lookupMessage"></p>
     </div>
-    <p class="note olines__wait" x-show="!customerId && !isNewCustomer">Pick a customer or start a new one first: the customer's group sets the prices.</p>
 </section>

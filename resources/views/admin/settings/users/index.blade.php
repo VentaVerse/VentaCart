@@ -20,7 +20,7 @@
 
     @if ($users->isEmpty())
         <section class="sheet" aria-label="Users">
-            <x-ui.empty icon="users" title="No users in this group" line="Move a user into it from their own page.">
+            <x-ui.empty icon="users" title="No users in this group">
                 <x-ui.button :href="$list">Show everyone</x-ui.button>
             </x-ui.empty>
         </section>

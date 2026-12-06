@@ -7,7 +7,7 @@
     $manifest = $manager->discovered()->get('store-credit');
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
 @endphp
-<x-admin.page title="Store credit" line="Applies itself against the order total at checkout. Credit is granted or taken on each customer's own page."
+<x-admin.page title="Store credit"
     :trail="[['Order totals', route('admin.extensions.order-totals')]]" :styles="['resources/css/pages/settings.css']">
     <x-slot:actions>
         @if ($module)

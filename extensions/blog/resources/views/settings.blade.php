@@ -7,7 +7,7 @@
     $manifest = $manager->discovered()->get('blog');
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
 @endphp
-<x-admin.page title="Blog settings" line="How the store's blog pages list their posts." :trail="[['Blog posts', route('admin.blog.index')]]"
+<x-admin.page title="Blog settings" :trail="[['Blog posts', route('admin.blog.index')]]"
     :styles="['resources/css/pages/settings.css']">
     <x-slot:actions>
         @if ($module)
@@ -23,7 +23,7 @@
 
     <div class="pay-page">
         <x-ui.form :id="$formId" :action="route('admin.blog.settings.update')" autocomplete="off">
-            <x-ui.settings-sheet title="Blog pages" line="The list of posts on the blog's own pages.">
+            <x-ui.settings-sheet title="Blog pages">
                 <x-ui.input name="posts_per_page" type="number" label="Posts per page" mono min="4" max="48"
                     :value="$settings['posts_per_page'] ?? '12'" help="From 4 to 48." />
                 <x-ui.select name="default_view" label="Default view" :options="['grid' => 'Grid', 'list' => 'List']"

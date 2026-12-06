@@ -6,7 +6,7 @@
     $formId = 'fulfillment-settings-form';
     $statusOptions = collect($orderStatuses)->mapWithKeys(fn ($name, $id) => [(string) $id => $name])->all();
 @endphp
-<x-courier-fulfillment::space title="Fulfillment settings" active="settings" heading="Fulfillment" line="The booking queue, the order statuses it applies, and which payments book as COD.">
+<x-courier-fulfillment::space title="Fulfillment settings" active="settings" heading="Fulfillment">
     <x-slot:actions>
         @if (app(\App\Services\ExtensionManager::class)->state('courier-fulfillment') === 'enabled')
             <x-ui.row-menu label="More for Fulfillment" id="fulfillment-settings-more">
@@ -39,14 +39,14 @@
     @endif
 
     <x-ui.form :id="$formId" :action="route('admin.fulfillment.settings.update')" autocomplete="off">
-        <x-ui.settings-sheet title="Queue" line="Turning the queue off hides Fulfillment from the main menu. Bookings made through the ERP API keep working.">
+        <x-ui.settings-sheet title="Queue">
             <x-ui.switch name="settings[fulfillment_enabled]" label="Fulfillment queue active, shown in the main menu"
                 :checked="($settings['fulfillment_enabled'] ?? '1') !== '0'" />
         </x-ui.settings-sheet>
 
         {{-- The statuses that carry an order across the queue's lines. Each is applied as if the
              status were changed on the order page, history and stock included. --}}
-        <x-ui.settings-sheet title="Order statuses" line="Applied by the queue as if changed on the order page: history and stock follow.">
+        <x-ui.settings-sheet title="Order statuses">
             <x-ui.select name="settings[cancel_order_status_id]" label="Cancel order status" placeholder="Not selected"
                 :options="$statusOptions" :value="$cancelOrderStatusId"
                 help="Applied by a Cancel order action in the queue. The customer is not notified." />
@@ -61,7 +61,7 @@
         </x-ui.settings-sheet>
 
         {{-- The hidden marker keeps "none checked" a real answer rather than nothing sent. --}}
-        <x-ui.settings-sheet title="COD payment methods" line="An order paid with a checked method books as COD, so the rider collects the order total. Everything else books as prepaid.">
+        <x-ui.settings-sheet title="COD payment methods">
             <input type="hidden" name="settings[cod_payment_methods][]" value="__none__">
             <div class="set-sheet__pad">
                 <div class="fq-checks">

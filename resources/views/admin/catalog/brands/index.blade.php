@@ -45,11 +45,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Brands">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No brands match this search" line="Try another name.">
+                <x-ui.empty icon="search" title="No brands match this search">
                     <x-ui.button :href="$list">Clear search</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="box" title="No brands yet" line="A brand groups the products made by one maker.">
+                <x-ui.empty icon="box" title="No brands yet">
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.brands.create')">New brand</x-ui.button>
                 </x-ui.empty>
             @endif

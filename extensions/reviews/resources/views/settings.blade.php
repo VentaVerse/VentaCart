@@ -13,7 +13,7 @@
     $statusOptions = $orderStatuses->mapWithKeys(fn ($s) => [(string) $s->id => $s->name])->all();
     $templateOptions = $reviewEmailTemplates->mapWithKeys(fn ($t) => [(string) $t->id => $t->name.($t->is_active ? '' : ' (off)')])->all();
 @endphp
-<x-admin.page title="Review settings" line="Asking customers for reviews, and thanking them with a coupon."
+<x-admin.page title="Review settings"
     :trail="[['Reviews', route('admin.reviews.index')]]" :styles="['resources/css/pages/settings.css', 'resources/css/pages/marketing.css']">
     <x-slot:actions>
         @if ($module)
@@ -28,7 +28,7 @@
             <input type="hidden" name="group" value="reviews">
             <input type="hidden" name="_redirect" value="{{ route('admin.reviews.settings') }}">
 
-            <x-ui.settings-sheet title="Review requests" line="Mails customers whose orders reached the trigger status, once the delay has passed.">
+            <x-ui.settings-sheet title="Review requests">
                 <x-ui.switch name="settings[enabled]" label="Send review requests automatically" :checked="($saved['enabled'] ?? '0') === '1'" />
                 <x-ui.select name="settings[trigger_status_id]" label="Send when the order reaches" placeholder="Not selected"
                     :options="$statusOptions" :value="$saved['trigger_status_id'] ?? ''" />
@@ -54,7 +54,7 @@
                 </div>
             </x-ui.settings-sheet>
 
-            <x-ui.settings-sheet title="Coupon reward" line="Approving a review sends a one-off coupon with the review thank-you email.">
+            <x-ui.settings-sheet title="Coupon reward">
                 <x-ui.switch name="settings[coupon_enabled]" label="Send a coupon when a review is approved" :checked="($saved['coupon_enabled'] ?? '0') === '1'" />
                 <x-ui.select name="settings[coupon_type]" label="Discount type"
                     :options="['percent' => 'Percentage', 'fixed' => 'Fixed amount']" :value="$saved['coupon_type'] ?? 'percent'" />

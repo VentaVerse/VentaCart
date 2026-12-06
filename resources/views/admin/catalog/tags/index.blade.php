@@ -38,11 +38,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Tags">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No tags match this search" line="Try another name.">
+                <x-ui.empty icon="search" title="No tags match this search">
                     <x-ui.button :href="$list">Clear search</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="box" title="No tags yet" :line="$showBlogPosts ? 'A tag groups products and blog posts across the catalog.' : 'A tag groups products across the catalog.'">
+                <x-ui.empty icon="box" title="No tags yet">
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.tags.create')">New tag</x-ui.button>
                 </x-ui.empty>
             @endif

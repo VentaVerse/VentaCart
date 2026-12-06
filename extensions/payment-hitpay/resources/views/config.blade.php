@@ -20,7 +20,7 @@
     <input type="hidden" name="group" value="payment">
     <input type="hidden" name="_redirect" value="{{ route('admin.payment-settings.show', 'hitpay') }}">
 
-    <x-ui.settings-sheet title="HitPay" line="Card and e-wallet payments through HitPay.">
+    <x-ui.settings-sheet title="HitPay">
         <x-ui.input name="settings[hitpay_display_name]" label="Checkout label" :placeholder="$defaultName"
             :value="$settings['payment']['hitpay_display_name'] ?? ''" help="Shown at checkout. Blank uses the default." />
         <x-ui.select name="settings[hitpay_mode]" label="Mode" :options="['sandbox' => 'Sandbox', 'production' => 'Production']" :value="$mode" x-model="mode" />

@@ -80,7 +80,7 @@
         </x-ui.settings-sheet>
 
         <x-ui.settings-sheet title="Permissions" id="group-permissions-title"
-            :line="$locked ? 'Super Admin always holds every permission, including ones added later.' : 'What the admin accounts in this group may open and change.'">
+            :line="$locked ? 'Super Admin always holds every permission, including ones added later.' : null">
             @unless ($locked)
                 <x-slot:tools>
                     <x-ui.button size="row" variant="ghost" data-mark="on" aria-label="Grant every permission">Grant all</x-ui.button>

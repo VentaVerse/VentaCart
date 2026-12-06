@@ -125,7 +125,6 @@
 
     @unless ($locked)
         <x-ui.modal id="save-as-template" title="Save as template">
-            <p class="note">Keeps the subject and body as a starting point for later campaigns. The audience is not part of a template.</p>
             <x-ui.field for="ec-template-name" label="Template name" required>
                 <input class="input" type="text" id="ec-template-name" maxlength="128" required data-autofocus>
             </x-ui.field>

@@ -6,15 +6,13 @@
     $resultTone = fn (int $code) => $code >= 500 ? 'bad' : ($code >= 400 ? 'warn' : 'good');
 @endphp
 <x-admin.settings-shell active="logs">
-    <x-ui.settings-sheet title="ERP sync" :line="$syncLogCount === 0 ? 'No calls from the ERP yet.' : 'The latest calls the ERP made to this store.'">
+    <x-ui.settings-sheet title="ERP sync" :line="$syncLogCount === 0 ? 'No calls from the ERP yet.' : null">
         @if ($syncLogCount > 0)
             <x-slot:tools>
                 <x-ui.button size="row" variant="ghost" :href="route('admin.api-sync-logs.index')">See all {{ number_format($syncLogCount) }}</x-ui.button>
             </x-slot:tools>
         @endif
-        @if ($syncLogs->isEmpty())
-            <div class="set-sheet__pad"><p class="note">Each call the ERP makes is listed here, with its result.</p></div>
-        @else
+        @if ($syncLogs->isNotEmpty())
             <div class="tscroll">
                 <table class="table table--phone-columns">
                     <thead>
@@ -40,7 +38,7 @@
         @endif
     </x-ui.settings-sheet>
 
-    <x-ui.settings-sheet title="Scheduled task output" line="What each task wrote on its last run.">
+    <x-ui.settings-sheet title="Scheduled task output">
         @forelse ($scheduledTasks as $task)
             @php $output = $task->lastOutput(); @endphp
             <details class="set-sheet__pad set-output">

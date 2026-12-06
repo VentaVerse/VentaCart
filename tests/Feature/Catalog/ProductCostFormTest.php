@@ -122,7 +122,7 @@ class ProductCostFormTest extends TestCase
         $this->assertStringContainsString('<dd class="mono">76.5%</dd>', $html);
     }
 
-    public function test_with_variations_the_boxes_are_hidden_and_disabled_with_a_note(): void
+    public function test_with_variations_the_boxes_are_hidden_and_disabled(): void
     {
         $product = $this->product(['has_variants' => true]);
         $product->variants()->create(['sku' => 'DEMO-001-RED', 'price' => 1200, 'price_modifier' => 0, 'quantity' => 1, 'is_active' => true]);
@@ -131,7 +131,7 @@ class ProductCostFormTest extends TestCase
 
         $this->assertMatchesRegularExpression('/<div data-own-cost\s+hidden/', $html);
         $this->assertSame(3, preg_match_all('/<input[^>]+name="cost_[a-z]+"[^>]+disabled/', $html));
-        $this->assertMatchesRegularExpression('/data-variation-cost-note\s*>Each Variation has its own cost/', $html);
+        $this->assertStringNotContainsString('Each Variation has its own cost', $html);
     }
 
     public function test_a_product_cost_posted_for_a_product_with_variations_is_refused(): void

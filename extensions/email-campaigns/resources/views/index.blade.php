@@ -17,7 +17,7 @@
 
     @if ($total === 0)
         <section class="sheet" aria-label="Email campaigns">
-            <x-ui.empty icon="megaphone" title="No campaigns yet" line="A campaign is one email sent to a group of customers who have not opted out.">
+            <x-ui.empty icon="megaphone" title="No campaigns yet">
                 <x-ui.button variant="primary" icon="plus" :href="route('admin.email-campaigns.create')">New campaign</x-ui.button>
             </x-ui.empty>
         </section>

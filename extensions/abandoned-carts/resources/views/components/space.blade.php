@@ -3,7 +3,7 @@
      and the setup (the rules, the email templates and the settings).
 
      active: the list item this page belongs to.
-     heading and line: the pane's title and the sentence under it; the item's own by default.
+     heading: the pane's title, the item's label by default; line: a sentence under it.
      back: [label, url] for a record inside a page (one cart, rule or template): its header then
        opens with a link back to that page.
      title: the document title, when it is not the heading. --}}
@@ -11,14 +11,14 @@
 @php
     $groups = [
         ['label' => 'Work', 'items' => [
-            ['key' => 'carts', 'label' => 'Carts', 'line' => 'Carts left with items in them.', 'icon' => 'cart', 'url' => route('admin.abandoned-carts.index')],
-            ['key' => 'notifications', 'label' => 'Notifications', 'line' => 'The reminder emails each cart was sent.', 'icon' => 'inbox', 'url' => route('admin.abandoned-carts.notifications'), 'keywords' => ['notifications', 'emails']],
-            ['key' => 'recovered', 'label' => 'Recovered', 'line' => 'Carts that came back as orders.', 'icon' => 'check-circle', 'url' => route('admin.abandoned-carts.recovered')],
+            ['key' => 'carts', 'label' => 'Carts', 'icon' => 'cart', 'url' => route('admin.abandoned-carts.index')],
+            ['key' => 'notifications', 'label' => 'Notifications', 'icon' => 'inbox', 'url' => route('admin.abandoned-carts.notifications'), 'keywords' => ['notifications', 'emails']],
+            ['key' => 'recovered', 'label' => 'Recovered', 'icon' => 'check-circle', 'url' => route('admin.abandoned-carts.recovered')],
         ]],
         ['label' => 'Setup', 'items' => [
-            ['key' => 'rules', 'label' => 'Rules', 'line' => 'Which email a quiet cart gets, and when.', 'icon' => 'layers', 'url' => route('admin.abandoned-carts.rules')],
-            ['key' => 'templates', 'label' => 'Templates', 'line' => 'The reminder emails.', 'icon' => 'file', 'url' => route('admin.abandoned-carts.templates'), 'keywords' => ['email']],
-            ['key' => 'settings', 'label' => 'Settings', 'line' => 'Whether reminders go out, and scheduling.', 'icon' => 'settings', 'url' => route('admin.abandoned-carts.settings')],
+            ['key' => 'rules', 'label' => 'Rules', 'icon' => 'layers', 'url' => route('admin.abandoned-carts.rules')],
+            ['key' => 'templates', 'label' => 'Templates', 'icon' => 'file', 'url' => route('admin.abandoned-carts.templates'), 'keywords' => ['email']],
+            ['key' => 'settings', 'label' => 'Settings', 'icon' => 'settings', 'url' => route('admin.abandoned-carts.settings')],
         ]],
     ];
     $item = null;
@@ -31,7 +31,6 @@
         }
     }
     $vHeading = $heading ?? $item['label'] ?? $title;
-    $vLine = $line ?? ($back === null ? ($item['line'] ?? null) : null);
     $vBack = is_array($back) && count($back) === 2 ? array_values($back) : null;
     $vFramed = \App\Support\AdminFrame::embedded();
     $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
@@ -54,7 +53,7 @@
 
 
     <x-ui.settings-shell title="Abandoned carts" :groups="$groups" :list-url="route('admin.abandoned-carts.index')"
-        :heading="$vBack === null ? $vHeading : null" :line="$vBack === null ? $vLine : null" @class(['set-shell--record' => $vBack !== null])>
+        :heading="$vBack === null ? $vHeading : null" :line="$vBack === null ? $line : null" @class(['set-shell--record' => $vBack !== null])>
         @if ($vBack === null && isset($actions))
             <x-slot:actions>{{ $actions }}</x-slot:actions>
         @endif

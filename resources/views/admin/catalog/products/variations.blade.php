@@ -26,7 +26,6 @@
         <x-ui.icon name="alert" /><span x-text="comboRefused + ' combinations is more than this table can hold. Reduce the values to ' + maxCombinations + ' or fewer.'"></span>
     </p>
     <x-ui.empty icon="layers" title="No Variations" class="empty--flush"
-        line="This product has one price and one stock quantity. Add a Variation type, such as Size or Color, to sell it in options."
         x-show="variationTypes.length === 0 && variations.length === 0" />
 </section>
 

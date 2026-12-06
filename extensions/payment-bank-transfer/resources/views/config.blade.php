@@ -6,7 +6,7 @@
     <input type="hidden" name="group" value="payment">
     <input type="hidden" name="_redirect" value="{{ route('admin.payment-settings.show', 'bank_transfer') }}">
 
-    <x-ui.settings-sheet title="Bank Transfer" line="The buyer pays into one of the accounts below.">
+    <x-ui.settings-sheet title="Bank Transfer">
         <x-ui.input name="settings[bank_transfer_display_name]" label="Checkout label" :placeholder="$defaultName"
             :value="$settings['payment']['bank_transfer_display_name'] ?? ''"
             help="Each account's bank name is added to it at checkout. Blank uses the default." />
@@ -15,7 +15,7 @@
     </x-ui.settings-sheet>
 </form>
 
-<x-ui.settings-sheet title="Bank accounts" line="Offered at checkout while active.">
+<x-ui.settings-sheet title="Bank accounts">
     <x-slot:tools>
         <x-ui.button size="row" icon="plus" :href="route('admin.bank-accounts.create')">Add account</x-ui.button>
     </x-slot:tools>

@@ -8,14 +8,12 @@
     $marks = [
         [
             'key' => 'logo', 'label' => 'Logo', 'title' => 'Logo',
-            'line' => 'Shown in the store header and the admin menu.',
             'help' => 'A PNG, JPG or WebP image, up to '.\App\Support\IdentityAsset::LOGO_MAX_KB.' KB.',
             'pick' => ['png', 'jpg', 'jpeg', 'webp'], 'upload' => null,
             'url' => \App\Support\StoreIdentity::logoUrl(),
         ],
         [
             'key' => 'favicon', 'label' => 'Browser icon', 'title' => 'Browser icon',
-            'line' => 'The small icon on the browser tab and in bookmarks.',
             'help' => 'A square PNG from the library, or an ICO or SVG file, up to '.\App\Support\IdentityAsset::FAVICON_MAX_KB.' KB.',
             'pick' => ['png'], 'upload' => 'image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico,.svg',
             'url' => \App\Support\StoreIdentity::faviconUrl(),
@@ -27,7 +25,7 @@
 
     <x-ui.form :id="$formId" :action="route('admin.settings.identity.update')" enctype="multipart/form-data" autocomplete="off">
         @foreach ($marks as $mark)
-            <x-ui.settings-sheet :title="$mark['title']" :line="$mark['line']" :id="'sheet-'.$mark['key']">
+            <x-ui.settings-sheet :title="$mark['title']" :id="'sheet-'.$mark['key']">
                 <div class="set-sheet__row set-mark"
                      x-data="{ url: @js($mark['url']), arm: false, busy: false,
                         async remove() {

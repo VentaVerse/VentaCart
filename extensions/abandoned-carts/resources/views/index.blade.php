@@ -11,7 +11,7 @@
     $filtered = $search !== '' || $type !== '';
     $total = $carts->total();
 @endphp
-<x-abandoned-carts::space title="Abandoned carts" active="carts" line="Carts with items in them, quiet for over an hour.">
+<x-abandoned-carts::space title="Abandoned carts" active="carts">
     @if ($totalAbandoned > 0)
         <x-slot:actions>
             <x-ui.row-menu label="More for abandoned carts" id="carts-more">
@@ -67,11 +67,11 @@
         @if ($total === 0)
             <section class="sheet" aria-label="Abandoned carts">
                 @if ($filtered)
-                    <x-ui.empty icon="search" title="No carts match" line="Try another name, email or customer type.">
+                    <x-ui.empty icon="search" title="No carts match">
                         <x-ui.button :href="$list">Clear filters</x-ui.button>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="cart" title="No abandoned carts" line="A cart shows up here once it has sat with items in it for an hour." />
+                    <x-ui.empty icon="cart" title="No abandoned carts" />
                 @endif
             </section>
         @else

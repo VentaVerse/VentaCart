@@ -6,7 +6,7 @@
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
     $rules = $freeShippingRules;
 @endphp
-<x-admin.page title="Free Shipping" line="The first matching rule applies; the ones below it are not tried." :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
+<x-admin.page title="Free Shipping" :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
     <x-slot:actions>
         @if ($module)
             @include('admin.extensions.partials.row-actions')

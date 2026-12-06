@@ -29,7 +29,7 @@
 
     @if ($currencies->isEmpty())
         <section class="sheet" aria-label="Currencies">
-            <x-ui.empty icon="wallet" title="No currencies yet" line="A currency is a unit shoppers may see prices in. Add one below." />
+            <x-ui.empty icon="wallet" title="No currencies yet" />
         </section>
     @else
         <x-ui.form :id="$formId" mode="supplied" method="PUT" :action="route('admin.theme.currencies.update-all')" autocomplete="off">
@@ -115,7 +115,7 @@
     @endif
 
     <x-ui.form :id="$addId" mode="beside" :action="route('admin.theme.currencies.store')" save-label="Add currency" save-variant="secondary" autocomplete="off" class="set-add">
-        <x-ui.settings-sheet title="Add currency" id="currency-add-title" line="Its rate is how many of it make 1 of the default.">
+        <x-ui.settings-sheet title="Add currency" id="currency-add-title">
             <x-ui.input name="code" id="add-code" label="Code" maxlength="3" required placeholder="USD" mono class="set-upper" />
             <x-ui.input name="name" id="add-name" label="Name" required maxlength="255" placeholder="US Dollar" />
             <x-ui.input name="symbol" id="add-symbol" label="Symbol" maxlength="10" required placeholder="$" />

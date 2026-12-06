@@ -62,11 +62,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Blog posts">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No posts match" line="Try another title or fewer filters.">
+                <x-ui.empty icon="search" title="No posts match">
                     <x-ui.button :href="$list">Clear filters</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="file" title="No blog posts yet" line="Posts publish to the store's blog.">
+                <x-ui.empty icon="file" title="No blog posts yet">
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.blog.create')">New post</x-ui.button>
                 </x-ui.empty>
             @endif

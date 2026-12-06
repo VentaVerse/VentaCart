@@ -19,7 +19,7 @@
     <div class="set-wide">
         <form id="redirect-add" method="POST" action="{{ route('admin.extensions.seo.redirects.store') }}" autocomplete="off" data-save-mode="beside">
             @csrf
-            <x-ui.settings-sheet title="Add a redirect" line="301 is for moved content and passes its ranking on. 302 keeps the old address indexed, for a short move. 410 drops the address from search faster than a 404.">
+            <x-ui.settings-sheet title="Add a redirect">
                 <div class="set-sheet__pad">
                     <div class="grid grid--2">
                         <x-ui.input name="source_path" label="Source path" required mono maxlength="255" placeholder="/old-page"
@@ -56,11 +56,11 @@
         @if ($total === 0)
             <section class="sheet" aria-label="Redirects">
                 @if ($search !== '')
-                    <x-ui.empty icon="search" title="No redirects match" line="Try another address or note.">
+                    <x-ui.empty icon="search" title="No redirects match">
                         <x-ui.button :href="$list">Clear search</x-ui.button>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="arrow-up" title="No redirects yet" line="Add the first one above, or start from an address on the 404s page." />
+                    <x-ui.empty icon="arrow-up" title="No redirects yet" />
                 @endif
             </section>
         @else

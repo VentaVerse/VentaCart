@@ -57,12 +57,10 @@
             <x-ui.input name="sort_order" type="number" label="Sort order" min="0" mono :value="$rule?->sort_order ?? 0" help="Lower numbers are tried first." />
             <x-ui.switch name="is_active" label="Active" :checked="(bool) ($rule?->is_active ?? true)" />
             <x-ui.switch name="apply_whole_cart" label="Apply to the whole cart" :checked="(bool) ($rule?->apply_whole_cart ?? false)" />
-            <div class="set-sheet__pad"><p class="note">With the whole cart on, one qualifying product frees the whole cart, including products that fail the brand and category conditions.</p></div>
             <x-ui.switch name="show_badge" label="Show the Free Shipping badge" :checked="(bool) ($rule?->show_badge ?? false)" />
-            <div class="set-sheet__pad"><p class="note">The badge appears on product cards and product pages in the storefront.</p></div>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Conditions" line="A section left empty is skipped; every section with entries must match.">
+        <x-ui.settings-sheet title="Conditions">
             <div class="set-sheet__pad">
                 <div class="grid grid--2">
                     <x-admin.picklist name="brand_ids" label="Only for these brands"

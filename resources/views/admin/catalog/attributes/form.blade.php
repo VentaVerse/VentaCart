@@ -75,13 +75,11 @@
                     <div class="sheet__head"><h2 class="sheet__title" id="attribute-use-title">Where it shows</h2></div>
                     <div class="stack">
                         <div>
-                            <x-ui.checkbox name="is_filterable" label="Filterable" :checked="$filterable" aria-describedby="attribute-filterable-help" />
-                            <p class="note note--under" id="attribute-filterable-help">Shoppers can filter category pages by it.</p>
+                            <x-ui.checkbox name="is_filterable" label="Filterable" :checked="$filterable" />
                             @error('is_filterable')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <x-ui.checkbox name="show_on_card" label="Show on card" :checked="$onCard" aria-describedby="attribute-card-help" />
-                            <p class="note note--under" id="attribute-card-help">Its value appears on product cards.</p>
+                            <x-ui.checkbox name="show_on_card" label="Show on card" :checked="$onCard" />
                             @error('show_on_card')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                         </div>
                     </div>

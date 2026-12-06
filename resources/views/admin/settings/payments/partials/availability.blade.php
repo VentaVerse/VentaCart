@@ -76,7 +76,7 @@
         <input type="hidden" name="payment_method" value="{{ $method }}">
     @endif
 
-    <x-ui.settings-sheet title="Order limits" line="Leave a limit blank to skip it.">
+    <x-ui.settings-sheet title="Order limits">
         <div class="set-sheet__pad">
             <div class="grid grid--3">
                 <x-ui.input name="min_total" type="number" label="Min order total" min="0" step="0.01" mono :value="$restriction?->min_total" />

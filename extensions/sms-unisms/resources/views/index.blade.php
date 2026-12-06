@@ -68,7 +68,6 @@
                 {{-- The checks post on their own and never save: their fields carry no name. --}}
                 <x-ui.settings-sheet title="Check the connection" class="mk-gap">
                     <div class="set-sheet__row" x-data="{ busy: false }">
-                        <span class="note">Asks the gateway about this account. Costs nothing and sends no message.</span>
                         <button type="button" class="btn btn--secondary btn--row" @disabled(! $masked) x-bind:disabled="busy || {{ $masked ? 'false' : 'true' }}"
                             x-on:click="busy = true; vPost({{ \Illuminate\Support\Js::from(route('admin.extensions.unisms.test')) }}).finally(() => busy = false)">
                             <span x-text="busy ? 'Checking…' : 'Test connection'">Test connection</span>
@@ -326,7 +325,7 @@
                     </div>
 
                     <div x-show="items.length === 0" x-cloak>
-                        <x-ui.empty icon="inbox" title="No SMS templates yet" line="A template is the text one order status sends.">
+                        <x-ui.empty icon="inbox" title="No SMS templates yet">
                             <x-ui.button variant="primary" icon="plus" x-on:click="add()">Add template</x-ui.button>
                         </x-ui.empty>
                     </div>
@@ -350,7 +349,7 @@
                 </div>
 
                 @if ($logs->isEmpty())
-                    <x-ui.empty icon="inbox" title="Nothing sent yet" line="Every text sent, or refused, is logged here." />
+                    <x-ui.empty icon="inbox" title="Nothing sent yet" />
                 @else
                     <div class="sms-log">
                         @foreach ($logs as $log)

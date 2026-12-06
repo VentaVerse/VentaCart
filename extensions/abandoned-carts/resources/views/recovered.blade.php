@@ -1,11 +1,11 @@
 {{-- The recovered carts: a cart counts as recovered when its customer ordered one of its products
      after a reminder. Each with the customer, the cart's items, the reminders sent, the order
      and how long after the last reminder it came. --}}
-<x-abandoned-carts::space title="Recovered carts" active="recovered" line="Carts whose customer ordered one of their products after a reminder.">
+<x-abandoned-carts::space title="Recovered carts" active="recovered">
     <div class="set-wide">
         @if (count($recoveredCarts) === 0)
             <section class="sheet" aria-label="Recovered carts">
-                <x-ui.empty icon="check-circle" title="No recovered carts yet" line="A cart counts once its customer orders one of its products after a reminder." />
+                <x-ui.empty icon="check-circle" title="No recovered carts yet" />
             </section>
         @else
             <x-ui.table caption="Recovered carts" phone="cards" class="table-marketing">

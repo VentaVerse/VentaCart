@@ -38,11 +38,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Attributes">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No attributes match this search" line="Try another name.">
+                <x-ui.empty icon="search" title="No attributes match this search">
                     <x-ui.button :href="$list">Clear search</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="box" title="No attributes yet" line="An attribute is a fact a product carries, such as origin, weight or lens width. Cards can show it and shoppers can filter by it.">
+                <x-ui.empty icon="box" title="No attributes yet">
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.attributes.create')">New attribute</x-ui.button>
                 </x-ui.empty>
             @endif

@@ -43,12 +43,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Reviews">
             @if ($search !== '')
-                <x-ui.empty icon="search" title="No reviews match" line="Try another product, customer or title.">
+                <x-ui.empty icon="search" title="No reviews match">
                     <x-ui.button :href="$list">Clear search</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="inbox" :title="'No '.strtolower($tabs[$tab]).' reviews'"
-                    :line="$tab === 'pending' ? 'New reviews wait here until they are approved or rejected.' : null" />
+                <x-ui.empty icon="inbox" :title="'No '.strtolower($tabs[$tab]).' reviews'" />
             @endif
         </section>
     @else

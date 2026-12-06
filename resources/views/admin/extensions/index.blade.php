@@ -19,7 +19,7 @@
 
     @if ($modules->isEmpty())
         <section class="sheet" aria-label="{{ $heading }}">
-            <x-ui.empty icon="plug" title="No extensions" :line="$mayUpload ? 'Upload a package to add one.' : null">
+            <x-ui.empty icon="plug" title="No extensions">
                 @if ($mayUpload)
                     <x-ui.button icon="upload" :href="route('admin.extensions.upload')">Upload</x-ui.button>
                 @endif

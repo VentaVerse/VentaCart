@@ -200,11 +200,11 @@
             @if ($entities->total() === 0)
                 <section class="sheet" aria-label="{{ $heading }}">
                     @if ($filtered)
-                        <x-ui.empty icon="search" title="Nothing matches" line="Try another name or status.">
+                        <x-ui.empty icon="search" title="Nothing matches">
                             <x-ui.button :href="$list">Clear filters</x-ui.button>
                         </x-ui.empty>
                     @else
-                        <x-ui.empty icon="inbox" :title="'No active '.strtolower($heading)" line="Active content shows up here to optimize." />
+                        <x-ui.empty icon="inbox" :title="'No active '.strtolower($heading)" />
                     @endif
                 </section>
             @else

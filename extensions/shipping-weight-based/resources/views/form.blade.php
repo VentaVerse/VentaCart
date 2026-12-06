@@ -74,7 +74,7 @@
             </div>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Where it quotes" line="None checked quotes for every zone or every customer.">
+        <x-ui.settings-sheet title="Where it quotes">
             <div class="set-sheet__pad">
                 <div class="grid grid--2">
                     <fieldset class="wb-checks">

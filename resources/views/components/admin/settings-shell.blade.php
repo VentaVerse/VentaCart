@@ -11,8 +11,8 @@
      this user may open) beside the page's own content, in the UI kit's settings shell, inside
      the kit's admin layout.
 
-     active: the list item this page belongs to. Its label and line are the pane's heading,
-       unless the page gives its own heading and line.
+     active: the list item this page belongs to. Its label is the pane's heading, unless the page
+       gives its own heading. line: an optional sentence under the heading.
      landing: true on the list's own page (/settings), which shows General's pane beside the
        list; on a phone it shows the list alone.
      back: [label, url] for a record inside a setting (one user, one template): the pane's header
@@ -27,7 +27,7 @@
     $vItem = $active !== null ? \App\Support\SettingsNav::find($active) : null;
     $vHeading = $heading ?? $vItem['label'] ?? $title;
     $vBack = is_array($back) && count($back) === 2 ? array_values($back) : null;
-    $vLine = $line ?? $vItem['line'] ?? null;
+    $vLine = $line;
     $vGroups = \App\Support\SettingsNav::shellGroups($vUser, $active);
     $vDocTitle = ($title === 'Settings' && $vItem !== null && ! $landing) ? $vItem['label'] : $title;
     $vFramed = \App\Support\AdminFrame::embedded();

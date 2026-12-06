@@ -72,7 +72,6 @@
                     <div class="stack">
                         <div>
                             <x-ui.switch name="is_active" label="Active" :checked="$page?->is_active ?? true" />
-                            <p class="note note--under">An inactive page is hidden from the store.</p>
                             @error('is_active')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                         </div>
                         <x-ui.input name="sort_order" label="Sort order" type="number" min="0" step="1" mono num

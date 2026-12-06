@@ -95,7 +95,6 @@
                 <section class="sheet card" aria-labelledby="category-status-title">
                     <div class="sheet__head"><h2 class="sheet__title" id="category-status-title">Status</h2></div>
                     <x-ui.switch name="is_active" label="Enabled" :checked="$category?->is_active ?? true" />
-                    <p class="note note--after">A disabled category is hidden from the store.</p>
                     @error('is_active')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                 </section>
                 <section class="sheet card" aria-labelledby="category-image-title">

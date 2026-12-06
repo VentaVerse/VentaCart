@@ -7,7 +7,7 @@
     $mayUpload = auth()->user()?->isSuperAdmin() && \Illuminate\Support\Facades\Route::has('admin.extensions.upload');
     $total = count($themes);
 @endphp
-<x-admin.page title="Themes" :line="$live ? 'The storefront runs the live theme. A theme draws and edits the whole storefront.' : 'No theme is live, so the storefront shows a plain page.'"
+<x-admin.page title="Themes" :line="$live ? null : 'No theme is live, so the storefront shows a plain page.'"
     :styles="['extensions/theme/resources/css/theme-directory.css']">
     @if ($mayUpload)
         <x-slot:actions>
@@ -17,7 +17,7 @@
 
     @if ($total === 0)
         <section class="sheet" aria-label="Themes">
-            <x-ui.empty icon="layers" title="No themes on disk" line="Upload a theme's .zip to install it." />
+            <x-ui.empty icon="layers" title="No themes on disk" />
         </section>
     @else
         <x-ui.table caption="Themes" phone="cards" class="table-themes">

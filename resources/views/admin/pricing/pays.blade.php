@@ -23,7 +23,7 @@
         {{-- Too much to draw, not nothing: a plain line, not an empty state. --}}
         <p class="note ppays__cap" data-pays-too-many><x-ui.icon name="info" /><span><strong>Too many price tiers to summarize here.</strong> This product has more customer groups, quantities and Variations than one table can show.</span></p>
     @elseif ($pricing['summary']['rows'] === [])
-        <x-ui.empty icon="receipt" title="Nothing to show yet" class="empty--flush" line="Save the product to see what each customer group pays." />
+        <x-ui.empty icon="receipt" title="Nothing to show yet" class="empty--flush" />
     @else
         @php $single = count($pricing['summary']['columns']) === 1; @endphp
         <div class="tscroll tscroll--edge" tabindex="0" role="region" aria-label="What buyers pay now">

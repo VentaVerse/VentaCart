@@ -41,7 +41,7 @@
 
     <x-ui.form :id="$formId" :action="route('admin.fulfillment.settings.courier.update', $key)" autocomplete="off">
         <div @if ($modeFieldKey) x-data="{ mode: @js((string) $initialMode) }" @endif class="fq-courier-form">
-            <x-ui.settings-sheet :title="$name" line="The account and the booking defaults.">
+            <x-ui.settings-sheet :title="$name">
                 @if ($key === 'spx')
                     {{-- SPX's test environment only accepts bookings for the recipients it whitelists,
                          so a real address fails there with an unrelated-looking error. --}}
@@ -169,7 +169,7 @@
             {{-- Courier status to order status. A courier with no status list of its own gets no
                  section, and one that publishes none gets no Refresh. --}}
             @if (! empty($courierStatuses))
-                <x-ui.settings-sheet title="Order status mapping" line="A row left blank still tracks on the fulfillment page; it just never moves the order's own status.">
+                <x-ui.settings-sheet title="Order status mapping">
                     @if ($canRefreshStatuses ?? true)
                         <x-slot:tools>
                             <x-ui.button size="row" type="submit" form="refresh-statuses-form">Refresh from {{ $name }}</x-ui.button>

@@ -13,7 +13,7 @@
 
     @if ($total === 0)
         <section class="sheet" aria-label="Campaign templates">
-            <x-ui.empty icon="file" title="No templates yet" line="Save a campaign as a template, or write one here, to start the next campaign from it.">
+            <x-ui.empty icon="file" title="No templates yet">
                 <x-ui.button variant="primary" icon="plus" :href="route('admin.email-campaigns.templates.create')">New template</x-ui.button>
             </x-ui.empty>
         </section>

@@ -113,7 +113,7 @@
             </div>
             @if ($zones->isEmpty())
                 <section class="sheet" aria-label="Zones">
-                    <x-ui.empty icon="list" title="No zones for this country" line="Add the first one below." />
+                    <x-ui.empty icon="list" title="No zones for this country" />
                 </section>
             @else
                 <x-ui.form id="zones-form" mode="supplied" method="PUT" :action="route('admin.localization.update-all-zones')">
@@ -222,7 +222,7 @@
             @endif
 
             <x-ui.form id="geo-zone-add-form" mode="beside" :action="route('admin.localization.store-geo-zone')" save-label="Add geo zone" save-variant="secondary" autocomplete="off" class="set-add">
-                <x-ui.settings-sheet title="Add geo zone" id="geo-zone-add-title" line="Its countries and zones are added on its own page next.">
+                <x-ui.settings-sheet title="Add geo zone" id="geo-zone-add-title">
                     <x-ui.input name="name" id="add-geo-zone-name" label="Name" required maxlength="255" />
                     <x-ui.input name="description" id="add-geo-zone-description" label="Description" maxlength="255" />
                 </x-ui.settings-sheet>

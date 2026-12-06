@@ -61,7 +61,7 @@
     </form>
 
     @if (! empty($placeholders))
-        <x-ui.settings-sheet title="Placeholders" line="Click one to copy it, then paste it into the subject or body.">
+        <x-ui.settings-sheet title="Placeholders">
             <div class="set-sheet__pad set-chips">
                 @foreach ($placeholders as $placeholder)
                     <button type="button" class="btn btn--secondary btn--row mono" data-placeholder

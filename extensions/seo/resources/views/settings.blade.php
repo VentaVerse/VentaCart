@@ -35,19 +35,18 @@
 
     <form id="{{ $formId }}" method="POST" action="{{ route('admin.extensions.seo.save-settings') }}" autocomplete="off" data-save-mode="page">
         @csrf
-        <x-ui.settings-sheet title="AI service" line="Writes the suggested titles and descriptions.">
+        <x-ui.settings-sheet title="AI service">
             <x-slot:tools><x-ui.badge :state="$maskedApiKey ? 'good' : 'bad'">{{ $maskedApiKey ? 'Connected' : 'Not set up' }}</x-ui.badge></x-slot:tools>
             <x-ui.input name="claude_api_key" type="password" label="API key" mono autocomplete="new-password"
                 :placeholder="$maskedApiKey ? 'Leave blank to keep the current key' : 'Paste the key'"
                 :help="$maskedApiKey ? 'The current key ends in '.\Illuminate\Support\Str::afterLast($maskedApiKey, '...').'. Blank keeps it.' : null" />
             <x-ui.select name="claude_model" label="Model" :options="$models" :value="$model" />
             <div class="set-sheet__row">
-                <span class="note">Uses the key as saved, not as typed.</span>
                 <x-ui.button type="submit" size="row" form="test-claude-form">Test connection</x-ui.button>
             </div>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Google Search Console" line="Optional. Brings in the queries and pages people find the store with.">
+        <x-ui.settings-sheet title="Google Search Console">
             <x-slot:tools><x-ui.badge :state="$gscCredentialsExist ? 'good' : 'neutral'">{{ $gscCredentialsExist ? 'Connected' : 'Optional' }}</x-ui.badge></x-slot:tools>
             <x-ui.input name="gsc_site_url" label="Site address" mono placeholder="https://www.example.com/" :value="$seoSettings['gsc_site_url'] ?? ''" />
             <div class="set-sheet__row">
@@ -59,13 +58,13 @@
             </div>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Leave an item alone when" line="Scheduled runs only. Optimize pressed by hand ignores these rules.">
+        <x-ui.settings-sheet title="Leave an item alone when">
             <x-ui.switch name="rule_skip_pending" label="A suggestion for it is already waiting for review" :checked="$on('rule_skip_pending', '1')" />
             <x-ui.switch name="rule_skip_recently_accepted" label="It was optimized within the refresh cycle" :checked="$on('rule_skip_recently_accepted', '1')" />
             <x-ui.switch name="rule_skip_complete" label="Its meta fields are already filled, by hand or by the engine" :checked="$on('rule_skip_complete', '0')" />
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Always optimize when" line="These win over the rules above.">
+        <x-ui.settings-sheet title="Always optimize when">
             <x-ui.switch name="rule_process_empty" label="Its meta fields are empty" :checked="$on('rule_process_empty', '1')" />
             <x-ui.switch name="rule_process_rejected" label="Its last suggestion was rejected" :checked="$on('rule_process_rejected', '1')" />
             <x-ui.input name="rule_refresh_days" label="Refresh cycle in days" type="number" min="0" max="365" step="1" mono
@@ -80,14 +79,13 @@
                 :value="(string) ($seoSettings['rule_batch_limit'] ?? '0')" help="0 is no limit." />
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Review" line="With this on, each suggestion is written to the live item as soon as it is made, with no review.">
+        <x-ui.settings-sheet title="Review">
             <x-ui.switch name="auto_accept" label="Apply suggestions without review" :checked="$on('auto_accept', '0')" />
         </x-ui.settings-sheet>
     </form>
 
-    <x-ui.settings-sheet title="Scheduling" line="Suggestions are made by the store's scheduler. A server crontab that still runs seo:generate itself makes every suggestion twice; remove that line.">
+    <x-ui.settings-sheet title="Scheduling">
         <div class="set-sheet__row">
-            <span class="note">The run times are set under Scheduled tasks.</span>
             <x-ui.button size="row" :href="route('admin.scheduled-tasks.index')">Scheduled tasks</x-ui.button>
         </div>
     </x-ui.settings-sheet>

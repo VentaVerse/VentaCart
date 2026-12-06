@@ -57,11 +57,11 @@
         @if ($waitlist->total() === 0)
             <section class="sheet" aria-label="Waitlist">
                 @if ($search !== '')
-                    <x-ui.empty icon="search" title="Nobody matches" line="Try another product, name or email.">
+                    <x-ui.empty icon="search" title="Nobody matches">
                         <x-ui.button :href="$list">Clear search</x-ui.button>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="inbox" title="Nobody is waiting" line="Shoppers who ask to hear when a product returns show up here." />
+                    <x-ui.empty icon="inbox" title="Nobody is waiting" />
                 @endif
             </section>
         @else
@@ -133,7 +133,7 @@
     <div role="tabpanel" id="alerts-panel-notified" aria-labelledby="alerts-tab-notified" class="mk-panel" @if ($open !== 'notified') hidden @endif>
         @if ($notified->total() === 0)
             <section class="sheet" aria-label="Notified">
-                <x-ui.empty icon="inbox" title="No emails sent yet" line="Each request answered when its product came back shows up here." />
+                <x-ui.empty icon="inbox" title="No emails sent yet" />
             </section>
         @else
             <x-ui.table caption="Notified" phone="cards" class="table-marketing">
@@ -171,7 +171,7 @@
             </x-ui.settings-sheet>
         </x-ui.form>
 
-        <x-ui.settings-sheet title="Placeholders" line="Click one to copy it, then paste it into the subject or body." class="mk-gap">
+        <x-ui.settings-sheet title="Placeholders" class="mk-gap">
             <div class="set-sheet__pad set-chips">
                 @foreach ($placeholders as $ph)
                     <button type="button" class="btn btn--secondary btn--row mono" data-placeholder

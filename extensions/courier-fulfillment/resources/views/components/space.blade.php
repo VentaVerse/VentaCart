@@ -4,7 +4,7 @@
      queue's booking modal points at it where it matters.
 
      active: the list item this page belongs to.
-     heading and line: the pane's title and the sentence under it; the item's own by default.
+     heading: the pane's title, the item's label by default; line: a sentence under it.
      back: [label, url] for a record inside a page (one pickup address): its header then opens
        with a link back to that page.
      title: the document title, when it is not the heading. --}}
@@ -15,16 +15,15 @@
         $courierItems[] = [
             'key' => $spaceCourier->getKey(),
             'label' => $spaceCourier->getName(),
-            'line' => 'Account, booking defaults and status labels.',
             'icon' => 'truck',
             'url' => route('admin.fulfillment.settings.courier', $spaceCourier->getKey()),
         ];
     }
     $groups = [
         ['label' => 'Configuration', 'items' => [
-            ['key' => 'settings', 'label' => 'Settings', 'line' => 'The queue, its statuses and COD.', 'icon' => 'settings', 'url' => route('admin.fulfillment.settings')],
-            ['key' => 'status-mapping', 'label' => 'Status mapping', 'line' => 'Which tab each order status sits in.', 'icon' => 'layers', 'url' => route('admin.fulfillment.settings.placement'), 'keywords' => ['placement', 'tabs', 'email']],
-            ['key' => 'pickup-addresses', 'label' => 'Pickup addresses', 'line' => 'Where couriers collect parcels.', 'icon' => 'pin', 'url' => route('admin.fulfillment.pickup-addresses.index')],
+            ['key' => 'settings', 'label' => 'Settings', 'icon' => 'settings', 'url' => route('admin.fulfillment.settings')],
+            ['key' => 'status-mapping', 'label' => 'Status mapping', 'icon' => 'layers', 'url' => route('admin.fulfillment.settings.placement'), 'keywords' => ['placement', 'tabs', 'email']],
+            ['key' => 'pickup-addresses', 'label' => 'Pickup addresses', 'icon' => 'pin', 'url' => route('admin.fulfillment.pickup-addresses.index')],
         ]],
         ['label' => 'Integrations', 'items' => $courierItems],
     ];
@@ -38,7 +37,6 @@
         }
     }
     $vHeading = $heading ?? $item['label'] ?? $title;
-    $vLine = $line ?? ($back === null ? ($item['line'] ?? null) : null);
     $vBack = is_array($back) && count($back) === 2 ? array_values($back) : null;
     $vFramed = \App\Support\AdminFrame::embedded();
     $vFavicon = \App\Support\StoreIdentity::adminFaviconUrl();
@@ -63,7 +61,7 @@
     @endisset
 
     <x-ui.settings-shell title="Fulfillment" :groups="$groups" :list-url="route('admin.fulfillment.settings')"
-        :heading="$vBack === null ? $vHeading : null" :line="$vBack === null ? $vLine : null" @class(['set-shell--record' => $vBack !== null])>
+        :heading="$vBack === null ? $vHeading : null" :line="$vBack === null ? $line : null" @class(['set-shell--record' => $vBack !== null])>
         @if ($vBack === null && isset($actions))
             <x-slot:actions>{{ $actions }}</x-slot:actions>
         @endif

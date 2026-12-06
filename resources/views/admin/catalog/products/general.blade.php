@@ -3,7 +3,7 @@
      posts the pick as brand_id. The description is a textarea that the rich text editor takes
      over; the editor writes its HTML back into it on every change. The cost fields and their
      figures are the shared costs::fields partial; while the product has Variations they are
-     hidden and disabled, and a note points to the Variations tab, where each row has its own.
+     hidden and disabled; each Variation row on the Variations tab has its own.
      The Attributes card shows the ones this product has, under their groups, each with a remove
      button, and an Add attribute search that brings in another. --}}
 @php
@@ -51,7 +51,6 @@
             :prefix="$storeSymbol !== '' ? $storeSymbol : null" x-model.number="basePrice" />
         @include('costs::fields', ['product' => $product, 'symbol' => $storeSymbol, 'hasVariations' => count($existingVariants) > 0, 'editable' => true, 'cameBack' => $errors->any()])
     </div>
-    <p class="note note--after">Variations add to or take from this price by their own amount. A special or discount on the Specials &amp; Discounts tab can apply to every Variation or to one; while it runs it replaces the price it applies to.</p>
 </section>
 
 <section class="sheet pattrs" aria-labelledby="product-attributes-title" x-data="attributePicker()">

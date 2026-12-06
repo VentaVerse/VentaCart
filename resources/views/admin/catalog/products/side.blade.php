@@ -9,7 +9,6 @@
     <section class="sheet card" aria-labelledby="product-status-title">
         <div class="sheet__head"><h2 class="sheet__title" id="product-status-title">Status</h2></div>
         <x-ui.switch name="is_active" label="Enabled" :checked="$product?->is_active ?? true" />
-        <p class="note note--after">An enabled product is for sale. A disabled one stays in the catalog, hidden from buyers.</p>
         @error('is_active')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
     </section>
 
@@ -25,8 +24,6 @@
                 <x-ui.input name="minimum_quantity" label="Minimum order" type="number" min="1" mono num
                     :value="(string) ($product?->minimum_quantity ?? 1)" />
             </div>
-            <p class="note note--under" :hidden="!hasVariations" @if ($existingVariants === []) hidden @endif>The sum of the Variation stock.</p>
-            <p class="note note--under">Minimum order is the fewest a buyer can buy at once.</p>
             <x-ui.switch name="track_stock" label="Track stock" :checked="$product?->track_stock ?? true" />
         </div>
     </section>
@@ -43,6 +40,5 @@
                     :value="(string) ($product?->{$field} ?? '0.00')" />
             @endforeach
         </div>
-        <p class="note note--after">Length, width and height in centimeters.</p>
     </section>
 </aside>

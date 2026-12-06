@@ -9,13 +9,13 @@
     <x-ui.form :id="$formId" :action="route('admin.settings.update')" autocomplete="off">
         <input type="hidden" name="_redirect" value="{{ route('admin.settings.section', 'security') }}">
 
-        <x-ui.settings-sheet title="Admin address" line="Saving a new path moves the whole admin there.">
+        <x-ui.settings-sheet title="Admin address">
             <x-ui.input name="groups[security][admin_prefix]" label="Admin path" mono prefix="/" required pattern="[a-z][a-z0-9\-]*"
                 :value="$security['admin_prefix'] ?? 'admin'"
                 help="Lowercase letters, numbers and hyphens, starting with a letter." />
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Turnstile" line="Challenges the sign-in, registration, contact and stock alert forms. Keys come from your Cloudflare dashboard.">
+        <x-ui.settings-sheet title="Turnstile">
             <x-ui.switch name="groups[security][turnstile_enabled]" label="Use Turnstile" :checked="($security['turnstile_enabled'] ?? '0') === '1'" />
             <x-ui.input name="groups[security][turnstile_site_key]" label="Site key" mono :value="$security['turnstile_site_key'] ?? ''"
                 placeholder="0x4AAAAAAA..." autocomplete="off" />

@@ -12,7 +12,7 @@
     <div class="set-wide">
         @if ($total === 0)
             <section class="sheet" aria-label="Templates">
-                <x-ui.empty icon="file" title="No templates yet" line="A template is the email a rule sends to a quiet cart." />
+                <x-ui.empty icon="file" title="No templates yet" />
             </section>
         @else
             <x-ui.table caption="Templates" phone="cards" class="table-marketing table-templates">

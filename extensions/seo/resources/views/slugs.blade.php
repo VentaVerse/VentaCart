@@ -15,7 +15,7 @@
     };
     $list = route('admin.extensions.seo.slugs', ['type' => $filter]);
 @endphp
-<x-seo::space title="Slugs" active="slugs" line="Changing a slug changes a live address: old links break unless a redirect sends them on.">
+<x-seo::space title="Slugs" active="slugs">
     <x-slot:actions>
         <x-ui.button :href="route('admin.extensions.seo.redirects.index')">Redirects</x-ui.button>
     </x-slot:actions>
@@ -81,7 +81,7 @@
         @if ($entities->total() === 0)
             <section class="sheet" aria-label="Slugs">
                 <x-ui.empty icon="search" :title="$search !== '' ? 'Nothing matches' : 'Nothing here yet'"
-                    :line="$search !== '' ? 'Try another name.' : 'There is no active '.strtolower($slugTypes[$filter]).' content.'" />
+                    :line="$search !== '' ? null : 'There is no active '.strtolower($slugTypes[$filter]).' content.'" />
             </section>
         @else
             <x-ui.table :caption="$slugTypes[$filter].' slugs'" phone="cards" class="table-marketing table-slugs">

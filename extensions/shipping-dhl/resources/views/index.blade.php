@@ -8,7 +8,7 @@
     $manifest = $manager->discovered()->get('shipping-dhl');
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
 @endphp
-<x-admin.page title="DHL Express" line="International shipments priced live by DHL." :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
+<x-admin.page title="DHL Express" :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
     <x-slot:actions>
         @if ($module)
             @include('admin.extensions.partials.row-actions')
@@ -31,9 +31,8 @@
             </x-ui.settings-sheet>
         </form>
 
-        <x-ui.settings-sheet title="Test connection" line="Asks DHL for one live quote, Manila to Singapore, with the saved credentials, so save first.">
+        <x-ui.settings-sheet title="Test connection">
             <div class="set-sheet__row" x-data="{ testing: false }">
-                <span class="note">Uses the credentials as saved, not as typed.</span>
                 <button type="button" class="btn btn--secondary btn--row" :disabled="testing" data-test-dhl
                         @click="testing = true; vPost(@js(route('admin.settings.test-dhl'))).finally(() => testing = false)">
                     <span x-text="testing ? 'Testing…' : 'Test connection'">Test connection</span>

@@ -191,7 +191,7 @@ class ProductListTest extends TestCase
     {
         $first = $this->get(route('admin.products.index'))->assertOk()->getContent();
         $this->assertStringContainsString('No products yet', $first);
-        $this->assertStringContainsString('Products you add are listed here.', $first);
+        $this->assertStringNotContainsString('Products you add are listed here.', $first);
         // Nothing to search or sort yet.
         $this->assertStringNotContainsString('class="ltools', $first);
 

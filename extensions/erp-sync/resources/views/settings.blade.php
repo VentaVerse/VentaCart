@@ -84,7 +84,7 @@
         @endif
 
         <x-ui.form id="api-key-form" mode="beside" :action="route('admin.erp-sync.keys.store')" save-label="Create key" autocomplete="off" class="mk-gap">
-            <x-ui.settings-sheet title="New key" line="Name it after what will use it, and tick only what it needs.">
+            <x-ui.settings-sheet title="New key">
                 <x-ui.input name="label" label="Name" required maxlength="60" placeholder="ERP, reporting, warehouse app" />
                 <div class="set-sheet__pad">
                     <div class="erp-areas">
@@ -111,7 +111,6 @@
             <x-ui.settings-sheet title="Sync logging">
                 <x-ui.switch name="groups[api][api_sync_log_enabled]" label="Log API sync requests" :checked="$logEnabled" />
                 <div class="set-sheet__row">
-                    <span class="note">The logged calls are under Settings, Logs.</span>
                     <x-ui.button size="row" :href="route('admin.api-sync-logs.index')">API logs</x-ui.button>
                 </div>
             </x-ui.settings-sheet>

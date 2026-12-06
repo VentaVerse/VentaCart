@@ -58,7 +58,8 @@ class PricingViewsRenderTest extends TestCase
         $this->assertMatchesRegularExpression('/<fieldset class="pform-lock"\s+disabled/', $html);
         $this->assertStringContainsString('data-pricing-locked', $html);
         $this->assertStringNotContainsString('name="'.PricingForm::MARKER.'"', $html);
-        $this->assertStringContainsString('Save the product to see what each customer group pays.', $html);
+        $this->assertStringContainsString('Nothing to show yet', $html);
+        $this->assertStringNotContainsString('Save the product to see what each customer group pays.', $html);
     }
 
     public function test_a_refused_row_shows_its_message_and_a_deleted_group_stays_named(): void

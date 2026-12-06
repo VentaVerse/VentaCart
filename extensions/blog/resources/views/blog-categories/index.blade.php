@@ -14,7 +14,7 @@
 
     @if ($total === 0)
         <section class="sheet" aria-label="Blog categories">
-            <x-ui.empty icon="folder" title="No blog categories yet" line="A category groups posts on the store's blog.">
+            <x-ui.empty icon="folder" title="No blog categories yet">
                 <x-ui.button variant="primary" icon="plus" :href="route('admin.blog-categories.create')">New category</x-ui.button>
             </x-ui.empty>
         </section>

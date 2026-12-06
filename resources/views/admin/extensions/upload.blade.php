@@ -64,7 +64,7 @@
     <h2 class="upload-head">Recent uploads</h2>
     @if ($recent->isEmpty())
         <section class="sheet" aria-label="Recent uploads">
-            <x-ui.empty icon="upload" title="No uploads yet" line="Each package uploaded here is listed with what came of it." />
+            <x-ui.empty icon="upload" title="No uploads yet" />
         </section>
     @else
         <x-ui.table caption="Recent uploads" phone="cards" class="table-uploads">

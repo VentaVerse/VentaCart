@@ -24,7 +24,7 @@
 
     @if ($weightMethods->isEmpty())
         <section class="sheet" aria-label="Weight-based methods">
-            <x-ui.empty icon="truck" title="No weight-based methods yet" line="A method quotes by the cart's weight, in tiers." />
+            <x-ui.empty icon="truck" title="No weight-based methods yet" />
         </section>
     @else
         <form id="{{ $formId }}" method="POST" action="{{ route('admin.weight-based-methods.bulk-update') }}" autocomplete="off" data-save-mode="page" class="wb-list">

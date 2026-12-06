@@ -6,7 +6,7 @@
     $manifest = $manager->discovered()->get('shipping-flat-rate');
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
 @endphp
-<x-admin.page title="Flat Rate" line="Fixed-cost methods, each for a geo zone or a customer group." :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
+<x-admin.page title="Flat Rate" :trail="[['Shipping', route('admin.shipping-settings.index')]]" :styles="['resources/css/pages/settings.css']">
     <x-slot:actions>
         @if ($module)
             @include('admin.extensions.partials.row-actions')
@@ -18,7 +18,7 @@
 
     @if ($flatRates->isEmpty())
         <section class="sheet" aria-label="Flat rates">
-            <x-ui.empty icon="truck" title="No flat rates yet" line="A fixed-cost method, scoped to a geo zone or a customer group.">
+            <x-ui.empty icon="truck" title="No flat rates yet">
                 <x-ui.button variant="primary" icon="plus" :href="route('admin.flat-rates.create')">New flat rate</x-ui.button>
             </x-ui.empty>
         </section>

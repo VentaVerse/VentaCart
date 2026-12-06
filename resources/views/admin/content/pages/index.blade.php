@@ -43,11 +43,11 @@
     @if ($total === 0)
         <section class="sheet" aria-label="Pages">
             @if ($filtered)
-                <x-ui.empty icon="search" title="No pages match" line="Try another title or status.">
+                <x-ui.empty icon="search" title="No pages match">
                     <x-ui.button :href="$list">Clear filters</x-ui.button>
                 </x-ui.empty>
             @else
-                <x-ui.empty icon="file" title="No pages yet" line="Store pages such as About us, Terms or Delivery live here.">
+                <x-ui.empty icon="file" title="No pages yet">
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.pages.create')">New page</x-ui.button>
                 </x-ui.empty>
             @endif

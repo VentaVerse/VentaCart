@@ -124,7 +124,6 @@
                     </div>
                     <div class="mk-under">
                         <x-ui.switch name="free_shipping" label="Also grant free shipping" :checked="(bool) ($coupon?->free_shipping ?? false)" />
-                        <p class="note note--under">Free shipping is given on top of the discount.</p>
                     </div>
                 </section>
 

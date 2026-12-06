@@ -9,27 +9,23 @@ function page(values = {}) {
         hidden: false,
         querySelectorAll: (selector) => (selector === 'input[name], select[name]' ? inputs : []),
     };
-    const note = { hidden: true };
     return {
         own,
-        note,
         inputs,
         querySelector(selector) {
             if (selector === '[data-own-cost]') return own;
-            if (selector === '[data-variation-cost-note]') return note;
             const match = /^\[data-own-cost\] \[name="(.+)"\]$/.exec(selector);
             return match ? inputs.find((input) => input.name === match[1]) || null : null;
         },
     };
 }
 
-test('with Variations the own boxes hide and stop posting, and the note shows', () => {
+test('with Variations the own boxes hide and stop posting', () => {
     const root = page({ cost_amount: '600', cost_percentage: '', cost_additional: '20' });
 
     showOwnCost(root, true);
 
     assert.equal(root.own.hidden, true);
-    assert.equal(root.note.hidden, false);
     assert.deepEqual(root.inputs.map((input) => input.disabled), [true, true, true]);
 });
 
@@ -40,7 +36,6 @@ test('losing the last Variation brings the own boxes back', () => {
     showOwnCost(root, false);
 
     assert.equal(root.own.hidden, false);
-    assert.equal(root.note.hidden, true);
     assert.equal(root.inputs[0].disabled, false);
 });
 

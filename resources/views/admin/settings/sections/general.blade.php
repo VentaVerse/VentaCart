@@ -10,7 +10,7 @@
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
 
     <x-ui.form :id="$formId" :action="route('admin.settings.identity.update')" autocomplete="off">
-        <x-ui.settings-sheet title="Store" line="The name shoppers see, and how they reach you.">
+        <x-ui.settings-sheet title="Store">
             <x-ui.input name="site_name" label="Store name" :value="$settings['identity']['site_name'] ?? ''" maxlength="120" />
             <x-ui.input name="email" type="email" label="Email" :value="\App\Support\StoreIdentity::email()" maxlength="255" autocomplete="email"
                 help="Shoppers see it, and store emails are sent from it." />
@@ -23,11 +23,11 @@
             </x-ui.field>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Time zone" line="Order times, reports and scheduled tasks follow it.">
+        <x-ui.settings-sheet title="Time zone">
             <x-ui.select name="groups[general][timezone]" label="Time zone" :options="$timezones" :value="$currentTz" />
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Search defaults" line="What search results show for pages that set none of their own.">
+        <x-ui.settings-sheet title="Search defaults">
             <x-ui.input name="groups[general][default_meta_title]" label="Default meta title" :value="$settings['general']['default_meta_title'] ?? ''"
                 :placeholder="$settings['identity']['site_name'] ?? 'My Store'" help="The homepage title and the fallback for pages without their own." />
             @php $descError = $errors->first('groups.general.default_meta_description') ?: null; @endphp

@@ -38,7 +38,7 @@ class SettingsNavTest extends TestCase
 
         $this->get(route('admin.settings.index'))->assertOk()
             ->assertSee('href="' . route('admin.settings.section', 'catalog') . '"', false)
-            ->assertSee('How products list on the storefront.');
+            ->assertDontSee('How products list on the storefront.');
     }
 
     public function test_every_item_resolves_to_a_real_route(): void

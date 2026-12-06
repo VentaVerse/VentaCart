@@ -10,7 +10,7 @@
     <x-ui.form :id="$formId" :action="route('admin.settings.update')" autocomplete="off">
         <input type="hidden" name="_redirect" value="{{ route('admin.settings.section', 'mail') }}">
 
-        <x-ui.settings-sheet title="Mail server" line="The server the store sends its email through.">
+        <x-ui.settings-sheet title="Mail server">
             <x-ui.select name="groups[mail][driver]" label="Send through" :options="['smtp' => 'SMTP server', 'mail' => 'PHP Mail / Sendmail']" :value="$mail['driver'] ?? 'smtp'" />
             <x-ui.select name="groups[mail][encryption]" label="Encryption" :options="['' => 'None', 'tls' => 'TLS', 'ssl' => 'SSL']" :value="$mail['encryption'] ?? 'tls'" />
             <x-ui.input name="groups[mail][host]" label="Host" mono :value="$mail['host'] ?? ''" autocomplete="off" />
@@ -26,7 +26,7 @@
             </div>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Sender" line="Who email comes from.">
+        <x-ui.settings-sheet title="Sender">
             <div class="set-sheet__row">
                 <span>
                     {{ \App\Support\StoreIdentity::name() }}
@@ -38,7 +38,7 @@
             </div>
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Send a test" line="Sends one email with the server values above, saved or not.">
+        <x-ui.settings-sheet title="Send a test">
             {{-- Enter runs the test, never the page save: the test sits inside the page's one
                  form, and a test must not submit it. --}}
             <div class="field set-test" x-data="{ to: @js(auth()->user()->email), sending: false }">

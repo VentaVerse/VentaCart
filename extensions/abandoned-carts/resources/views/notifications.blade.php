@@ -29,11 +29,11 @@
         @if ($notifications->total() === 0)
             <section class="sheet" aria-label="Notifications">
                 @if ($filtered)
-                    <x-ui.empty icon="search" title="None sent with this template" line="Try another template.">
+                    <x-ui.empty icon="search" title="None sent with this template">
                         <x-ui.button :href="$list">Clear filter</x-ui.button>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="inbox" title="No reminders sent yet" line="Reminders appear here once the rules start sending them." />
+                    <x-ui.empty icon="inbox" title="No reminders sent yet" />
                 @endif
             </section>
         @else

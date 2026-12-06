@@ -93,7 +93,7 @@
                 </x-ui.settings-sheet>
             </div>
 
-            <x-ui.settings-sheet title="Contact" line="Who the rider calls at pickup.">
+            <x-ui.settings-sheet title="Contact">
                 <x-ui.input name="contact_name" label="Contact name" required maxlength="150" :value="$address->contact_name" />
                 <x-ui.input name="contact_phone" label="Mobile number" required maxlength="30" inputmode="tel" placeholder="09170000000" mono :value="$address->contact_phone" />
             </x-ui.settings-sheet>

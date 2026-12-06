@@ -27,7 +27,7 @@
 
     @if ($statuses->isEmpty())
         <section class="sheet" aria-label="Order statuses">
-            <x-ui.empty icon="list" title="No order statuses yet" line="A status says where an order is. Add the first one below." />
+            <x-ui.empty icon="list" title="No order statuses yet" />
         </section>
     @else
         <x-ui.form :id="$formId" mode="supplied" method="PUT" :action="route('admin.order-statuses.update-all')" autocomplete="off" class="set-wide">

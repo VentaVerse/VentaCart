@@ -5,7 +5,7 @@
     <input type="hidden" name="group" value="payment">
     <input type="hidden" name="_redirect" value="{{ route('admin.payment-settings.show', 'cod') }}">
 
-    <x-ui.settings-sheet title="Cash on Delivery" line="The rider collects the order total.">
+    <x-ui.settings-sheet title="Cash on Delivery">
         <x-ui.input name="settings[cod_display_name]" label="Checkout label" :placeholder="$defaultName"
             :value="$settings['payment']['cod_display_name'] ?? ''" help="Shown at checkout. Blank uses the default." />
         <x-ui.select name="settings[cod_success_status_id]" label="Order status on checkout"

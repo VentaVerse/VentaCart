@@ -84,13 +84,11 @@
                 <section class="sheet card" aria-labelledby="brand-status-title">
                     <div class="sheet__head"><h2 class="sheet__title" id="brand-status-title">Status</h2></div>
                     <x-ui.switch name="is_active" label="Enabled" :checked="$brand?->is_active ?? true" />
-                    <p class="note note--after">A disabled brand is hidden from the store.</p>
                     @error('is_active')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                 </section>
                 <section class="sheet card" aria-labelledby="brand-image-title">
                     <div class="sheet__head"><h2 class="sheet__title" id="brand-image-title">Image</h2></div>
                     <x-media-picker name="image" :value="old('image', $brand?->image)" root="brands" kind="brands" />
-                    <p class="note note--after">A transparent PNG, square or wide, reads best.</p>
                     @error('image')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                 </section>
             </aside>
