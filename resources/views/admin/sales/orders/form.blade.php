@@ -1,7 +1,7 @@
 {{-- The one order form, for a new order ($order null) and for an edit. A record editor: Save in
      the header.
 
-     Main: Lines (the product lookup and custom lines, each priced from the customer's group) and
+     Main: Products (the product lookup and custom lines, each priced from the customer's group) and
      Totals (shipping and the coupon). Side: Customer, Shipping (the address and the shipping
      method), Billing, Payment method and Status with the customer's note. The shipping methods
      offered are those that reach the address and allow these products and this customer's

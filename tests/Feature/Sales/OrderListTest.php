@@ -234,8 +234,10 @@ class OrderListTest extends TestCase
         $this->assertSame(1, preg_match('~<div class="pform__main">(.*)<aside class="pform__side"[^>]*>(.*)</aside>~s', $html, $m));
         preg_match_all('/data-panel="([a-z-]+)"/', $m[1], $main);
         preg_match_all('/data-panel="([a-z-]+)"/', $m[2], $side);
-        $this->assertSame(['lines', 'totals', 'history'], $main[1]);
-        $this->assertSame(['status', 'customer', 'billing', 'shipping', 'payment', 'tracking', 'messages'], $side[1]);
+        $this->assertSame(['order', 'customer', 'addresses', 'lines', 'totals', 'shipping'], $main[1]);
+        $this->assertSame(['status', 'history'], $side[1]);
+        $this->assertStringContainsString('<h2 class="sheet__title" id="order-products-title">Products</h2>', $html);
+        $this->assertStringNotContainsString('pform--order', $html);
         $this->assertStringContainsString('<span class="oname">Demo Mug</span>', $html);
         $this->assertStringContainsString('Cash on Delivery', $html);
         $this->assertStringContainsString('DEMO-TRACK-002', $html);

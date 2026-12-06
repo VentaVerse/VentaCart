@@ -1,7 +1,7 @@
 {{-- The order's history, newest first: each status it took, whether the customer was emailed,
      the comment, when, and who made the change. A comment is shown as text; a tracking link
      written into one keeps its words. Deleting an entry asks first. --}}
-<section class="sheet" aria-labelledby="order-history-title" data-panel="history">
+<section class="sheet card" aria-labelledby="order-history-title" data-panel="history">
     <div class="sheet__head"><h2 class="sheet__title" id="order-history-title">History</h2></div>
     @if ($order->histories->isEmpty())
         <p class="note">No history records.</p>

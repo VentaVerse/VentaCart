@@ -22,7 +22,7 @@ class OrderEntryOneStepTest extends TestCase
     use RefreshDatabase;
 
     private const MAIN = [
-        'Lines',   // priced from the customer's group
+        'Products', // priced from the customer's group
         'Totals',  // the shipping charge and the coupon, under the lines they add to
     ];
 

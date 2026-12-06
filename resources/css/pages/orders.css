@@ -92,3 +92,32 @@
   .table-couriers .courier-url { max-width: 160px; }
   .table-couriers .courier-url.phone-only { display: block; }
 }
+
+/* One order's main column: its cards follow each other with the page's own gap. */
+.oview .pform__main > .sheet + .sheet { margin-top: var(--stack-gap); }
+
+/* Order: the total large, then payment and shipping, three across; on a phone the total takes
+   its own row. */
+.ofacts { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; margin: 0; border-top: 0; padding-top: 0; }
+.ofacts__total dd { font-size: var(--text-figure); font-weight: var(--w-title); line-height: 1.1; letter-spacing: -0.02em; }
+.ofacts dd + dd.ofacts__sub { margin-top: 2px; font-size: var(--text-small); color: var(--ink-3); overflow-wrap: anywhere; }
+@media (max-width: 719px) {
+  .ofacts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ofacts > .ofacts__total { grid-column: 1 / -1; }
+}
+
+/* Customer: the name with its group, then how to reach them. */
+.owho { display: flex; flex-direction: column; gap: var(--space-1); }
+.owho__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; }
+.owho .note { overflow-wrap: anywhere; }
+
+/* Addresses: Ship to and Bill to side by side, each a short block of lines. */
+.oaddr { gap: var(--space-4) var(--space-6); }
+.oaddr .label { margin: 0 0 var(--space-1); }
+.oaddr .note { line-height: 1.55; }
+.oaddr__phone { margin-top: var(--space-1); }
+
+/* Products: the customer's messages under the totals and fees. */
+.onotes { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8, 40px); padding: var(--space-4) var(--sheet-pad); border-top: 1px solid var(--line); }
+.onotes > div { min-width: 0; flex: 1 1 14rem; }
+.onotes .label { margin: 0 0 var(--space-1); }

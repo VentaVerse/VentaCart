@@ -1,25 +1,26 @@
-{{-- The order's lines, then its totals as the table's foot so each amount sits in the Total
+{{-- The order's products, then its totals as the table's foot so each amount sits in the Total
      column. A line keeps the photo, name and SKU it was sold with; a line whose product still
      exists opens that product, while a custom line or a deleted product stays the name it was
-     sold as. Under the table, the fees taken from the order, when any are known. --}}
+     sold as. Under the table, the fees taken from the order, when any are known, then the messages
+     the customer wrote at checkout. --}}
 @php
     $media = app(\App\Support\Media\MediaCache::class);
     $publicDisk = \Illuminate\Support\Facades\Storage::disk('public');
     $courierLabel = $order->courier_label;
 @endphp
-<section class="sheet sheet--flush" aria-labelledby="order-lines-title" data-panel="lines">
-    <div class="sheet__head"><h2 class="sheet__title" id="order-lines-title">Lines</h2></div>
+<section class="sheet sheet--flush" aria-labelledby="order-products-title" data-panel="lines">
+    <div class="sheet__head"><h2 class="sheet__title" id="order-products-title">Products</h2></div>
     @if ($order->products->isEmpty())
         <p class="note oview__none">No products on this order.</p>
     @endif
     <div class="tscroll">
         <table class="table otable">
-            <caption class="sr-only">Lines</caption>
+            <caption class="sr-only">Products</caption>
             <thead>
                 <tr>
                     <th>Product</th>
-                    <th class="num">Quantity</th>
                     <th class="num">Price</th>
+                    <th class="num">Quantity</th>
                     <th class="num">Total</th>
                 </tr>
             </thead>
@@ -48,8 +49,8 @@
                                 </span>
                             </div>
                         </td>
-                        <td class="num" data-label="Quantity"><span class="mono">{{ $item->quantity }}</span></td>
                         <td class="num" data-label="Price"><span class="mono">{{ store_money($item->price) }}</span></td>
+                        <td class="num" data-label="Quantity"><span class="mono">{{ $item->quantity }}</span></td>
                         <td class="num" data-label="Total"><span class="mono">{{ store_money($item->price * $item->quantity) }}</span></td>
                     </tr>
                 @endforeach
@@ -105,5 +106,15 @@
                 <dd class="mono">{{ store_money($order->total - $knownFees) }}</dd>
             </div>
         </dl>
+    @endif
+    @if ($order->comment || $order->courier_comment)
+        <div class="onotes" data-part="messages">
+            @if ($order->comment)
+                <div><p class="label">To the store</p><p class="note prewrap">{{ $order->comment }}</p></div>
+            @endif
+            @if ($order->courier_comment)
+                <div><p class="label">To the courier</p><p class="note prewrap">{{ $order->courier_comment }}</p></div>
+            @endif
+        </div>
     @endif
 </section>

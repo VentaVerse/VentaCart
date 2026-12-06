@@ -5,13 +5,13 @@
      one started, since the customer's group prices them. --}}
 <section class="sheet sheet--flush" aria-labelledby="order-form-lines-title" data-panel="lines">
     <div class="sheet__head">
-        <h2 class="sheet__title" id="order-form-lines-title">Lines</h2>
+        <h2 class="sheet__title" id="order-form-lines-title">Products</h2>
         <span class="note sheet__tools" id="order-line-count" x-text="countText"></span>
     </div>
     <p class="note oform__none" x-show="items.length === 0">No products on this order yet. Search the catalog below to add one.</p>
     <div class="tscroll">
         <table class="table otable">
-            <caption class="sr-only">Lines</caption>
+            <caption class="sr-only">Products</caption>
             <thead>
                 <tr>
                     <th>Product</th>

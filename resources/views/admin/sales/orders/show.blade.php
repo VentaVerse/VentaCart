@@ -1,6 +1,7 @@
-{{-- One order: its lines and totals with the fees taken from it, and its history in the main
-     column; the status change, the customer, the billing and shipping addresses, the payment
-     method, the tracking and the customer's messages at the side. A banner says when the order
+{{-- One order. The main column runs Order (total, payment method, shipping), Customer,
+     Addresses, Products (the totals, the fees taken from it and the customer's messages), then
+     Shipping and Tracking; the side holds the status change and the history. A tablet and a
+     phone keep that same order. A banner says when the order
      was marked for review. Edit, the status change and deleting a history entry show only to an
      admin who may edit orders, and Delete only to one who may delete them. Lines record what one
      unit cost the store from the release that added unit costs; older lines do not, so no cost or
@@ -49,15 +50,17 @@
         </x-slot:banners>
     @endif
 
-    <div class="pform pform--record pform--main-first pform--order">
+    <div class="pform pform--record pform--main-first oview">
         <div class="pform__main">
-            @include('admin.sales.orders.show.lines')
-            @include('admin.sales.orders.show.history')
+            @include('admin.sales.orders.show.order')
+            @include('admin.sales.orders.show.customer')
+            @include('admin.sales.orders.show.addresses')
+            @include('admin.sales.orders.show.products')
+            @include('admin.sales.orders.show.shipping')
         </div>
         <aside class="pform__side" aria-label="Order details">
             @include('admin.sales.orders.show.status')
-            @include('admin.sales.orders.show.customer')
-            @include('admin.sales.orders.show.tracking')
+            @include('admin.sales.orders.show.history')
         </aside>
     </div>
 </x-admin.page>
