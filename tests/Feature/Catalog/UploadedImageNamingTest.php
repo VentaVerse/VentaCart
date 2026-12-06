@@ -31,6 +31,8 @@ class UploadedImageNamingTest extends TestCase
         parent::setUp();
         $this->store = Store::firstOrCreate(['code' => 'demo'], ['name' => 'Demo Store']);
         Storage::fake('public');
+        // No folder is fixed, so the one uploads go to must exist first.
+        Storage::disk('public')->makeDirectory('media/products');
         $this->actingAs(User::factory()->create());
     }
 
