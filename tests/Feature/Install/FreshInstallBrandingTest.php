@@ -32,13 +32,13 @@ class FreshInstallBrandingTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
-    public function test_a_fresh_store_is_named_ventacart_and_wears_its_logo_and_favicon(): void
+    public function test_a_fresh_store_has_no_name_and_wears_its_logo_and_favicon(): void
     {
         Storage::fake('public');
 
         $this->seed(ThemeSeeder::class);
 
-        $this->assertSame('VentaCart', $this->identity('site_name'));
+        $this->assertNull($this->identity('site_name'));
         $this->assertSame('identity/ventacart-logo.png', $this->identity('logo'));
         $this->assertSame('identity/ventacart-favicon.png', $this->identity('favicon'));
         Storage::disk('public')->assertExists(['identity/ventacart-logo.png', 'identity/ventacart-favicon.png']);
