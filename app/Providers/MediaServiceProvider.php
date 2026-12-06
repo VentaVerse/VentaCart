@@ -4,22 +4,20 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Support\Media\ColumnReference;
-use App\Support\Media\Contracts\BrandNames;
 use App\Support\Media\MediaReferences;
 use App\Support\Media\Events\MediaDeleted;
 use App\Support\Media\Events\MediaMoved;
 use App\Support\Media\Events\MediaUploaded;
 use App\Support\MediaAdapters\KeepStorefrontCopiesInStep;
-use App\Support\MediaAdapters\StoreBrandNames;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 /**
  * The store's side of the media library (App\Support\Media): where the store keeps library
- * paths, the Gate abilities the library authorizes with, how a brand is named for the product
- * folders, and the storefront copies kept in step with the library's changes. A theme or extension registers its own places on MediaReferences from its
- * own provider.
+ * paths, the Gate abilities the library authorizes with, and the storefront copies kept in
+ * step with the library's changes. A theme or extension registers its own places on
+ * MediaReferences from its own provider.
  */
 class MediaServiceProvider extends ServiceProvider
 {
@@ -28,8 +26,6 @@ class MediaServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        $this->app->bind(BrandNames::class, StoreBrandNames::class);
-
         $this->app->extend(MediaReferences::class, function (MediaReferences $references): MediaReferences {
             $references->register(ColumnReference::path('products', 'image', 'products', 'id'));
             $references->register(ColumnReference::path('product_images', 'path', 'products', 'product_id'));

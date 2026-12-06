@@ -9,6 +9,7 @@
 import { initPriceRows } from '../admin/price-rows.js';
 import { showOwnCost, ownCost } from '../admin/cost-fields.js';
 import { dropValue } from '../admin/variation-keys.js';
+import { openMedia } from '../ui/media-fields.js';
 //
 // The kit's save pattern watches the form's input and change events. A control Alpine changes
 // without such an event (a chip added, a row removed) calls touch(), which raises one after the
@@ -396,14 +397,21 @@ function imageManager() {
         },
 
         /**
-         * Opens the media library to add images. What the product already carries shows as
-         * added, so the same photo is never offered twice.
+         * Opens the media library to add images, in the main image's folder. What the product
+         * already carries shows as added, so the same photo is never offered twice.
          */
         openPicker(event) {
-            const field = this.$root.querySelector('[data-media-picker="__product_images"]');
-            if (!field) return;
-            window.Alpine.$data(field).value = this.items.map((i) => i.path);
-            field.dispatchEvent(new CustomEvent('media:open', { detail: { from: event.currentTarget } }));
+            const held = this.items.map((i) => i.path);
+            const main = held.length ? String(held[0]) : '';
+            openMedia({
+                mode: 'multi',
+                kind: 'products',
+                value: [],
+                inUse: held,
+                start: main.includes('/') ? main.slice(0, main.lastIndexOf('/')) : undefined,
+                opener: event.currentTarget,
+                onChoose: (files) => this.addPaths((files || []).map((f) => f.path), files),
+            });
         },
 
         /** What came back. The order is the merchant's, so new ones go last. */

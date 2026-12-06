@@ -57,6 +57,5 @@ class ProductImagePickerTest extends TestCase
         $this->assertMatchesRegularExpression('~^[A-Za-z0-9]{40}$~', $config['token']);
         // Add images waits for the library's script, as every opener does.
         $this->assertStringContainsString('data-media-pick="photos"', $html);
-        $this->assertStringContainsString('data-media-picker="__product_images"', $html);
     }
 }

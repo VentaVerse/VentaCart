@@ -49,9 +49,9 @@ class MediaFieldsTest extends TestCase
             'store_id' => 1, 'name' => 'Demo Product', 'slug' => 'demo-product',
             'sku' => 'DEMO-001', 'price' => 100, 'is_active' => true, 'image' => self::IMAGE,
         ]);
-        // The gallery and the variant photo are both product images.
+        // The variant photo is a picker field; the gallery opens the library itself.
         $html = $this->get(route('admin.products.edit', $product))->assertOk()->getContent();
-        $this->assertSharedPicker($html, 'products', 2);
+        $this->assertSharedPicker($html, 'products');
         // The gallery's button says what the window it opens is called.
         $this->assertMatchesRegularExpression('/<button[^>]*x-on:click="openPicker\(\$event\)"[^>]*>(?:(?!<\/button>).)*Add images\s*<\/button>/s', $html);
         $this->assertStringNotContainsString('Image manager', $html);

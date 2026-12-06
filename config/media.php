@@ -33,13 +33,9 @@ return [
         'preview' => ['side' => 500],
     ],
 
-    // 'products' puts a product's uploads in root/products; 'brand' in a
-    // folder per brand, read through the app's BrandNames binding.
-    'product_folder' => env('MEDIA_PRODUCT_FOLDER', 'products'),
-
     // Folders under the root that are always listed and cannot be renamed,
     // moved or deleted.
-    'fixed_folders' => ['products'],
+    'fixed_folders' => [],
 
     // Store a WebP upload as a JPEG, for places that cannot take WebP.
     'webp_to_jpeg' => env('MEDIA_WEBP_TO_JPEG', false),

@@ -2,10 +2,8 @@
 
 namespace Tests\Feature\Media\Fixtures;
 
-use App\Models\Brand;
 use App\Models\Store;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Per app: each app writes its own version of this fixture, over its own catalog tables. The
@@ -22,7 +20,6 @@ use Illuminate\Support\Str;
  *   category(?string $image = null): int               a category
  *   brand(?string $image = null): int                  a brand
  *   image(string $kind, int $key): ?string             the picture path a row holds now
- *   brandNamed(string $name): mixed                    what MediaLibrary::productFolder() takes for a brand of that name
  */
 final class Rows
 {
@@ -88,10 +85,6 @@ final class Rows
         return DB::table($table)->where('id', $key)->value($column);
     }
 
-    public static function brandNamed(string $name): mixed
-    {
-        return new Brand(['name' => $name, 'slug' => Str::slug($name)]);
-    }
 
     private static function store(): int
     {

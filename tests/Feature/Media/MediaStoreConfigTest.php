@@ -19,8 +19,8 @@ class MediaStoreConfigTest extends TestCase
         $this->assertSame(['thumb' => ['side' => 200], 'preview' => ['side' => 500]], $media['sizes']);
         $this->assertFalse($media['webp_to_jpeg']);
         $this->assertFalse($media['slug_names']);
-        $this->assertSame('products', $media['product_folder']);
-        $this->assertSame(['products'], $media['fixed_folders']);
+        $this->assertArrayNotHasKey('product_folder', $media);
+        $this->assertSame([], $media['fixed_folders']);
         $this->assertSame(36000000, $media['limits']['max_decode_pixels']);
         $this->assertSame(104857600, $media['video']['max_bytes']);
         $this->assertTrue($media['routes']['enabled']);

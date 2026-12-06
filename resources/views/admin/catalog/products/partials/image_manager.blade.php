@@ -5,8 +5,7 @@
 <input type="hidden" name="images_json" :value="JSON.stringify(items)">
 
 {{-- Adding stages the images, and this page's Save writes them. --}}
-<x-media-picker name="__product_images" root="products" kind="products" mode="multi" bare
-    @media:picked="addPaths($event.detail.paths, $event.detail.files)" />
+<x-media-library />
 
 <ol class="photos" aria-label="Images, in order. The first is the main image." x-show="items.length > 0" x-ref="grid">
     <template x-for="(item, index) in items" :key="item.path">

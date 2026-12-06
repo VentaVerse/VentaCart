@@ -19,7 +19,7 @@ The library is shared code: everything under `app/Support/Media`, the
 the script in `resources/js/media-library` and the styles in
 `resources/css/media-library`. An app adds its own side in its own provider
 (here `App\Providers\MediaServiceProvider`): the places it stores paths, the
-Gate abilities, and optionally its own sizes and brand names.
+Gate abilities, and optionally its own sizes.
 
 ## Config keys
 
@@ -32,8 +32,7 @@ Every key lives in `config/media.php`.
 | `url` | `/storage` | Base address of the disk. Null uses the disk's own `url`. A path keeps every address on the host the page was opened on. |
 | `cache_dir` | `cache` | One folder name beside the root, holding the square copies. |
 | `sizes` | `thumb` 200, `preview` 500 | Copy sizes by kind. A kind may add `max_bytes`, a cap its copy is re-encoded under and never falls back from. |
-| `product_folder` | `products` | Where a product's uploads go: `products`, or `brand` for a folder per brand. |
-| `fixed_folders` | `['products']` | Folders under the root that always show and cannot be renamed, moved or deleted. |
+| `fixed_folders` | `[]` | Folders under the root that always show and cannot be renamed, moved or deleted. |
 | `webp_to_jpeg` | false | Store an uploaded WebP picture as a JPEG. |
 | `slug_names` | false | Turn stored names into lower-case slugs. |
 | `limits.max_decode_pixels` | 36,000,000 | A picture with more pixels than this is never decoded for a copy. |
@@ -56,7 +55,6 @@ Values for the two kinds of app the library serves:
 | `root` | `media` | `catalog` |
 | `url` | `/storage` | null (absolute addresses) |
 | `sizes` | thumb 200, preview 500 | from its settings, through its own `MediaSizes`; adds a capped size for channel pushes |
-| `product_folder` | `products` | `brand` |
 | `webp_to_jpeg` | false | true |
 
 ## Host requirements
@@ -170,6 +168,7 @@ MediaLibrary.open({
 | `value` | The path, or paths, the field already holds. They start picked, and the library opens in the folder of the first. |
 | `inUse` | In `multi` mode, paths the field already shows. They are marked "Already added" and cannot be picked again. |
 | `kind` | The kind of field, such as `'products'` or `'brands'`. The last folder is remembered per kind in the browser. Defaults to `'default'`. |
+| `start` | The folder to open in when `value` holds nothing, before the folder remembered for its kind. The product form passes the main image's folder. |
 | `folder` | The folder to open in when the field holds nothing and no folder is remembered for its kind. A folder that does not exist falls back to the root. |
 | `accept` | Extensions that may be chosen. Other files stay visible but cannot be picked. Defaults to `limits.accept`, pictures only. Only an opener that passes video extensions may pick a video, and only then does Upload take videos. |
 | `title` | The dialog's heading. |
