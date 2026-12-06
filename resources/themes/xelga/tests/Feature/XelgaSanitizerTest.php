@@ -187,6 +187,15 @@ class XelgaSanitizerTest extends TestCase
         $this->assertNotEmpty($sanitizer->adjusted());
     }
 
+    public function test_an_announcement_message_keeps_up_to_255_characters(): void
+    {
+        $sanitizer = new Sanitizer(SanitizeContext::forStore(['scheme-1']));
+        $text = Catalog::section('announcement-bar')->blockSettings('message')['text'];
+
+        $this->assertSame(str_repeat('a', 255), $sanitizer->clean($text, str_repeat('a', 255), 't'));
+        $this->assertSame(255, mb_strlen($sanitizer->clean($text, str_repeat('a', 300), 't')));
+    }
+
     public function test_bad_scheme_colors_are_refused(): void
     {
         $settings = $this->defaults('settings');

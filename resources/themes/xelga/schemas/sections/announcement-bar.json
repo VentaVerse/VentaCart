@@ -154,7 +154,7 @@
             "type": "text",
             "label": "Message",
             "default": "Cash on delivery nationwide",
-            "max": 120
+            "max": 255
           },
           {
             "key": "link",
