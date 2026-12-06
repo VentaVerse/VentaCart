@@ -45,15 +45,22 @@ class SeedersAreIdempotentTest extends TestCase
         Storage::fake('public');
     }
 
+    public function test_a_fresh_install_has_no_store_name(): void
+    {
+        $this->seed(ThemeSeeder::class);
+
+        $this->assertNull(Setting::where('group', 'identity')->where('key', 'site_name')->value('value'));
+    }
+
     public function test_reseeding_keeps_the_stores_own_theme_settings(): void
     {
         $this->seed(ThemeSeeder::class);
 
         // The admin makes the shop theirs.
         $edits = [
-            ['identity', 'site_name',      'New Gear Day'],
-            ['identity', 'logo',           'catalog/ngd-logo.png'],
-            ['identity', 'favicon',        'catalog/ngd-favicon.png'],
+            ['identity', 'site_name',      'Demo Store'],
+            ['identity', 'logo',           'catalog/demo-logo.png'],
+            ['identity', 'favicon',        'catalog/demo-favicon.png'],
             ['identity', 'active_preset',  'stockroom'],
             ['colors',   'primary',        '#F5A623'],
             ['fonts',    'heading',        'Bebas Neue'],
@@ -112,12 +119,12 @@ class SeedersAreIdempotentTest extends TestCase
     {
         $this->seed(StoreSeeder::class);
 
-        Store::where('id', 1)->update(['name' => 'New Gear Day', 'currency' => 'PHP', 'timezone' => 'Asia/Manila']);
+        Store::where('id', 1)->update(['name' => 'Demo Store', 'currency' => 'PHP', 'timezone' => 'Asia/Manila']);
 
         $this->seed(StoreSeeder::class);
 
         $store = Store::find(1);
-        $this->assertSame('New Gear Day', $store->name, 'Re-seeding overwrote the store name.');
+        $this->assertSame('Demo Store', $store->name, 'Re-seeding overwrote the store name.');
         $this->assertSame('PHP', $store->currency, 'Re-seeding overwrote the store currency.');
         $this->assertSame('Asia/Manila', $store->timezone, 'Re-seeding overwrote the store timezone.');
     }

@@ -32,7 +32,7 @@ class StockNotificationMail extends Mailable
             'product_image' => $product->images->first()
                 ? asset('storage/' . $product->images->first()->path)
                 : '',
-            'store_name' => app(\App\Services\ThemeService::class)->get('identity.site_name', 'Store'),
+            'store_name' => \App\Support\StoreIdentity::name(),
         ];
 
         $this->renderedSubject = $template->renderSubject($data);

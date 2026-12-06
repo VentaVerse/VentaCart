@@ -38,8 +38,9 @@ class StoreIdentityRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // Required wherever it is sent; the Branding page does not send it.
-            'site_name' => ['sometimes', 'required', 'string', 'max:120'],
+            // May be blank: a store without a name falls back to the
+            // application's wherever a name must be printed.
+            'site_name' => ['nullable', 'string', 'max:120'],
             'logo' => ['nullable', 'file', 'max:'.IdentityAsset::LOGO_MAX_KB],
             'favicon' => ['nullable', 'file', 'max:'.IdentityAsset::FAVICON_MAX_KB],
             // A mark chosen from the media library. It is copied into the

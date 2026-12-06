@@ -16,7 +16,8 @@ class ThemeSeeder extends Seeder
         // Settings
         $settings = [
             'identity' => [
-                'site_name' => 'VentaCart',
+                // A fresh store has no name until the admin sets one.
+                'site_name' => null,
                 // Filled in below, only for a store that has never had one.
                 'logo' => null,
                 'favicon' => null,

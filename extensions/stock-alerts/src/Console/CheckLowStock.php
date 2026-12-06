@@ -32,7 +32,7 @@ class CheckLowStock extends Command
             return 1;
         }
 
-        $storeName = Setting::where('group', 'identity')->where('key', 'site_name')->value('value') ?? 'Store';
+        $storeName = \App\Support\StoreIdentity::name();
         $alertCount = 0;
 
         // Check products (non-variant). The predicate lives in App\Support\LowStock

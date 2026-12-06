@@ -21,7 +21,7 @@ class StoreLayout extends Component
         $theme = app(ThemeService::class);
         $cartService = app(CartService::class);
 
-        $siteName = $theme->get('identity.site_name', 'Store');
+        $siteName = \App\Support\StoreIdentity::name();
 
         // Load general SEO settings
         $seoDefaults = Cache::remember('general_seo_defaults', 3600, function () {

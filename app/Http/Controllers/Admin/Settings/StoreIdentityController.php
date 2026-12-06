@@ -57,7 +57,8 @@ class StoreIdentityController extends Controller
         if ($fromGeneral) {
             Setting::updateOrCreate(
                 ['group' => 'identity', 'key' => 'site_name'],
-                ['value' => trim((string) $request->input('site_name'))]
+                // Blank is stored as null so every reader falls back alike.
+                ['value' => trim((string) $request->input('site_name')) ?: null]
             );
         }
 

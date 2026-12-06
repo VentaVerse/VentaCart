@@ -1,5 +1,0 @@
-/* The admin sign-in pages: the kit's auth pattern (pages.css, .auth).
-   Layout only; every size is one of the kit's tokens. */
-
-/* Remember me and Forgot password share one row. */
-.auth-check { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }

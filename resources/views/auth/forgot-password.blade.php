@@ -1,4 +1,4 @@
-<x-admin.auth-shell title="Forgot password" subtitle="Enter your email address and we'll send you a link to reset your password.">
+<x-admin.auth-shell title="Forgot password">
     <form method="POST" action="{{ route('password.email') }}" class="auth__form">
         @csrf
 

@@ -445,7 +445,41 @@ class AdminFrameTest extends TestCase
         $this->assertStringNotContainsString('class="nav"', $html);
         // The kit's stylesheet and script and the page's layout only; none
         // of the older admin bundles.
-        $this->assertSame(['resources/css/ui/admin.css', 'resources/js/ui/admin.js', 'resources/css/pages/auth.css'], $entries->all);
+        $this->assertSame(['resources/css/ui/admin.css', 'resources/js/ui/admin.js'], $entries->all);
+    }
+
+    public function test_the_sign_in_page_shows_only_the_logo_while_the_store_name_is_blank(): void
+    {
+        User::factory()->create();
+        Setting::updateOrCreate(['group' => 'identity', 'key' => 'site_name'], ['value' => null]);
+        Setting::updateOrCreate(['group' => 'identity', 'key' => 'logo'], ['value' => null]);
+        app(ThemeService::class)->clearCache();
+        StoreIdentity::flush();
+
+        $html = $this->get(route('login'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<img class="auth__logo" src="' . asset('images/brand/ventacart-logo.png') . '"', $html);
+        $this->assertStringNotContainsString('auth__name', $html);
+    }
+
+    public function test_forgot_password_sits_below_the_sign_in_form(): void
+    {
+        User::factory()->create();
+        $html = $this->get(route('login'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('auth-check', $html);
+        $this->assertMatchesRegularExpression(
+            '~</form>\s*<p class="auth__links"><a class="link" href="' . preg_quote(route('password.request'), '~') . '">Forgot password\?</a></p>~',
+            $html
+        );
+    }
+
+    public function test_the_sign_in_pages_carry_no_explanatory_line(): void
+    {
+        User::factory()->create();
+        foreach ([route('login'), route('password.request')] as $url) {
+            $this->assertStringNotContainsString('auth__line', $this->get($url)->assertOk()->getContent(), $url);
+        }
     }
 
     public function test_the_sign_in_page_shows_the_store_logo(): void

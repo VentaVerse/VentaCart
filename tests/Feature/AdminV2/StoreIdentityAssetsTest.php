@@ -237,10 +237,18 @@ class StoreIdentityAssetsTest extends TestCase
         ])->assertSessionHasErrors('favicon');
     }
 
-    public function test_site_name_is_still_required(): void
+    public function test_a_blank_site_name_saves_as_none_and_names_fall_back_to_the_application(): void
     {
-        $this->post(route('admin.settings.identity.update'), ['site_name' => ''])
-            ->assertSessionHasErrors('site_name');
+        Setting::updateOrCreate(['group' => 'identity', 'key' => 'site_name'], ['value' => 'Demo Store']);
+
+        $this->post(route('admin.settings.identity.update'), ['site_name' => '  '])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($this->setting('site_name'));
+        app(ThemeService::class)->clearCache();
+        StoreIdentity::flush();
+        $this->assertNull(StoreIdentity::savedName());
+        $this->assertSame(config('app.name'), StoreIdentity::name());
     }
 
     // ----------------------------------------------------------------- chrome

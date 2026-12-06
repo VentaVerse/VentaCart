@@ -1,4 +1,4 @@
-<x-admin.auth-shell title="Confirm password" subtitle="This is a secure area of the application. Please confirm your password before continuing.">
+<x-admin.auth-shell title="Confirm password">
     <form method="POST" action="{{ route('password.confirm') }}" class="auth__form">
         @csrf
 

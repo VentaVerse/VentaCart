@@ -13,7 +13,7 @@
 
                     {{-- Header --}}
                     @php
-                        $storeNameSetting = \App\Models\Setting::where('group', 'identity')->where('key', 'site_name')->value('value') ?? config('app.name', 'Venta');
+                        $storeNameSetting = \App\Support\StoreIdentity::name();
                         $storeLogo = \App\Models\Setting::where('group', 'identity')->where('key', 'logo')->value('value');
                         $primaryColor = \App\Models\Setting::where('group', 'colors')->where('key', 'primary')->value('value') ?? '#2563EB';
                     @endphp

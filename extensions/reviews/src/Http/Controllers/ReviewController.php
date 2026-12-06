@@ -105,7 +105,7 @@ class ReviewController extends Controller
                 'expires_at' => now()->addDays($couponExpiryDays),
             ]);
 
-            $storeName = Setting::where('group', 'identity')->where('key', 'site_name')->value('value') ?: config('app.name');
+            $storeName = \App\Support\StoreIdentity::name();
             $discountLabel = $couponType === 'percent'
                 ? "{$couponValue}%"
                 : '₱' . number_format($couponValue, 2);

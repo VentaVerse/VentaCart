@@ -33,7 +33,7 @@ class SendReviewRequests extends Command
         }
 
         $cutoffDate = now()->subDays($delayDays);
-        $storeName = Setting::where('group', 'identity')->where('key', 'site_name')->value('value') ?: config('app.name');
+        $storeName = \App\Support\StoreIdentity::name();
 
         // Find orders that reached the trigger status at least X days ago
         $orderIds = OrderHistory::where('order_status_id', $triggerStatusId)

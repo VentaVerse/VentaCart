@@ -36,9 +36,7 @@ class SendAbandonedCartNotifications extends Command
             return self::SUCCESS;
         }
 
-        $storeName = Setting::where('group', 'identity')
-            ->where('key', 'site_name')
-            ->value('value') ?: config('app.name');
+        $storeName = \App\Support\StoreIdentity::name();
 
         $cartUrl = rtrim(config('app.url'), '/') . '/cart';
 

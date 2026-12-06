@@ -42,6 +42,17 @@ class StoreIdentity
         return static::resolve()['name'];
     }
 
+    /**
+     * The name the store saved, or null while it is blank. A fresh install
+     * starts blank; places that must print a name use name() instead.
+     */
+    public static function savedName(): ?string
+    {
+        $name = trim((string) app(ThemeService::class)->get('identity.site_name'));
+
+        return $name === '' ? null : $name;
+    }
+
     /** Absolute URL of the uploaded logo, or null when there isn't a usable one. */
     public static function logoUrl(): ?string
     {

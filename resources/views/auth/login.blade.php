@@ -6,13 +6,12 @@
 
         <x-ui.input name="password" type="password" label="Password" required autocomplete="current-password" />
 
-        <div class="auth-check">
-            <x-ui.checkbox name="remember" label="Remember me" />
-            @if (Route::has('password.request'))
-                <a class="link" href="{{ route('password.request') }}">Forgot password?</a>
-            @endif
-        </div>
+        <x-ui.checkbox name="remember" label="Remember me" />
 
         <x-ui.button type="submit" variant="primary" class="auth__submit">Sign in</x-ui.button>
     </form>
+
+    @if (Route::has('password.request'))
+        <p class="auth__links"><a class="link" href="{{ route('password.request') }}">Forgot password?</a></p>
+    @endif
 </x-admin.auth-shell>

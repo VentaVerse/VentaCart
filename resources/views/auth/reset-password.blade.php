@@ -1,4 +1,4 @@
-<x-admin.auth-shell title="Reset password" subtitle="Choose a new password for your account.">
+<x-admin.auth-shell title="Reset password">
     <form method="POST" action="{{ route('password.store') }}" class="auth__form">
         @csrf
 

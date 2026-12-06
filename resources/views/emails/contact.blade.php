@@ -7,7 +7,7 @@
 </head>
 <body style="margin: 0; padding: 0; background-color: #f4f4f5; font-family: Arial, Helvetica, sans-serif;">
     @php
-        $storeName = \App\Models\Setting::where('group', 'identity')->where('key', 'site_name')->value('value') ?? config('app.name', 'Venta');
+        $storeName = \App\Support\StoreIdentity::name();
         $storeLogo = \App\Models\Setting::where('group', 'identity')->where('key', 'logo')->value('value');
         $primaryColor = \App\Models\Setting::where('group', 'colors')->where('key', 'primary')->value('value') ?? '#2563EB';
     @endphp

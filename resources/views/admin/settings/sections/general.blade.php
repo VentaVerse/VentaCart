@@ -11,7 +11,7 @@
 
     <x-ui.form :id="$formId" :action="route('admin.settings.identity.update')" autocomplete="off">
         <x-ui.settings-sheet title="Store" line="The name shoppers see, and how they reach you.">
-            <x-ui.input name="site_name" label="Store name" :value="$settings['identity']['site_name'] ?? ''" required maxlength="120" />
+            <x-ui.input name="site_name" label="Store name" :value="$settings['identity']['site_name'] ?? ''" maxlength="120" />
             <x-ui.input name="email" type="email" label="Email" :value="\App\Support\StoreIdentity::email()" maxlength="255" autocomplete="email"
                 help="Shoppers see it, and store emails are sent from it." />
             <x-ui.input name="phone" type="tel" label="Phone" :value="\App\Support\StoreIdentity::phone()" maxlength="40" autocomplete="tel"

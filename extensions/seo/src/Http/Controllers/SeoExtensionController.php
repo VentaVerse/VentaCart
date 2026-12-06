@@ -227,7 +227,7 @@ class SeoExtensionController extends Controller
 
         $currentTitle = Setting::where('group', 'general')->where('key', 'default_meta_title')->value('value') ?? '';
         $currentDesc = Setting::where('group', 'general')->where('key', 'default_meta_description')->value('value') ?? '';
-        $siteName = Setting::where('group', 'identity')->where('key', 'site_name')->value('value') ?? 'Store';
+        $siteName = \App\Support\StoreIdentity::name();
 
         // Build strategy context
         $seoSettings = Setting::where('group', 'seo')->pluck('value', 'key');
