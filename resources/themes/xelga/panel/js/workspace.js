@@ -61,10 +61,9 @@ function renderList() {
 }
 function rowHTML(t, v) {
   const on = ed && ed.t === t && ed.id === v.id;
-  const val = M.isStyle(t) || t === 'color_scheme' || t === 'font' ? '' : valueText(t, v);
   return '<li class="xp-row' + (on ? ' is-on' : '') + '" data-id="' + v.id + '">' +
-    '<button type="button" class="xp-row__main" data-edit' + (on ? ' aria-current="true"' : '') + '><span class="xp-row__sample">' + rowSample(t, v) + '</span>' +
-    '<span class="xp-row__text"><span class="xp-row__line"><span class="xp-row__name">' + esc(v.name) + '</span></span>' + (val ? '<span class="xp-row__sub"><span class="xp-row__val">' + esc(val) + '</span></span>' : '') + '</span></button>' +
+    '<button type="button" class="xp-row__main" data-edit' + (on ? ' aria-current="true"' : '') + '>' + (t === 'color' ? '<span class="xp-row__sample">' + rowSample(t, v) + '</span>' : '') +
+    '<span class="xp-row__text"><span class="xp-row__line"><span class="xp-row__name">' + esc(v.name) + '</span></span></span></button>' +
     '<button type="button" class="btn btn--ghost btn--row btn--icon xp-row__menu" data-menu aria-label="More for ' + esc(v.name) + '" aria-haspopup="menu">' + icon('dots') + '</button></li>';
 }
 
@@ -177,7 +176,7 @@ function renderPane(e) {
       (v.is_default ? '' : '<button type="button" class="btn btn--danger btn--row" data-del>' + icon('trash') + '<span>Delete</span></button>') + '</div>' : '') +
     '</header>' +
     '<div class="xp-ed__body">' +
-    (hasSample(t) ? '<section class="xp-ed__top" aria-label="Sample" data-sample></section>' : '') +
+    (hasSample(t) ? '<section class="xp-ed__top" aria-label="Readability" data-sample></section>' : '') +
     area(settingsGroups(e)) +
     '</div>' +
     '<footer class="xp-ed__foot"><span class="xp-ed__state" data-state></span>' +
@@ -281,7 +280,7 @@ function refButton(e, key, kind, value, opts) {
   }
   const canEdit = !pop && item && !opts.noEdit;
   return '<div class="xp-refrow"><button type="button" class="xp-ref' + (item ? '' : ' is-inherit') + '" id="' + id + '" data-ref="' + esc(key) + '" data-kind="' + kind + '" aria-labelledby="' + (opts.labelId ? opts.labelId + ' ' : '') + id + '-v" aria-haspopup="menu">' +
-    '<span class="xp-ref__lead">' + leadHtml + '</span><span class="xp-ref__val" id="' + id + '-v">' + esc(text) + '</span>' + icon('down') + '</button>' +
+    (leadHtml ? '<span class="xp-ref__lead">' + leadHtml + '</span>' : '') + '<span class="xp-ref__val" id="' + id + '-v">' + esc(text) + '</span>' + icon('down') + '</button>' +
     (canEdit ? '<button type="button" class="btn btn--secondary btn--icon xp-ref__edit" data-popedit="' + esc(key) + '" data-kind="' + kind + '" data-id="' + item.id + '" aria-label="Edit ' + esc(item.name) + '">' + icon('pencil') + '</button>' : '') + '</div>';
 }
 function nameOf(kind, item) {

@@ -1,5 +1,5 @@
-/* The panel inside the real admin: the page region, the editor with the full width beside the
-   narrow list, and the small samples that stand in for a preview. */
+/* The panel inside the real admin: the page region and the editor with the full width beside
+   the narrow list. */
 
 /* the panel fills the admin's content region */
 .content:has(> .xp) { padding: 0; max-width: none; }
@@ -26,21 +26,11 @@
 .xf-row__control .xp-rule__range { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .xp-role__btn { max-width: 300px; width: 100%; }
 
-/* samples at the top of the editor */
-.xs-sw--big { width: 48px; height: 48px; }
-.xs-big__fill b { font-family: var(--font-mono); font-size: 18px; }
-.xs-rows { display: flex; flex-direction: column; gap: 8px; }
-.xs-rows__r { display: grid; grid-template-columns: 18px minmax(0, 1fr) 24px; align-items: center; gap: 10px; }
-.xs-rows__r .icon { width: 16px; height: 16px; color: var(--ink-3); }
-.xs-rows__r b { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); text-align: right; }
-.xs-rows__grid { display: grid; height: 22px; }
-.xs-rows__grid i { border-radius: 3px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
-.xs-style-box { background: var(--surface); }
-.xs-style-big { display: flex; align-items: center; min-height: 48px; }
-.xs-style-big > .ss-row { transform: scale(1.35); transform-origin: left center; width: 74%; }
-.ss-btn.is-full { width: 100%; }
-.xs-scheme-box { padding: 14px 16px; }
-.xp-checks { max-width: 900px; }
+/* the readability check above a color scheme's fields */
+.xp-checks { max-width: 920px; border-top: 0; padding-top: 0; }
+
+/* rows show a name, and a color square for colors */
+.xp-row__main:not(:has(.xp-row__sample)) { grid-template-columns: minmax(0, 1fr) !important; min-height: 44px; }
 
 /* the product page's blocks, in order */
 .xs-blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
@@ -50,3 +40,15 @@
 .xs-block__on { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-size: var(--text-body); }
 .xs-block .btn .icon { width: 15px; height: 15px; }
 
+
+/* pickers and choice controls */
+.xs-seg { flex-wrap: wrap; max-width: 100%; }
+.xs-switch { font-size: var(--text-body); }
+.xp-ref { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: var(--control-h); padding: 0 8px 0 6px; border: 1px solid var(--line-2); border-radius: var(--radius-mark); background: var(--surface); color: var(--ink); text-align: left; }
+.xp-ref:hover { border-color: var(--ink-3); }
+.xp-ref > .icon { width: 14px; height: 14px; color: var(--ink-3); }
+.xp-ref__lead { display: flex; align-items: center; flex: none; max-width: 96px; overflow: hidden; }
+.xp-ref__val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); }
+.xp-ref .xs-sw--s, .xp-pick .xs-sw--s { width: 22px; height: 22px; border-radius: 5px; }
+.xp-pick__lead { display: flex; align-items: center; max-width: 120px; overflow: hidden; }
+@media (pointer: coarse) { .xp-ref { height: var(--hit-touch); } }

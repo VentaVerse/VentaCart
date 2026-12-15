@@ -15,15 +15,12 @@
 .xp-work--size .xp-row__main { grid-template-columns: 52px minmax(0, 1fr); }
 .xp-work--items .xp-row__main, .xp-work--style .xp-row__main { grid-template-columns: 78px minmax(0, 1fr); }
 .xp-row__sample { overflow: hidden; }
-.xp-work--style .xp-row__sample > .ss-row { transform: scale(.8); transform-origin: left center; flex: none; width: 125%; }
 .xp-row__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .xp-row__line .xp-row__name { flex: 0 1 auto; min-width: 0; }
 .xp-row__line .xm { flex: none; font-size: 10.5px; padding: 1px 6px; }
 .xp-row__sub { gap: 6px; }
 .xp-row__sub .xp-row__val { flex: none; font-size: 11.5px; }
 .xp-row__menu { width: 28px; }
-.xs-ipr { gap: 4px; }
-.xs-ipr__s { height: 16px; padding: 2px; gap: 1px; }
 
 /* editor: head, then the fields with the full width, then the save bar */
 .xp-pane { container-type: inline-size; container-name: pane; }

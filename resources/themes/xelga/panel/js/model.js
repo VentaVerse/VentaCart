@@ -1,8 +1,8 @@
 /* The saved items the page knows (every variable, color scheme and style), and how a reference
    resolves: a missing item means its type's Default; Inherit in a style takes, for a color, the
    field's role in the area's color scheme, and otherwise the type's Default style's pick, then
-   the Default variable. Samples here sit in the Default color scheme. */
-import { colorCss, fontStyle, ensureFont } from './util.js';
+   the Default variable. */
+import { colorCss } from './util.js';
 
 export const INHERIT = 'inherit';
 export const isRole = (v) => typeof v === 'string' && v.indexOf('scheme:') === 0;
@@ -78,40 +78,7 @@ export function roleColor(role) {
   return c ? c.settings : null;
 }
 
-/* values for samples */
+/* the color a scheme role has in the Default scheme, for the square beside it */
 export const R = {
-  color(t, f, value, ownId) {
-    const r = resolveField(t, f, value, ownId);
-    return colorCss(r.role ? roleColor(r.role) : (r.item ? r.item.settings : null));
-  },
   role: (role) => colorCss(roleColor(role)),
-  font(t, f, value, ownId) {
-    const r = resolveField(t, f, value, ownId);
-    if (!r.item) return '';
-    ensureFont(r.item.settings);
-    return fontStyle(r.item.settings);
-  },
-  px(t, f, value, ownId) {
-    const r = resolveField(t, f, value, ownId);
-    return r.item ? +r.item.settings.px : 0;
-  },
-  style(t, f, value, ownId) {
-    const r = resolveField(t, f, value, ownId);
-    return r.item || null;
-  },
-  defaultFont() { const f = def('font'); if (!f) return ''; ensureFont(f.settings); return fontStyle(f.settings); },
 };
-
-/** A style item's settings with every reference turned into sample values: {key: css or item}. */
-export function sampleValues(t, item) {
-  const v = item.settings, out = {};
-  fields(t).forEach((f) => {
-    const x = v[f.key];
-    if (f.kind === 'color') out[f.key] = R.color(t, f, x, item.id);
-    else if (f.kind === 'font') out[f.key] = R.font(t, f, x, item.id);
-    else if (f.kind === 'font_size' || f.kind === 'spacing') out[f.key] = R.px(t, f, x, item.id);
-    else if (isRef(f.kind)) out[f.key] = R.style(t, f, x, item.id);
-    else out[f.key] = x;
-  });
-  return out;
-}
