@@ -293,4 +293,60 @@ class OrderEditStockTest extends TestCase
         $this->assertSame(5, $v->fresh()->quantity, 'an untracked product does not move its variants either.');
         $this->assertSame(5, $p->fresh()->quantity);
     }
+
+    /** Deleting an order puts back the units it holds. */
+    public function test_deleting_an_order_returns_its_units(): void
+    {
+        $x = $this->product('X', 5);
+        $order = $this->orderFor($x, 2);
+        StockService::adjustForStatusChange($order, $this->deducting);
+        $this->assertSame(3, $x->fresh()->quantity);
+
+        $this->delete(route('admin.orders.destroy', $order))->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('orders', ['id' => $order->id]);
+        $this->assertSame(5, $x->fresh()->quantity);
+    }
+
+    public function test_deleting_an_order_that_holds_no_units_moves_nothing(): void
+    {
+        $x = $this->product('X', 5);
+        $never = $this->orderFor($x, 2);
+        $canceled = $this->orderFor($x, 1);
+        StockService::adjustForStatusChange($canceled, $this->deducting);
+        StockService::adjustForStatusChange($canceled->fresh(), $this->plain);
+
+        $this->delete(route('admin.orders.destroy', $never))->assertSessionHas('success');
+        $this->delete(route('admin.orders.destroy', $canceled))->assertSessionHas('success');
+
+        $this->assertSame(5, $x->fresh()->quantity);
+    }
+
+    public function test_a_refused_delete_moves_nothing(): void
+    {
+        $x = $this->product('X', 5);
+        $order = $this->orderFor($x, 2);
+        StockService::adjustForStatusChange($order, $this->deducting);
+        Order::deleting(fn () => false);
+
+        $this->delete(route('admin.orders.destroy', $order))->assertSessionHas('error');
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id]);
+        $this->assertSame(3, $x->fresh()->quantity);
+    }
+
+    public function test_deleting_an_order_returns_a_variants_units_and_the_products_total(): void
+    {
+        $x = $this->product('X', 8);
+        $x->update(['has_variants' => true]);
+        $variant = ProductVariant::create(['product_id' => $x->id, 'sku' => 'DEMO-001', 'price' => 100, 'quantity' => 8, 'is_active' => true]);
+        $order = $this->orderFor($x, 3, $variant);
+        StockService::adjustForStatusChange($order, $this->deducting);
+        $this->assertSame(5, $variant->fresh()->quantity);
+
+        $this->delete(route('admin.orders.destroy', $order))->assertSessionHas('success');
+
+        $this->assertSame(8, $variant->fresh()->quantity);
+        $this->assertSame(8, $x->fresh()->quantity);
+    }
 }

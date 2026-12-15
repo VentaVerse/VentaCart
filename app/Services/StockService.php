@@ -94,6 +94,33 @@ class StockService
     }
 
     /**
+     * Delete an order and put back the units it holds.
+     *
+     * Only units that are really out come back (stock_adjusted): an order that
+     * never deducted, or whose stock was already returned by a cancel, gives
+     * back nothing. The lines go with the order, so they are read first, and
+     * the stock moves only once the order is gone: a delete refused by a
+     * listener leaves both the order and the stock as they were.
+     *
+     * @return bool false when the delete was refused
+     */
+    public static function deleteOrder(Order $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $fresh = Order::with(['products.product', 'products.productVariant'])->lockForUpdate()->find($order->id);
+            $lines = $fresh && $fresh->stock_adjusted ? $fresh->products : collect();
+
+            if (! $order->delete()) {
+                return false;
+            }
+
+            self::moveLines($lines, +1);
+
+            return true;
+        });
+    }
+
+    /**
      * Move every line by $sign units.
      *
      * A variant line moves the variant, then recomputes its parent from the
