@@ -20,9 +20,28 @@ export const boot = () => B;
 export const types = () => B.types;
 export const type = (t) => B.types[t];
 export const isStyle = (t) => !!B.types[t] && B.types[t].store === 'style';
-export const isSchema = (t) => isStyle(t) || t === 'header';
+export const isModule = (t) => !!B.types[t] && B.types[t].store === 'module';
+export const isSchema = (t) => isStyle(t) || t === 'header' || isModule(t);
+/** Every saved module, with its type. */
+export const allModules = () => Object.keys(B.types).filter(isModule).flatMap((t) => list(t).map((m) => Object.assign({ type: t }, m)));
+
+/** A field's starting value (as the server's PanelTypes::fieldDefault). */
+export function fieldDefault(f) {
+  if (f.default !== undefined) return JSON.parse(JSON.stringify(f.default));
+  if (f.kind === 'list') return [];
+  if (f.kind === 'records') return f.multiple ? [] : null;
+  if (f.kind === 'position') return { desktop: { anchor: 'middle_center', x: 0, y: 0 }, tablet: { anchor: 'middle_center', x: 0, y: 0 }, phone: { anchor: 'middle_center', x: 0, y: 0 } };
+  if (f.kind === 'effect') return { effect: f.default_effect || 'fade', delay: 0, duration: 600, distance: 40, angle: 0, easing: 'ease' };
+  return INHERIT;
+}
+export function itemDefaults(listField) {
+  const out = {};
+  (listField.fields || []).forEach((f) => { out[f.key] = fieldDefault(f); });
+  if (listField.status) out.status = JSON.parse(JSON.stringify(B.starting.__status || {}));
+  return out;
+}
 export const isPx = (t) => !!B.px[t];
-export const isRef = (kind) => !!B.types[kind];
+export const isRef = (kind) => !!B.types[kind] && B.types[kind].store !== 'module';
 export const roles = () => B.roles;
 
 export function list(t) {
@@ -41,8 +60,9 @@ export function put(t, item) {
 export function remove(t, id) { C[t] = (C[t] || []).filter((x) => x.id !== id); }
 
 /* style fields */
-export function groups(t) { return B.styles[t] || []; }
-export function fields(t) { return [].concat(...groups(t).map((g) => g.fields)); }
+export function groups(t) { return (B.styles[t] || []).filter((g) => !g.hidden); }
+export function allGroups(t) { return B.styles[t] || []; }
+export function fields(t) { return [].concat(...allGroups(t).map((g) => g.fields)); }
 export function shown(f, v) {
   return (f.when || []).every(([k, op, want]) => {
     const got = v[k];

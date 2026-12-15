@@ -64,7 +64,7 @@
         { "key": "checkout_button", "label": "Checkout button", "kind": "button", "when": [["mini_cart", "not", "page"]] }
       ] },
       { "title": "Announcement bar", "fields": [
-        { "key": "announcement", "label": "Announcement bar", "kind": "module", "module_type": "announcement-bar", "default": "" }
+        { "key": "announcement", "label": "Announcement bar", "kind": "module", "module_type": "announcement_bar", "default": "" }
       ] }
     ]
   },

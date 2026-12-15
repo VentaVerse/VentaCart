@@ -34,6 +34,7 @@ final class PanelItems
             PanelTypes::STORE_HEADER => Header::query(),
             PanelTypes::STORE_FOOTER => Footer::query(),
             PanelTypes::STORE_MENU => ThemeMenu::query(),
+            PanelTypes::STORE_MODULE => Module::query()->where('type', $type),
             default => throw new \InvalidArgumentException('Unknown panel type.'),
         };
     }
@@ -75,10 +76,12 @@ final class PanelItems
             'id' => (int) $item->getKey(),
             'name' => (string) $item->name,
             'is_default' => (bool) $item->is_default,
+            'number' => $item instanceof Module ? (int) $item->getKey() : null,
             // A style saved before its type gained a field reads that field's default.
             'settings' => match (true) {
                 $item instanceof Style => array_merge(PanelTypes::starting((string) $item->type), (array) $item->settings),
                 $item instanceof Header => array_merge(PanelTypes::starting('header'), (array) $item->settings),
+                $item instanceof Module => array_merge(PanelTypes::starting((string) $item->type), (array) $item->settings),
                 default => (array) $item->settings,
             },
         ];
@@ -87,11 +90,17 @@ final class PanelItems
     public function create(string $type, string $name, array $settings): Model
     {
         $item = $this->query($type)->getModel()->newInstance();
-        if (in_array(PanelTypes::get($type)['store'], [PanelTypes::STORE_VARIABLE, PanelTypes::STORE_STYLE], true)) {
+        $store = PanelTypes::get($type)['store'];
+        if (in_array($store, [PanelTypes::STORE_VARIABLE, PanelTypes::STORE_STYLE, PanelTypes::STORE_MODULE], true)) {
             $item->setAttribute('type', $type);
         }
+        if ($store === PanelTypes::STORE_MODULE) {
+            $item->setAttribute('group', (string) PanelTypes::get($type)['group']);
+        } else {
+            $item->setAttribute('is_default', false);
+        }
         $item->fill(['name' => $name, 'settings' => $settings]);
-        $item->setAttribute('is_default', false);
+        self::mirrorStatus($item);
         $item->save();
 
         return $this->changed($item);
@@ -99,9 +108,24 @@ final class PanelItems
 
     public function update(Model $item, string $name, array $settings): Model
     {
-        $item->fill(['name' => $name, 'settings' => $settings])->save();
+        $item->fill(['name' => $name, 'settings' => $settings]);
+        self::mirrorStatus($item);
+        $item->save();
 
         return $this->changed($item);
+    }
+
+    /** A module's Status also sits in its own columns, so the store can find what is on without reading every module. */
+    private static function mirrorStatus(Model $item): void
+    {
+        if (! $item instanceof Module) {
+            return;
+        }
+        $status = (array) ($item->settings['status'] ?? []);
+        $item->setAttribute('status', $status);
+        $item->setAttribute('enabled', (bool) ($status['enabled'] ?? true));
+        $item->setAttribute('starts_at', ($status['show_from'] ?? '') !== '' ? $status['show_from'] . ' 00:00:00' : null);
+        $item->setAttribute('ends_at', ($status['show_until'] ?? '') !== '' ? $status['show_until'] . ' 23:59:59' : null);
     }
 
     /** A copy named "<name> copy" (or "<name> copy 2"...), never a Default. */
@@ -174,12 +198,14 @@ final class PanelItems
         }
         $variables = Variable::query()->orderBy('id')->get()->groupBy('type');
         $styles = Style::query()->orderBy('id')->get()->groupBy('type');
+        $modules = Module::query()->orderBy('id')->get()->groupBy('type');
         $out = [];
         foreach (PanelTypes::all() as $key => $type) {
             $rows = match ($type['store']) {
                 PanelTypes::STORE_VARIABLE => $variables[$key] ?? collect(),
                 PanelTypes::STORE_STYLE => $styles[$key] ?? collect(),
                 PanelTypes::STORE_SCHEME => ColorScheme::query()->orderBy('id')->get(),
+                PanelTypes::STORE_MODULE => $modules[$key] ?? collect(),
                 default => $this->query($key)->orderBy('id')->get(),
             };
             $px = isset(PanelTypes::PX[$key]);

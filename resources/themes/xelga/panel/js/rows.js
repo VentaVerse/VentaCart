@@ -52,8 +52,8 @@ export function rowsArea(c) {
 function columnHtml(c, r, ri, col, ci) {
   const { esc, icon, B } = c;
   const mods = (col.modules || []).map((id, mi) => {
-    const m = (B.modules || []).find((x) => x.id === id);
-    const type = m && B.module_types[m.type] ? B.module_types[m.type].label : 'Module';
+    const m = c.M.allModules().find((x) => x.id === id);
+    const type = m && B.module_type_keys[m.type] ? B.module_type_keys[m.type].label : 'Module';
     return '<li class="xr-mod"><button type="button" class="xr-mod__main" data-modopen="' + ri + '.' + ci + '.' + mi + '">' + icon('box') + '<span class="xr-mod__type">' + esc(type) + '</span><span class="xr-mod__name">' + esc(m ? m.name : 'Missing module') + '</span><span class="xr-mod__num">#' + id + '</span></button>' +
       '<button type="button" class="btn btn--ghost btn--row btn--icon" data-modrm="' + ri + '.' + ci + '.' + mi + '" aria-label="Take ' + esc(m ? m.name : 'it') + ' out of this column">' + icon('x') + '</button></li>';
   }).join('');
@@ -124,25 +124,37 @@ export function rowsClick(c, ev) {
     return true;
   }
   if ((x = t.closest('[data-modrm]'))) { const [r, ci, mi] = at(x.dataset.modrm); rows[r].columns[ci].modules.splice(mi, 1); c.rerender('[data-addmod="' + r + '.' + ci + '"]'); return true; }
-  if ((x = t.closest('[data-modopen]'))) { c.toast('Modules are edited under Modules, built in a later step.', 'info'); return false; }
+  if ((x = t.closest('[data-modopen]'))) {
+    const [r, ci, mi] = at(x.dataset.modopen), id = rows[r].columns[ci].modules[mi], m = c.M.allModules().find((y) => y.id === id);
+    if (m) c.editModule(m.type, m.id);
+    return false;
+  }
   if ((x = t.closest('[data-addmod]'))) { addModule(c, x); return false; }
   return false;
 }
 
-/* "+ Module": the saved modules, grouped by their kind */
+/* "+ Module": the saved modules grouped by their kind, then a new module of any kind */
 function addModule(c, btn) {
-  const [r, ci] = at(btn.dataset.addmod), col = rowsOf(c)[r].columns[ci], { B } = c;
-  const mods = B.modules || [];
-  if (!mods.length) { c.menu(btn, [{ label: 'No modules yet', run: () => {} }]); return; }
+  const [r, ci] = at(btn.dataset.addmod), col = rowsOf(c)[r].columns[ci], { B, M } = c;
+  const types = B.module_type_keys;
+  const place = (id) => { if (!col.modules.includes(id)) col.modules.push(id); c.rerender('[data-addmod="' + btn.dataset.addmod + '"]'); c.changed(); };
   const items = [];
+  const mods = M.allModules();
+  if (!mods.length) items.push({ label: 'No modules yet', run: () => {} });
   let group = null;
-  mods.slice().sort((a, b) => ((B.module_types[a.type] || {}).group || '').localeCompare((B.module_types[b.type] || {}).group || '') || a.name.localeCompare(b.name)).forEach((m) => {
-    const g = (B.module_types[m.type] || {}).group || 'Other';
-    if (g !== group) { if (group !== null) items.push('sep'); items.push({ label: g, run: () => {}, heading: true }); group = g; }
+  mods.slice().sort((a, b) => (types[a.type].group).localeCompare(types[b.type].group) || a.name.localeCompare(b.name)).forEach((m) => {
+    const g = types[m.type].group;
+    if (g !== group) { items.push({ label: g, heading: true }); group = g; }
     const placed = col.modules.includes(m.id);
-    items.push({ label: m.name, meta: (B.module_types[m.type] || {}).label || m.type, on: placed, run: () => { if (!placed) { col.modules.push(m.id); c.rerender('[data-addmod="' + btn.dataset.addmod + '"]'); c.changed(); } } });
+    items.push({ label: m.name, meta: types[m.type].label + ' #' + m.id, on: placed, run: () => { if (!placed) place(m.id); } });
   });
-  c.menu(btn, items);
+  items.push('sep', { label: 'New module', icon: 'plus', run: () => {
+    const kinds = [];
+    let g2 = null;
+    Object.entries(types).forEach(([k, t]) => { if (t.group !== g2) { kinds.push({ label: t.group, heading: true }); g2 = t.group; } kinds.push({ label: t.label, run: () => c.newModule(k, place) }); });
+    c.menu(btn, kinds, 260);
+  } });
+  c.menu(btn, items, 260);
 }
 
 /** Dragging a column's edge and the arrow keys on it; the width in the column dialog. */

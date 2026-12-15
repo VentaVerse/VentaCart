@@ -1,0 +1,575 @@
+{
+  "common": {
+    "groups": [
+      { "title": "Module", "fields": [
+        { "key": "module_title", "label": "Title", "kind": "text", "max": 120, "default": "", "optional": true },
+        { "key": "module_title_style", "label": "Title style", "kind": "title" },
+        { "key": "module_hide_title", "label": "Hide the title", "kind": "toggle", "default": false },
+        { "key": "module_scheme", "label": "Color scheme", "kind": "color_scheme" },
+        { "key": "module_width", "label": "Width", "kind": "choice", "options": "width_two", "default": "page" },
+        { "key": "module_margin_top", "label": "Space above", "kind": "spacing" },
+        { "key": "module_margin_bottom", "label": "Space below", "kind": "spacing" },
+        { "key": "module_padding", "label": "Inner spacing", "kind": "spacing" }
+      ] }
+    ]
+  },
+  "types": {
+    "slider": {
+      "label": "Slider", "group": "General purpose",
+      "groups": [
+        { "title": "Layout", "fields": [
+          { "key": "layout", "label": "Layout", "kind": "choice", "options": "slider_layout", "default": "full_width" },
+          { "key": "height_desktop", "label": "Height on desktops", "kind": "number", "min": 160, "max": 1400, "unit": "px", "default": 560 },
+          { "key": "height_tablet", "label": "Height on tablets", "kind": "number", "min": 140, "max": 1200, "unit": "px", "default": 440 },
+          { "key": "height_phone", "label": "Height on phones", "kind": "number", "min": 120, "max": 1000, "unit": "px", "default": 380 }
+        ] },
+        { "title": "Motion", "fields": [
+          { "key": "transition", "label": "Slide transition", "kind": "select", "options": "transitions", "default": "slide" },
+          { "key": "speed", "label": "Transition length", "kind": "number", "min": 100, "max": 4000, "step": 50, "unit": "ms", "default": 700 },
+          { "key": "autoplay", "label": "Play by itself", "kind": "toggle", "default": true },
+          { "key": "delay", "label": "Each slide shows for", "kind": "number", "min": 1000, "max": 30000, "step": 500, "unit": "ms", "default": 6000, "when": [["autoplay", "is", true]] },
+          { "key": "pause_on_hover", "label": "Pause while pointed at", "kind": "toggle", "default": true, "when": [["autoplay", "is", true]] },
+          { "key": "shuffle", "label": "Shuffle the slides", "kind": "toggle", "default": false },
+          { "key": "loop", "label": "Start again after the last", "kind": "toggle", "default": true },
+          { "key": "parallax", "label": "Parallax while scrolling", "kind": "toggle", "default": false }
+        ] },
+        { "title": "Controls", "fields": [
+          { "key": "arrows", "label": "Arrows", "kind": "toggle", "default": true },
+          { "key": "dots", "label": "Dots", "kind": "toggle", "default": true },
+          { "key": "thumbnails", "label": "Thumbnails", "kind": "toggle", "default": false },
+          { "key": "carousel_style", "label": "Arrows and dots style", "kind": "carousel" }
+        ] }
+      ],
+      "slide": [
+        { "key": "name", "label": "Name", "kind": "text", "max": 60, "default": "Slide", "optional": true },
+        { "key": "image", "label": "Image", "kind": "image", "default": "" },
+        { "key": "image_tablet", "label": "Image on tablets", "kind": "image", "default": "", "empty": "Same as desktop" },
+        { "key": "image_phone", "label": "Image on phones", "kind": "image", "default": "", "empty": "Same as tablet" },
+        { "key": "alt", "label": "Image description", "kind": "text", "max": 200, "default": "", "optional": true },
+        { "key": "video", "label": "Video address", "kind": "link", "default": "", "optional": true, "absolute": true },
+        { "key": "link", "label": "Slide goes to", "kind": "link", "default": "", "optional": true },
+        { "key": "duration", "label": "Shows for", "kind": "number", "min": 0, "max": 30000, "step": 500, "unit": "ms", "default": 0, "zero": "As the slider" },
+        { "key": "overlay", "label": "Overlay color", "kind": "color", "role": "background" },
+        { "key": "overlay_on", "label": "Overlay", "kind": "toggle", "default": false }
+      ],
+      "layer": [
+        { "key": "kind", "label": "Layer", "kind": "choice", "options": "layer_kinds", "default": "text" },
+        { "key": "text", "label": "Text", "kind": "textarea", "max": 400, "default": "Headline", "when": [["kind", "is", "text"]] },
+        { "key": "font", "label": "Font", "kind": "font", "when": [["kind", "is", "text"]] },
+        { "key": "size", "label": "Text size", "kind": "font_size", "when": [["kind", "is", "text"]] },
+        { "key": "color", "label": "Color", "kind": "color", "role": "text", "when": [["kind", "not", "image"], ["kind", "not", "video"], ["kind", "not", "button"]] },
+        { "key": "image", "label": "Image", "kind": "image", "default": "", "when": [["kind", "is", "image"]] },
+        { "key": "label", "label": "Button text", "kind": "text", "max": 40, "default": "Shop now", "when": [["kind", "is", "button"]] },
+        { "key": "button", "label": "Button style", "kind": "button", "when": [["kind", "is", "button"]] },
+        { "key": "link", "label": "Goes to", "kind": "link", "default": "", "optional": true, "when": [["kind", "not", "shape"], ["kind", "not", "video"]] },
+        { "key": "video", "label": "Video address", "kind": "link", "default": "", "optional": true, "absolute": true, "when": [["kind", "is", "video"]] },
+        { "key": "product", "label": "Product", "kind": "records", "record": "products", "multiple": false, "when": [["kind", "is", "hotspot"]] },
+        { "key": "width", "label": "Width", "kind": "number", "min": 0, "max": 2000, "unit": "px", "default": 0, "zero": "Natural" },
+        { "key": "height", "label": "Height", "kind": "number", "min": 0, "max": 2000, "unit": "px", "default": 0, "zero": "Natural", "when": [["kind", "is", "shape"]] },
+        { "key": "radius", "label": "Corner rounding", "kind": "number", "min": 0, "max": 999, "unit": "px", "default": 0, "when": [["kind", "is", "shape"]] },
+        { "key": "position", "label": "Position", "kind": "position" },
+        { "key": "show", "label": "Show effect", "kind": "effect", "default_effect": "fade" },
+        { "key": "hide", "label": "Hide effect", "kind": "effect", "default_effect": "none" },
+        { "key": "parallax", "label": "Parallax depth", "kind": "number", "min": 0, "max": 100, "unit": "%", "default": 0 }
+      ]
+    },
+    "banners": {
+      "label": "Banners", "group": "General purpose",
+      "groups": [
+        { "title": "Layout", "fields": [
+          { "key": "layout", "label": "Layout", "kind": "choice", "options": "banner_layout", "default": "row" },
+          { "key": "items_per_row", "label": "Banners per row", "kind": "items_per_row" },
+          { "key": "height", "label": "Height", "kind": "number", "min": 100, "max": 900, "unit": "px", "default": 320 },
+          { "key": "text_position", "label": "Text position", "kind": "select", "options": "nine_points", "default": "bottom_start" }
+        ] },
+        { "title": "Banners", "fields": [
+          { "key": "banners", "label": "Banners", "kind": "list", "one": "banner", "title_field": "heading", "max": 12, "status": true, "fields": [
+            { "key": "image", "label": "Image", "kind": "image", "default": "" },
+            { "key": "image_phone", "label": "Image on phones", "kind": "image", "default": "", "empty": "Same as desktop" },
+            { "key": "alt", "label": "Image description", "kind": "text", "max": 200, "default": "", "optional": true },
+            { "key": "heading", "label": "Heading", "kind": "text", "max": 120, "default": "", "optional": true },
+            { "key": "text", "label": "Text", "kind": "text", "max": 200, "default": "", "optional": true },
+            { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "", "optional": true },
+            { "key": "button", "label": "Button style", "kind": "button" },
+            { "key": "link", "label": "Banner goes to", "kind": "link", "default": "", "optional": true },
+            { "key": "overlay", "label": "Darken the image", "kind": "number", "min": 0, "max": 90, "step": 5, "unit": "%", "default": 0 }
+          ] }
+        ] }
+      ]
+    },
+    "image_with_text": {
+      "label": "Image with text", "group": "General purpose",
+      "groups": [
+        { "title": "Image", "fields": [
+          { "key": "image", "label": "Image", "kind": "image", "default": "" },
+          { "key": "alt", "label": "Image description", "kind": "text", "max": 200, "default": "", "optional": true },
+          { "key": "image_side", "label": "Image side", "kind": "choice", "options": "side", "default": "left" },
+          { "key": "image_width", "label": "Image width", "kind": "number", "min": 30, "max": 70, "step": 5, "unit": "%", "default": 50 }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "heading", "label": "Heading", "kind": "text", "max": 120, "default": "", "optional": true },
+          { "key": "text", "label": "Text", "kind": "richtext", "max": 4000, "default": "" },
+          { "key": "align", "label": "Text up and down", "kind": "choice", "options": "vertical_three", "default": "middle" },
+          { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "", "optional": true },
+          { "key": "button", "label": "Button style", "kind": "button" },
+          { "key": "link", "label": "Button goes to", "kind": "link", "default": "", "optional": true }
+        ] }
+      ]
+    },
+    "shop_the_look": {
+      "label": "Shop the look", "group": "General purpose",
+      "groups": [
+        { "title": "Photo", "fields": [
+          { "key": "image", "label": "Photo", "kind": "image", "default": "" },
+          { "key": "alt", "label": "Photo description", "kind": "text", "max": 200, "default": "", "optional": true },
+          { "key": "image_side", "label": "Photo side", "kind": "choice", "options": "side", "default": "left" },
+          { "key": "numbers", "label": "Number the dots", "kind": "toggle", "default": true }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "heading", "label": "Heading", "kind": "text", "max": 120, "default": "", "optional": true },
+          { "key": "text", "label": "Text", "kind": "textarea", "max": 400, "default": "" },
+          { "key": "product_style", "label": "Product list style", "kind": "product_list" }
+        ] },
+        { "title": "Dots", "fields": [
+          { "key": "dots", "label": "Dots", "kind": "list", "one": "dot", "max": 8, "fields": [
+            { "key": "product", "label": "Product", "kind": "records", "record": "products", "multiple": false },
+            { "key": "x", "label": "Across", "kind": "number", "min": 0, "max": 100, "unit": "%", "default": 50 },
+            { "key": "y", "label": "Down", "kind": "number", "min": 0, "max": 100, "unit": "%", "default": 50 }
+          ] }
+        ] }
+      ]
+    },
+    "store_promises": {
+      "label": "Store promises", "group": "General purpose",
+      "groups": [
+        { "title": "Layout", "fields": [
+          { "key": "layout", "label": "Layout", "kind": "choice", "options": "promise_layout", "default": "row" },
+          { "key": "style", "label": "Info block style", "kind": "info_block" },
+          { "key": "icon_size", "label": "Icon size", "kind": "number", "min": 12, "max": 80, "unit": "px", "default": 28 },
+          { "key": "icon_color", "label": "Icon color", "kind": "color", "role": "accent" }
+        ] },
+        { "title": "Promises", "fields": [
+          { "key": "promises", "label": "Promises", "kind": "list", "one": "promise", "title_field": "title", "max": 8, "status": true, "fields": [
+            { "key": "icon", "label": "Icon", "kind": "icon", "default": "truck" },
+            { "key": "title", "label": "Title", "kind": "text", "max": 60, "default": "" },
+            { "key": "text", "label": "Text", "kind": "text", "max": 160, "default": "", "optional": true },
+            { "key": "link", "label": "Goes to", "kind": "link", "default": "", "optional": true }
+          ] }
+        ] }
+      ]
+    },
+    "text": {
+      "label": "Text", "group": "General purpose",
+      "groups": [
+        { "title": "Text", "fields": [
+          { "key": "heading", "label": "Heading", "kind": "text", "max": 160, "default": "", "optional": true },
+          { "key": "text", "label": "Text", "kind": "richtext", "max": 8000, "default": "" },
+          { "key": "align", "label": "Align", "kind": "choice", "options": "horizontal_align", "default": "start" },
+          { "key": "width", "label": "Text width", "kind": "choice", "options": "text_width", "default": "medium" }
+        ] },
+        { "title": "Button", "fields": [
+          { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "", "optional": true },
+          { "key": "button", "label": "Button style", "kind": "button" },
+          { "key": "link", "label": "Button goes to", "kind": "link", "default": "", "optional": true }
+        ] }
+      ]
+    },
+    "customer_reviews": {
+      "label": "Customer reviews", "group": "General purpose",
+      "groups": [
+        { "title": "Layout", "fields": [
+          { "key": "layout", "label": "Layout", "kind": "choice", "options": "review_layout", "default": "grid" },
+          { "key": "items_per_row", "label": "Reviews per row", "kind": "items_per_row", "when": [["layout", "not", "large"]] },
+          { "key": "carousel_style", "label": "Carousel style", "kind": "carousel", "when": [["layout", "is", "carousel"]] },
+          { "key": "stars", "label": "Show the stars", "kind": "toggle", "default": true },
+          { "key": "star_color", "label": "Star color", "kind": "color", "role": "accent", "when": [["stars", "is", true]] }
+        ] },
+        { "title": "Reviews", "fields": [
+          { "key": "reviews", "label": "Reviews", "kind": "list", "one": "review", "title_field": "name", "max": 12, "status": true, "fields": [
+            { "key": "text", "label": "Review", "kind": "textarea", "max": 600, "default": "" },
+            { "key": "name", "label": "First name", "kind": "text", "max": 40, "default": "" },
+            { "key": "city", "label": "City", "kind": "text", "max": 60, "default": "", "optional": true },
+            { "key": "stars", "label": "Stars", "kind": "number", "min": 1, "max": 5, "default": 5 },
+            { "key": "photo", "label": "Photo", "kind": "image", "default": "" }
+          ] }
+        ] }
+      ]
+    },
+    "newsletter": {
+      "label": "Newsletter", "group": "General purpose",
+      "groups": [
+        { "title": "Text", "fields": [
+          { "key": "heading", "label": "Heading", "kind": "text", "max": 120, "default": "Get our news", "optional": true },
+          { "key": "text", "label": "Text", "kind": "textarea", "max": 400, "default": "" },
+          { "key": "placeholder", "label": "Field hint", "kind": "text", "max": 60, "default": "Your email" },
+          { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "Subscribe" },
+          { "key": "thanks", "label": "Thank-you message", "kind": "text", "max": 160, "default": "Thanks for subscribing." }
+        ] },
+        { "title": "Look", "fields": [
+          { "key": "layout", "label": "Layout", "kind": "choice", "options": "form_layout", "default": "inline" },
+          { "key": "field_style", "label": "Field style", "kind": "form_field" },
+          { "key": "button", "label": "Button style", "kind": "button" }
+        ] }
+      ]
+    },
+    "contact_details": {
+      "label": "Contact details", "group": "General purpose",
+      "groups": [
+        { "title": "Shows", "fields": [
+          { "key": "address", "label": "Address", "kind": "toggle", "default": true },
+          { "key": "phone", "label": "Phone", "kind": "toggle", "default": true },
+          { "key": "email", "label": "Email", "kind": "toggle", "default": true },
+          { "key": "hours", "label": "Opening hours", "kind": "text", "max": 160, "default": "", "optional": true },
+          { "key": "map", "label": "Map link", "kind": "link", "default": "", "optional": true, "absolute": true }
+        ] },
+        { "title": "Look", "fields": [
+          { "key": "icons", "label": "Icons", "kind": "toggle", "default": true },
+          { "key": "style", "label": "Info block style", "kind": "info_block" }
+        ] }
+      ]
+    },
+    "logo": {
+      "label": "Logo", "group": "General purpose",
+      "groups": [
+        { "title": "Logo", "fields": [
+          { "key": "image", "label": "Logo", "kind": "image", "default": "", "empty": "The store's logo" },
+          { "key": "width", "label": "Width", "kind": "number", "min": 20, "max": 600, "unit": "px", "default": 160 },
+          { "key": "align", "label": "Align", "kind": "choice", "options": "horizontal_align", "default": "start" },
+          { "key": "link", "label": "Goes to", "kind": "link", "default": "/", "optional": true }
+        ] }
+      ]
+    },
+    "divider": {
+      "label": "Divider", "group": "General purpose",
+      "groups": [
+        { "title": "Line", "fields": [
+          { "key": "line", "label": "Line", "kind": "choice", "options": "divider_line", "default": "solid" },
+          { "key": "color", "label": "Color", "kind": "color", "role": "lines", "when": [["line", "not", "space"]] },
+          { "key": "thickness", "label": "Thickness", "kind": "number", "min": 1, "max": 12, "unit": "px", "default": 1, "when": [["line", "not", "space"]] },
+          { "key": "length", "label": "Length", "kind": "choice", "options": "divider_length", "default": "full", "when": [["line", "not", "space"]] },
+          { "key": "space", "label": "Space around", "kind": "spacing" }
+        ] }
+      ]
+    },
+    "gallery": {
+      "label": "Gallery", "group": "General purpose",
+      "groups": [
+        { "title": "Layout", "fields": [
+          { "key": "items_per_row", "label": "Photos per row", "kind": "items_per_row" },
+          { "key": "ratio", "label": "Photo shape", "kind": "choice", "options": "card_ratio", "default": "square" },
+          { "key": "carousel", "label": "Show as a carousel", "kind": "toggle", "default": false },
+          { "key": "carousel_style", "label": "Carousel style", "kind": "carousel", "when": [["carousel", "is", true]] },
+          { "key": "lightbox", "label": "Open larger when clicked", "kind": "toggle", "default": true }
+        ] },
+        { "title": "Photos", "fields": [
+          { "key": "photos", "label": "Photos", "kind": "list", "one": "photo", "title_field": "caption", "max": 40, "fields": [
+            { "key": "image", "label": "Photo", "kind": "image", "default": "" },
+            { "key": "alt", "label": "Photo description", "kind": "text", "max": 200, "default": "", "optional": true },
+            { "key": "caption", "label": "Caption", "kind": "text", "max": 120, "default": "", "optional": true },
+            { "key": "link", "label": "Goes to", "kind": "link", "default": "", "optional": true }
+          ] }
+        ] }
+      ]
+    },
+    "countdown": {
+      "label": "Countdown", "group": "General purpose",
+      "groups": [
+        { "title": "Countdown", "fields": [
+          { "key": "ends_at", "label": "Ends at", "kind": "datetime", "default": "" },
+          { "key": "heading", "label": "Heading", "kind": "text", "max": 120, "default": "", "optional": true },
+          { "key": "text", "label": "Text", "kind": "textarea", "max": 400, "default": "" },
+          { "key": "units", "label": "Shows", "kind": "checks", "options": "countdown_units", "default": ["days", "hours", "minutes", "seconds"] },
+          { "key": "digits", "label": "Digits color", "kind": "color", "role": "accent" },
+          { "key": "after", "label": "When it ends", "kind": "choice", "options": "countdown_after", "default": "hide" },
+          { "key": "ended_text", "label": "Message after the end", "kind": "text", "max": 160, "default": "", "optional": true, "when": [["after", "is", "message"]] }
+        ] },
+        { "title": "Button", "fields": [
+          { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "", "optional": true },
+          { "key": "button", "label": "Button style", "kind": "button" },
+          { "key": "link", "label": "Button goes to", "kind": "link", "default": "", "optional": true }
+        ] }
+      ]
+    },
+    "products": {
+      "label": "Products", "group": "Catalog",
+      "groups": [
+        { "title": "Products", "fields": [
+          { "key": "source", "label": "Products from", "kind": "select", "options": "product_sources", "default": "best_sellers" },
+          { "key": "products", "label": "Products", "kind": "records", "record": "products", "multiple": true, "max": 48, "when": [["source", "is", "hand_picked"]] },
+          { "key": "category", "label": "Category", "kind": "records", "record": "categories", "multiple": false, "when": [["source", "is", "category"]] },
+          { "key": "brand", "label": "Brand", "kind": "records", "record": "brands", "multiple": false, "when": [["source", "is", "brand"]] },
+          { "key": "limit", "label": "How many", "kind": "number", "min": 1, "max": 48, "default": 8 },
+          { "key": "sort", "label": "Order", "kind": "select", "options": "product_sort", "default": "default" },
+          { "key": "hide_out_of_stock", "label": "Hide out of stock", "kind": "toggle", "default": false }
+        ] },
+        { "title": "Tabs", "fields": [
+          { "key": "tabs", "label": "Tabs", "kind": "list", "one": "tab", "title_field": "title", "max": 8, "fields": [
+            { "key": "title", "label": "Tab title", "kind": "text", "max": 60, "default": "" },
+            { "key": "source", "label": "Products from", "kind": "select", "options": "product_sources", "default": "latest" },
+            { "key": "products", "label": "Products", "kind": "records", "record": "products", "multiple": true, "max": 48, "when": [["source", "is", "hand_picked"]] },
+            { "key": "category", "label": "Category", "kind": "records", "record": "categories", "multiple": false, "when": [["source", "is", "category"]] },
+            { "key": "brand", "label": "Brand", "kind": "records", "record": "brands", "multiple": false, "when": [["source", "is", "brand"]] },
+            { "key": "limit", "label": "How many", "kind": "number", "min": 1, "max": 48, "default": 8 },
+            { "key": "sort", "label": "Order", "kind": "select", "options": "product_sort", "default": "default" },
+            { "key": "hide_out_of_stock", "label": "Hide out of stock", "kind": "choice", "options": "inherit_yes_no", "default": "inherit" }
+          ] },
+          { "key": "tabs_style", "label": "Tabs style", "kind": "tabs" }
+        ] },
+        { "title": "Display", "fields": [
+          { "key": "display", "label": "Show as", "kind": "choice", "options": "product_display", "default": "grid" },
+          { "key": "grid_style", "label": "Product grid style", "kind": "product_grid", "when": [["display", "not", "compact"]] },
+          { "key": "list_style", "label": "Product list style", "kind": "product_list", "when": [["display", "is", "compact"]] },
+          { "key": "items_per_row", "label": "Products per row", "kind": "items_per_row", "when": [["display", "not", "spotlight"]] },
+          { "key": "carousel_style", "label": "Carousel style", "kind": "carousel", "when": [["display", "is", "carousel"]] },
+          { "key": "view_all_label", "label": "View all text", "kind": "text", "max": 40, "default": "", "optional": true },
+          { "key": "view_all_link", "label": "View all goes to", "kind": "link", "default": "", "optional": true }
+        ] }
+      ]
+    },
+    "categories": {
+      "label": "Categories", "group": "Catalog",
+      "groups": [
+        { "title": "Categories", "fields": [
+          { "key": "source", "label": "Categories", "kind": "choice", "options": "category_sources", "default": "chosen" },
+          { "key": "categories", "label": "Chosen", "kind": "records", "record": "categories", "multiple": true, "max": 24, "when": [["source", "is", "chosen"]] },
+          { "key": "parent", "label": "Inside", "kind": "records", "record": "categories", "multiple": false, "when": [["source", "is", "children"]] }
+        ] },
+        { "title": "Display", "fields": [
+          { "key": "display", "label": "Show as", "kind": "choice", "options": "category_display", "default": "cards" },
+          { "key": "items_per_row", "label": "Per row", "kind": "items_per_row" },
+          { "key": "ratio", "label": "Photo shape", "kind": "choice", "options": "card_ratio", "default": "square", "when": [["display", "not", "chips"]] },
+          { "key": "subcategories", "label": "List their subcategories", "kind": "toggle", "default": false }
+        ] }
+      ]
+    },
+    "brand_logos": {
+      "label": "Brand logos", "group": "Catalog",
+      "groups": [
+        { "title": "Brands", "fields": [
+          { "key": "source", "label": "Brands", "kind": "choice", "options": "brand_sources", "default": "all" },
+          { "key": "brands", "label": "Chosen", "kind": "records", "record": "brands", "multiple": true, "max": 40, "when": [["source", "is", "chosen"]] },
+          { "key": "limit", "label": "How many", "kind": "number", "min": 1, "max": 60, "default": 12, "when": [["source", "is", "all"]] }
+        ] },
+        { "title": "Display", "fields": [
+          { "key": "logo_size", "label": "Logo size", "kind": "choice", "options": "three_sizes", "default": "large" },
+          { "key": "gray", "label": "Gray until pointed at", "kind": "toggle", "default": false },
+          { "key": "items_per_row", "label": "Logos per row", "kind": "items_per_row" },
+          { "key": "carousel", "label": "Show as a carousel", "kind": "toggle", "default": false },
+          { "key": "carousel_style", "label": "Carousel style", "kind": "carousel", "when": [["carousel", "is", true]] }
+        ] }
+      ]
+    },
+    "filter": {
+      "label": "Filter", "group": "Catalog",
+      "groups": [
+        { "title": "Filters", "fields": [
+          { "key": "filters", "label": "Filters and their order", "kind": "blocks", "options": "filters",
+            "default": [{ "key": "price", "on": true }, { "key": "brand", "on": true }, { "key": "availability", "on": true }, { "key": "on_sale", "on": true }, { "key": "tags", "on": false }, { "key": "attributes", "on": true }] },
+          { "key": "open", "label": "Filters start", "kind": "choice", "options": "filter_open", "default": "first" },
+          { "key": "counts", "label": "Show how many match", "kind": "toggle", "default": true },
+          { "key": "price_fields", "label": "Price as from and to fields", "kind": "toggle", "default": true }
+        ] },
+        { "title": "Look", "fields": [
+          { "key": "field_style", "label": "Field style", "kind": "form_field" },
+          { "key": "button", "label": "Apply button style", "kind": "button" },
+          { "key": "phone_drawer", "label": "A drawer on phones", "kind": "toggle", "default": true }
+        ] }
+      ]
+    },
+    "links_menu": {
+      "label": "Links menu", "group": "Menus",
+      "groups": [
+        { "title": "Links", "fields": [
+          { "key": "menu", "label": "Menu", "kind": "theme_menu", "default": "store:footer" },
+          { "key": "direction", "label": "Direction", "kind": "choice", "options": "direction", "default": "vertical" },
+          { "key": "style", "label": "Menu style", "kind": "menu" },
+          { "key": "icons", "label": "Show the items' icons", "kind": "toggle", "default": true }
+        ] }
+      ]
+    },
+    "icons": {
+      "label": "Icons", "group": "Menus",
+      "groups": [
+        { "title": "Icons", "fields": [
+          { "key": "set", "label": "Shows", "kind": "choice", "options": "icon_sets", "default": "social" },
+          { "key": "social", "label": "Social links", "kind": "list", "one": "link", "title_field": "network", "max": 12, "when": [["set", "is", "social"]], "fields": [
+            { "key": "network", "label": "Network", "kind": "select", "options": "networks", "default": "facebook" },
+            { "key": "url", "label": "Address", "kind": "link", "default": "", "absolute": true }
+          ] },
+          { "key": "payments", "label": "Payment methods", "kind": "checks", "options": "payments", "default": ["cod", "gcash", "maya", "visa", "mastercard", "bank"], "when": [["set", "is", "payment"]] }
+        ] },
+        { "title": "Look", "fields": [
+          { "key": "size", "label": "Size", "kind": "number", "min": 12, "max": 64, "unit": "px", "default": 24 },
+          { "key": "color", "label": "Color", "kind": "color", "role": "text" },
+          { "key": "shape", "label": "Shape", "kind": "choice", "options": "icon_shape", "default": "plain" }
+        ] }
+      ]
+    },
+    "category_menu": {
+      "label": "Category menu", "group": "Menus",
+      "groups": [
+        { "title": "Categories", "fields": [
+          { "key": "root", "label": "Starts from", "kind": "choice", "options": "category_root", "default": "top" },
+          { "key": "parent", "label": "Inside", "kind": "records", "record": "categories", "multiple": false, "when": [["root", "is", "children"]] },
+          { "key": "depth", "label": "Levels", "kind": "number", "min": 1, "max": 3, "default": 2 },
+          { "key": "style", "label": "Menu style", "kind": "menu" },
+          { "key": "open_current", "label": "Open the current category", "kind": "toggle", "default": true }
+        ] }
+      ]
+    },
+    "blog_posts": {
+      "label": "Blog posts", "group": "Blog",
+      "groups": [
+        { "title": "Posts", "fields": [
+          { "key": "source", "label": "Posts", "kind": "choice", "options": "post_sources", "default": "latest" },
+          { "key": "category", "label": "Category", "kind": "records", "record": "blog-categories", "multiple": false, "when": [["source", "is", "category"]] },
+          { "key": "posts", "label": "Chosen", "kind": "records", "record": "blog-posts", "multiple": true, "max": 24, "when": [["source", "is", "hand_picked"]] },
+          { "key": "limit", "label": "How many", "kind": "number", "min": 1, "max": 24, "default": 3 }
+        ] },
+        { "title": "Display", "fields": [
+          { "key": "display", "label": "Show as", "kind": "choice", "options": "post_display", "default": "grid" },
+          { "key": "grid_style", "label": "Post grid style", "kind": "post_grid", "when": [["display", "not", "list"]] },
+          { "key": "list_style", "label": "Post list style", "kind": "post_list", "when": [["display", "is", "list"]] },
+          { "key": "items_per_row", "label": "Posts per row", "kind": "items_per_row", "when": [["display", "not", "list"]] },
+          { "key": "carousel_style", "label": "Carousel style", "kind": "carousel", "when": [["display", "is", "carousel"]] }
+        ] }
+      ]
+    },
+    "blog_categories": {
+      "label": "Blog categories", "group": "Blog",
+      "groups": [
+        { "title": "Categories", "fields": [
+          { "key": "source", "label": "Categories", "kind": "choice", "options": "brand_sources", "default": "all" },
+          { "key": "categories", "label": "Chosen", "kind": "records", "record": "blog-categories", "multiple": true, "max": 24, "when": [["source", "is", "chosen"]] },
+          { "key": "display", "label": "Show as", "kind": "choice", "options": "list_or_chips", "default": "list" },
+          { "key": "style", "label": "Menu style", "kind": "menu" }
+        ] }
+      ]
+    },
+    "blog_search": {
+      "label": "Blog search", "group": "Blog",
+      "groups": [
+        { "title": "Search", "fields": [
+          { "key": "placeholder", "label": "Field hint", "kind": "text", "max": 60, "default": "Search the blog" },
+          { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "", "optional": true },
+          { "key": "field_style", "label": "Field style", "kind": "form_field" },
+          { "key": "button", "label": "Button style", "kind": "button" }
+        ] }
+      ]
+    },
+    "announcement_bar": {
+      "label": "Announcement bar", "group": "Special purpose",
+      "groups": [
+        { "title": "Messages", "fields": [
+          { "key": "messages", "label": "Messages", "kind": "list", "one": "message", "title_field": "text", "max": 10, "status": true, "fields": [
+            { "key": "text", "label": "Message", "kind": "text", "max": 255, "default": "" },
+            { "key": "icon", "label": "Icon", "kind": "icon", "default": "" },
+            { "key": "link", "label": "Goes to", "kind": "link", "default": "", "optional": true }
+          ] }
+        ] },
+        { "title": "Motion", "fields": [
+          { "key": "motion", "label": "Messages", "kind": "choice", "options": "announcement_motion", "default": "fade" },
+          { "key": "seconds", "label": "Each shows for", "kind": "number", "min": 2, "max": 30, "unit": "s", "default": 5, "when": [["motion", "not", "static"]] },
+          { "key": "close", "label": "Can be closed", "kind": "toggle", "default": false },
+          { "key": "size", "label": "Text size", "kind": "font_size" }
+        ] }
+      ]
+    },
+    "popup": {
+      "label": "Popup", "group": "Special purpose",
+      "groups": [
+        { "title": "Content", "fields": [
+          { "key": "image", "label": "Image", "kind": "image", "default": "" },
+          { "key": "heading", "label": "Heading", "kind": "text", "max": 120, "default": "", "optional": true },
+          { "key": "text", "label": "Text", "kind": "richtext", "max": 4000, "default": "" },
+          { "key": "button_label", "label": "Button text", "kind": "text", "max": 40, "default": "", "optional": true },
+          { "key": "button", "label": "Button style", "kind": "button" },
+          { "key": "link", "label": "Button goes to", "kind": "link", "default": "", "optional": true }
+        ] },
+        { "title": "When it opens", "fields": [
+          { "key": "trigger", "label": "Opens", "kind": "choice", "options": "popup_trigger", "default": "delay" },
+          { "key": "delay", "label": "After", "kind": "number", "min": 0, "max": 120, "unit": "s", "default": 5, "when": [["trigger", "is", "delay"]] },
+          { "key": "again_after", "label": "Show again after", "kind": "number", "min": 0, "max": 365, "unit": "days", "default": 7 },
+          { "key": "width", "label": "Width", "kind": "number", "min": 280, "max": 1200, "unit": "px", "default": 560 },
+          { "key": "close_outside", "label": "Close when clicking outside", "kind": "toggle", "default": true }
+        ] }
+      ]
+    },
+    "mobile_bottom_bar": {
+      "label": "Mobile bottom bar", "group": "Special purpose",
+      "groups": [
+        { "title": "Items", "fields": [
+          { "key": "items", "label": "Items", "kind": "list", "one": "item", "title_field": "label", "max": 6, "status": true, "fields": [
+            { "key": "kind", "label": "Opens", "kind": "select", "options": "bar_items", "default": "home" },
+            { "key": "label", "label": "Label", "kind": "text", "max": 24, "default": "" },
+            { "key": "icon", "label": "Icon", "kind": "icon", "default": "home" },
+            { "key": "link", "label": "Goes to", "kind": "link", "default": "", "when": [["kind", "is", "link"]] }
+          ] }
+        ] },
+        { "title": "Look", "fields": [
+          { "key": "labels", "label": "Show labels", "kind": "toggle", "default": true },
+          { "key": "icon_size", "label": "Icon size", "kind": "number", "min": 14, "max": 40, "unit": "px", "default": 22 },
+          { "key": "active_color", "label": "Current page color", "kind": "color", "role": "accent" }
+        ] }
+      ]
+    },
+    "notice": {
+      "label": "Notice", "group": "Special purpose",
+      "groups": [
+        { "title": "Notice", "fields": [
+          { "key": "text", "label": "Text", "kind": "richtext", "max": 2000, "default": "" },
+          { "key": "icon", "label": "Icon", "kind": "icon", "default": "info" },
+          { "key": "tone", "label": "Tone", "kind": "choice", "options": "notice_tone", "default": "info" },
+          { "key": "dismissible", "label": "Can be closed", "kind": "toggle", "default": true },
+          { "key": "link", "label": "Goes to", "kind": "link", "default": "", "optional": true }
+        ] }
+      ]
+    }
+  },
+  "options": {
+    "slider_layout": [["full_width", "Full width"], ["boxed", "Boxed"], ["full_screen", "Full screen"]],
+    "transitions": [["slide", "Slide"], ["fade", "Fade"], ["stack", "Stack"], ["mask", "Mask"], ["scale", "Scale"], ["flow", "Flow"], ["wave", "Wave"], ["focus", "Focus"], ["parallax", "Parallax"]],
+    "layer_kinds": [["text", "Text"], ["image", "Image"], ["button", "Button"], ["shape", "Shape"], ["video", "Video"], ["hotspot", "Hotspot"]],
+    "effects": [["none", "None"], ["fade", "Fade"], ["left", "From the left"], ["right", "From the right"], ["top", "From the top"], ["bottom", "From the bottom"], ["back", "From the back"], ["front", "From the front"], ["rotate", "Rotate"], ["skew", "Skew"]],
+    "easing": [["ease", "Smooth"], ["linear", "Even"], ["ease-in", "Speed up"], ["ease-out", "Slow down"], ["back", "Overshoot"], ["bounce", "Bounce"]],
+    "anchors": [["top_start", "Top left"], ["top_center", "Top"], ["top_end", "Top right"], ["middle_start", "Left"], ["middle_center", "Center"], ["middle_end", "Right"], ["bottom_start", "Bottom left"], ["bottom_center", "Bottom"], ["bottom_end", "Bottom right"]],
+    "nine_points": [["top_start", "Top left"], ["top_center", "Top"], ["top_end", "Top right"], ["middle_start", "Left"], ["middle_center", "Center"], ["middle_end", "Right"], ["bottom_start", "Bottom left"], ["bottom_center", "Bottom"], ["bottom_end", "Bottom right"]],
+    "banner_layout": [["row", "In a row"], ["grid", "Grid"], ["mosaic", "Mosaic"]],
+    "side": [["left", "Left"], ["right", "Right"]],
+    "vertical_three": [["top", "Top"], ["middle", "Middle"], ["bottom", "Bottom"]],
+    "promise_layout": [["row", "In a row"], ["columns", "Columns"], ["centered", "Centered"]],
+    "horizontal_align": [["start", "Start"], ["center", "Center"], ["end", "End"]],
+    "text_width": [["narrow", "Narrow"], ["medium", "Medium"], ["wide", "Wide"]],
+    "review_layout": [["grid", "Grid"], ["carousel", "Carousel"], ["large", "One at a time"]],
+    "form_layout": [["inline", "Side by side"], ["stacked", "Stacked"]],
+    "divider_line": [["solid", "Line"], ["dashed", "Dashes"], ["dotted", "Dots"], ["space", "Space only"]],
+    "divider_length": [["full", "Full"], ["page", "Page width"], ["short", "Short"]],
+    "card_ratio": [["square", "Square"], ["portrait", "Portrait"], ["tall", "Tall"], ["landscape", "Landscape"]],
+    "countdown_units": [["days", "Days"], ["hours", "Hours"], ["minutes", "Minutes"], ["seconds", "Seconds"]],
+    "countdown_after": [["hide", "Hide the module"], ["zeros", "Stay at zero"], ["message", "Show a message"]],
+    "product_sources": [["hand_picked", "Hand picked"], ["best_sellers", "Best sellers"], ["most_viewed", "Most viewed"], ["latest", "Latest"], ["specials", "Specials"], ["category", "A category"], ["brand", "A brand"], ["related", "Related (product pages)"], ["recently_viewed", "Recently viewed"]],
+    "product_sort": [["default", "As the source orders them"], ["newest", "Newest first"], ["price_low", "Price, low to high"], ["price_high", "Price, high to low"], ["name", "Name"], ["random", "Random"]],
+    "inherit_yes_no": [["inherit", "As the module"], ["yes", "Hide"], ["no", "Show"]],
+    "product_display": [["grid", "Grid"], ["carousel", "Carousel"], ["spotlight", "Spotlight"], ["compact", "Compact list"]],
+    "category_sources": [["chosen", "Chosen"], ["top", "Top level"], ["children", "Inside a category"]],
+    "category_display": [["cards", "Cards"], ["circles", "Circles"], ["text_over", "Text over the photo"], ["chips", "Chips"]],
+    "brand_sources": [["all", "All"], ["chosen", "Chosen"]],
+    "three_sizes": [["small", "Small"], ["medium", "Medium"], ["large", "Large"]],
+    "filters": [["price", "Price"], ["brand", "Brand"], ["availability", "Availability"], ["on_sale", "On sale"], ["tags", "Tags"], ["attributes", "Attributes"]],
+    "filter_open": [["all", "All open"], ["first", "First open"], ["closed", "All closed"]],
+    "direction": [["vertical", "Down"], ["horizontal", "Across"]],
+    "icon_sets": [["social", "Social links"], ["payment", "Payment methods"]],
+    "networks": [["facebook", "Facebook"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["youtube", "YouTube"], ["x", "X"], ["pinterest", "Pinterest"], ["linkedin", "LinkedIn"], ["whatsapp", "WhatsApp"], ["viber", "Viber"], ["messenger", "Messenger"], ["shopee", "Shopee"], ["lazada", "Lazada"]],
+    "payments": [["cod", "Cash on delivery"], ["gcash", "GCash"], ["maya", "Maya"], ["visa", "Visa"], ["mastercard", "Mastercard"], ["bank", "Bank transfer"]],
+    "icon_shape": [["plain", "Plain"], ["circle", "Circle"], ["square", "Square"]],
+    "category_root": [["top", "Top level"], ["children", "Inside a category"]],
+    "post_sources": [["latest", "Latest"], ["category", "A category"], ["hand_picked", "Hand picked"]],
+    "post_display": [["grid", "Grid"], ["list", "List"], ["carousel", "Carousel"]],
+    "list_or_chips": [["list", "List"], ["chips", "Chips"]],
+    "announcement_motion": [["fade", "Fade one by one"], ["slide", "Slide one by one"], ["marquee", "Scroll across"], ["static", "Stay still"]],
+    "popup_trigger": [["load", "When the page opens"], ["delay", "After a delay"], ["exit", "When leaving the page"]],
+    "bar_items": [["home", "Home"], ["categories", "Categories"], ["search", "Search"], ["cart", "Cart"], ["account", "Account"], ["wishlist", "Wishlist"], ["link", "A link"]],
+    "notice_tone": [["info", "Information"], ["good", "Good news"], ["warn", "Warning"]],
+    "width_two": [["page", "Page width"], ["full", "Full width"]]
+  }
+}

@@ -9,6 +9,8 @@ import * as M from './model.js';
 import { area, group, row, bindArea, numberControl } from './field-area.js';
 import { rowsArea, rowsClick, bindRows } from './rows.js';
 import { menuArea, menuClick, menuInput, menuChange, storeMenuArea } from './menus.js';
+import { statusMarks } from './rows.js';
+import { sliderArea, sliderClick, bindSlider } from './slider.js';
 import { rowSample, editorSample, hasSample, valueText, lead, roleLead } from './samples.js';
 
 const SCREENS = [['desktop', 'Desktop', 'monitor'], ['laptop', 'Laptop', 'laptop'], ['tablet', 'Tablet', 'tablet'], ['phone', 'Phone', 'phone']];
@@ -61,7 +63,8 @@ function renderList() {
   const all = listAll(t);
   const rows = all.filter((v) => !q || v.name.toLowerCase().includes(q) || valueText(t, v).toLowerCase().includes(q));
   let body;
-  if (!rows.length) body = '<div class="empty"><p class="empty__title">No ' + esc(T(t).label.toLowerCase()) + ' match "' + esc(query.trim()) + '"</p><button type="button" class="btn btn--secondary empty__act" data-clear>Clear search</button></div>';
+  if (!all.length) body = '<div class="empty"><p class="empty__title">No ' + esc(T(t).label.toLowerCase()) + ' yet</p><button type="button" class="btn btn--secondary empty__act" data-add>' + icon('plus') + '<span>Add ' + esc(T(t).one) + '</span></button></div>';
+  else if (!rows.length) body = '<div class="empty"><p class="empty__title">No ' + esc(T(t).label.toLowerCase()) + ' match "' + esc(query.trim()) + '"</p><button type="button" class="btn btn--secondary empty__act" data-clear>Clear search</button></div>';
   else body = '<ul class="xp-rows">' + rows.map((v) => rowHTML(t, v)).join('') + '</ul>';
   root.querySelector('#xp-lists').innerHTML = '<section class="sheet xp-list"><header class="xp-list__head"><h2 class="sheet__title">' + esc(T(t).label) + '</h2></header>' + body + '</section>';
 }
@@ -69,7 +72,7 @@ function rowHTML(t, v) {
   const on = ed && ed.t === t && ed.id === v.id;
   return '<li class="xp-row' + (on ? ' is-on' : '') + '" data-id="' + v.id + '">' +
     '<button type="button" class="xp-row__main" data-edit' + (on ? ' aria-current="true"' : '') + '>' + (t === 'color' ? '<span class="xp-row__sample">' + rowSample(t, v) + '</span>' : '') +
-    '<span class="xp-row__text"><span class="xp-row__line"><span class="xp-row__name">' + esc(v.name) + '</span></span></span></button>' +
+    '<span class="xp-row__text"><span class="xp-row__line"><span class="xp-row__name">' + esc(v.name) + '</span>' + (v.number ? '<span class="xp-num">#' + v.number + '</span>' : '') + '</span></span></button>' +
     '<button type="button" class="btn btn--ghost btn--row btn--icon xp-row__menu" data-menu aria-label="More for ' + esc(v.name) + '" aria-haspopup="menu">' + icon('dots') + '</button></li>';
 }
 
@@ -87,7 +90,7 @@ async function listClick(e) {
       { label: 'Edit', icon: 'pencil', run: async () => { if (ed && ed.id === id) { if (narrow()) openSheet(); return; } if (await leaveOk()) open(pageType, id); } },
       ...(v.store ? [] : [{ label: 'Duplicate', icon: 'copy', run: () => duplicate(pageType, id) }]),
       ...(v.is_default ? [] : ['sep', { label: 'Delete', icon: 'trash', bad: true, run: () => del(pageType, id) }]),
-    ]);
+    ], 180);
     return;
   }
   if (e.target.closest('[data-edit]')) {
@@ -184,6 +187,7 @@ function renderPane(e) {
     '<form class="xp-ed" novalidate>' +
     '<header class="xp-ed__head"><button type="button" class="btn btn--ghost btn--icon xp-ed__back" data-back aria-label="Back to the list">' + icon('left') + '</button>' +
     '<div class="xp-ed__titles"><h2 class="xp-ed__title">' + esc(title) + '</h2>' + (v && v.is_default ? '<span class="xm xm--own">Default</span>' : '') +
+    (v && v.number ? '<button type="button" class="xp-num xp-num--copy" data-copynum="' + v.number + '" title="Copy .module-' + v.number + ' for custom CSS" aria-label="Module number ' + v.number + '. Copy .module-' + v.number + '">#' + v.number + '</button>' : '') +
     '<span class="xm xm--unsaved" data-state hidden>Unsaved</span></div>' +
     '<div class="xp-ed__acts">' +
     (v && !inPop ? '<button type="button" class="btn btn--ghost btn--icon" data-dup aria-label="Duplicate ' + esc(v.name) + '">' + icon('copy') + '</button>' +
@@ -202,6 +206,7 @@ function renderPane(e) {
   bindArea(form);
   bind(form, e);
   if (t === 'footer') bindRows(ctx(e), form);
+  if (t === 'slider') bindSlider(ctx(e), form);
   drawSample(e);
   syncState(e);
   const nb = pane.querySelector('.xp-ed__body');
@@ -289,6 +294,8 @@ function settingsGroups(e) {
     }))];
   }
   if (t === 'items_per_row') return [name].concat(itemsGroups(e));
+  if (t === 'slider') return sliderArea(ctx(e), name);
+  if (M.isModule(t)) return [name].concat(styleGroups(e), statusGroups(e));
   if (M.isSchema(t)) return [name].concat(styleGroups(e));
   if (t === 'footer') return [name].concat(rowsArea(ctx(e)));
   if (t === 'theme_menu') return [name].concat(menuArea(ctx(e)));
@@ -380,6 +387,7 @@ function schemaGroups(e, schema, values, prefix) {
   return [bar].concat(groupsHtml);
 }
 function styleGroups(e) { return schemaGroups(e, e.t, e.draft.settings, ''); }
+function statusGroups(e) { return schemaGroups(e, 'status', e.draft.settings.status || {}, 'status.'); }
 
 function styleField(e, f, bare, values, prefix) {
   values = values || e.draft.settings; prefix = prefix || '';
@@ -416,6 +424,13 @@ function styleField(e, f, bare, values, prefix) {
     return row(path, f.label, '<div class="xf-checks" role="group" aria-labelledby="' + lid + '">' + opts.map(([k, l]) => '<label class="xf-check"><input type="checkbox" class="check" data-checks="' + esc(path) + '" data-num-values="' + (f.kind === 'customer_groups' ? '1' : '') + '" value="' + esc(k) + '"' + (on.includes(String(k)) ? ' checked' : '') + '><span>' + esc(l) + '</span></label>').join('') + '</div>' +
       (f.kind === 'customer_groups' ? '<span class="xf-note">' + (on.length ? '' : 'None ticked: every group') + '</span>' : ''), err);
   }
+  if (f.kind === 'list') return row(path, f.label, listControl(e, f, path, val || []), Object.assign({ bare: bare || true }, { bareLabel: f.label }));
+  if (f.kind === 'records') return row(path, f.label, recordsControl(e, f, path, val, lid), err);
+  if (f.kind === 'textarea' || f.kind === 'richtext') return row(path, f.label, '<textarea class="input xf-area" id="' + id + '" data-text="' + esc(path) + '" rows="' + (f.kind === 'richtext' ? 6 : 3) + '" maxlength="' + (f.max || 400) + '">' + esc(val) + '</textarea>' + (f.kind === 'richtext' ? '<span class="xf-note">Bold, italic, links and lists may be written as HTML.</span>' : ''), Object.assign({ for: id }, err));
+  if (f.kind === 'link') return row(path, f.label, '<input class="input" id="' + id + '" data-text="' + esc(path) + '" maxlength="255" autocomplete="off" placeholder="' + (f.absolute ? 'https://example.com' : '/sale or https://example.com') + '" value="' + esc(val) + '">', Object.assign({ for: id }, err));
+  if (f.kind === 'select') return row(path, f.label, '<select class="select" id="' + id + '" data-sel="' + esc(path) + '">' + f.options.map(([k, l]) => '<option value="' + esc(k) + '"' + (String(val) === String(k) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>', Object.assign({ for: id }, err));
+  if (f.kind === 'datetime') return row(path, f.label, '<input type="datetime-local" class="input xf-date" id="' + id + '" data-text="' + esc(path) + '" value="' + esc(val) + '">', Object.assign({ for: id }, err));
+  if (f.kind === 'effect') return effectRows(e, f, path, val || {});
   if (f.kind === 'blocks') {
     const names = Object.fromEntries(f.options);
     return row(path, f.label, '<ol class="xs-blocks" aria-labelledby="' + lid + '">' + val.map((b, i) => '<li class="xs-block' + (b.on ? '' : ' is-off') + '"><label class="xs-block__on"><input type="checkbox" class="check" data-block="' + i + '"' + (b.on ? ' checked' : '') + '><span>' + esc(names[b.key] || b.key) + '</span></label>' +
@@ -429,6 +444,20 @@ function styleField(e, f, bare, values, prefix) {
 function fieldAt(e, path) {
   const find = (schema, k) => M.fields(schema).find((x) => x.key === k) || null;
   if (!path.includes('.')) return M.isSchema(e.t) || e.t === 'footer' ? find(e.t, path) : null;
+  if (M.isSchema(e.t)) {
+    /* walk lists: banners.0.overlay, slides.1.layers.0.color, status.enabled */
+    let fields = M.fields(e.t), f = null;
+    const segs = path.split('.');
+    for (let i = 0; i < segs.length; i++) {
+      const k = segs[i];
+      if (/^\d+$/.test(k)) continue;
+      if (k === 'status') { fields = M.fields('status'); continue; }
+      f = fields.find((x) => x.key === k) || null;
+      if (!f) return null;
+      if (f.kind === 'list') fields = f.fields || [];
+    }
+    return f;
+  }
   let m = path.match(/^rows\.\d+\.columns\.\d+\.(settings|status)\.(\w+)$/);
   if (m) return find(m[1] === 'status' ? 'status' : 'column', m[2]);
   m = path.match(/^rows\.\d+\.(settings|status)\.(\w+)$/);
@@ -464,7 +493,115 @@ function pickImage(e, btn) {
 function ctx(e, rerender) {
   return { e, B, M, esc, icon, h, group, row, area, numberControl, schemaGroups, refButton, storeIcon, iconLabel, getPath, setPath, menu, toast,
     rerender: rerender || ((sel) => { renderPane(e); if (sel) { const f = document.querySelector('body > .xr-modal ' + sel) || paneOf(e).querySelector(sel); if (f) f.focus({ preventScroll: true }); } }),
-    errOf: (k) => errOf(e, k), pane: () => paneOf(e), changed: () => touched(e) };
+    errOf: (k) => errOf(e, k), pane: () => paneOf(e), changed: () => touched(e),
+    /* a placed module opens in the popup; saving it as a copy puts the copy in its place */
+    field: (f, values, prefix) => styleField(e, f, false, values, prefix),
+    editModule: (type, id) => openPopup(type, id, null, (newId) => { replaceModule(e, id, newId); }),
+    newModule: (type, place) => openPopup(type, null, null, (newId) => place(newId)) };
+}
+
+function replaceModule(e, from, to) {
+  (e.draft.settings.rows || []).forEach((r) => r.columns.forEach((c) => { c.modules = c.modules.map((x) => (x === from ? to : x)); }));
+}
+
+/* ---------------------------------------------- repeating lists (banners, slides, messages...) */
+function listControl(e, f, path, items) {
+  e.open = e.open || new Set();
+  const tf = f.title_field ? f.fields.find((x) => x.key === f.title_field) : null;
+  const title = (it, i) => {
+    let v = tf ? it[f.title_field] : '';
+    if (v && tf.options) { const o = tf.options.find((x) => String(x[0]) === String(v)); if (o) v = o[1]; }
+    return v ? String(v).replace(/<[^>]*>/g, '').slice(0, 80) : (f.one.charAt(0).toUpperCase() + f.one.slice(1)) + ' ' + (i + 1);
+  };
+  return '<div class="xl" data-list="' + esc(path) + '">' + items.map((it, i) => {
+    const ip = path + '.' + i, open = e.open.has(ip);
+    const marks = f.status ? statusMarks(it.status).map(([k, l]) => '<span class="xr-mark xr-mark--' + k + '">' + esc(l) + '</span>').join('') : '';
+    const body = open ? '<div class="xl-body">' + f.fields.filter((x) => M.shown(x, it)).map((x) => styleField(e, x, false, it, ip + '.')).join('') +
+      (f.status ? schemaGroups(e, 'status', it.status || {}, ip + '.status.').join('') : '') + '</div>' : '';
+    return '<div class="xl-item' + (open ? ' is-open' : '') + '"><div class="xl-bar"><button type="button" class="xl-bar__main" data-litoggle="' + esc(ip) + '" aria-expanded="' + open + '">' + icon('down', 'xl-chev') + '<span class="xl-title">' + esc(title(it, i)) + '</span>' + marks + '</button>' +
+      '<button type="button" class="btn btn--ghost btn--row btn--icon" data-limove="' + esc(ip) + '" data-dir="-1" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
+      '<button type="button" class="btn btn--ghost btn--row btn--icon" data-limove="' + esc(ip) + '" data-dir="1" aria-label="Move down"' + (i === items.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button>' +
+      '<button type="button" class="btn btn--ghost btn--row btn--icon" data-lidup="' + esc(ip) + '" aria-label="Duplicate"' + (items.length >= (f.max || 50) ? ' disabled' : '') + '>' + icon('copy') + '</button>' +
+      '<button type="button" class="btn btn--ghost btn--row btn--icon xr-del" data-lirm="' + esc(ip) + '" aria-label="Remove">' + icon('trash') + '</button></div>' + body + '</div>';
+  }).join('') + (items.length < (f.max || 50) ? '<button type="button" class="btn btn--secondary btn--row xl-add" data-liadd="' + esc(path) + '">' + icon('plus') + '<span>Add ' + esc(f.one) + '</span></button>' : '') + '</div>';
+}
+function listItemClick(e, t) {
+  let x;
+  const split = (ip) => { const k = ip.lastIndexOf('.'); return [ip.slice(0, k), +ip.slice(k + 1)]; };
+  if ((x = t.closest('[data-liadd]'))) {
+    const path = x.dataset.liadd, f = fieldAt(e, path), list = getPath(e.draft.settings, path) || [];
+    list.push(M.itemDefaults(f));
+    setPath(e.draft.settings, path, list);
+    (e.open = e.open || new Set()).add(path + '.' + (list.length - 1));
+    return '[data-litoggle="' + path + '.' + (list.length - 1) + '"]';
+  }
+  if ((x = t.closest('[data-litoggle]'))) { e.open = e.open || new Set(); const ip = x.dataset.litoggle; if (e.open.has(ip)) e.open.delete(ip); else e.open.add(ip); return { sel: '[data-litoggle="' + ip + '"]', quiet: true }; }
+  if ((x = t.closest('[data-limove]'))) { const [path, i] = split(x.dataset.limove), list = getPath(e.draft.settings, path), j = i + +x.dataset.dir; if (j < 0 || j >= list.length) return null; [list[i], list[j]] = [list[j], list[i]]; e.open = new Set(); return '[data-limove="' + path + '.' + j + '"][data-dir="' + x.dataset.dir + '"]'; }
+  if ((x = t.closest('[data-lidup]'))) { const [path, i] = split(x.dataset.lidup), list = getPath(e.draft.settings, path); list.splice(i + 1, 0, clone(list[i])); e.open = new Set([path + '.' + (i + 1)]); return '[data-litoggle="' + path + '.' + (i + 1) + '"]'; }
+  if ((x = t.closest('[data-lirm]'))) { const [path, i] = split(x.dataset.lirm), list = getPath(e.draft.settings, path); list.splice(i, 1); e.open = new Set(); return '[data-liadd="' + path + '"]'; }
+  return null;
+}
+
+/* ---------------------------------------------- core records (products, categories, brands, blog) */
+const recordNames = {};
+const recKey = (rec, id) => rec + ':' + id;
+function recordsControl(e, f, path, val, lid) {
+  const ids = f.multiple ? (val || []) : (val ? [val] : []);
+  const missing = ids.filter((id) => !(recKey(f.record, id) in recordNames));
+  if (missing.length) loadRecordNames(f.record, missing).then(() => renderPane(e));
+  const name = (id) => recordNames[recKey(f.record, id)] || '…';
+  const chips = ids.map((id) => '<span class="xf-chip"><span>' + esc(name(id)) + '</span><button type="button" class="xf-chip__x" data-recrm="' + esc(path) + '" data-id="' + id + '" aria-label="Remove ' + esc(name(id)) + '">' + icon('x') + '</button></span>').join('');
+  const canAdd = f.multiple ? ids.length < (f.max || 48) : !ids.length;
+  return '<div class="xf-records" role="group" aria-labelledby="' + lid + '">' + chips +
+    (canAdd ? '<button type="button" class="btn btn--secondary btn--row" data-recpick="' + esc(path) + '" data-record="' + esc(f.record) + '" data-multiple="' + (f.multiple ? 1 : 0) + '">' + icon(f.multiple ? 'plus' : 'search') + '<span>' + (f.multiple ? 'Add' : 'Pick') + '</span></button>' : '') + '</div>';
+}
+async function loadRecordNames(rec, ids) {
+  ids.forEach((id) => { recordNames[recKey(rec, id)] = recordNames[recKey(rec, id)] || '…'; });
+  const r = await api('GET', B.pick_url.replace('__kind__', rec) + '?ids=' + ids.join(','));
+  ((r.body && r.body.data && r.body.data.results) || []).forEach((x) => { recordNames[recKey(rec, x.id)] = x.name; });
+  ids.forEach((id) => { if (recordNames[recKey(rec, id)] === '…') recordNames[recKey(rec, id)] = 'No longer exists'; });
+}
+function recordPick(e, btn) {
+  closeMenus();
+  const path = btn.dataset.recpick, rec = btn.dataset.record, multiple = btn.dataset.multiple === '1';
+  const m = h('<div class="menu xj-pop xp-icons xp-recs" role="dialog" aria-label="Pick"><div class="xp-icons__search">' + icon('search') + '<input class="input" type="search" placeholder="Search" aria-label="Search"></div><ul class="xp-recs__list" role="listbox"></ul></div>');
+  const q = m.querySelector('input'), list = m.querySelector('ul');
+  let timer = null;
+  const draw = async () => {
+    const r = await api('GET', B.pick_url.replace('__kind__', rec) + '?q=' + encodeURIComponent(q.value.trim()));
+    const rows = (r.body && r.body.data && r.body.data.results) || [];
+    if (r.body && r.body.data && r.body.data.available === false) { list.innerHTML = '<li class="xp-icons__empty">The blog is not installed.</li>'; return; }
+    const cur = getPath(e.draft.settings, path);
+    const chosen = multiple ? (cur || []) : (cur ? [cur] : []);
+    list.innerHTML = rows.length ? rows.map((x) => '<li><button type="button" class="menu__item" data-recid="' + x.id + '"' + (chosen.includes(x.id) ? ' aria-current="true"' : '') + '><span class="xp-pick__label">' + esc(x.name) + '</span>' + (chosen.includes(x.id) ? icon('check', 'xp-pick__on') : '') + '</button></li>').join('') : '<li class="xp-icons__empty">Nothing matches</li>';
+    rows.forEach((x) => { recordNames[recKey(rec, x.id)] = x.name; });
+  };
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 250); });
+  list.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-recid]');
+    if (!b) return;
+    const id = +b.dataset.recid;
+    if (multiple) { const cur = getPath(e.draft.settings, path) || []; if (!cur.includes(id)) cur.push(id); setPath(e.draft.settings, path, cur); } else setPath(e.draft.settings, path, id);
+    closeMenus(); renderPane(e); touched(e);
+    const again = findIn(e, '[data-recpick="' + CSS.escape(path) + '"]'); if (again) again.focus();
+  });
+  place(m, btn.closest('.xf-records') || btn, 260);
+  draw();
+  setTimeout(() => q.focus(), 20);
+}
+
+/* ---------------------------------------------- a show or hide effect: its rows */
+function effectRows(e, f, path, v) {
+  const sel = (k, opts) => '<select class="select" data-sel="' + esc(path + '.' + k) + '" aria-label="' + esc(f.label) + '">' + opts.map(([a, l]) => '<option value="' + esc(a) + '"' + (v[k] === a ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+  const num = (k, unit, min, max, step) => numberControl('xe-' + (path + '.' + k).replace(/[^a-z0-9]/gi, '-'), v[k], unit, { min, max, step, attrs: ' data-num="' + esc(path + '.' + k) + '"' });
+  const rows = [row(path + '.effect', f.label, sel('effect', f.options))];
+  if (v.effect !== 'none') {
+    rows.push(row(path + '.delay', 'Delay', num('delay', 'ms', 0, 30000, 50)), row(path + '.duration', 'Duration', num('duration', 'ms', 0, 10000, 50)));
+    if (['left', 'right', 'top', 'bottom', 'back', 'front'].includes(v.effect)) rows.push(row(path + '.distance', 'Distance', num('distance', 'px', 0, 2000, 5)));
+    if (['rotate', 'skew'].includes(v.effect)) rows.push(row(path + '.angle', 'Angle', num('angle', 'deg', -360, 360, 5)));
+    rows.push(row(path + '.easing', 'Easing', sel('easing', f.easing)));
+  }
+  return rows.join('');
 }
 
 /* the name a menu or module pick shows */
@@ -476,8 +613,8 @@ function pickOneName(f, val) {
     return m ? m.name : (f.empty || 'Store menu');
   }
   if (val === '' || val == null) return 'None';
-  const mod = (B.modules || []).find((x) => x.id === +val);
-  return mod ? mod.name : 'None';
+  const mod = M.allModules().find((x) => x.id === +val);
+  return mod ? mod.name + ' #' + mod.id : 'None';
 }
 function pickOne(e, btn) {
   const path = btn.dataset.pickone, kind = btn.dataset.kind, val = getPath(e.draft.settings, path);
@@ -491,7 +628,7 @@ function pickOne(e, btn) {
     own.forEach((m) => items.push({ label: m.name, on: +val === m.id, run: () => set(m.id) }));
   } else {
     if (btn.dataset.empty == null) items.push({ label: 'None', on: !val, run: () => set('') });
-    const mods = (B.modules || []).filter((m) => !btn.dataset.mtype || m.type === btn.dataset.mtype);
+    const mods = M.allModules().filter((m) => !btn.dataset.mtype || m.type === btn.dataset.mtype);
     if (!mods.length) items.push({ label: 'No modules of this kind yet', run: () => {} });
     mods.forEach((m) => items.push({ label: m.name, meta: '#' + m.id, on: +val === m.id, run: () => set(m.id) }));
   }
@@ -547,6 +684,15 @@ function bind(form, e) {
     if (rm) { e.draft.settings.rules.splice(+rm.dataset.rm, 1); rerender('[data-addrule]'); changed(true); return; }
     const c = tgt.closest('[data-choice]');
     if (c) { setPath(e.draft.settings, c.dataset.choice, c.dataset.v); rerender('[data-choice="' + CSS.escape(c.dataset.choice) + '"][data-v="' + CSS.escape(c.dataset.v) + '"]'); changed(true); return; }
+    const li = listItemClick(e, tgt);
+    if (li) { if (typeof li === 'object') { rerender(li.sel); return; } rerender(li); changed(true); return; }
+    const rp = tgt.closest('[data-recpick]');
+    if (rp) { recordPick(e, rp); return; }
+    const rr = tgt.closest('[data-recrm]');
+    if (rr) { const path = rr.dataset.recrm, cur = getPath(e.draft.settings, path); setPath(e.draft.settings, path, Array.isArray(cur) ? cur.filter((x) => x !== +rr.dataset.id) : null); rerender('[data-recpick="' + CSS.escape(path) + '"]'); changed(true); return; }
+    const cn = tgt.closest('[data-copynum]');
+    if (cn) { const text = '.module-' + cn.dataset.copynum; try { await navigator.clipboard.writeText(text); toast('Copied ' + text); } catch (er) { toast(text, 'info'); } return; }
+    if (e.t === 'slider' && sliderClick(ctx(e, rerender), ev)) { changed(true); return; }
     const tb = tgt.closest('[data-tab]');
     if (tb) { e.tab = tb.dataset.tab; rerender('[data-tab="' + tb.dataset.tab + '"]'); return; }
     const po = tgt.closest('[data-pickone]');
@@ -572,7 +718,12 @@ function bind(form, e) {
     if (x.matches('[data-px]')) { e.draft.settings.px = x.value.trim() === '' ? '' : (Number.isFinite(+x.value) ? +x.value : x.value); changed(true); return; }
     if (x.matches('[data-n]')) { setPath(e.draft.settings, x.dataset.n + '.items', +x.value || x.value); changed(true); return; }
     if (x.matches('[data-text]')) { setPath(e.draft.settings, x.dataset.text, x.value); changed(true); return; }
-    if (x.matches('[data-num]')) { setPath(e.draft.settings, x.dataset.num, x.value.trim() === '' ? '' : +x.value); changed(true); return; }
+    if (x.matches('[data-num]')) {
+      setPath(e.draft.settings, x.dataset.num, x.value.trim() === '' ? '' : +x.value); changed(true);
+      /* the slider's canvas follows a typed offset or size */
+      if (e.t === 'slider' && x.id && Number.isFinite(+x.value)) rerender('#' + CSS.escape(x.id));
+      return;
+    }
     if (e.t === 'theme_menu' && menuInput(ctx(e), ev)) { changed(true); return; }
     if (x.id === 'xe-pick') {
       e.draft.settings.hex = x.value.toUpperCase(); e.bad = false;
@@ -607,6 +758,7 @@ function bind(form, e) {
       setPath(e.draft.settings, path, vals); changed(true); return;
     }
     if (e.t === 'theme_menu' && menuChange(ctx(e, rerender), ev)) { changed(true); return; }
+    if (x.matches('[data-sel]')) { const v = x.value; setPath(e.draft.settings, x.dataset.sel, /^-?\d+$/.test(v) && typeof getPath(e.draft.settings, x.dataset.sel) === 'number' ? +v : v); rerender('[data-sel="' + CSS.escape(x.dataset.sel) + '"]'); changed(true); return; }
     if (x.matches('[data-block]')) {
       const f = M.fields(e.t).find((y) => y.kind === 'blocks');
       e.draft.settings[f.key][+x.dataset.block].on = x.checked;
@@ -693,18 +845,29 @@ function rolePick(e, btn) {
 }
 
 /* a popover under (or over) the button that opened it; Escape, a click outside or a resize closes it */
-function place(m, btn) {
+/* the list is exactly as wide as the field it opens from (min: a floor for icon grids), aligned to
+   its left edge; long text is cut inside that width */
+function place(m, btn, min) {
   document.body.appendChild(m);
-  const r = btn.getBoundingClientRect(), w = m.offsetWidth, ht = m.offsetHeight;
-  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
-  let top = r.bottom + 4; if (top + ht > window.innerHeight - 8) top = Math.max(8, r.top - ht - 4);
-  m.style.top = top + 'px';
+  const fit = () => {
+    const field = btn.closest('.xp-refrow') || btn;
+    const r = field.getBoundingClientRect();
+    const w = Math.max(r.width, min || 0);
+    m.style.width = w + 'px';
+    m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    const ht = m.offsetHeight;
+    let top = r.bottom + 4; if (top + ht > window.innerHeight - 8) top = Math.max(8, r.top - ht - 4);
+    m.style.top = top + 'px';
+  };
+  fit();
+  m._fit = fit;
   setTimeout(() => {
     const off = (ev) => { if (!m.contains(ev.target) && ev.target !== btn) close(); };
     const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); btn.focus(); } };
-    const close = () => { m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key, true); window.removeEventListener('resize', close); };
+    const refit = () => fit();
+    const close = () => { m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key, true); window.removeEventListener('resize', refit); };
     m._close = close;
-    document.addEventListener('mousedown', off); document.addEventListener('keydown', key, true); window.addEventListener('resize', close);
+    document.addEventListener('mousedown', off); document.addEventListener('keydown', key, true); window.addEventListener('resize', refit);
   });
 }
 
@@ -729,13 +892,13 @@ function iconPick(e, btn) {
   draw();
   q.addEventListener('input', draw);
   grid.addEventListener('click', (ev) => { const o = ev.target.closest('[data-name]'); if (o) set(o.dataset.name); });
-  place(m, btn);
+  place(m, btn, 240);
   setTimeout(() => q.focus(), 20);
 }
 
 /* a popover menu; items may carry a leading color square */
 function closeMenus() { document.querySelectorAll('.xj-pop').forEach((m) => (m._close ? m._close() : m.remove())); }
-function menu(btn, items) {
+function menu(btn, items, min) {
   closeMenus();
   const m = h('<div class="menu xj-pop xp-pick" role="menu"></div>');
   items.forEach((it) => {
@@ -748,7 +911,7 @@ function menu(btn, items) {
     m.appendChild(b);
   });
   if (m.lastElementChild && m.lastElementChild.matches('hr')) m.lastElementChild.remove();
-  place(m, btn);
+  place(m, btn, min);
   const f = m.querySelector('[aria-current]') || m.querySelector('button');
   if (f) f.focus();
   m.addEventListener('keydown', (ev) => {
@@ -760,12 +923,12 @@ function menu(btn, items) {
 }
 
 /* ------------------------------------------------------------------ popup: the same editor in a dialog */
-function openPopup(t, id, key) {
+function openPopup(t, id, key, onPick) {
   const v = id ? M.find(t, id) : null;
   const draft = v ? { name: v.name, settings: clone(v.settings) } : { name: '', settings: clone(B.starting[t]) };
   if (!v && t === 'color_scheme') Object.keys(draft.settings).forEach((k) => { draft.settings[k] = (M.def('color') || {}).id || null; });
   const el = h('<div class="xp-popwrap"><div class="xp-popbox" role="dialog" aria-modal="true" aria-label="' + esc(v ? v.name : 'New ' + T(t).one) + '"><aside class="xp-pane xp-pane--pop"></aside></div></div>');
-  pop = { t, id: v ? v.id : null, draft, orig: clone(draft), errors: {}, bad: false, el, key, back: document.activeElement };
+  pop = { t, id: v ? v.id : null, draft, orig: clone(draft), errors: {}, bad: false, el, key, onPick, back: document.activeElement };
   document.body.appendChild(el);
   document.documentElement.classList.add('is-overlay-open');
   el.addEventListener('mousedown', (ev) => { if (ev.target === el) cancel(pop); });
@@ -781,11 +944,12 @@ function closePopup(pickId) {
   p.el.remove();
   document.documentElement.classList.remove('is-overlay-open');
   if (pickId != null && ed) {
-    if (ed.t === 'color_scheme') ed.draft.settings[p.key] = pickId; else setPath(ed.draft.settings, p.key, pickId);
+    if (p.onPick) p.onPick(pickId);
+    else if (ed.t === 'color_scheme') ed.draft.settings[p.key] = pickId; else setPath(ed.draft.settings, p.key, pickId);
   }
   if (ed) { renderPane(ed); touched(ed); }
   renderList();
-  const again = ed && paneOf(ed).querySelector('[data-ref="' + CSS.escape(p.key) + '"], [data-role="' + CSS.escape(p.key) + '"]');
+  const again = ed && p.key && paneOf(ed).querySelector('[data-ref="' + CSS.escape(p.key) + '"], [data-role="' + CSS.escape(p.key) + '"]');
   if (again) again.focus();
 }
 async function saveCopy() {

@@ -28,6 +28,8 @@ final class PanelTypes
 
     public const STORE_MENU = 'theme_menu';
 
+    public const STORE_MODULE = 'module';
+
     /** The parts of a page built from styles and variables, by menu section. */
     private const PARTS = [
         'header' => ['section' => 'header', 'slug' => 'headers', 'label' => 'Headers', 'one' => 'header', 'store' => self::STORE_HEADER],
@@ -108,6 +110,8 @@ final class PanelTypes
 
     private static ?array $parts = null;
 
+    private static ?array $modules = null;
+
     /** @return array<string, array> every type by key, variables first, then styles */
     public static function all(): array
     {
@@ -124,14 +128,25 @@ final class PanelTypes
         foreach (self::PARTS as $key => $type) {
             $out[$key] = ['key' => $key] + $type;
         }
+        foreach (self::modules()['types'] as $key => $type) {
+            $out[$key] = [
+                'key' => $key, 'section' => 'modules', 'store' => self::STORE_MODULE, 'group' => $type['group'],
+                'slug' => str_replace('_', '-', $key), 'label' => $type['label'], 'one' => mb_strtolower($type['label']) . ' module',
+            ];
+        }
 
         return $out;
+    }
+
+    public static function isModule(string $key): bool
+    {
+        return isset(self::modules()['types'][$key]);
     }
 
     /** Types whose settings come from a field schema (styles and headers). */
     public static function isSchema(string $key): bool
     {
-        return self::isStyle($key) || $key === 'header';
+        return self::isStyle($key) || $key === 'header' || self::isModule($key);
     }
 
     /** The settings every field of a schema starts with: references on Inherit, the rest their default. */
@@ -139,7 +154,34 @@ final class PanelTypes
     {
         $out = [];
         foreach (self::styleFields($key) as $k => $field) {
-            $out[$k] = array_key_exists('default', $field) ? $field['default'] : 'inherit';
+            $out[$k] = self::fieldDefault($field);
+        }
+
+        return $out;
+    }
+
+    /** A field's starting value: its default, an empty list, a position or an effect, else Inherit. */
+    public static function fieldDefault(array $field): mixed
+    {
+        return match (true) {
+            array_key_exists('default', $field) => $field['default'],
+            $field['kind'] === 'list' => [],
+            $field['kind'] === 'records' => ! empty($field['multiple']) ? [] : null,
+            $field['kind'] === 'position' => array_fill_keys(['desktop', 'tablet', 'phone'], ['anchor' => 'middle_center', 'x' => 0, 'y' => 0]),
+            $field['kind'] === 'effect' => ['effect' => $field['default_effect'] ?? 'fade', 'delay' => 0, 'duration' => 600, 'distance' => 40, 'angle' => 0, 'easing' => 'ease'],
+            default => 'inherit',
+        };
+    }
+
+    /** The defaults of a list field's item. */
+    public static function itemDefaults(array $listField): array
+    {
+        $out = [];
+        foreach ((array) ($listField['fields'] ?? []) as $f) {
+            $out[$f['key']] = self::fieldDefault($f);
+        }
+        if (! empty($listField['status'])) {
+            $out['status'] = self::schemaDefaults('status');
         }
 
         return $out;
@@ -199,7 +241,7 @@ final class PanelTypes
      */
     public static function styleFields(string $key): array
     {
-        $type = self::schema()['types'][$key] ?? self::parts()[$key] ?? null;
+        $type = self::schemaOf($key);
         if ($type === null) {
             return [];
         }
@@ -216,7 +258,7 @@ final class PanelTypes
     /** A schema's groups for the editor, options resolved. */
     public static function styleGroups(string $key): array
     {
-        $type = self::schema()['types'][$key] ?? self::parts()[$key] ?? null;
+        $type = self::schemaOf($key);
         if ($type === null) {
             return [];
         }
@@ -224,8 +266,36 @@ final class PanelTypes
         return array_map(fn (array $group) => [
             'title' => $group['title'],
             'tab' => $group['tab'] ?? null,
+            'hidden' => (bool) ($group['hidden'] ?? false),
             'fields' => array_map(fn (array $f) => self::withOptions($f), $group['fields']),
         ], $type['groups']);
+    }
+
+    /**
+     * A schema by key: a style type, a part, or a module type (its own groups, then the
+     * Module section every module has; a slider also carries its slides, edited on their own tab).
+     */
+    private static function schemaOf(string $key): ?array
+    {
+        if (isset(self::schema()['types'][$key])) {
+            return self::schema()['types'][$key];
+        }
+        if (isset(self::parts()[$key])) {
+            return self::parts()[$key];
+        }
+        $module = self::modules()['types'][$key] ?? null;
+        if ($module === null) {
+            return null;
+        }
+        $groups = array_merge($module['groups'], self::modules()['common']['groups']);
+        if ($key === 'slider') {
+            $layers = ['key' => 'layers', 'label' => 'Layers', 'kind' => 'list', 'one' => 'layer', 'max' => 30, 'status' => true, 'fields' => $module['layer']];
+            $groups[] = ['title' => 'Slides', 'hidden' => true, 'fields' => [
+                ['key' => 'slides', 'label' => 'Slides', 'kind' => 'list', 'one' => 'slide', 'max' => 20, 'status' => true, 'fields' => array_merge($module['slide'], [$layers])],
+            ]];
+        }
+
+        return ['groups' => $groups];
     }
 
     /** The field kinds that hold a reference to another saved item. */
@@ -268,6 +338,9 @@ final class PanelTypes
         if ($key === 'theme_menu') {
             return ['items' => []];
         }
+        if (self::isModule($key)) {
+            return self::schemaDefaults($key) + ['status' => self::schemaDefaults('status')];
+        }
 
         return match ($key) {
             'breakpoint' => ['px' => 1200],
@@ -290,10 +363,25 @@ final class PanelTypes
     private static function withOptions(array $field): array
     {
         if (isset($field['options']) && is_string($field['options'])) {
-            $field['options'] = self::schema()['options'][$field['options']] ?? self::parts()['options'][$field['options']] ?? [];
+            $field['options'] = self::schema()['options'][$field['options']] ?? self::parts()['options'][$field['options']] ?? self::modules()['options'][$field['options']] ?? [];
+        }
+        if (isset($field['fields'])) {
+            $field['fields'] = array_map(fn (array $f) => self::withOptions($f), $field['fields']);
+        }
+        if ($field['kind'] === 'position') {
+            $field['options'] = self::modules()['options']['anchors'];
+        }
+        if ($field['kind'] === 'effect') {
+            $field['options'] = self::modules()['options']['effects'];
+            $field['easing'] = self::modules()['options']['easing'];
         }
 
         return $field;
+    }
+
+    private static function modules(): array
+    {
+        return self::$modules ??= (array) json_decode((string) File::get(self::root() . '/schemas/panel/modules.json'), true);
     }
 
     private static function schema(): array

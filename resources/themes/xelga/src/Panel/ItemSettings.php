@@ -38,6 +38,8 @@ final class ItemSettings
             $type === 'font' => $this->font($in),
             $type === 'items_per_row' => $this->itemsPerRow($in),
             $type === 'color_scheme' => $this->scheme($in),
+            PanelTypes::isModule($type) => $this->fields(PanelTypes::styleFields($type), $in, 'settings.')
+                + ['status' => $this->fields(PanelTypes::styleFields('status'), (array) ($in['status'] ?? []), 'settings.status.')],
             PanelTypes::isSchema($type) => $this->fields(PanelTypes::styleFields($type), $in, 'settings.'),
             $type === 'footer' => $this->footer($in),
             $type === 'theme_menu' => $this->menu($in),
@@ -195,7 +197,15 @@ final class ItemSettings
                 $kind === 'theme_menu' => $this->menuReference($field, $value, $path),
                 $kind === 'module' => $this->moduleReference($field, $value, $path),
                 PanelTypes::isReference($kind) => $this->reference($kind, $value, $path),
-                $kind === 'choice' || $kind === 'pictures' => $this->choice($field, $value, $path),
+                $kind === 'choice' || $kind === 'pictures' || $kind === 'select' => $this->choice($field, $value, $path),
+                $kind === 'list' => $this->listItems($field, $value, $path),
+                $kind === 'records' => $this->records($field, $value, $path),
+                $kind === 'textarea' => $this->text($field + ['optional' => true], $value, $path, $in, true),
+                $kind === 'richtext' => $this->richText($field, $value, $path),
+                $kind === 'link' => $this->link($value, $path, true, ! empty($field['absolute'])),
+                $kind === 'datetime' => $this->dateTime($value, $path),
+                $kind === 'position' => $this->position($value),
+                $kind === 'effect' => $this->effect($field, $value),
                 $kind === 'toggle' => filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? (bool) ($field['default'] ?? false),
                 $kind === 'text' => $this->text($field, $value, $path, $in),
                 $kind === 'number' => $this->number($field, $value, $path),
@@ -326,6 +336,116 @@ final class ItemSettings
         ];
     }
 
+    /** A repeating list (banners, slides, messages...): each item's fields, and its Status when the list has one. */
+    private function listItems(array $field, mixed $value, string $path): array
+    {
+        $out = [];
+        $fields = [];
+        foreach ((array) ($field['fields'] ?? []) as $f) {
+            $fields[$f['key']] = $f;
+        }
+        foreach (array_slice(array_values(is_array($value) ? $value : []), 0, (int) ($field['max'] ?? 50)) as $i => $raw) {
+            $raw = is_array($raw) ? $raw : [];
+            $item = $this->fields($fields, $raw, "{$path}.{$i}.");
+            if (! empty($field['status'])) {
+                $item['status'] = $this->fields(PanelTypes::styleFields('status'), (array) ($raw['status'] ?? []), "{$path}.{$i}.status.");
+            }
+            $out[] = $item;
+        }
+
+        return $out;
+    }
+
+    /** Core records by id (products, categories, brands, blog posts and categories), read only. */
+    private function records(array $field, mixed $value, string $path): int|array|null
+    {
+        $model = match ($field['record'] ?? '') {
+            'products' => \App\Models\Product::class,
+            'categories' => \App\Models\Category::class,
+            'brands' => \App\Models\Brand::class,
+            'blog-posts' => class_exists(\Extensions\Blog\Models\BlogPost::class) ? \Extensions\Blog\Models\BlogPost::class : null,
+            'blog-categories' => class_exists(\Extensions\Blog\Models\BlogCategory::class) ? \Extensions\Blog\Models\BlogCategory::class : null,
+            default => null,
+        };
+        $multiple = ! empty($field['multiple']);
+        $ids = array_values(array_unique(array_filter(array_map(fn ($v) => self::int($v), $multiple ? (array) $value : [$value]), fn ($v) => $v !== null && $v > 0)));
+        if ($model === null || $ids === []) {
+            return $multiple ? [] : null;
+        }
+        $ids = array_slice($ids, 0, (int) ($field['max'] ?? 48));
+        $found = $model::query()->whereKey($ids)->pluck((new $model)->getKeyName())->map(fn ($i) => (int) $i)->all();
+        $kept = array_values(array_filter($ids, fn ($id) => in_array($id, $found, true)));
+        if (count($kept) < count($ids)) {
+            $this->errors[$path] = 'Something picked here no longer exists; pick again';
+        }
+
+        return $multiple ? $kept : ($kept[0] ?? null);
+    }
+
+    private function richText(array $field, mixed $value, string $path): string
+    {
+        $clean = \Themes\Xelga\Settings\RichTextPolicy::clean($value);
+        if ($clean === null) {
+            $this->errors[$path] = 'This text is too long';
+
+            return '';
+        }
+
+        return $clean;
+    }
+
+    /** A date and time (YYYY-MM-DDTHH:MM, store time). */
+    private function dateTime(mixed $value, string $path): string
+    {
+        $d = trim((string) (is_scalar($value) ? $value : ''));
+        if ($d === '') {
+            return '';
+        }
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $d);
+        if ($parsed === false || $parsed->format('Y-m-d\TH:i') !== $d) {
+            $this->errors[$path] = 'Enter a date and time';
+
+            return '';
+        }
+
+        return $d;
+    }
+
+    /** Where a slide layer sits per device: one of nine anchors, then an offset in px. */
+    private function position(mixed $value): array
+    {
+        $anchors = ['top_start', 'top_center', 'top_end', 'middle_start', 'middle_center', 'middle_end', 'bottom_start', 'bottom_center', 'bottom_end'];
+        $out = [];
+        foreach (['desktop', 'tablet', 'phone'] as $device) {
+            $p = (array) (((array) $value)[$device] ?? []);
+            $out[$device] = [
+                'anchor' => in_array($p['anchor'] ?? null, $anchors, true) ? $p['anchor'] : 'middle_center',
+                'x' => max(-4000, min(4000, self::int($p['x'] ?? 0) ?? 0)),
+                'y' => max(-4000, min(4000, self::int($p['y'] ?? 0) ?? 0)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /** A show or hide effect: which, and its delay, duration, distance, angle and easing. */
+    private function effect(array $field, mixed $value): array
+    {
+        $v = (array) $value;
+        $effects = array_map(fn ($o) => $o[0], (array) $field['options']);
+        $easing = array_map(fn ($o) => $o[0], (array) ($field['easing'] ?? []));
+        $n = fn (string $k, int $min, int $max, int $default) => max($min, min($max, self::int($v[$k] ?? null) ?? $default));
+
+        return [
+            'effect' => in_array($v['effect'] ?? null, $effects, true) ? $v['effect'] : ($field['default_effect'] ?? 'fade'),
+            'delay' => $n('delay', 0, 30000, 0),
+            'duration' => $n('duration', 0, 10000, 600),
+            'distance' => $n('distance', 0, 2000, 40),
+            'angle' => $n('angle', -360, 360, 0),
+            'easing' => in_array($v['easing'] ?? null, $easing, true) ? $v['easing'] : 'ease',
+        ];
+    }
+
     /** A record's id when it exists (read through core's model, never written). */
     private function exists(string $model, mixed $id, string $path, string $message, bool $optional = false): ?int
     {
@@ -341,7 +461,7 @@ final class ItemSettings
     }
 
     /** A link: a path on this store (/sale) or an http(s) address. */
-    private function link(mixed $value, string $path, bool $optional = false): string
+    private function link(mixed $value, string $path, bool $optional = false, bool $absolute = false): string
     {
         $url = trim((string) (is_scalar($value) ? $value : ''));
         if ($url === '') {
@@ -351,8 +471,9 @@ final class ItemSettings
 
             return '';
         }
-        if (mb_strlen($url) > 255 || ! (preg_match('~\A/(?!/)[^\s<>"]*\z~', $url) || preg_match('~\Ahttps?://[^\s<>"]+\z~i', $url))) {
-            $this->errors[$path] = 'Enter a link like /sale or https://example.com';
+        $local = ! $absolute && preg_match('~\A/(?!/)[^\s<>"]*\z~', $url);
+        if (mb_strlen($url) > 255 || ! ($local || preg_match('~\Ahttps?://[^\s<>"]+\z~i', $url))) {
+            $this->errors[$path] = $absolute ? 'Enter an address like https://example.com' : 'Enter a link like /sale or https://example.com';
 
             return '';
         }
@@ -476,9 +597,12 @@ final class ItemSettings
         return (string) $value;
     }
 
-    private function text(array $field, mixed $value, string $path, array $in): string
+    private function text(array $field, mixed $value, string $path, array $in, bool $lines = false): string
     {
         $text = trim(strip_tags((string) (is_scalar($value) ? $value : '')));
+        if (! $lines) {
+            $text = preg_replace('/\s+/u', ' ', $text) ?? '';
+        }
         $max = (int) ($field['max'] ?? 40);
         if (mb_strlen($text) > $max) {
             $this->errors[$path] = 'Use ' . $max . ' characters or fewer';

@@ -65,7 +65,7 @@
 /* icon picker */
 .xp-sicon { width: 18px; height: 18px; display: block; }
 .xp-iconref .xp-ref__lead { width: 22px; justify-content: center; color: var(--ink); }
-.xp-icons { width: 340px; max-width: calc(100vw - 16px); padding: 8px; }
+.xp-icons { max-width: calc(100vw - 16px); padding: 8px; }
 .xp-icons__search { position: relative; margin-bottom: 8px; }
 .xp-icons__search .icon { position: absolute; left: 10px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
 .xp-icons__search .input { width: 100%; padding-left: 32px; }
@@ -76,3 +76,9 @@
 .xp-icons__none { grid-column: span 2; font-size: var(--text-small); }
 .xp-icons__empty { grid-column: 1 / -1; margin: 8px 4px; color: var(--ink-3); font-size: var(--text-small); }
 .xp-ref:not(:has(.xp-ref__lead)) { padding-left: 12px; }
+
+/* an opened list matches its field's width; its text is cut, never widening it */
+.xp-pick { min-width: 0; box-sizing: border-box; }
+.xp-pick .menu__item { min-width: 0; }
+.xp-pick .xp-pick__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xp-pick .xp-pick__meta { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

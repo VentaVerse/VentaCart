@@ -118,7 +118,7 @@ class PanelController extends Controller
         foreach (['footer', 'row', 'column', 'status'] as $part) {
             $styles[$part] = PanelTypes::styleGroups($part);
         }
-        $starting = [];
+        $starting = ['__status' => PanelTypes::schemaDefaults('status')];
         foreach (array_keys(PanelTypes::all()) as $key) {
             $starting[$key] = PanelTypes::starting($key);
         }
@@ -136,8 +136,10 @@ class PanelController extends Controller
             'tabs' => ['header' => PanelTypes::tabs('header')],
             'new_row' => PanelTypes::newRow(),
             'new_column' => PanelTypes::newColumn(12),
-            'modules' => $items->modules(),
+            'pick_url' => route('admin.xelga.pick', ['kind' => '__kind__']),
+            'media_base' => rtrim((string) parse_url(\Illuminate\Support\Facades\Storage::disk((string) config('media.disk', 'public'))->url('x'), PHP_URL_PATH), 'x'),
             'module_types' => $this->moduleTypes(),
+            'module_type_keys' => collect(PanelTypes::all())->filter(fn ($t) => $t['store'] === PanelTypes::STORE_MODULE)->map(fn ($t) => ['label' => $t['label'], 'group' => $t['group']])->all(),
             'store_menus' => $this->storeMenus(),
             'customer_groups' => \App\Models\CustomerGroup::query()->orderBy('name')->get(['id', 'name'])->map(fn ($g) => ['id' => (int) $g->id, 'name' => (string) $g->name])->all(),
             'targets' => $type['key'] === 'theme_menu' ? $this->menuTargets() : null,
