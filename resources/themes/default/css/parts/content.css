@@ -99,3 +99,36 @@
   .lost-code { font-size: 72px; }
 }
 .prose > :first-child { margin-top: 0; }
+
+/* Pages extensions draw inside the theme */
+.ext-page { display: grid; gap: 20px; align-content: start; }
+.ext-address { display: grid; gap: 2px; font-style: normal; color: var(--muted); font-size: 14.5px; }
+.ext-address b { color: var(--ink); }
+.status { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--surface); color: var(--muted); }
+.status-lg { height: 30px; padding: 0 14px; font-size: 14px; }
+.status-info { background: var(--accent-soft); color: var(--accent-text); }
+.status-success { background: #ecf8f2; color: #0f6b49; }
+.status-warning { background: #fdf6e7; color: #8a4b06; }
+.status-danger { background: #fdf0ef; color: #a9231b; }
+
+/*
+ * The shared class names an extension's page may use to look native
+ * (docs/theme-contract.md, section 9.6), drawn in this theme's style.
+ */
+.muted { color: var(--muted); }
+.acct__block { display: grid; gap: 16px; }
+.acct__block-head, .acct__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.acct__title { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.acct__subtitle { color: var(--muted); }
+.acct__card { padding: 24px; border-radius: var(--r-card); background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+.acct__pages { display: flex; gap: 8px; justify-content: center; }
+.acct__form { display: grid; gap: 16px; }
+.acct__form-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.field__label { font-size: 14px; font-weight: 600; }
+.field__error { color: var(--sale-text); font-size: 13.5px; }
+.btn--primary, .btn--accent { background: var(--accent); color: var(--accent-ink); }
+.btn--secondary, .btn--ghost { border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); }
+.btn--danger { background: var(--sale); color: #fff; }
+.btn--sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.btn--lg { min-height: 52px; padding: 0 28px; }
+.btn--block { width: 100%; }

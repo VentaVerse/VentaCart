@@ -1,47 +1,42 @@
+{{--
+    The account menu: core's pages, then the links extensions add. On a phone
+    it folds behind the section the customer is in, so the page's own content
+    is the first screen.
+--}}
 @php
-    $accountSection = match (true) {
-        request()->routeIs('account.orders*') => 'My Orders',
-        request()->routeIs('account.addresses*') => 'Address Book',
-        request()->routeIs('account.profile') => 'Profile Settings',
-        default => 'My Account',
-    };
+    $vLinks = [
+        ['url' => route('account.dashboard'), 'label' => 'Overview', 'icon' => 'home', 'current' => request()->routeIs('account.dashboard')],
+        ['url' => route('account.orders'), 'label' => 'Orders', 'icon' => 'package', 'current' => request()->routeIs('account.orders*')],
+        ['url' => route('account.addresses'), 'label' => 'Addresses', 'icon' => 'pin', 'current' => request()->routeIs('account.addresses*')],
+        ['url' => route('account.profile'), 'label' => 'Profile and password', 'icon' => 'user', 'current' => request()->routeIs('account.profile')],
+        ['url' => route('wishlist.index'), 'label' => 'Wishlist', 'icon' => 'heart', 'current' => false],
+    ];
+    foreach (\App\Support\AccountMenu::links() as $vExtra) {
+        $vLinks[] = ['url' => $vExtra['url'], 'label' => $vExtra['label'], 'icon' => 'arrow', 'current' => $vExtra['current']];
+    }
+    $vCurrent = collect($vLinks)->firstWhere('current', true)['label'] ?? 'Your account';
 @endphp
-{{-- On a phone the menu folds behind the section the customer is in, so
-     the page's own content is the first screen. Desktop shows it whole. --}}
 <div class="account-sidebar" x-data="{ open: false }">
     <div class="account-sidebar-user">
         <div>
-            <div class="text-xs text-[var(--color-text)] font-heading">Welcome back</div>
-            <div class="text-[var(--color-text-heading)] text-sm mt-1">{{ auth('customer')->user()->full_name }}</div>
+            <div class="text-xs text-[var(--color-text-muted)]">Signed in as</div>
+            <div class="text-[var(--color-text-heading)] text-sm font-semibold mt-1">{{ auth('customer')->user()->full_name }}</div>
         </div>
         <button type="button" class="account-sidebar-toggle" :aria-expanded="open" aria-controls="account-nav" @click="open = !open">
-            <span>{{ $accountSection }}</span>
-            <svg class="w-4 h-4 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            <span>{{ $vCurrent }}</span>
+            <svg class="i" :class="open && 'rotate-180'" aria-hidden="true"><use href="#i-down"/></svg>
         </button>
     </div>
-    <nav id="account-nav" class="account-sidebar-nav" :class="{ 'is-open': open }">
-        <a href="{{ route('account.dashboard') }}" class="{{ request()->routeIs('account.dashboard') ? 'active' : '' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-            My Account
-        </a>
-        <a href="{{ route('account.orders') }}" class="{{ request()->routeIs('account.orders*') ? 'active' : '' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-            My Orders
-        </a>
-        <a href="{{ route('account.addresses') }}" class="{{ request()->routeIs('account.addresses*') ? 'active' : '' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            Address Book
-        </a>
-        <a href="{{ route('account.profile') }}" class="{{ request()->routeIs('account.profile') ? 'active' : '' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-            Profile Settings
-        </a>
-        <form method="POST" action="{{ route('customer.logout') }}">
+    <nav id="account-nav" class="account-sidebar-nav" :class="{ 'is-open': open }" aria-label="Your account">
+        @foreach ($vLinks as $vLink)
+            <a href="{{ $vLink['url'] }}" class="{{ $vLink['current'] ? 'active' : '' }}" @if ($vLink['current']) aria-current="page" @endif>
+                <svg class="i" aria-hidden="true"><use href="#i-{{ $vLink['icon'] }}"/></svg>
+                {{ $vLink['label'] }}
+            </a>
+        @endforeach
+        <form method="post" action="{{ route('customer.logout') }}">
             @csrf
-            <button type="submit" class="logout-link">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                Logout
-            </button>
+            <button type="submit" class="logout-link"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg> Sign out</button>
         </form>
     </nav>
 </div>

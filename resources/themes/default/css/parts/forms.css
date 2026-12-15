@@ -959,7 +959,7 @@
 .account-input, .review-form-input, .search-sort-select { border-radius: var(--r-field); min-height: 48px; border-color: var(--line-strong); }
 .account-input:focus, .review-form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 82%); }
 .account-btn-primary, .account-btn-secondary, .account-btn-danger, .checkout-modal-btn-back, .checkout-modal-btn-confirm, .btn-checkout, .product-add-btn {
-  border-radius: 999px; text-transform: none; letter-spacing: 0; font-weight: 600; min-height: 48px; padding-inline: 22px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; text-transform: none; letter-spacing: 0; font-weight: 600; min-height: 48px; padding-inline: 22px;
 }
 .account-card, .account-sidebar, .account-auth-card, .checkout-address-card, .checkout-payment-option, .account-address-card, .checkout-modal, .order-summary-box { border-radius: var(--r-card); }
 .account-card, .account-auth-card { box-shadow: 0 0 0 1px var(--line), 0 24px 48px -36px rgb(13 18 32 / .25); border-color: transparent; }
