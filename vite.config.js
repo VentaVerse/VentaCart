@@ -17,6 +17,8 @@ function getThemeEntries() {
                 // A theme's own editor, when it ships one.
                 'editor/js/frame.js',
                 'editor/css/panel.css', 'editor/js/panel.js',
+                // A theme's own admin pages, drawn inside the admin.
+                'panel/css/panel.css', 'panel/js/panel.js',
             ]) {
                 const entry = `resources/themes/${theme}/${rel}`;
                 if (fs.existsSync(path.resolve(__dirname, entry))) entries.push(entry);

@@ -1,0 +1,67 @@
+/* The panel inside the real admin: the page region, the editor with the full width beside the
+   narrow list, and the small samples that stand in for a preview. */
+
+/* the panel fills the admin's content region */
+.content:has(> .xp) { padding: 0; max-width: none; }
+.content:has(> .xp) > .banners:empty { display: none; }
+.xp { min-height: calc(100vh - var(--header-h)); }
+.xp-loading { display: grid; place-items: center; min-height: 240px; color: var(--ink-3); }
+.xp-loading .icon { width: 22px; height: 22px; animation: spin 1s linear infinite; }
+
+/* the editor: a small sample on top, then the fields across the width */
+.xp-ed__body { display: flex; flex-direction: column; gap: var(--field-gap); }
+.xp-ed__top { display: flex; flex-direction: column; gap: 14px; }
+.xe-name, .xe-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 360px)); gap: 12px 16px; }
+.xe-narrow .select { max-width: 360px; }
+.xs-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.xs-f--wide { grid-column: 1 / -1; }
+.xp-fam { max-width: 720px; }
+.xp-roles { max-width: 720px; }
+.xp-sizes, .xp-rules { max-width: 900px; }
+.xp-ed__sample { max-width: 900px; }
+.xp-ed__foot { justify-content: flex-end; }
+.xp-ed__state { flex: 1; text-align: left; }
+@media (min-width: 1180px) {
+  .xp-pane { position: sticky; top: calc(var(--header-h) + 12px); }
+  .xp-ed { max-height: calc(100dvh - var(--header-h) - 24px); }
+}
+
+/* references inside a row of items per row or a rule */
+.xp-size { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 220px); }
+.xp-size__sp .field, .xp-rule__sp .field { gap: 0; }
+.xp-size__sp .xp-ref, .xp-rule__sp .xp-ref { height: var(--control-h-row); }
+.xp-rule__sp { flex: 0 1 220px; min-width: 0; }
+.xp-role { grid-template-columns: minmax(0, 1fr) minmax(0, 240px); }
+.xp-role__err { grid-column: 1 / -1; margin: 0; }
+
+/* samples at the top of the editor */
+.xs-sw--big { width: 48px; height: 48px; }
+.xs-big__fill b { font-family: var(--font-mono); font-size: 18px; }
+.xs-rows { display: flex; flex-direction: column; gap: 8px; }
+.xs-rows__r { display: grid; grid-template-columns: 18px minmax(0, 1fr) 24px; align-items: center; gap: 10px; }
+.xs-rows__r .icon { width: 16px; height: 16px; color: var(--ink-3); }
+.xs-rows__r b { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); text-align: right; }
+.xs-rows__grid { display: grid; height: 22px; }
+.xs-rows__grid i { border-radius: 3px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
+.xs-style-box { background: var(--surface); }
+.xs-style-big { display: flex; align-items: center; min-height: 48px; }
+.xs-style-big > .ss-row { transform: scale(1.35); transform-origin: left center; width: 74%; }
+.ss-btn.is-full { width: 100%; }
+.xs-scheme-box { padding: 14px 16px; }
+.xp-checks { max-width: 900px; }
+
+/* the product page's blocks, in order */
+.xs-blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
+.xs-block { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: var(--radius-mark); background: var(--surface); }
+.xs-block.is-off { background: var(--sunken); }
+.xs-block.is-off .xs-block__on span { color: var(--ink-3); }
+.xs-block__on { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-size: var(--text-body); }
+.xs-block .btn .icon { width: 15px; height: 15px; }
+
+/* the editor's own error lines under references */
+.xp-refrow + .field__error { margin-top: 6px; }
+
+@media (max-width: 719px) {
+  .xe-name, .xe-row { grid-template-columns: minmax(0, 1fr); }
+  .xp-role { grid-template-columns: minmax(0, 1fr) minmax(0, 170px); }
+}

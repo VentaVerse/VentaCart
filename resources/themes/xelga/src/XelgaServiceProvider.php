@@ -41,6 +41,8 @@ class XelgaServiceProvider extends ServiceProvider
         'xelga-assign' => 60,
         'xelga-store-templates' => 10,
         'xelga-schemes' => 60,
+        'xelga-panel' => 240,
+        'xelga-panel-save' => 120,
     ];
 
     public function register(): void
@@ -56,6 +58,9 @@ class XelgaServiceProvider extends ServiceProvider
         // What the layout normalizer asks about a document's sections,
         // resolved with the document's handle.
         $this->app->bind(\Themes\Xelga\Documents\LayoutRules::class, \Themes\Xelga\Documents\CatalogLayoutRules::class);
+        // The theme panel's saved items, read once per request.
+        $this->app->scoped(\Themes\Xelga\Panel\PanelItems::class);
+        $this->app->scoped(\Themes\Xelga\Panel\Resolver::class);
     }
 
     public function boot(): void

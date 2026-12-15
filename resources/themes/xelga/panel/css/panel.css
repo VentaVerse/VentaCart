@@ -1,0 +1,7 @@
+/* The theme panel inside the admin: its frame and menu, the list and editor, the pickers and the
+   small samples. Reads the admin kit's tokens only. */
+@import './frame.css';
+@import './workspace.css';
+@import './samples.css';
+@import './layout.css';
+@import './fit.css';

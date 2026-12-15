@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use Themes\Xelga\Http\Controllers\DocumentController;
 use Themes\Xelga\Http\Controllers\EditorController;
+use Themes\Xelga\Http\Controllers\Panel\PanelController;
+use Themes\Xelga\Http\Controllers\Panel\PanelItemController;
 use Themes\Xelga\Http\Controllers\PickerController;
 use Themes\Xelga\Http\Controllers\PresenceController;
 use Themes\Xelga\Http\Controllers\SchemeController;
@@ -47,4 +49,17 @@ Route::middleware(['web', 'auth', 'admin.session.cap'])
 
         Route::get('/pick/{kind}', [PickerController::class, 'pick'])->where('kind', '[a-z\-]+')->middleware('throttle:xelga-pick')->name('pick');
         Route::get('/subject', [EditorController::class, 'subject'])->middleware('throttle:xelga-pick')->name('subject');
+
+        // The theme panel: a page per kind of saved item, and the JSON
+        // endpoints its editor saves through.
+        Route::prefix('/panel')->name('panel.')->group(function () {
+            $type = '[a-z][a-z_]{0,31}';
+            Route::get('/', [PanelController::class, 'index'])->middleware('throttle:xelga-panel')->name('index');
+            Route::get('/stylesheet.css', [PanelController::class, 'stylesheet'])->middleware('throttle:xelga-panel')->name('stylesheet');
+            Route::post('/items/{type}', [PanelItemController::class, 'store'])->where('type', $type)->middleware('throttle:xelga-panel-save')->name('items.store');
+            Route::put('/items/{type}/{id}', [PanelItemController::class, 'update'])->where('type', $type)->whereNumber('id')->middleware('throttle:xelga-panel-save')->name('items.update');
+            Route::post('/items/{type}/{id}/duplicate', [PanelItemController::class, 'duplicate'])->where('type', $type)->whereNumber('id')->middleware('throttle:xelga-panel-save')->name('items.duplicate');
+            Route::delete('/items/{type}/{id}', [PanelItemController::class, 'destroy'])->where('type', $type)->whereNumber('id')->middleware('throttle:xelga-panel-save')->name('items.destroy');
+            Route::get('/{section}/{page?}', [PanelController::class, 'show'])->where(['section' => '[a-z][a-z\-]{0,31}', 'page' => '[a-z][a-z\-]{0,63}'])->middleware('throttle:xelga-panel')->name('show');
+        });
     });
