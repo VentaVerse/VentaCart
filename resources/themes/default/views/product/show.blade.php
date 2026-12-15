@@ -81,7 +81,7 @@
                 @else
                     <div class="g-ph"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></div>
                 @endif
-                @if ($displayPrice->isSale())
+                @if ($displayPrice->isSpecial())
                     <div class="badges"><span class="badge badge-sale">&minus;{{ $displayPrice->savingPercent() }}%</span></div>
                 @endif
                 @if ($vImages->count() > 1)

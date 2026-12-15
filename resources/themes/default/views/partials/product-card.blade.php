@@ -24,11 +24,11 @@
                 <span class="card-ph"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></span>
             @endif
         </a>
-        @if ($vPrice->isSale() || $vIsNew || $vSoldOut)
+        @if ($vPrice->isSpecial() || $vIsNew || $vSoldOut)
             <div class="badges">
                 @if ($vSoldOut)
                     <span class="badge badge-out">Sold out</span>
-                @elseif ($vPrice->isSale())
+                @elseif ($vPrice->isSpecial())
                     <span class="badge badge-sale">&minus;{{ $vPrice->savingPercent() }}%</span>
                 @endif
                 @if ($vIsNew)
