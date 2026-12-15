@@ -39,6 +39,12 @@ export function group(key, title, rows) {
  */
 export function row(key, label, control, opts) {
   opts = opts || {};
+  if (opts.bare) {
+    /* no visible label (the section heading already says it); screen readers still get one */
+    const lid = 'xf-l-' + String(key).replace(/[^a-z0-9]/gi, '-');
+    return '<div class="xf-row xf-row--bare" data-f="' + esc(key) + '" role="group" aria-labelledby="' + lid + '"><span class="sr-only" id="' + lid + '">' + esc(opts.bareLabel || label || '') + '</span>' +
+      '<div class="xf-row__control">' + control + errorLine(key, opts.error) + '</div></div>';
+  }
   const id = 'xf-l-' + String(key).replace(/[^a-z0-9]/gi, '-');
   const lab = label == null ? '' : opts.for
     ? '<label class="xf-row__label" for="' + esc(opts.for) + '">' + esc(label) + '</label>'

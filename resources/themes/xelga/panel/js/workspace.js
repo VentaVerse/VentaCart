@@ -333,10 +333,12 @@ function itemsGroups(e) {
 /* styles: the type's groups, each field a row */
 function styleGroups(e) {
   const t = e.t, s = e.draft.settings;
-  return M.groups(t).map((g) => group(t + ':' + g.title, g.title, g.fields.filter((f) => M.shown(f, s)).map((f) => styleField(e, f))));
+  /* a section's first setting named like the section shows its control straight under the heading */
+  return M.groups(t).map((g) => group(t + ':' + g.title, g.title, g.fields.filter((f) => M.shown(f, s))
+    .map((f, i) => styleField(e, f, i === 0 && f.label.toLowerCase() === g.title.toLowerCase()))));
 }
-function styleField(e, f) {
-  const s = e.draft.settings, val = s[f.key], id = 'xe-s-' + f.key, err = { error: errOf(e, f.key) };
+function styleField(e, f, bare) {
+  const s = e.draft.settings, val = s[f.key], id = 'xe-s-' + f.key, err = { error: errOf(e, f.key), bare, bareLabel: f.label };
   if (M.isRef(f.kind)) return row(f.key, f.label, refButton(e, f.key, f.kind, val, { inherited: M.inherited(e.t, f, e.id), labelId: labelId(f.key) }), err);
   if (f.kind === 'choice') {
     return row(f.key, f.label, '<div class="seg xp-seg xs-seg" role="radiogroup" aria-labelledby="' + labelId(f.key) + '">' +
