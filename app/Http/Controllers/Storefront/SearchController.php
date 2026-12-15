@@ -61,7 +61,7 @@ class SearchController extends Controller
                     'name' => $product->name,
                     'slug' => $product->slug,
                     'price' => \App\Support\Pricing::display($product)->price,
-                    'image' => $image ? asset('storage/' . $image->path) : null,
+                    'image' => $image ? \App\Support\Images\ImageCache::url($image->path, 'product_thumb') : null,
                     'url' => route('product.show', $product->slug),
                 ];
             });

@@ -53,7 +53,7 @@ function lineNode(item) {
   media.setAttribute('aria-hidden', 'true');
   if (item.image) {
     const img = el('img');
-    img.src = storageUrl(item.image);
+    img.src = item.image_url || storageUrl(item.image);
     img.alt = '';
     img.loading = 'lazy';
     media.append(img);

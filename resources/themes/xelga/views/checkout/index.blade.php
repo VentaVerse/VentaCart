@@ -33,7 +33,7 @@
         'variant_label' => (string) ($item->variant_label ?? ''),
         'quantity' => (int) $item->quantity,
         'price' => (float) $item->price,
-        'image' => $item->image ? storage_url($item->image) : null,
+        'image' => $item->image ? (\App\Support\Images\ImageCache::url($item->image, 'cart') ?? storage_url($item->image)) : null,
     ])->values();
     $addressData = $addresses->map(fn ($a) => [
         'id' => (int) $a->id,

@@ -47,8 +47,8 @@ class XelgaStorefrontTest extends TestCase
             ->assertSee('Cash on delivery anywhere in the Philippines')
             ->assertSee('Phones, laptops and tablets, paid for at your door')
             ->assertSee('hello@example.com')
-            ->assertSee('/storage/media/xelga/gadgets/product-phone-pro-graphite.jpg', false)
-            ->assertSee('/storage/media/xelga/gadgets/cat-phones.jpg', false)
+            ->assertSee('/storage/cache/media/xelga/gadgets/product-phone-pro-graphite-', false)
+            ->assertSee('/storage/cache/media/xelga/gadgets/cat-phones-', false)
             ->assertSee('/xelga/tokens/0.css', false)
             ->assertSee('<!--xelga:hero-1-->', false)
             ->assertSee('© ' . now()->year . ' Demo Store');

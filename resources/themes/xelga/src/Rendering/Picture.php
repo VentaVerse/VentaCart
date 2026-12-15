@@ -2,7 +2,7 @@
 
 namespace Themes\Xelga\Rendering;
 
-use App\Support\ImageRenditions;
+use App\Support\Images\ImageCache;
 use App\Support\SafeInput;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -15,9 +15,11 @@ use Themes\Xelga\Settings\Sanitizer;
  * names one that is not a JPG, PNG, WebP, AVIF or GIF, gives null, and the
  * view leaves the photo out.
  *
- * The srcset names core's smaller copies of the photo (ImageRenditions);
- * a view prints it with sources(), giving the width the photo is drawn at,
- * so a phone downloads a copy near its own size instead of the upload.
+ * The address and srcset name copies from core's image cache at the store's
+ * widths, never the upload; a view prints the srcset with sources(), giving
+ * the width the photo is drawn at, so the browser downloads the copy nearest
+ * its own size. A GIF or AVIF is shown as it is: a copy would lose its
+ * animation, or could not be made.
  */
 final class Picture
 {
@@ -26,6 +28,9 @@ final class Picture
 
     /** The window width from which photos are sized in pixels for PAGE_WIDTH rather than in vw. */
     private const WIDE_FROM = 1320;
+
+    /** Extensions shown through the cache's copies. */
+    private const COPIED = ['jpg', 'jpeg', 'png', 'webp'];
 
     /** @var array<string, ?array> */
     private static array $memo = [];
@@ -58,13 +63,21 @@ final class Picture
             // A disk without local paths: draw the photo without its size.
         }
 
-        return self::$memo[$path] = ['src' => storage_url($path), 'path' => $path, 'srcset' => ImageRenditions::srcset($path), 'width' => $width ?: null, 'height' => $height ?: null];
+        $copied = in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::COPIED, true);
+
+        return self::$memo[$path] = [
+            'src' => $copied ? (string) ImageCache::widthUrl($path, (int) ($width ?: 960)) : storage_url($path),
+            'path' => $path,
+            'srcset' => $copied ? ImageCache::widthSrcset($path, $width ?: null) : '',
+            'width' => $width ?: null,
+            'height' => $height ?: null,
+        ];
     }
 
     /**
      * The srcset and sizes attributes for a photo (a Picture, a product
-     * card's image or a product photo), or nothing when it has no smaller
-     * copies yet. $sizes is the CSS width the photo is drawn at.
+     * card's image or a product photo), or nothing for a photo shown as
+     * it is. $sizes is the CSS width the photo is drawn at.
      */
     public static function sources(?array $picture, string $sizes): HtmlString
     {

@@ -163,6 +163,7 @@ class CartController extends Controller
                     'price' => $item->price,
                     'line_total' => $item->price * $item->quantity,
                     'image' => $item->image,
+                    'image_url' => $item->image ? \App\Support\Images\ImageCache::url($item->image, 'cart') : null,
                 ];
             })->values(),
             'subtotal' => $items->sum(fn($i) => $i->price * $i->quantity),

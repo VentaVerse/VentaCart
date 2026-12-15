@@ -14,7 +14,7 @@
             <div class="gallery__track" data-gallery-track @if ($count > 1) role="region" aria-roledescription="carousel" aria-label="Photos of {{ $product->name }}. Use the arrow keys to move between them." tabindex="0" @endif>
                 @foreach ($images as $i => $image)
                     <figure class="gallery__slide" @if ($count > 1) role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} of {{ $count }}" @endif data-index="{{ $i }}">
-                        <img src="{{ $image['src'] }}" {{ \Themes\Xelga\Rendering\Picture::sources($image, $photoSizes) }} alt="{{ $image['alt'] }}" @if ($settings['zoom'] === 'hover') data-zoom-src="{{ $image['src'] }}" @endif {{ \Themes\Xelga\Rendering\Fold::attrs($context, $i === 0) }}>
+                        <img src="{{ $image['src'] }}" {{ \Themes\Xelga\Rendering\Picture::sources($image, $photoSizes) }} alt="{{ $image['alt'] }}" @if ($settings['zoom'] === 'hover') data-zoom-src="{{ $image['zoom'] }}" @endif {{ \Themes\Xelga\Rendering\Fold::attrs($context, $i === 0) }}>
                         @if ($i === 0) @php \Themes\Xelga\Rendering\Fold::close(); @endphp @endif
                     </figure>
                 @endforeach
@@ -33,7 +33,7 @@
         @if ($count > 1)
             <ul class="gallery__thumbs" aria-label="Choose a photo">
                 @foreach ($images as $i => $image)
-                    <li><button type="button" class="gallery__thumb" data-gallery-go="{{ $i }}" aria-label="Show photo {{ $i + 1 }} of {{ $count }}" @if ($i === 0) aria-current="true" @endif><img src="{{ $image['src'] }}" {{ \Themes\Xelga\Rendering\Picture::sources($image, '96px') }} alt="" @if ($i >= 5) loading="lazy" @endif decoding="async"></button></li>
+                    <li><button type="button" class="gallery__thumb" data-gallery-go="{{ $i }}" aria-label="Show photo {{ $i + 1 }} of {{ $count }}" @if ($i === 0) aria-current="true" @endif><img src="{{ $image['thumb'] }}" {{ \Themes\Xelga\Rendering\Picture::sources(['srcset' => $image['thumb_srcset']], '96px') }} alt="" @if ($i >= 5) loading="lazy" @endif decoding="async"></button></li>
                 @endforeach
             </ul>
             <p class="visually-hidden" aria-live="polite" data-gallery-live></p>

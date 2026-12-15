@@ -2,6 +2,7 @@
 
 namespace Themes\Xelga\Sections;
 
+use App\Support\Images\ImageCache;
 use App\Models\Product;
 use App\Services\CartService;
 use App\Services\WishlistService;
@@ -113,7 +114,7 @@ final class ProductMain implements SectionData
      * The product's photos in core's order: the main photo first, then the
      * gallery by sort order, then any variant photo not already shown.
      *
-     * @return list<array{path: string, src: string, srcset: string, alt: string}>
+     * @return list<array{path: string, src: string, srcset: string, thumb: string, thumb_srcset: string, zoom: string, alt: string}>
      */
     public static function images(Product $product): array
     {
@@ -139,8 +140,12 @@ final class ProductMain implements SectionData
 
         return array_map(fn (string $path, int $i) => [
             'path' => $path,
-            'src' => storage_url($path),
-            'srcset' => image_srcset($path),
+            'src' => (string) ImageCache::url($path, 'product_main'),
+            'srcset' => ImageCache::srcset($path, 'product_main'),
+            'thumb' => (string) ImageCache::url($path, 'product_thumb'),
+            'thumb_srcset' => ImageCache::srcset($path, 'product_thumb'),
+            // Zoom and the full-screen view show the original.
+            'zoom' => storage_url($path),
             'alt' => $count > 1 ? "{$product->name}, photo " . ($i + 1) . " of {$count}" : (string) $product->name,
         ], $paths, array_keys($paths));
     }

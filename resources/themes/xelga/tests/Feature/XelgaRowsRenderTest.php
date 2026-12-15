@@ -5,7 +5,6 @@ namespace Themes\Xelga\Tests\Feature;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Models\Store;
-use App\Support\ImageRenditions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -134,13 +133,11 @@ class XelgaRowsRenderTest extends TestCase
     private function fakePhoto(): void
     {
         Storage::fake('public');
-        ImageRenditions::flush();
         $image = imagecreatetruecolor(1600, 900);
         ob_start();
         imagejpeg($image);
         Storage::disk('public')->put('media/demo/photo.jpg', (string) ob_get_clean());
         imagedestroy($image);
-        ImageRenditions::make('media/demo/photo.jpg');
     }
 
     /** The home page with one section of the narrow group in a 4-8 row beside a tile. */

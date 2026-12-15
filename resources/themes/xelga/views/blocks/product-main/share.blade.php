@@ -2,7 +2,7 @@
 @php
     $s = $block['settings'];
     $url = rawurlencode($data['share_url']);
-    $image = $data['images'][0]['src'] ?? null;
+    $image = $data['images'][0]['zoom'] ?? null;
     $pin = 'https://www.pinterest.com/pin/create/button/?url=' . $url . ($image ? '&media=' . rawurlencode(url($image)) : '') . '&description=' . rawurlencode($product->name);
     $any = ($s['facebook'] ?? true) || ($s['pinterest'] ?? true) || ($s['copy'] ?? true);
 @endphp

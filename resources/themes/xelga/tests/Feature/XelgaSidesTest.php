@@ -3,7 +3,6 @@
 namespace Themes\Xelga\Tests\Feature;
 
 use App\Models\Category;
-use App\Support\ImageRenditions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\UsesSampleExtension;
@@ -81,13 +80,11 @@ class XelgaSidesTest extends TestCase
     private function fakePhoto(): void
     {
         Storage::fake('public');
-        ImageRenditions::flush();
         $image = imagecreatetruecolor(1600, 900);
         ob_start();
         imagejpeg($image);
         Storage::disk('public')->put(self::PHOTO, (string) ob_get_clean());
         imagedestroy($image);
-        ImageRenditions::make(self::PHOTO);
     }
 
     private function category(): void

@@ -2,6 +2,7 @@
 
 namespace Themes\Xelga\Sections;
 
+use App\Support\Images\ImageCache;
 use App\Models\Product;
 use App\Services\BadgeService;
 use App\Services\WishlistService;
@@ -87,8 +88,8 @@ final class ProductCards
             'id' => (int) $product->id,
             'name' => (string) $product->name,
             'url' => $hasRoute ? route('product.show', $product->slug) : '#',
-            'image' => $main ? ['src' => storage_url($main), 'path' => $main, 'srcset' => image_srcset($main)] : null,
-            'alt_image' => $alt ? ['src' => storage_url($alt), 'path' => $alt, 'srcset' => image_srcset($alt)] : null,
+            'image' => $main ? ['src' => ImageCache::url($main), 'path' => $main, 'srcset' => ImageCache::srcset($main)] : null,
+            'alt_image' => $alt ? ['src' => ImageCache::url($alt), 'path' => $alt, 'srcset' => ImageCache::srcset($alt)] : null,
             'brand' => $product->relationLoaded('brand') && $product->brand && $product->brand->is_active ? (string) $product->brand->name : null,
             'spec' => implode(', ', array_slice(array_filter($spec, fn ($v) => trim($v) !== ''), 0, 2)),
             'price' => money($price->price),

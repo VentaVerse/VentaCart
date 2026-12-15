@@ -16,7 +16,7 @@
             <div class="review-page">
                 <header class="review-page__head">
                     @if ($productImage)
-                        <img class="review-page__img" src="{{ storage_url($productImage->path) }}" alt="" width="96" height="96" loading="lazy">
+                        <img class="review-page__img" src="{{ \App\Support\Images\ImageCache::url($productImage->path, 'product_thumb') ?? storage_url($productImage->path) }}" alt="" width="96" height="96" loading="lazy">
                     @endif
                     <h1 class="auth__title">Write a review</h1>
                     <p class="muted">{{ $review->product?->name ?? 'A product no longer in the store' }}</p>

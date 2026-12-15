@@ -36,7 +36,7 @@
         @if ($settings['sticky_buy'] !== 'off' && ! $data['unavailable'])
             <div class="buybar {{ $settings['scheme'] }}" data-buybar inert>
                 @if ($data['images'] !== [])
-                    <img class="buybar__img" src="{{ $data['images'][0]['src'] }}" alt="" loading="lazy" decoding="async" {{ \Themes\Xelga\Rendering\Picture::sources($data['images'][0], '48px') }} data-buybar-img>
+                    <img class="buybar__img" src="{{ $data['images'][0]['thumb'] }}" alt="" loading="lazy" decoding="async" {{ \Themes\Xelga\Rendering\Picture::sources(['srcset' => $data['images'][0]['thumb_srcset']], '48px') }} data-buybar-img>
                 @endif
                 <div class="buybar__text">
                     <p class="buybar__name">{{ $product->name }}</p>
@@ -53,7 +53,7 @@
                 <div class="lightbox__track" data-lightbox-track>
                     @foreach ($data['images'] as $i => $image)
                         <figure class="lightbox__slide" data-lightbox-slide="{{ $i }}" @if ($photoCount > 1) role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} of {{ $photoCount }}" @endif>
-                            <img class="lightbox__img" src="{{ $image['src'] }}" alt="{{ $image['alt'] }}" loading="lazy" decoding="async" draggable="false">
+                            <img class="lightbox__img" src="{{ $image['zoom'] }}" alt="{{ $image['alt'] }}" loading="lazy" decoding="async" draggable="false">
                         </figure>
                     @endforeach
                 </div>

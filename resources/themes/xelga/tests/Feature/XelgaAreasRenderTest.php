@@ -4,7 +4,6 @@ namespace Themes\Xelga\Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
-use App\Support\ImageRenditions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
@@ -75,13 +74,11 @@ class XelgaAreasRenderTest extends TestCase
     private function fakePhoto(): void
     {
         Storage::fake('public');
-        ImageRenditions::flush();
         $image = imagecreatetruecolor(1600, 900);
         ob_start();
         imagejpeg($image);
         Storage::disk('public')->put(self::PHOTO, (string) ob_get_clean());
         imagedestroy($image);
-        ImageRenditions::make(self::PHOTO);
     }
 
     private function catalog(): void

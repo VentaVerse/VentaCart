@@ -196,7 +196,7 @@ class XelgaMediaReferencesTest extends TestCase
         $this->asGuest();
         Storefront::forgetRequestState();
 
-        $this->get('/')->assertOk()->assertSee('/storage/' . self::PHOTO, false);
+        $this->get('/')->assertOk()->assertSee('/storage/cache/media/banners/demo-001-', false);
 
         app(MediaLibrary::class)->rename(self::PHOTO, 'summer-sale');
 
@@ -207,8 +207,8 @@ class XelgaMediaReferencesTest extends TestCase
         $this->assertSame($moved, $content['sections']['hero-1']['blocks']['hero-1-b1']['settings']['image']);
 
         $this->get('/')->assertOk()
-            ->assertSee('/storage/' . $moved, false)
-            ->assertDontSee('/storage/' . self::PHOTO, false);
+            ->assertSee('/storage/cache/media/banners/summer-sale-', false)
+            ->assertDontSee('/storage/cache/media/banners/demo-001-', false);
     }
 
     public function test_the_editor_page_includes_the_media_library(): void

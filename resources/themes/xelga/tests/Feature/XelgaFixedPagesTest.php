@@ -313,7 +313,7 @@ class XelgaFixedPagesTest extends TestCase
 
         $html = $this->asCustomer()->get(route('account.orders.show', $order))->assertOk()->getContent();
 
-        $this->assertStringContainsString('/storage/media/products/demo-001.jpg', $html);
+        $this->assertStringContainsString('/storage/cache/media/products/demo-001-120x120.webp', $html);
         $this->assertStringNotContainsString('demo-002.jpg', $html);
         $this->assertSame(1, substr_count($html, '<span class="line__ph" aria-hidden="true"></span>'));
     }

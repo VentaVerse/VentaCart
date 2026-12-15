@@ -41,7 +41,7 @@
                                 @if ($review->relationLoaded('images') && $review->images->isNotEmpty())
                                     <ul class="review__photos">
                                         @foreach ($review->images as $photo)
-                                            <li><a href="{{ storage_url($photo->path) }}" target="_blank" rel="noopener"><img src="{{ storage_url($photo->path) }}" alt="Photo from {{ $review->name }}'s review" loading="lazy" decoding="async"></a></li>
+                                            <li><a href="{{ storage_url($photo->path) }}" target="_blank" rel="noopener"><img src="{{ \App\Support\Images\ImageCache::url($photo->path, 'product_thumb') ?? storage_url($photo->path) }}" alt="Photo from {{ $review->name }}'s review" loading="lazy" decoding="async"></a></li>
                                         @endforeach
                                     </ul>
                                 @endif

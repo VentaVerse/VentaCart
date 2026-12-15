@@ -5,7 +5,6 @@ namespace Themes\Xelga\Tests\Feature;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Store;
-use App\Support\ImageRenditions;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +32,6 @@ class XelgaImageLoadingTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
-        ImageRenditions::flush();
         $this->installXelga();
         $this->store = Store::firstOrCreate(['code' => 'demo'], ['name' => 'Demo Store']);
         (new \ReflectionProperty(Application::class, 'isRunningInConsole'))->setValue($this->app, false);
@@ -46,7 +44,6 @@ class XelgaImageLoadingTest extends TestCase
         imagejpeg($im);
         Storage::disk('public')->put($path, (string) ob_get_clean());
         imagedestroy($im);
-        ImageRenditions::make($path);
     }
 
     private function html(string $url): string
@@ -116,7 +113,7 @@ class XelgaImageLoadingTest extends TestCase
 
         $head = substr($html, 0, strpos($html, '</head>'));
         $this->assertSame(1, substr_count($head, '<link rel="preload" as="image"'));
-        $this->assertMatchesRegularExpression('#<link rel="preload" as="image" href="/storage/media/hero/one\.jpg"\s+imagesrcset="[^"]*one\.jpg\.640\.webp 640w[^"]*" imagesizes="100vw"\s+fetchpriority="high">#', $head);
+        $this->assertMatchesRegularExpression('#<link rel="preload" as="image" href="/storage/cache/media/hero/one-1920w\.webp"\s+imagesrcset="[^"]*one-960w\.webp 960w[^"]*" imagesizes="100vw"\s+fetchpriority="high">#', $head);
 
         preg_match_all('/<div class="hero__media">\s*(<img [^>]*>)/', $html, $m);
         $this->assertCount(2, $m[1]);

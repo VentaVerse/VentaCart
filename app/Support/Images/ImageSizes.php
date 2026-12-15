@@ -31,6 +31,12 @@ final class ImageSizes
         return self::all()['boxes'][$name] ?? self::all()['boxes']['product_card'];
     }
 
+    /** @return array<string, array{width: int, height: int, crop: bool}> */
+    public static function boxes(): array
+    {
+        return self::all()['boxes'];
+    }
+
     /** @return list<int> */
     public static function widths(): array
     {

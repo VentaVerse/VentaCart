@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Catalog;
 
+use App\Support\Images\ImageCache;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Models\Category;
@@ -224,7 +225,7 @@ class ProductController extends Controller
         $existingImages = $product->images->sortBy('sort_order')->map(function ($img) {
             return [
                 'path' => $img->path,
-                'url' => storage_url($img->path),
+                'url' => ImageCache::url($img->path, 'admin_thumb') ?? storage_url($img->path),
             ];
         })->values()->toArray();
 
@@ -239,7 +240,7 @@ class ProductController extends Controller
                 // Not in gallery at all — prepend it
                 array_unshift($existingImages, [
                     'path' => $product->image,
-                    'url' => storage_url($product->image),
+                    'url' => ImageCache::url($product->image, 'admin_thumb') ?? storage_url($product->image),
                 ]);
             }
             // If $mainIdx === 0, it's already in the right position

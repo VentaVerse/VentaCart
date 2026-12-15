@@ -416,7 +416,8 @@ function imageManager() {
 
         /** What came back. The order is the merchant's, so new ones go last. */
         addPaths(paths, files = []) {
-            const urls = new Map((files || []).map((f) => [f.path, f.url]));
+            // The library's own small copy, never the original.
+            const urls = new Map((files || []).map((f) => [f.path, f.thumb || f.url]));
             (paths || []).forEach((path) => {
                 if (this.items.some((i) => i.path === path)) return;
                 this.items.push({ path, url: urls.get(path) || window.storageUrl(path) });

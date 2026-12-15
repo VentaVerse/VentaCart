@@ -50,7 +50,7 @@ class RecentlyViewedController extends Controller
                     'formatted_sale_price' => $salePrice !== null ? money($salePrice) : null,
                     'pricing' => $pricing->toArray(),
                     'url' => route('product.show', $product->slug),
-                    'image' => $image ? storage_url($image->path) : null,
+                    'image' => $image ? \App\Support\Images\ImageCache::url($image->path) : null,
                     'badges' => $badgeService->getBadgesForProduct($product),
                     'reviews_avg' => $product->reviews_avg_rating ? round($product->reviews_avg_rating, 1) : null,
                     'reviews_count' => (int) $product->reviews_count,

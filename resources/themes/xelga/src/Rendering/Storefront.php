@@ -205,7 +205,6 @@ final class Storefront
         }
         Picture::flush();
         Fold::flush();
-        \App\Support\ImageRenditions::flush();
         \Themes\Xelga\Settings\LinkValue::flush();
         \Themes\Xelga\Documents\DocumentPresenter::flush();
     }

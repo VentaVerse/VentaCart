@@ -111,7 +111,7 @@ final class CartMain implements SectionData
             'name' => (string) $item->name,
             'variant' => (string) ($item->variant_label ?? ''),
             'url' => $product && $product->slug && Route::has('product.show') ? route('product.show', $product->slug) : null,
-            'image' => $item->image ? storage_url($item->image) : null,
+            'image' => $item->image ? (\App\Support\Images\ImageCache::url($item->image, 'cart') ?? storage_url($item->image)) : null,
             'price' => money($item->price),
             'total' => money((float) $item->price * (int) $item->quantity),
             'quantity' => (int) $item->quantity,

@@ -168,7 +168,8 @@ class XelgaProductPhotosTest extends TestCase
         $this->assertStringContainsString('<dialog class="lightbox" data-lightbox', $html);
         preg_match_all('/<figure class="gallery__slide"[^>]*>\s*<img src="([^"]+)"[^>]*data-zoom-src="([^"]+)"/', $html, $m);
         $this->assertCount(3, $m[0]);
-        $this->assertSame($m[1], $m[2]);
+        // The page shows a copy; zoom reads the original.
+        $this->assertSame('/storage/cache/media/products/demo/front-800x800.webp', html_entity_decode($m[1][0]));
         $this->assertSame(storage_url('media/products/demo/front.jpg'), html_entity_decode($m[2][0]));
     }
 
@@ -204,7 +205,6 @@ class XelgaProductPhotosTest extends TestCase
             ob_start();
             imagejpeg($im);
             \Illuminate\Support\Facades\Storage::disk('public')->put("media/products/demo/{$name}.jpg", (string) ob_get_clean());
-            \App\Support\ImageRenditions::make("media/products/demo/{$name}.jpg");
         }
         $this->product();
 
@@ -212,12 +212,13 @@ class XelgaProductPhotosTest extends TestCase
         $html = $this->page();
 
         preg_match('/<figure class="gallery__slide"[^>]*>\s*(<img [^>]*>)/', $html, $main);
-        $this->assertStringContainsString('srcset="/storage/renditions/media/products/demo/front.jpg.320.webp 320w', $main[1]);
-        $this->assertMatchesRegularExpression('#/storage/(renditions/)?media/products/demo/front\.jpg(\.1400\.webp)? 1400w#', $main[1]);
+        $this->assertStringContainsString('src="/storage/cache/media/products/demo/front-800x800.webp"', $main[1]);
+        $this->assertStringContainsString('srcset="/storage/cache/media/products/demo/front-800x800.webp 800w, /storage/cache/media/products/demo/front-1600x1600.webp 1600w"', $main[1]);
         $this->assertStringContainsString('sizes="', $main[1]);
         $this->assertStringContainsString('data-zoom-src="' . storage_url('media/products/demo/front.jpg') . '"', $main[1]);
 
         preg_match('/<button type="button" class="gallery__thumb"[^>]*>(<img [^>]*>)/', $html, $thumb);
+        $this->assertStringContainsString('src="/storage/cache/media/products/demo/front-120x120.webp"', $thumb[1]);
         $this->assertStringContainsString('sizes="96px"', $thumb[1]);
 
         preg_match_all('/<img class="lightbox__img"[^>]*>/', $html, $full);
