@@ -1,0 +1,343 @@
+{
+  "types": {
+    "button": {
+      "slug": "buttons", "label": "Buttons", "one": "button style",
+      "groups": [
+        { "title": "Colors", "fields": [
+          { "key": "background", "label": "Background", "kind": "color", "role": "button" },
+          { "key": "background_hover", "label": "Background on hover", "kind": "color", "role": "accent" },
+          { "key": "text", "label": "Text", "kind": "color", "role": "button_text" },
+          { "key": "text_hover", "label": "Text on hover", "kind": "color", "role": "text_on_accent" },
+          { "key": "border", "label": "Border", "kind": "color", "role": "button" },
+          { "key": "border_hover", "label": "Border on hover", "kind": "color", "role": "accent" }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "font", "label": "Font", "kind": "font" },
+          { "key": "size", "label": "Size", "kind": "font_size" },
+          { "key": "case", "label": "Case", "kind": "choice", "options": "case", "default": "normal" }
+        ] },
+        { "title": "Shape", "fields": [
+          { "key": "padding", "label": "Padding", "kind": "choice", "options": "three_sizes", "default": "regular" },
+          { "key": "corners", "label": "Corners", "kind": "choice", "options": "corners", "default": "skin", "wide": true },
+          { "key": "full_width", "label": "Full width", "kind": "toggle", "default": false }
+        ] }
+      ]
+    },
+    "product_grid": {
+      "slug": "product-grid", "label": "Product grid", "one": "product grid style",
+      "groups": [
+        { "title": "Card", "fields": [
+          { "key": "card", "label": "Card style", "kind": "choice", "options": "card", "default": "plain" },
+          { "key": "align", "label": "Align", "kind": "choice", "options": "align", "default": "start" },
+          { "key": "corners", "label": "Corners", "kind": "choice", "options": "corners", "default": "skin" },
+          { "key": "photo_background", "label": "Photo and panel background", "kind": "color", "role": "card" },
+          { "key": "border", "label": "Border", "kind": "color", "role": "lines" }
+        ] },
+        { "title": "Photo", "fields": [
+          { "key": "ratio", "label": "Image ratio", "kind": "choice", "options": "card_ratio", "default": "square" },
+          { "key": "fit", "label": "Image fit", "kind": "choice", "options": "fit", "default": "cover" },
+          { "key": "hover", "label": "Hover", "kind": "choice", "options": "card_hover", "default": "swap" }
+        ] },
+        { "title": "Badges and rating", "fields": [
+          { "key": "sale_label", "label": "Sale badge", "kind": "label" },
+          { "key": "new_label", "label": "New badge", "kind": "label" },
+          { "key": "hot_label", "label": "Hot badge", "kind": "label" },
+          { "key": "star_color", "label": "Rating stars", "kind": "color", "role": "accent" }
+        ] },
+        { "title": "Show", "fields": [
+          { "key": "quick_add", "label": "Quick add", "kind": "choice", "options": "quick_add", "default": "button" },
+          { "key": "button", "label": "Add to cart button", "kind": "button", "when": [["quick_add", "not", "hidden"]] },
+          { "key": "rating", "label": "Rating", "kind": "toggle", "default": true },
+          { "key": "brand", "label": "Brand", "kind": "toggle", "default": true },
+          { "key": "wishlist", "label": "Wishlist", "kind": "toggle", "default": true },
+          { "key": "swatches", "label": "Swatches", "kind": "toggle", "default": false }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "name_size", "label": "Name size", "kind": "font_size" },
+          { "key": "name_color", "label": "Name color", "kind": "color", "role": "text" },
+          { "key": "price_size", "label": "Price size", "kind": "font_size" },
+          { "key": "price_color", "label": "Price color", "kind": "color", "role": "accent" }
+        ] }
+      ]
+    },
+    "product_list": {
+      "slug": "product-list", "label": "Product list", "one": "product list style",
+      "groups": [
+        { "title": "Photo", "fields": [
+          { "key": "photo_size", "label": "Photo size", "kind": "choice", "options": "three_sizes", "default": "regular" },
+          { "key": "photo_side", "label": "Photo side", "kind": "choice", "options": "side", "default": "left" }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "description", "label": "Description", "kind": "toggle", "default": true },
+          { "key": "rating", "label": "Rating", "kind": "toggle", "default": true },
+          { "key": "brand", "label": "Brand", "kind": "toggle", "default": true },
+          { "key": "description_length", "label": "Description length", "kind": "choice", "options": "description_length", "default": "short", "when": [["description", "is", true]] },
+          { "key": "name_size", "label": "Name size", "kind": "font_size" },
+          { "key": "price_size", "label": "Price size", "kind": "font_size" },
+          { "key": "price_color", "label": "Price color", "kind": "color", "role": "accent" },
+          { "key": "star_color", "label": "Rating stars", "kind": "color", "role": "accent", "when": [["rating", "is", true]] }
+        ] },
+        { "title": "Badges", "fields": [
+          { "key": "sale_label", "label": "Sale badge", "kind": "label" },
+          { "key": "new_label", "label": "New badge", "kind": "label" },
+          { "key": "hot_label", "label": "Hot badge", "kind": "label" }
+        ] },
+        { "title": "Buying", "fields": [
+          { "key": "button", "label": "Add to cart button", "kind": "button" },
+          { "key": "button_position", "label": "Button position", "kind": "choice", "options": "button_position", "default": "right" }
+        ] },
+        { "title": "Row", "fields": [
+          { "key": "divider", "label": "Line between rows", "kind": "toggle", "default": true },
+          { "key": "padding", "label": "Row padding", "kind": "choice", "options": "three_sizes", "default": "regular" }
+        ] }
+      ]
+    },
+    "product_page": {
+      "slug": "product-page", "label": "Product page", "one": "product page style",
+      "groups": [
+        { "title": "Photos", "fields": [
+          { "key": "gallery", "label": "Gallery", "kind": "choice", "options": "gallery", "default": "left" },
+          { "key": "photo_shape", "label": "Photo shape", "kind": "choice", "options": "photo_shape", "default": "square" },
+          { "key": "zoom", "label": "Zoom", "kind": "choice", "options": "zoom", "default": "hover" }
+        ] },
+        { "title": "Pickers", "fields": [
+          { "key": "color_picker", "label": "Color picker", "kind": "choice", "options": "color_picker", "default": "swatches" },
+          { "key": "size_picker", "label": "Size picker", "kind": "choice", "options": "size_picker", "default": "buttons" },
+          { "key": "sticky_buy_bar", "label": "Sticky buy bar", "kind": "toggle", "default": true }
+        ] },
+        { "title": "Blocks and order", "fields": [
+          { "key": "blocks", "label": "Blocks", "kind": "blocks", "options": "product_blocks",
+            "default": [
+              { "key": "brand", "on": true }, { "key": "title", "on": true }, { "key": "rating", "on": true },
+              { "key": "price", "on": true }, { "key": "short", "on": true }, { "key": "variants", "on": true },
+              { "key": "stock", "on": true }, { "key": "volume", "on": false }, { "key": "buy", "on": true },
+              { "key": "delivery", "on": true }, { "key": "share", "on": true }
+            ] }
+        ] },
+        { "title": "Styles", "fields": [
+          { "key": "tabs", "label": "Tabs", "kind": "tabs" },
+          { "key": "button", "label": "Add to cart button", "kind": "button" },
+          { "key": "sale_label", "label": "Sale badge", "kind": "label" },
+          { "key": "new_label", "label": "New badge", "kind": "label" }
+        ] }
+      ]
+    },
+    "post_grid": {
+      "slug": "post-grid", "label": "Post grid", "one": "post grid style",
+      "groups": [
+        { "title": "Image", "fields": [
+          { "key": "ratio", "label": "Image shape", "kind": "choice", "options": "post_ratio", "default": "16 / 10" },
+          { "key": "image_position", "label": "Image position", "kind": "choice", "options": "image_position", "default": "top" }
+        ] },
+        { "title": "Shows", "fields": [
+          { "key": "date", "label": "Date", "kind": "toggle", "default": true },
+          { "key": "category", "label": "Category", "kind": "toggle", "default": true },
+          { "key": "author", "label": "Author", "kind": "toggle", "default": false },
+          { "key": "excerpt", "label": "Excerpt", "kind": "toggle", "default": true },
+          { "key": "read_more", "label": "Read more", "kind": "toggle", "default": true },
+          { "key": "excerpt_lines", "label": "Excerpt lines", "kind": "choice", "options": "excerpt_lines", "default": "2", "when": [["excerpt", "is", true]] }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "title_size", "label": "Title size", "kind": "font_size" },
+          { "key": "title_color", "label": "Title color", "kind": "color", "role": "text" },
+          { "key": "date_style", "label": "Date as", "kind": "choice", "options": "date_style", "default": "text", "when": [["date", "is", true], ["image_position", "not", "none"]] },
+          { "key": "date_label", "label": "Date badge", "kind": "label", "when": [["date", "is", true], ["date_style", "is", "badge"], ["image_position", "not", "none"]] }
+        ] },
+        { "title": "Card", "fields": [
+          { "key": "card", "label": "Card", "kind": "choice", "options": "card", "default": "plain" },
+          { "key": "button", "label": "Read more button", "kind": "button", "when": [["read_more", "is", true]] }
+        ] }
+      ]
+    },
+    "post_list": {
+      "slug": "post-list", "label": "Post list", "one": "post list style",
+      "groups": [
+        { "title": "Image", "fields": [
+          { "key": "image_size", "label": "Image size", "kind": "choice", "options": "three_sizes", "default": "regular" },
+          { "key": "image_side", "label": "Image side", "kind": "choice", "options": "image_side", "default": "left" },
+          { "key": "ratio", "label": "Image shape", "kind": "choice", "options": "post_ratio", "default": "4 / 3", "when": [["image_side", "not", "none"]] }
+        ] },
+        { "title": "Shows", "fields": [
+          { "key": "date", "label": "Date", "kind": "toggle", "default": true },
+          { "key": "category", "label": "Category", "kind": "toggle", "default": true },
+          { "key": "author", "label": "Author", "kind": "toggle", "default": true },
+          { "key": "excerpt", "label": "Excerpt", "kind": "toggle", "default": true },
+          { "key": "read_more", "label": "Read more", "kind": "toggle", "default": true },
+          { "key": "excerpt_lines", "label": "Excerpt lines", "kind": "choice", "options": "excerpt_lines", "default": "2", "when": [["excerpt", "is", true]] }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "title_size", "label": "Title size", "kind": "font_size" },
+          { "key": "title_color", "label": "Title color", "kind": "color", "role": "text" },
+          { "key": "date_style", "label": "Date as", "kind": "choice", "options": "date_style", "default": "text", "when": [["date", "is", true], ["image_side", "not", "none"]] },
+          { "key": "date_label", "label": "Date badge", "kind": "label", "when": [["date", "is", true], ["date_style", "is", "badge"], ["image_side", "not", "none"]] }
+        ] },
+        { "title": "Row", "fields": [
+          { "key": "divider", "label": "Line between rows", "kind": "toggle", "default": true },
+          { "key": "button", "label": "Read more button", "kind": "button", "when": [["read_more", "is", true]] }
+        ] }
+      ]
+    },
+    "title": {
+      "slug": "titles", "label": "Titles", "one": "title style",
+      "groups": [
+        { "title": "Text", "fields": [
+          { "key": "font", "label": "Font", "kind": "font" },
+          { "key": "size", "label": "Size", "kind": "font_size" },
+          { "key": "color", "label": "Color", "kind": "color", "role": "text" },
+          { "key": "case", "label": "Case", "kind": "choice", "options": "case", "default": "normal" },
+          { "key": "align", "label": "Align", "kind": "choice", "options": "align", "default": "start" }
+        ] },
+        { "title": "Line and space", "fields": [
+          { "key": "line", "label": "Line under", "kind": "choice", "options": "line", "default": "none" },
+          { "key": "line_color", "label": "Line color", "kind": "color", "role": "accent", "when": [["line", "not", "none"]] },
+          { "key": "space_below", "label": "Space below", "kind": "spacing" }
+        ] }
+      ]
+    },
+    "tabs": {
+      "slug": "tabs", "label": "Tabs", "one": "tabs style",
+      "groups": [
+        { "title": "Text", "fields": [
+          { "key": "font", "label": "Font", "kind": "font" },
+          { "key": "size", "label": "Size", "kind": "font_size" }
+        ] },
+        { "title": "Colors", "fields": [
+          { "key": "color", "label": "Text", "kind": "color", "role": "secondary_text" },
+          { "key": "color_active", "label": "Active text", "kind": "color", "role": "text" },
+          { "key": "mark", "label": "Active underline or pill", "kind": "color", "role": "accent" }
+        ] },
+        { "title": "Shape", "fields": [
+          { "key": "shape", "label": "Active mark", "kind": "choice", "options": "tab_mark", "default": "underline" },
+          { "key": "align", "label": "Align", "kind": "choice", "options": "align", "default": "start" }
+        ] }
+      ]
+    },
+    "label": {
+      "slug": "labels", "label": "Labels", "one": "label style",
+      "groups": [
+        { "title": "Content", "fields": [
+          { "key": "shows", "label": "Shows", "kind": "choice", "options": "label_shows", "default": "word" },
+          { "key": "word", "label": "Word", "kind": "text", "max": 24, "default": "New", "when": [["shows", "is", "word"]] },
+          { "key": "position", "label": "Position on the card", "kind": "choice", "options": "label_position", "default": "top-start" }
+        ] },
+        { "title": "Look", "fields": [
+          { "key": "background", "label": "Background", "kind": "color", "role": "accent" },
+          { "key": "text", "label": "Text", "kind": "color", "role": "text_on_accent" },
+          { "key": "size", "label": "Size", "kind": "font_size" },
+          { "key": "corners", "label": "Corners", "kind": "choice", "options": "corners", "default": "skin" }
+        ] }
+      ]
+    },
+    "carousel": {
+      "slug": "carousels", "label": "Carousels", "one": "carousel style",
+      "groups": [
+        { "title": "Arrows", "fields": [
+          { "key": "arrows", "label": "Show arrows", "kind": "toggle", "default": true },
+          { "key": "arrow_position", "label": "Position", "kind": "choice", "options": "arrow_position", "default": "sides", "when": [["arrows", "is", true]] },
+          { "key": "arrow_style", "label": "Style", "kind": "choice", "options": "arrow_style", "default": "circle", "when": [["arrows", "is", true]] }
+        ] },
+        { "title": "Dots", "fields": [
+          { "key": "dots", "label": "Show dots", "kind": "toggle", "default": true },
+          { "key": "dot_style", "label": "Style", "kind": "choice", "options": "dot_style", "default": "dots", "when": [["dots", "is", true]] }
+        ] },
+        { "title": "Items and motion", "fields": [
+          { "key": "items_per_row", "label": "Items per row", "kind": "items_per_row" },
+          { "key": "autoplay", "label": "Autoplay", "kind": "toggle", "default": false },
+          { "key": "seconds", "label": "Seconds per slide", "kind": "number", "min": 1, "max": 20, "unit": "s", "default": 5, "when": [["autoplay", "is", true]] }
+        ] }
+      ]
+    },
+    "menu": {
+      "slug": "menus", "label": "Menus", "one": "menu style",
+      "groups": [
+        { "title": "Text", "fields": [
+          { "key": "font", "label": "Font", "kind": "font" },
+          { "key": "size", "label": "Size", "kind": "font_size" },
+          { "key": "case", "label": "Case", "kind": "choice", "options": "case", "default": "normal" },
+          { "key": "gap", "label": "Space between items", "kind": "spacing" }
+        ] },
+        { "title": "Colors", "fields": [
+          { "key": "color", "label": "Links", "kind": "color", "role": "text" },
+          { "key": "color_hover", "label": "Links on hover", "kind": "color", "role": "accent" },
+          { "key": "color_active", "label": "Current page", "kind": "color", "role": "accent" },
+          { "key": "bar", "label": "Bar background", "kind": "color", "role": "background" }
+        ] },
+        { "title": "Dropdown", "fields": [
+          { "key": "dropdown_background", "label": "Dropdown background", "kind": "color", "role": "background" },
+          { "key": "dropdown_shadow", "label": "Dropdown shadow", "kind": "toggle", "default": true }
+        ] }
+      ]
+    },
+    "form_field": {
+      "slug": "form-fields", "label": "Form fields", "one": "form field style",
+      "groups": [
+        { "title": "Size", "fields": [
+          { "key": "height", "label": "Height", "kind": "choice", "options": "three_sizes", "default": "regular" },
+          { "key": "size", "label": "Text size", "kind": "font_size" },
+          { "key": "corners", "label": "Corners", "kind": "choice", "options": "corners", "default": "skin" }
+        ] },
+        { "title": "Colors", "fields": [
+          { "key": "background", "label": "Background", "kind": "color", "role": "background" },
+          { "key": "text", "label": "Text", "kind": "color", "role": "text" },
+          { "key": "border", "label": "Border", "kind": "color", "role": "lines" },
+          { "key": "focus", "label": "Border on focus", "kind": "color", "role": "accent" }
+        ] },
+        { "title": "Search field", "fields": [
+          { "key": "search_button", "label": "Search button", "kind": "button" }
+        ] }
+      ]
+    },
+    "info_block": {
+      "slug": "info-blocks", "label": "Info blocks", "one": "info block style",
+      "groups": [
+        { "title": "Icon", "fields": [
+          { "key": "icon_position", "label": "Icon position", "kind": "choice", "options": "icon_position", "default": "left" },
+          { "key": "icon_size", "label": "Icon size", "kind": "choice", "options": "three_sizes", "default": "regular", "when": [["icon_position", "not", "none"]] },
+          { "key": "icon_color", "label": "Icon color", "kind": "color", "role": "accent", "when": [["icon_position", "not", "none"]] }
+        ] },
+        { "title": "Text", "fields": [
+          { "key": "title", "label": "Title style", "kind": "title" },
+          { "key": "text_size", "label": "Text size", "kind": "font_size" },
+          { "key": "text_color", "label": "Text color", "kind": "color", "role": "secondary_text" }
+        ] },
+        { "title": "Box", "fields": [
+          { "key": "background", "label": "Background", "kind": "color", "role": "background" },
+          { "key": "border", "label": "Border", "kind": "color", "role": "lines" }
+        ] }
+      ]
+    }
+  },
+  "options": {
+    "case": [["normal", "Normal"], ["upper", "Uppercase"]],
+    "align": [["start", "Start"], ["center", "Center"]],
+    "three_sizes": [["small", "Small"], ["regular", "Regular"], ["large", "Large"]],
+    "corners": [["skin", "From skin"], ["square", "Square"], ["soft", "Soft"], ["round", "Round"]],
+    "card": [["plain", "Plain"], ["bordered", "Bordered"], ["panel", "Panel"]],
+    "card_ratio": [["square", "Square"], ["portrait", "Portrait"], ["tall", "Tall"], ["landscape", "Landscape"]],
+    "fit": [["cover", "Cover"], ["contain", "Contain"]],
+    "card_hover": [["swap", "Swap photo"], ["zoom", "Zoom"], ["none", "None"]],
+    "quick_add": [["button", "Button"], ["icon", "Icon"], ["hidden", "Hidden"]],
+    "side": [["left", "Left"], ["right", "Right"]],
+    "description_length": [["short", "One line"], ["long", "Three lines"]],
+    "button_position": [["right", "Right column"], ["under", "Under the text"]],
+    "gallery": [["below", "Thumbnails below"], ["left", "Thumbnails left"], ["grid", "Stacked grid"]],
+    "photo_shape": [["square", "Square"], ["portrait", "Portrait"], ["landscape", "Landscape"]],
+    "zoom": [["off", "Off"], ["hover", "On hover"], ["full", "Full screen"]],
+    "color_picker": [["swatches", "Swatches"], ["buttons", "Buttons"], ["select", "Select"]],
+    "size_picker": [["buttons", "Buttons"], ["select", "Select"]],
+    "product_blocks": [["brand", "Brand"], ["title", "Title"], ["rating", "Rating"], ["price", "Price"], ["short", "Short description"], ["variants", "Variants"], ["stock", "Stock"], ["volume", "Volume pricing"], ["buy", "Quantity and buy"], ["delivery", "Delivery note"], ["share", "Share"]],
+    "post_ratio": [["16 / 10", "Wide"], ["4 / 3", "Classic"], ["1 / 1", "Square"]],
+    "image_position": [["top", "Above the text"], ["inside", "Inside the card"], ["none", "No image"]],
+    "image_side": [["left", "Left"], ["right", "Right"], ["none", "No image"]],
+    "excerpt_lines": [["1", "1"], ["2", "2"], ["3", "3"]],
+    "date_style": [["text", "Text"], ["badge", "Badge on the image"]],
+    "line": [["none", "None"], ["short", "Short"], ["full", "Full"]],
+    "tab_mark": [["underline", "Underline"], ["pill", "Pill"]],
+    "label_shows": [["word", "Word"], ["percent", "Percent off"]],
+    "label_position": [["top-start", "Top left"], ["top-end", "Top right"], ["bottom-start", "Bottom left"]],
+    "arrow_position": [["sides", "Sides"], ["top", "Top right"], ["bottom", "Bottom"]],
+    "arrow_style": [["circle", "Circle"], ["square", "Square"], ["plain", "Plain"]],
+    "dot_style": [["dots", "Dots"], ["lines", "Lines"]],
+    "icon_position": [["left", "Left"], ["top", "Top"], ["none", "None"]]
+  }
+}

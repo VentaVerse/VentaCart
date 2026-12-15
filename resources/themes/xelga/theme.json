@@ -1,6 +1,6 @@
 {
   "name": "Xelga",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": "VentaVerse",
   "description": "A storefront theme with its own click-to-edit editor: sections, color schemes, matched fonts and eight starting stores.",
   "provider": "Themes\\Xelga\\XelgaServiceProvider",

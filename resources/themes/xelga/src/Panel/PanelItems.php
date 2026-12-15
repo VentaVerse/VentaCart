@@ -1,0 +1,164 @@
+<?php
+
+namespace Themes\Xelga\Panel;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Themes\Xelga\Panel\Models\ColorScheme;
+use Themes\Xelga\Panel\Models\Style;
+use Themes\Xelga\Panel\Models\Variable;
+
+/**
+ * Reads and writes the panel's saved items. Every type keeps one Default
+ * that cannot be deleted; a reference to an item that no longer exists
+ * resolves to its type's Default when read (see Resolver), so deleting
+ * never has to rewrite the items that pointed at it.
+ */
+final class PanelItems
+{
+    /** @var array<string, Collection>|null every item by type, read once per request */
+    private ?array $loaded = null;
+
+    public function query(string $type): Builder
+    {
+        return match (PanelTypes::get($type)['store'] ?? null) {
+            PanelTypes::STORE_VARIABLE => Variable::query()->where('type', $type),
+            PanelTypes::STORE_SCHEME => ColorScheme::query(),
+            PanelTypes::STORE_STYLE => Style::query()->where('type', $type),
+            default => throw new \InvalidArgumentException('Unknown panel type.'),
+        };
+    }
+
+    /** @return Collection<int, Model> the type's items: px values by size; the rest Default first, then as added */
+    public function list(string $type): Collection
+    {
+        return $this->load()[$type] ?? collect();
+    }
+
+    public function find(string $type, mixed $id): ?Model
+    {
+        if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
+            return null;
+        }
+
+        return $this->list($type)->firstWhere('id', (int) $id);
+    }
+
+    public function defaultOf(string $type): ?Model
+    {
+        return $this->list($type)->firstWhere('is_default', true) ?? $this->list($type)->first();
+    }
+
+    /** @return array<string, list<array{id: int, name: string, is_default: bool, settings: array}>> */
+    public function catalog(): array
+    {
+        $out = [];
+        foreach (array_keys(PanelTypes::all()) as $type) {
+            $out[$type] = $this->list($type)->map(fn (Model $m) => self::present($m))->values()->all();
+        }
+
+        return $out;
+    }
+
+    public static function present(Model $item): array
+    {
+        return [
+            'id' => (int) $item->getKey(),
+            'name' => (string) $item->name,
+            'is_default' => (bool) $item->is_default,
+            'settings' => (array) $item->settings,
+        ];
+    }
+
+    public function create(string $type, string $name, array $settings): Model
+    {
+        $item = $this->query($type)->getModel()->newInstance();
+        if (PanelTypes::get($type)['store'] !== PanelTypes::STORE_SCHEME) {
+            $item->setAttribute('type', $type);
+        }
+        $item->fill(['name' => $name, 'settings' => $settings]);
+        $item->setAttribute('is_default', false);
+        $item->save();
+
+        return $this->changed($item);
+    }
+
+    public function update(Model $item, string $name, array $settings): Model
+    {
+        $item->fill(['name' => $name, 'settings' => $settings])->save();
+
+        return $this->changed($item);
+    }
+
+    /** A copy named "<name> copy" (or "<name> copy 2"...), never a Default. */
+    public function duplicate(string $type, Model $item): Model
+    {
+        return DB::transaction(function () use ($type, $item) {
+            return $this->create($type, $this->freeName($type, $item->name . ' copy'), (array) $item->settings);
+        });
+    }
+
+    public function delete(Model $item): void
+    {
+        if ($item->is_default) {
+            throw new \DomainException('The Default cannot be deleted.');
+        }
+        $item->delete();
+        $this->changed($item);
+    }
+
+    /** Whether another item of the type already uses the name (any case). */
+    public function nameTaken(string $type, string $name, ?int $except): bool
+    {
+        $wanted = mb_strtolower(trim($name));
+
+        return $this->query($type)
+            ->when($except !== null, fn (Builder $q) => $q->whereKeyNot($except))
+            ->pluck('name')
+            ->contains(fn ($n) => mb_strtolower(trim((string) $n)) === $wanted);
+    }
+
+    public function freeName(string $type, string $name): string
+    {
+        $name = mb_substr($name, 0, 34);
+        $try = $name;
+        for ($n = 2; $this->nameTaken($type, $try, null); $n++) {
+            $try = $name . ' ' . $n;
+        }
+
+        return $try;
+    }
+
+    private function changed(Model $item): Model
+    {
+        $this->loaded = null;
+        PanelCss::forget();
+
+        return $item;
+    }
+
+    private function load(): array
+    {
+        if ($this->loaded !== null) {
+            return $this->loaded;
+        }
+        $variables = Variable::query()->orderBy('id')->get()->groupBy('type');
+        $styles = Style::query()->orderBy('id')->get()->groupBy('type');
+        $out = [];
+        foreach (PanelTypes::all() as $key => $type) {
+            $rows = match ($type['store']) {
+                PanelTypes::STORE_VARIABLE => $variables[$key] ?? collect(),
+                PanelTypes::STORE_STYLE => $styles[$key] ?? collect(),
+                default => ColorScheme::query()->orderBy('id')->get(),
+            };
+            $px = isset(PanelTypes::PX[$key]);
+            $out[$key] = $rows->sortBy(fn (Model $m) => $px
+                ? [(int) ($m->settings['px'] ?? 0), (int) $m->getKey()]
+                : [$m->is_default ? 0 : 1, (int) $m->getKey()])->values();
+        }
+
+        return $this->loaded = $out;
+    }
+}
