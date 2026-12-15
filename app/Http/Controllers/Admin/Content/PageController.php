@@ -47,6 +47,7 @@ class PageController extends Controller
 
         $validated['store_id'] = (int) config('app.store_id', 1);
         $validated['is_active'] = $request->boolean('is_active');
+        $validated['show_in_footer'] = $request->boolean('show_in_footer');
 
         Page::create($validated);
 
@@ -68,6 +69,7 @@ class PageController extends Controller
         }
 
         $validated['is_active'] = $request->boolean('is_active');
+        $validated['show_in_footer'] = $request->boolean('show_in_footer');
 
         $page->update($validated);
 
@@ -92,6 +94,7 @@ class PageController extends Controller
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
             'is_active' => 'boolean',
+            'show_in_footer' => 'boolean',
             'sort_order' => 'nullable|integer|min:0',
         ]);
     }

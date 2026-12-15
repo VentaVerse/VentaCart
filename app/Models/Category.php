@@ -15,7 +15,7 @@ class Category extends Model
 
     protected $fillable = [
         'store_id', 'parent_id', 'name', 'slug', 'description', 'image',
-        'sort_order', 'is_active', 'meta_title', 'meta_description',
+        'sort_order', 'is_active', 'show_in_menu', 'meta_title', 'meta_description',
         'meta_keywords', 'og_title', 'og_description', 'legacy_oc_id',
     ];
 
@@ -23,6 +23,7 @@ class Category extends Model
     {
         return [
             'is_active' => 'boolean',
+            'show_in_menu' => 'boolean',
         ];
     }
 

@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Currency;
-use App\Models\NavMenuItem;
 use App\Models\Setting;
 use Illuminate\Database\Seeder;
 
@@ -82,51 +81,19 @@ class ThemeSeeder extends Seeder
             }
         }
 
-        // Nav Menu Items
-        $mainMenu = \App\Models\NavMenu::main();
-
-        if (NavMenuItem::count() === 0) {
-            $categories = \App\Models\Category::whereNull('parent_id')
+        // The store menu: a store with categories and none in its menu has no
+        // way to browse it, so its top-level categories (up to six) are
+        // switched on. A store that has switched any on keeps its choice.
+        if (! \App\Models\Category::where('show_in_menu', true)->exists()) {
+            $ids = \App\Models\Category::whereNull('parent_id')
                 ->where('is_active', true)
-                ->orderBy('sort_order')
+                ->orderBy('sort_order')->orderBy('name')
                 ->take(6)
-                ->get();
+                ->pluck('id');
 
-            $sort = 1;
-            foreach ($categories as $cat) {
-                NavMenuItem::create([
-                    'menu_id' => $mainMenu->id,
-                    'label' => $cat->name,
-                    'type' => 'category',
-                    'category_id' => $cat->id,
-                    'sort_order' => $sort++,
-                ]);
-            }
-
-            NavMenuItem::create([
-                'menu_id' => $mainMenu->id,
-                'label' => 'Blog',
-                'type' => 'custom',
-                'url' => '/blog',
-                'sort_order' => $sort,
-            ]);
-        }
-
-        // A footer menu of the store's own pages, so a theme that draws a
-        // footer menu has links from the first visit. Only made when the
-        // store has none: a store that already has a footer menu, or that
-        // deleted its items, keeps what it has.
-        if (! \App\Models\NavMenu::where('key', 'footer')->exists()) {
-            $footerMenu = \App\Models\NavMenu::create(['key' => 'footer', 'name' => 'Footer menu']);
-
-            foreach (['search', 'brands', 'contact', 'account'] as $at => $page) {
-                NavMenuItem::create([
-                    'menu_id' => $footerMenu->id,
-                    'label' => NavMenuItem::SYSTEM[$page]['label'],
-                    'type' => 'system',
-                    'config' => ['page' => $page],
-                    'sort_order' => $at + 1,
-                ]);
+            if ($ids->isNotEmpty()) {
+                \App\Models\Category::whereIn('id', $ids)->update(['show_in_menu' => true]);
+                \App\Support\NavTree::forget();
             }
         }
 

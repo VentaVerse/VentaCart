@@ -53,11 +53,9 @@ class CategoryController extends Controller
             ? $validated['slug']
             : $this->generateUniqueSlug($validated['name'], $validated['store_id']);
 
-        $inMenu = (bool) ($validated['in_menu'] ?? false);
-        unset($validated['in_menu']);
+        $validated['show_in_menu'] = $request->boolean('show_in_menu');
 
-        $category = Category::create($validated);
-        \App\Support\MainMenu::set($category, $inMenu);
+        Category::create($validated);
 
         return redirect()->route('admin.categories.index')
             ->with('success', 'Category created successfully.');
@@ -84,11 +82,9 @@ class CategoryController extends Controller
             unset($validated['slug']);
         }
 
-        $inMenu = (bool) ($validated['in_menu'] ?? false);
-        unset($validated['in_menu']);
+        $validated['show_in_menu'] = $request->boolean('show_in_menu');
 
         $category->update($validated);
-        \App\Support\MainMenu::set($category, $inMenu);
 
         return redirect()->route('admin.categories.index')
             ->with('success', 'Category updated successfully.');
@@ -244,7 +240,7 @@ class CategoryController extends Controller
             'image' => ['nullable', 'string', 'max:255', new MediaImage($categoryId ? [Category::whereKey($categoryId)->value('image')] : [])],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
-            'in_menu' => ['boolean'],
+            'show_in_menu' => ['boolean'],
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
             'meta_keywords' => ['nullable', 'string', 'max:255'],
