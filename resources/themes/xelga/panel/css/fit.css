@@ -8,31 +8,23 @@
 .xp-loading { display: grid; place-items: center; min-height: 240px; color: var(--ink-3); }
 .xp-loading .icon { width: 22px; height: 22px; animation: spin 1s linear infinite; }
 
-/* the editor: a small sample on top, then the fields across the width */
-.xp-ed__body { display: flex; flex-direction: column; gap: var(--field-gap); }
-.xp-ed__top { display: flex; flex-direction: column; gap: 14px; }
-.xe-name, .xe-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 360px)); gap: 12px 16px; }
-.xe-narrow .select { max-width: 360px; }
-.xs-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
-.xs-f--wide { grid-column: 1 / -1; }
-.xp-fam { max-width: 720px; }
-.xp-roles { max-width: 720px; }
-.xp-sizes, .xp-rules { max-width: 900px; }
-.xp-ed__sample { max-width: 900px; }
+/* the editor: a small sample on top, then the settings area (field-area.css) */
+.xp-ed__body { display: flex; flex-direction: column; gap: 14px; }
+.xp-ed__top { display: flex; flex-direction: column; gap: 14px; max-width: 920px; }
+.xp-fam { max-width: 560px; }
 .xp-ed__foot { justify-content: flex-end; }
 .xp-ed__state { flex: 1; text-align: left; }
 @media (min-width: 1180px) {
   .xp-pane { position: sticky; top: calc(var(--header-h) + 12px); }
-  .xp-ed { max-height: calc(100dvh - var(--header-h) - 24px); }
 }
 
-/* references inside a row of items per row or a rule */
-.xp-size { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 220px); }
-.xp-size__sp .field, .xp-rule__sp .field { gap: 0; }
-.xp-size__sp .xp-ref, .xp-rule__sp .xp-ref { height: var(--control-h-row); }
-.xp-rule__sp { flex: 0 1 220px; min-width: 0; }
-.xp-role { grid-template-columns: minmax(0, 1fr) minmax(0, 240px); }
-.xp-role__err { grid-column: 1 / -1; margin: 0; }
+/* a number of items with its spacing (items per row, rules) */
+.xp-amount { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.xp-amount .xp-refrow { flex: 1 1 200px; max-width: 280px; }
+.xp-amount .xp-ref { height: var(--control-h-row); }
+.xf-row__control .xp-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0; border: 0; }
+.xf-row__control .xp-rule__range { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.xp-role__btn { max-width: 300px; width: 100%; }
 
 /* samples at the top of the editor */
 .xs-sw--big { width: 48px; height: 48px; }
@@ -58,10 +50,3 @@
 .xs-block__on { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-size: var(--text-body); }
 .xs-block .btn .icon { width: 15px; height: 15px; }
 
-/* the editor's own error lines under references */
-.xp-refrow + .field__error { margin-top: 6px; }
-
-@media (max-width: 719px) {
-  .xe-name, .xe-row { grid-template-columns: minmax(0, 1fr); }
-  .xp-role { grid-template-columns: minmax(0, 1fr) minmax(0, 170px); }
-}

@@ -6,6 +6,7 @@
    and whatever pointed at a deleted item reads its type's Default from then on. */
 import { esc, icon, h, clone, same, toast, api, modal, confirmDelete, parseColor, colorCss, fontMeta, fonts, weightName, setFonts } from './util.js';
 import * as M from './model.js';
+import { area, group, row, bindArea } from './field-area.js';
 import { rowSample, editorSample, hasSample, valueText, lead, roleLead } from './samples.js';
 
 const SCREENS = [['desktop', 'Desktop', 'monitor'], ['laptop', 'Laptop', 'laptop'], ['tablet', 'Tablet', 'tablet'], ['phone', 'Phone', 'phone']];
@@ -177,8 +178,7 @@ function renderPane(e) {
     '</header>' +
     '<div class="xp-ed__body">' +
     (hasSample(t) ? '<section class="xp-ed__top" aria-label="Sample" data-sample></section>' : '') +
-    '<div class="xe-name">' + field('xe-name', 'Name', '<input class="input" id="xe-name" name="name" autocomplete="off" maxlength="40" value="' + esc(e.draft.name) + '">', 'name', e) + '</div>' +
-    valueFields(e) +
+    area(settingsGroups(e)) +
     '</div>' +
     '<footer class="xp-ed__foot"><span class="xp-ed__state" data-state></span>' +
     (inPop && v ? '<button type="button" class="btn btn--secondary" data-savecopy>Save as a copy</button>' : '') +
@@ -186,6 +186,7 @@ function renderPane(e) {
     '<button type="submit" class="btn btn--primary" data-save>' + (v ? 'Save' : 'Add ' + esc(T(t).one)) + '</button></footer>' +
     '</form>';
   const form = pane.querySelector('form');
+  bindArea(form);
   bind(form, e);
   drawSample(e);
   syncState(e);
@@ -205,12 +206,7 @@ function fitPane() {
   box.style.maxHeight = Math.max(320, window.innerHeight - top - 12) + 'px';
 }
 
-function field(id, label, control, key, e, cls) {
-  const err = e.errors[key];
-  return '<div class="field xe-f' + (cls ? ' ' + cls : '') + '" data-f="' + esc(key) + '"><span class="label"><label for="' + id + '">' + esc(label) + '</label></span>' + control +
-    '<p class="field__error"' + (err ? '' : ' hidden') + '>' + icon('alert') + '<span>' + esc(err || '') + '</span></p></div>';
-}
-const errLine = (e, key, cls) => '<p class="field__error' + (cls ? ' ' + cls : '') + '"' + (e.errors[key] ? '' : ' hidden') + ' data-err="' + esc(key) + '">' + icon('alert') + '<span>' + esc(e.errors[key] || '') + '</span></p>';
+const errOf = (e, key) => e.errors[key] || null;
 const unit = (id, val, u, attrs) => '<div class="affix xp-unit"><input class="input num" id="' + id + '" inputmode="numeric" autocomplete="off" value="' + esc(val) + '"' + (attrs || '') + '><span class="affix__part">' + u + '</span></div>';
 
 function drawSample(e) {
@@ -226,31 +222,40 @@ function syncState(e) {
 }
 function touched(e) { syncState(e); }
 
-/* ------------------------------------------------------------------ fields per type */
-function valueFields(e) {
+/* ------------------------------------------------------------------ fields per type
+   Every page's settings go through the shared settings area (field-area.js): groups of rows. */
+function settingsGroups(e) {
   const t = e.t, s = e.draft.settings;
-  if (M.isPx(t)) return '<div class="xe-row">' + field('xe-px', t === 'breakpoint' ? 'Width' : t === 'font_size' ? 'Size' : 'Value', unit('xe-px', s.px, 'px', ' data-px'), 'px', e) + '</div>';
+  const name = row('name', 'Name', '<input class="input" id="xe-name" name="name" autocomplete="off" maxlength="40" value="' + esc(e.draft.name) + '">', { for: 'xe-name', error: errOf(e, 'name') });
+  if (M.isPx(t)) {
+    const label = t === 'breakpoint' ? 'Width' : t === 'font_size' ? 'Size' : 'Value';
+    return [group(t + ':general', 'General', [name, row('px', label, unit('xe-px', s.px, 'px', ' data-px'), { for: 'xe-px', error: errOf(e, 'px') })])];
+  }
   if (t === 'color') {
-    return '<div class="xe-row">' + field('xe-hex', 'Color', '<div class="xp-color"><label class="xp-color__pick"><span class="sr-only">Pick a color</span><input type="color" id="xe-pick" value="' + esc(String(s.hex).toLowerCase()) + '"><span class="xs-sw"><span data-chip style="background:' + esc(colorCss(s)) + '"></span></span></label>' +
-      '<input class="input mono" id="xe-hex" autocomplete="off" spellcheck="false" value="' + esc(s.hex) + '"></div>', 'hex', e) +
-      field('xe-a', 'Opacity', '<div class="xp-range"><input type="range" id="xe-a-r" min="0" max="100" value="' + esc(s.opacity) + '" aria-label="Opacity"><div class="affix xp-unit xp-unit--s"><input class="input num" id="xe-a" inputmode="numeric" value="' + esc(s.opacity) + '"><span class="affix__part">%</span></div></div>', 'opacity', e) + '</div>';
+    return [group('color:general', 'General', [name,
+      row('hex', 'Color', '<div class="xp-color"><label class="xp-color__pick"><span class="sr-only">Pick a color</span><input type="color" id="xe-pick" value="' + esc(String(s.hex).toLowerCase()) + '"><span class="xs-sw"><span data-chip style="background:' + esc(colorCss(s)) + '"></span></span></label>' +
+        '<input class="input mono" id="xe-hex" autocomplete="off" spellcheck="false" value="' + esc(s.hex) + '"></div>', { for: 'xe-hex', error: errOf(e, 'hex') }),
+      row('opacity', 'Opacity', '<div class="xp-range"><input type="range" id="xe-a-r" min="0" max="100" value="' + esc(s.opacity) + '" aria-label="Opacity"><div class="affix xp-unit xp-unit--s"><input class="input num" id="xe-a" inputmode="numeric" value="' + esc(s.opacity) + '"><span class="affix__part">%</span></div></div>', { for: 'xe-a', error: errOf(e, 'opacity') }),
+    ])];
   }
   if (t === 'font') {
     const meta = fontMeta(s) || { weights: [400], italic: false };
-    return field('xe-src', 'Type', '<div class="seg xp-seg" role="radiogroup" id="xe-src">' + [['google', 'Google'], ['system', 'System']].map(([k, l]) => '<button type="button" class="seg__opt" role="radio" data-src="' + k + '" aria-checked="' + (s.source === k) + '">' + l + '</button>').join('') + '</div>', 'source', e) +
-      field('xe-fq', 'Family', '<div class="xp-fam"><div class="xp-fam__search">' + icon('search') + '<input class="input" id="xe-fq" type="search" autocomplete="off" placeholder="' + (s.source === 'google' ? fonts().google.length + ' Google fonts' : 'System fonts') + '" aria-controls="xe-fl"></div><ul class="xp-fam__list" id="xe-fl" role="listbox" aria-label="Family" tabindex="-1"></ul></div>', 'family', e) +
-      field('xe-w', 'Variant', '<select class="select" id="xe-w">' + variantOpts(meta, s) + '</select>', 'weight', e, 'xe-narrow');
+    return [group('font:general', 'General', [name,
+      row('source', 'Type', '<div class="seg xp-seg" role="radiogroup" id="xe-src">' + [['google', 'Google'], ['system', 'System']].map(([k, l]) => '<button type="button" class="seg__opt" role="radio" data-src="' + k + '" aria-checked="' + (s.source === k) + '">' + l + '</button>').join('') + '</div>'),
+      row('family', 'Family', '<div class="xp-fam"><div class="xp-fam__search">' + icon('search') + '<input class="input" id="xe-fq" type="search" autocomplete="off" placeholder="' + (s.source === 'google' ? fonts().google.length + ' Google fonts' : 'System fonts') + '" aria-controls="xe-fl"></div><ul class="xp-fam__list" id="xe-fl" role="listbox" aria-label="Family" tabindex="-1"></ul></div>', { for: 'xe-fq', error: errOf(e, 'family') }),
+      row('weight', 'Variant', '<select class="select" id="xe-w">' + variantOpts(meta, s) + '</select>', { for: 'xe-w', error: errOf(e, 'weight') }),
+    ])];
   }
   if (t === 'color_scheme') {
-    return '<div class="field" data-f="roles"><span class="label">Colors</span><ul class="xp-roles">' + Object.entries(M.roles()).map(([k, l]) => {
+    return [group('color_scheme:general', 'General', [name]), group('color_scheme:colors', 'Colors', Object.entries(M.roles()).map(([k, l]) => {
       const c = M.pick('color', s[k]);
-      return '<li class="xp-role"><span class="xp-role__label" id="xe-r-' + k + '">' + esc(l) + '</span><button type="button" class="xp-role__btn" data-role="' + k + '" aria-labelledby="xe-r-' + k + ' xe-rv-' + k + '" aria-haspopup="menu">' +
-        lead('color', c) + '<span class="xp-role__val" id="xe-rv-' + k + '">' + esc(c ? c.name : 'Pick a color') + '</span>' + icon('down') + '</button>' + errLine(e, k, 'xp-role__err') + '</li>';
-    }).join('') + '</ul></div>';
+      return row(k, l, '<button type="button" class="xp-role__btn" data-role="' + k + '" aria-labelledby="xf-l-' + k + ' xe-rv-' + k + '" aria-haspopup="menu">' +
+        lead('color', c) + '<span class="xp-role__val" id="xe-rv-' + k + '">' + esc(c ? c.name : 'Pick a color') + '</span>' + icon('down') + '</button>', { error: errOf(e, k) });
+    }))];
   }
-  if (t === 'items_per_row') return itemsFields(e);
-  if (M.isStyle(t)) return styleFields(e);
-  return '';
+  if (t === 'items_per_row') return [group('items_per_row:general', 'General', [name])].concat(itemsGroups(e));
+  if (M.isStyle(t)) return [group(t + ':general', 'General', [name])].concat(styleGroups(e));
+  return [group(t + ':general', 'General', [name])];
 }
 
 function variantOpts(m, s) {
@@ -259,8 +264,8 @@ function variantOpts(m, s) {
     .map(([k, l]) => '<option value="' + k + '"' + (k === curV ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
 }
 
-/* a picker button for a reference field */
-function refButton(e, key, kind, value, label, opts) {
+/* a picker for a reference: Inherit (and what it gives), the items, + New; with an edit button */
+function refButton(e, key, kind, value, opts) {
   opts = opts || {};
   const id = 'xe-ref-' + key.replace(/[^a-z0-9]/gi, '-');
   let leadHtml, text, item = null;
@@ -275,19 +280,18 @@ function refButton(e, key, kind, value, label, opts) {
     text = item ? item.name : 'Pick one';
   }
   const canEdit = !pop && item && !opts.noEdit;
-  return '<div class="field xs-f' + (opts.wide ? ' xs-f--wide' : '') + '" data-f="' + esc(key) + '">' + (label ? '<span class="label" id="' + id + '-l">' + esc(label) + '</span>' : '') +
-    '<div class="xp-refrow"><button type="button" class="xp-ref' + (item ? '' : ' is-inherit') + '" id="' + id + '" data-ref="' + esc(key) + '" data-kind="' + kind + '" aria-labelledby="' + (label ? id + '-l ' : '') + id + '-v" aria-haspopup="menu">' +
+  return '<div class="xp-refrow"><button type="button" class="xp-ref' + (item ? '' : ' is-inherit') + '" id="' + id + '" data-ref="' + esc(key) + '" data-kind="' + kind + '" aria-labelledby="' + (opts.labelId ? opts.labelId + ' ' : '') + id + '-v" aria-haspopup="menu">' +
     '<span class="xp-ref__lead">' + leadHtml + '</span><span class="xp-ref__val" id="' + id + '-v">' + esc(text) + '</span>' + icon('down') + '</button>' +
-    (canEdit ? '<button type="button" class="btn btn--secondary btn--icon xp-ref__edit" data-popedit="' + esc(key) + '" data-kind="' + kind + '" data-id="' + item.id + '" aria-label="Edit ' + esc(item.name) + '">' + icon('pencil') + '</button>' : '') +
-    '</div>' + errLine(e, key) + '</div>';
+    (canEdit ? '<button type="button" class="btn btn--secondary btn--icon xp-ref__edit" data-popedit="' + esc(key) + '" data-kind="' + kind + '" data-id="' + item.id + '" aria-label="Edit ' + esc(item.name) + '">' + icon('pencil') + '</button>' : '') + '</div>';
 }
 function nameOf(kind, item) {
   if (!item) return 'Default';
   return item.name + (M.isPx(kind) ? ', ' + item.settings.px + 'px' : '');
 }
+const labelId = (key) => 'xf-l-' + String(key).replace(/[^a-z0-9]/gi, '-');
 
-/* items per row */
-function itemsFields(e) {
+/* items per row: a row per screen size, then the extra rules */
+function itemsGroups(e) {
   const s = e.draft.settings;
   const bps = M.list('breakpoint');
   const bpOpts = (curV, edge) => (edge === 'start' ? '<option value="start"' + (curV === 'start' ? ' selected' : '') + '>Start (0 px)</option>' : '') +
@@ -297,55 +301,47 @@ function itemsFields(e) {
     '<input class="input num" data-n="' + path + '" inputmode="numeric" value="' + esc(n) + '" aria-label="' + esc(label) + '"><button type="button" class="btn btn--secondary btn--row btn--icon" data-step="1" data-path="' + path + '" aria-label="More">' + icon('plus') + '</button></div>';
   const range = (k) => {
     const sc = B.screens;
-    if (k === 'desktop') return (sc.laptop.max + 1) + ' and up';
-    if (k === 'phone') return 'up to ' + sc.phone.max;
+    if (k === 'desktop') return (sc.laptop.max + 1) + ' px and up';
+    if (k === 'phone') return 'up to ' + sc.phone.max + ' px';
     const below = { laptop: 'tablet', tablet: 'phone' }[k];
-    return (sc[below].max + 1) + ' to ' + sc[k].max;
+    return (sc[below].max + 1) + ' to ' + sc[k].max + ' px';
   };
   const inh = { item: M.def('spacing') };
-  return '<div class="field" data-f="sizes"><span class="label">Screen sizes</span><div class="xp-sizes">' +
-    SCREENS.map(([k, l, ic]) => '<div class="xp-size" data-sz="' + k + '"><span class="xp-size__name">' + icon(ic) + '<span><b>' + l + '</b><small>' + range(k) + ' px</small></span></span>' +
-      step('sizes.' + k, s.sizes[k].items, l + ' items') + '<span class="xp-size__x">items</span>' +
-      '<div class="xp-size__sp">' + refButton(e, 'sizes.' + k + '.spacing', 'spacing', s.sizes[k].spacing, null, { inherited: inh, noEdit: true }) + '</div></div>').join('') +
-    '</div>' + errLine(e, 'sizes') + '</div>' +
-    '<div class="field" data-f="rules"><span class="label">Extra rules</span>' +
-    (s.rules.length ? '<ol class="xp-rules">' + s.rules.map((r, i) => '<li class="xp-rule' + (e.errors['rules.' + i] ? ' is-bad' : '') + '" data-rule="' + i + '"><span class="xp-rule__n">' + (i + 1) + '</span><span class="xp-rule__range">' +
-      '<label class="xp-rule__part"><span>From</span><select class="select" data-rf="from" data-i="' + i + '">' + bpOpts(r.from, 'start') + '</select></label>' +
-      '<label class="xp-rule__part"><span>up to</span><select class="select" data-rf="to" data-i="' + i + '">' + bpOpts(r.to, 'end') + '</select></label></span>' +
-      '<span class="xp-rule__amount"><span class="xp-rule__part">' + step('rules.' + i, r.items, 'Rule ' + (i + 1) + ' items') + '<span>items</span></span>' +
-      '<span class="xp-rule__sp">' + refButton(e, 'rules.' + i + '.spacing', 'spacing', r.spacing, null, { inherited: inh, noEdit: true }) + '</span></span>' +
-      '<button type="button" class="btn btn--ghost btn--row btn--icon xp-rule__rm" data-rm="' + i + '" aria-label="Remove rule ' + (i + 1) + '">' + icon('x') + '</button>' +
-      errLine(e, 'rules.' + i, 'xp-rule__err') + '</li>').join('') + '</ol>' : '') +
-    (s.rules.length < 12 ? '<button type="button" class="btn btn--secondary btn--row xp-rules__add" data-addrule>' + icon('plus') + '<span>Add rule</span></button>' : '') + '</div>';
+  const sizes = SCREENS.map(([k, l]) => row('sizes.' + k, l + ' (' + range(k) + ')', '<div class="xp-amount">' + step('sizes.' + k, s.sizes[k].items, l + ' items') + '<span class="xp-size__x">items, spacing</span>' +
+    refButton(e, 'sizes.' + k + '.spacing', 'spacing', s.sizes[k].spacing, { inherited: inh, noEdit: true, labelId: labelId('sizes.' + k) }) + '</div>'));
+  const rules = s.rules.map((r, i) => row('rules.' + i, 'Rule ' + (i + 1), '<div class="xp-rule" data-rule="' + i + '"><span class="xp-rule__range">' +
+    '<label class="xp-rule__part"><span>From</span><select class="select" data-rf="from" data-i="' + i + '">' + bpOpts(r.from, 'start') + '</select></label>' +
+    '<label class="xp-rule__part"><span>up to</span><select class="select" data-rf="to" data-i="' + i + '">' + bpOpts(r.to, 'end') + '</select></label></span>' +
+    '<span class="xp-amount">' + step('rules.' + i, r.items, 'Rule ' + (i + 1) + ' items') + '<span class="xp-size__x">items, spacing</span>' +
+    refButton(e, 'rules.' + i + '.spacing', 'spacing', r.spacing, { inherited: inh, noEdit: true, labelId: labelId('rules.' + i) }) + '</span>' +
+    '<button type="button" class="btn btn--ghost btn--row btn--icon xp-rule__rm" data-rm="' + i + '" aria-label="Remove rule ' + (i + 1) + '">' + icon('x') + '</button></div>', { error: errOf(e, 'rules.' + i) }));
+  if (s.rules.length < 12) rules.push(row('addrule', null, '<button type="button" class="btn btn--secondary btn--row xp-rules__add" data-addrule>' + icon('plus') + '<span>Add rule</span></button>'));
+  return [
+    group('items_per_row:sizes', 'Screen sizes', sizes.concat(e.errors.sizes ? [row('sizes', null, '', { error: e.errors.sizes })] : [])),
+    group('items_per_row:rules', 'Extra rules', rules),
+  ];
 }
 
-/* styles */
-function styleFields(e) {
+/* styles: the type's groups, each field a row */
+function styleGroups(e) {
   const t = e.t, s = e.draft.settings;
-  return M.groups(t).map((g) => {
-    const vis = g.fields.filter((f) => M.shown(f, s));
-    if (!vis.length) return '';
-    const toggles = vis.filter((f) => f.kind === 'toggle'), rest = vis.filter((f) => f.kind !== 'toggle');
-    const grid = rest.length ? '<div class="xs-grid">' + rest.map((f) => styleField(e, f)).join('') + '</div>' : '';
-    const tg = toggles.length ? '<div class="xs-toggles">' + toggles.map((f) => styleField(e, f)).join('') + '</div>' : '';
-    return '<section class="xs-group"><h3 class="xp-ed__h">' + esc(g.title) + '</h3>' + (g.fields[0].kind === 'toggle' ? tg + grid : grid + tg) + '</section>';
-  }).join('');
+  return M.groups(t).map((g) => group(t + ':' + g.title, g.title, g.fields.filter((f) => M.shown(f, s)).map((f) => styleField(e, f))));
 }
 function styleField(e, f) {
-  const s = e.draft.settings, val = s[f.key], id = 'xe-s-' + f.key;
-  if (M.isRef(f.kind)) return refButton(e, f.key, f.kind, val, f.label, { inherited: M.inherited(e.t, f, e.id), wide: f.kind === 'button' || f.kind === 'title' });
+  const s = e.draft.settings, val = s[f.key], id = 'xe-s-' + f.key, err = { error: errOf(e, f.key) };
+  if (M.isRef(f.kind)) return row(f.key, f.label, refButton(e, f.key, f.kind, val, { inherited: M.inherited(e.t, f, e.id), labelId: labelId(f.key) }), err);
   if (f.kind === 'choice') {
-    return '<div class="field xs-f' + (f.wide ? ' xs-f--wide' : '') + '" data-f="' + f.key + '"><span class="label" id="' + id + '-l">' + esc(f.label) + '</span><div class="seg xp-seg xs-seg" role="radiogroup" aria-labelledby="' + id + '-l">' +
-      f.options.map(([k, l]) => '<button type="button" class="seg__opt" role="radio" data-choice="' + f.key + '" data-v="' + esc(k) + '" aria-checked="' + (String(val) === String(k)) + '">' + esc(l) + '</button>').join('') + '</div>' + errLine(e, f.key) + '</div>';
+    return row(f.key, f.label, '<div class="seg xp-seg xs-seg" role="radiogroup" aria-labelledby="' + labelId(f.key) + '">' +
+      f.options.map(([k, l]) => '<button type="button" class="seg__opt" role="radio" data-choice="' + f.key + '" data-v="' + esc(k) + '" aria-checked="' + (String(val) === String(k)) + '">' + esc(l) + '</button>').join('') + '</div>', err);
   }
-  if (f.kind === 'toggle') return '<label class="switch xs-switch"><input type="checkbox" role="switch" data-toggle="' + f.key + '"' + (val ? ' checked' : '') + '><span class="switch__track" aria-hidden="true"></span><span>' + esc(f.label) + '</span></label>';
-  if (f.kind === 'text') return field(id, f.label, '<input class="input" id="' + id + '" data-text="' + f.key + '" maxlength="' + (f.max || 40) + '" autocomplete="off" value="' + esc(val) + '">', f.key, e, 'xs-f');
-  if (f.kind === 'number') return field(id, f.label, unit(id, val, f.unit || '', ' data-num="' + f.key + '"'), f.key, e, 'xs-f');
+  if (f.kind === 'toggle') return row(f.key, f.label, '<label class="switch xs-switch"><input type="checkbox" role="switch" id="' + id + '" data-toggle="' + f.key + '"' + (val ? ' checked' : '') + '><span class="switch__track" aria-hidden="true"></span><span class="sr-only">' + esc(f.label) + '</span></label>', err);
+  if (f.kind === 'text') return row(f.key, f.label, '<input class="input" id="' + id + '" data-text="' + f.key + '" maxlength="' + (f.max || 40) + '" autocomplete="off" value="' + esc(val) + '">', Object.assign({ for: id }, err));
+  if (f.kind === 'number') return row(f.key, f.label, unit(id, val, f.unit || '', ' data-num="' + f.key + '"'), Object.assign({ for: id }, err));
   if (f.kind === 'blocks') {
     const names = Object.fromEntries(f.options);
-    return '<ol class="xs-blocks xs-f--wide" aria-label="' + esc(f.label) + '">' + val.map((b, i) => '<li class="xs-block' + (b.on ? '' : ' is-off') + '"><label class="xs-block__on"><input type="checkbox" class="check" data-block="' + i + '"' + (b.on ? ' checked' : '') + '><span>' + esc(names[b.key] || b.key) + '</span></label>' +
+    return row(f.key, f.label, '<ol class="xs-blocks" aria-labelledby="' + labelId(f.key) + '">' + val.map((b, i) => '<li class="xs-block' + (b.on ? '' : ' is-off') + '"><label class="xs-block__on"><input type="checkbox" class="check" data-block="' + i + '"' + (b.on ? ' checked' : '') + '><span>' + esc(names[b.key] || b.key) + '</span></label>' +
       '<button type="button" class="btn btn--ghost btn--row btn--icon" data-move="' + i + '" data-dir="-1" aria-label="Move ' + esc(names[b.key]) + ' up"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
-      '<button type="button" class="btn btn--ghost btn--row btn--icon" data-move="' + i + '" data-dir="1" aria-label="Move ' + esc(names[b.key]) + ' down"' + (i === val.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button></li>').join('') + '</ol>' + errLine(e, f.key);
+      '<button type="button" class="btn btn--ghost btn--row btn--icon" data-move="' + i + '" data-dir="1" aria-label="Move ' + esc(names[b.key]) + ' down"' + (i === val.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button></li>').join('') + '</ol>', err);
   }
   return '';
 }
@@ -504,7 +500,7 @@ function drawFamilies(e, form, center) {
 
 function showError(e, key, msg) {
   if (msg) e.errors[key] = msg; else delete e.errors[key];
-  const p = paneOf(e).querySelector('[data-f="' + CSS.escape(key) + '"] > .field__error, [data-err="' + CSS.escape(key) + '"]');
+  const p = paneOf(e).querySelector('[data-err="' + CSS.escape(key) + '"]');
   if (p) { p.hidden = !msg; p.querySelector('span').textContent = msg || ''; }
 }
 
