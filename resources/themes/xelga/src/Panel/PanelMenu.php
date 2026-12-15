@@ -10,9 +10,6 @@ namespace Themes\Xelga\Panel;
  */
 final class PanelMenu
 {
-    /** Sections whose pages are built; every other page shows that it comes later. */
-    public const BUILT = ['variables', 'styles'];
-
     /**
      * @return list<array{key: string, label: string, icon: string, pages: list<array{slug?: string, label: string, heading?: bool}>}>
      */

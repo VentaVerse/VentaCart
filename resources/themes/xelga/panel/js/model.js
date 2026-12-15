@@ -20,6 +20,7 @@ export const boot = () => B;
 export const types = () => B.types;
 export const type = (t) => B.types[t];
 export const isStyle = (t) => !!B.types[t] && B.types[t].store === 'style';
+export const isSchema = (t) => isStyle(t) || t === 'header';
 export const isPx = (t) => !!B.px[t];
 export const isRef = (kind) => !!B.types[kind];
 export const roles = () => B.roles;

@@ -7,4 +7,5 @@
         <div class="xp-loading"><x-ui.icon name="loader" /></div>
     </div>
     <script type="application/json" id="xp-boot">@json($boot)</script>
+    <x-media-library />
 @endsection

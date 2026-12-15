@@ -31,7 +31,9 @@ class PanelController extends Controller
         if ($page === null) {
             // A menu with one page opens it at the menu's own address.
             if (count($pages) === 1) {
-                return $this->page($menu, $pages[0], null);
+                $only = PanelTypes::bySlug($section, $pages[0]['slug']);
+
+                return $this->page($menu, $pages[0], $only === null ? null : $this->boot($request, $items, $only));
             }
 
             return redirect()->route('admin.xelga.panel.show', ['section' => $section, 'page' => $pages[0]['slug']]);
@@ -65,13 +67,56 @@ class PanelController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
+    /** Core's two menus as the store draws them, read only: label, kind and children. */
+    private function storeMenus(): array
+    {
+        $shape = function (array $nodes) use (&$shape): array {
+            return array_map(fn (array $n) => ['label' => (string) ($n['label'] ?? ''), 'type' => (string) ($n['type'] ?? ''), 'children' => $shape((array) ($n['children'] ?? []))], $nodes);
+        };
+        $out = [];
+        foreach (PanelTypes::STORE_MENUS as $ref => [$key, $label]) {
+            $out[$ref] = ['label' => $label, 'items' => $shape(\App\Support\NavTree::for($key))];
+        }
+
+        return $out;
+    }
+
+    /** What a menu item can point at: categories (nested names), information pages. */
+    private function menuTargets(): array
+    {
+        return [
+            'categories' => \App\Models\Category::query()->orderBy('name')->get(['id', 'name'])->map(fn ($c) => ['id' => (int) $c->id, 'name' => (string) $c->name])->all(),
+            'pages' => \App\Models\Page::query()->orderBy('title')->get(['id', 'title'])->map(fn ($p) => ['id' => (int) $p->id, 'name' => (string) $p->title])->all(),
+        ];
+    }
+
+    /** Module types by key with their label and group, in menu order (for the "+ Module" picker). */
+    private function moduleTypes(): array
+    {
+        $out = [];
+        $group = '';
+        foreach (PanelMenu::section('modules')['pages'] as $p) {
+            if (! empty($p['heading'])) {
+                $group = $p['label'];
+
+                continue;
+            }
+            $out[$p['slug']] = ['label' => $p['label'], 'group' => $group];
+        }
+
+        return $out;
+    }
+
     private function boot(Request $request, PanelItems $items, array $type): array
     {
         $styles = [];
         foreach (PanelTypes::all() as $key => $t) {
-            if (PanelTypes::isStyle($key)) {
+            if (PanelTypes::isSchema($key)) {
                 $styles[$key] = PanelTypes::styleGroups($key);
             }
+        }
+        foreach (['footer', 'row', 'column', 'status'] as $part) {
+            $styles[$part] = PanelTypes::styleGroups($part);
         }
         $starting = [];
         foreach (array_keys(PanelTypes::all()) as $key) {
@@ -88,6 +133,14 @@ class PanelController extends Controller
             'roles' => PanelTypes::ROLES,
             'screens' => array_map(fn ($s) => ['label' => $s[0], 'max' => $s[1]], PanelTypes::SCREENS),
             'icons' => \Themes\Xelga\Panel\StoreIcons::all(),
+            'tabs' => ['header' => PanelTypes::tabs('header')],
+            'new_row' => PanelTypes::newRow(),
+            'new_column' => PanelTypes::newColumn(12),
+            'modules' => $items->modules(),
+            'module_types' => $this->moduleTypes(),
+            'store_menus' => $this->storeMenus(),
+            'customer_groups' => \App\Models\CustomerGroup::query()->orderBy('name')->get(['id', 'name'])->map(fn ($g) => ['id' => (int) $g->id, 'name' => (string) $g->name])->all(),
+            'targets' => $type['key'] === 'theme_menu' ? $this->menuTargets() : null,
             'px' => array_map(fn ($p) => ['min' => $p[0], 'max' => $p[1], 'message' => $p[2]], PanelTypes::PX),
             'fonts' => PanelTypes::fonts(),
             'catalog' => $items->catalog(),

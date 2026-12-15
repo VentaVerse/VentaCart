@@ -38,7 +38,9 @@ final class ItemSettings
             $type === 'font' => $this->font($in),
             $type === 'items_per_row' => $this->itemsPerRow($in),
             $type === 'color_scheme' => $this->scheme($in),
-            PanelTypes::isStyle($type) => $this->style($type, $in),
+            PanelTypes::isSchema($type) => $this->fields(PanelTypes::styleFields($type), $in, 'settings.'),
+            $type === 'footer' => $this->footer($in),
+            $type === 'theme_menu' => $this->menu($in),
             default => [],
         };
 
@@ -180,27 +182,263 @@ final class ItemSettings
         return $out;
     }
 
-    private function style(string $type, array $in): array
+    /** The values of a set of schema fields; error keys start with $prefix (settings.rows.0.settings.). */
+    private function fields(array $fields, array $in, string $prefix): array
     {
         $out = [];
-        foreach (PanelTypes::styleFields($type) as $key => $field) {
+        foreach ($fields as $key => $field) {
             $value = $in[$key] ?? null;
-            $path = "settings.{$key}";
+            $path = $prefix . $key;
             $kind = $field['kind'];
             $out[$key] = match (true) {
                 $kind === 'color' => $this->colorReference($value, $path),
+                $kind === 'theme_menu' => $this->menuReference($field, $value, $path),
+                $kind === 'module' => $this->moduleReference($field, $value, $path),
                 PanelTypes::isReference($kind) => $this->reference($kind, $value, $path),
-                $kind === 'choice' => $this->choice($field, $value, $path),
+                $kind === 'choice' || $kind === 'pictures' => $this->choice($field, $value, $path),
                 $kind === 'toggle' => filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? (bool) ($field['default'] ?? false),
                 $kind === 'text' => $this->text($field, $value, $path, $in),
                 $kind === 'number' => $this->number($field, $value, $path),
                 $kind === 'blocks' => $this->blocks($field, $value, $path),
                 $kind === 'icon' => $this->icon($value, $path),
+                $kind === 'image' => $this->image($value, $path),
+                $kind === 'date' => $this->date($value, $path),
+                $kind === 'checks' => $this->checks($field, $value, $path),
+                $kind === 'customer_groups' => $this->customerGroups($value),
                 default => $field['default'] ?? null,
             };
         }
+        if (isset($out['show_from'], $out['show_until']) && $out['show_from'] !== '' && $out['show_until'] !== '' && $out['show_until'] < $out['show_from']) {
+            $this->errors[$prefix . 'show_until'] = 'End on or after the start date';
+        }
 
         return $out;
+    }
+
+    /** A footer: its own settings, then rows of columns placing saved modules. */
+    private function footer(array $in): array
+    {
+        $out = $this->fields(PanelTypes::styleFields('footer'), $in, 'settings.');
+        $out['rows'] = $this->rows($in['rows'] ?? [], 'settings.rows.');
+
+        return $out;
+    }
+
+    /** Rows of the shared row editor (footers now, layouts later): up to 20 rows of 1 to 6 columns. */
+    public function rows(mixed $rows, string $prefix): array
+    {
+        $out = [];
+        foreach (array_slice(array_values(is_array($rows) ? $rows : []), 0, 20) as $r => $row) {
+            $row = is_array($row) ? $row : [];
+            $columns = [];
+            foreach (array_slice(array_values((array) ($row['columns'] ?? [])), 0, 6) as $c => $column) {
+                $column = is_array($column) ? $column : [];
+                $width = self::int($column['width'] ?? null);
+                $modules = [];
+                foreach ((array) ($column['modules'] ?? []) as $id) {
+                    if ($this->items->moduleExists($id) && ! in_array((int) $id, $modules, true)) {
+                        $modules[] = (int) $id;
+                    }
+                }
+                $columns[] = [
+                    'width' => $width === null ? 12 : max(1, min(12, $width)),
+                    'settings' => $this->fields(PanelTypes::styleFields('column'), (array) ($column['settings'] ?? []), "{$prefix}{$r}.columns.{$c}.settings."),
+                    'status' => $this->fields(PanelTypes::styleFields('status'), (array) ($column['status'] ?? []), "{$prefix}{$r}.columns.{$c}.status."),
+                    'modules' => $modules,
+                ];
+            }
+            if ($columns === []) {
+                $columns[] = PanelTypes::newColumn(12);
+            }
+            $out[] = [
+                'settings' => $this->fields(PanelTypes::styleFields('row'), (array) ($row['settings'] ?? []), "{$prefix}{$r}.settings."),
+                'status' => $this->fields(PanelTypes::styleFields('status'), (array) ($row['status'] ?? []), "{$prefix}{$r}.status."),
+                'columns' => $columns,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * A menu of the theme's own: items (a category, a page, the brand list or a link), one level of
+     * children, an icon each, and for top items a mega panel of 2 to 4 columns.
+     */
+    private function menu(array $in): array
+    {
+        $item = function (mixed $raw, string $path, bool $top) use (&$item): array {
+            $raw = is_array($raw) ? $raw : [];
+            $kind = in_array($raw['kind'] ?? null, ['category', 'page', 'brands', 'link'], true) ? $raw['kind'] : 'link';
+            $label = trim(strip_tags((string) (is_scalar($raw['label'] ?? null) ? $raw['label'] : '')));
+            if ($label === '' || mb_strlen($label) > 60) {
+                $this->errors[$path] = $label === '' ? 'Enter a name' : 'Use 60 characters or fewer';
+            }
+            $target = match ($kind) {
+                'category' => $this->exists(\App\Models\Category::class, $raw['target'] ?? null, $path, 'Pick a category'),
+                'page' => $this->exists(\App\Models\Page::class, $raw['target'] ?? null, $path, 'Pick a page'),
+                'link' => $this->link($raw['target'] ?? null, $path),
+                default => null,
+            };
+            $out = ['kind' => $kind, 'label' => mb_substr($label, 0, 60), 'target' => $target, 'icon' => $this->icon($raw['icon'] ?? '', $path)];
+            if ($top) {
+                $out['children'] = [];
+                foreach (array_slice(array_values((array) ($raw['children'] ?? [])), 0, 40) as $j => $child) {
+                    $out['children'][] = $item($child, $path . '.' . $j, false);
+                }
+                $out['mega'] = $this->mega((array) ($raw['mega'] ?? []), $path);
+            }
+
+            return $out;
+        };
+        $items = [];
+        foreach (array_slice(array_values((array) ($in['items'] ?? [])), 0, 40) as $i => $raw) {
+            $items[] = $item($raw, 'settings.items.' . $i, true);
+        }
+
+        return ['items' => $items];
+    }
+
+    private function mega(array $in, string $path): array
+    {
+        $on = (bool) filter_var($in['on'] ?? false, FILTER_VALIDATE_BOOL);
+        $count = self::int($in['columns'] ?? null);
+        $count = $count === null ? 3 : max(2, min(4, $count));
+        $cols = [];
+        foreach (array_slice(array_values((array) ($in['cols'] ?? [])), 0, $count) as $c => $col) {
+            $col = is_array($col) ? $col : [];
+            $kind = ($col['kind'] ?? 'category') === 'links' ? 'links' : 'category';
+            $links = [];
+            foreach (array_slice(array_values((array) ($col['links'] ?? [])), 0, 12) as $l => $link) {
+                $label = trim(strip_tags((string) (is_scalar($link['label'] ?? null) ? $link['label'] : '')));
+                $links[] = ['label' => mb_substr($label, 0, 60), 'url' => $this->link($link['url'] ?? null, "{$path}.mega.{$c}.{$l}")];
+            }
+            $cols[] = [
+                'kind' => $kind,
+                'category' => $kind === 'category' ? $this->exists(\App\Models\Category::class, $col['category'] ?? null, "{$path}.mega.{$c}", 'Pick a category', true) : null,
+                'links' => $kind === 'links' ? $links : [],
+            ];
+        }
+
+        return [
+            'on' => $on, 'columns' => $count, 'cols' => $cols,
+            'photo' => $this->image($in['photo'] ?? '', $path . '.mega.photo'),
+            'photo_link' => $this->link($in['photo_link'] ?? '', $path . '.mega.photo', true),
+        ];
+    }
+
+    /** A record's id when it exists (read through core's model, never written). */
+    private function exists(string $model, mixed $id, string $path, string $message, bool $optional = false): ?int
+    {
+        $n = self::int($id);
+        if ($n !== null && $model::query()->whereKey($n)->exists()) {
+            return $n;
+        }
+        if (! $optional || ($id !== null && $id !== '')) {
+            $this->errors[$path] = $message;
+        }
+
+        return null;
+    }
+
+    /** A link: a path on this store (/sale) or an http(s) address. */
+    private function link(mixed $value, string $path, bool $optional = false): string
+    {
+        $url = trim((string) (is_scalar($value) ? $value : ''));
+        if ($url === '') {
+            if (! $optional) {
+                $this->errors[$path] = 'Enter a link';
+            }
+
+            return '';
+        }
+        if (mb_strlen($url) > 255 || ! (preg_match('~\A/(?!/)[^\s<>"]*\z~', $url) || preg_match('~\Ahttps?://[^\s<>"]+\z~i', $url))) {
+            $this->errors[$path] = 'Enter a link like /sale or https://example.com';
+
+            return '';
+        }
+
+        return $url;
+    }
+
+    /** "inherit" (none picked), a core menu ("store:main") or a menu of the theme's own. */
+    private function menuReference(array $field, mixed $value, string $path): string|int
+    {
+        if ($value === '' || $value === null) {
+            return array_key_exists('empty', $field) ? '' : 'store:main';
+        }
+        if (is_string($value) && isset(PanelTypes::STORE_MENUS[$value])) {
+            return $value;
+        }
+        if ($this->items->find('theme_menu', $value) === null) {
+            $this->errors[$path] = 'Pick one of the list';
+
+            return array_key_exists('empty', $field) ? '' : 'store:main';
+        }
+
+        return (int) $value;
+    }
+
+    private function moduleReference(array $field, mixed $value, string $path): string|int
+    {
+        if ($value === '' || $value === null) {
+            return '';
+        }
+        if (! $this->items->moduleExists($value, $field['module_type'] ?? null)) {
+            $this->errors[$path] = 'Pick one of the list';
+
+            return '';
+        }
+
+        return (int) $value;
+    }
+
+    /** A media library path: relative, no climbing out, an image file. */
+    private function image(mixed $value, string $path): string
+    {
+        $p = trim((string) (is_scalar($value) ? $value : ''));
+        if ($p === '') {
+            return '';
+        }
+        if (mb_strlen($p) > 255 || str_contains($p, '..') || str_starts_with($p, '/') || preg_match('~\A[\w\-./ ]+\.(jpe?g|png|gif|webp|avif|svg)\z~i', $p) !== 1) {
+            $this->errors[$path] = 'Pick an image from the media library';
+
+            return '';
+        }
+
+        return $p;
+    }
+
+    private function date(mixed $value, string $path): string
+    {
+        $d = trim((string) (is_scalar($value) ? $value : ''));
+        if ($d === '') {
+            return '';
+        }
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $d);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $d) {
+            $this->errors[$path] = 'Enter a date';
+
+            return '';
+        }
+
+        return $d;
+    }
+
+    /** Several of a field's options, in the field's order. */
+    private function checks(array $field, mixed $value, string $path): array
+    {
+        $allowed = array_map(fn ($o) => (string) $o[0], (array) $field['options']);
+        $picked = array_map('strval', array_filter((array) $value, 'is_scalar'));
+
+        return array_values(array_filter($allowed, fn ($a) => in_array($a, $picked, true)));
+    }
+
+    /** Core's customer groups by id; an empty list means every group. */
+    private function customerGroups(mixed $value): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(fn ($v) => self::int($v), (array) $value), fn ($v) => $v !== null)));
+
+        return $ids === [] ? [] : \App\Models\CustomerGroup::query()->whereKey($ids)->orderBy('id')->pluck('id')->map(fn ($i) => (int) $i)->all();
     }
 
     private function colorReference(mixed $value, string $path): string|int
@@ -246,7 +484,7 @@ final class ItemSettings
             $this->errors[$path] = 'Use ' . $max . ' characters or fewer';
             $text = mb_substr($text, 0, $max);
         }
-        if ($text === '' && $this->shown($field, $in)) {
+        if ($text === '' && empty($field['optional']) && $this->shown($field, $in)) {
             $this->errors[$path] = 'Enter a ' . mb_strtolower($field['label']);
         }
 

@@ -22,6 +22,22 @@ final class PanelTypes
 
     public const STORE_STYLE = 'style';
 
+    public const STORE_HEADER = 'header';
+
+    public const STORE_FOOTER = 'footer';
+
+    public const STORE_MENU = 'theme_menu';
+
+    /** The parts of a page built from styles and variables, by menu section. */
+    private const PARTS = [
+        'header' => ['section' => 'header', 'slug' => 'headers', 'label' => 'Headers', 'one' => 'header', 'store' => self::STORE_HEADER],
+        'theme_menu' => ['section' => 'header', 'slug' => 'menus', 'label' => 'Menus', 'one' => 'menu', 'store' => self::STORE_MENU],
+        'footer' => ['section' => 'footer', 'slug' => 'footers', 'label' => 'Footers', 'one' => 'footer', 'store' => self::STORE_FOOTER],
+    ];
+
+    /** The core menus a theme menu pick may name; they are read, never written. */
+    public const STORE_MENUS = ['store:main' => ['main', 'Store menu'], 'store:footer' => ['footer', 'Store footer menu']];
+
     /** The nine roles of a color scheme, in the order the editor shows them. */
     public const ROLES = [
         'background' => 'Background',
@@ -90,6 +106,8 @@ final class PanelTypes
 
     private static ?array $fonts = null;
 
+    private static ?array $parts = null;
+
     /** @return array<string, array> every type by key, variables first, then styles */
     public static function all(): array
     {
@@ -103,8 +121,49 @@ final class PanelTypes
                 'slug' => $type['slug'], 'label' => $type['label'], 'one' => $type['one'],
             ];
         }
+        foreach (self::PARTS as $key => $type) {
+            $out[$key] = ['key' => $key] + $type;
+        }
 
         return $out;
+    }
+
+    /** Types whose settings come from a field schema (styles and headers). */
+    public static function isSchema(string $key): bool
+    {
+        return self::isStyle($key) || $key === 'header';
+    }
+
+    /** The settings every field of a schema starts with: references on Inherit, the rest their default. */
+    public static function schemaDefaults(string $key): array
+    {
+        $out = [];
+        foreach (self::styleFields($key) as $k => $field) {
+            $out[$k] = array_key_exists('default', $field) ? $field['default'] : 'inherit';
+        }
+
+        return $out;
+    }
+
+    /** A new footer row: one full-width column. */
+    public static function newRow(): array
+    {
+        return [
+            'settings' => self::schemaDefaults('row'),
+            'status' => self::schemaDefaults('status'),
+            'columns' => [self::newColumn(12)],
+        ];
+    }
+
+    public static function newColumn(int $width): array
+    {
+        return ['width' => $width, 'settings' => self::schemaDefaults('column'), 'status' => self::schemaDefaults('status'), 'modules' => []];
+    }
+
+    /** The tabs of a schema (Desktop, Mobile for headers), or none. */
+    public static function tabs(string $key): array
+    {
+        return (array) (self::parts()[$key]['tabs'] ?? []);
     }
 
     public static function get(string $key): ?array
@@ -134,10 +193,13 @@ final class PanelTypes
         return (self::get($key)['store'] ?? null) === self::STORE_STYLE;
     }
 
-    /** The fields of a style type, flat: key => field (with options resolved to [value, label] pairs). */
+    /**
+     * The fields of a schema, flat: key => field (with options resolved to [value, label] pairs).
+     * A schema is a style type, or a part: header, footer, row, column, status.
+     */
     public static function styleFields(string $key): array
     {
-        $type = self::schema()['types'][$key] ?? null;
+        $type = self::schema()['types'][$key] ?? self::parts()[$key] ?? null;
         if ($type === null) {
             return [];
         }
@@ -151,16 +213,17 @@ final class PanelTypes
         return $out;
     }
 
-    /** A style type's groups for the editor, options resolved. */
+    /** A schema's groups for the editor, options resolved. */
     public static function styleGroups(string $key): array
     {
-        $type = self::schema()['types'][$key] ?? null;
+        $type = self::schema()['types'][$key] ?? self::parts()[$key] ?? null;
         if ($type === null) {
             return [];
         }
 
         return array_map(fn (array $group) => [
             'title' => $group['title'],
+            'tab' => $group['tab'] ?? null,
             'fields' => array_map(fn (array $f) => self::withOptions($f), $group['fields']),
         ], $type['groups']);
     }
@@ -168,7 +231,7 @@ final class PanelTypes
     /** The field kinds that hold a reference to another saved item. */
     public static function isReference(string $kind): bool
     {
-        return $kind === 'color_scheme' || isset(self::VARIABLES[$kind]) || isset(self::schema()['types'][$kind]);
+        return $kind === 'color_scheme' || isset(self::VARIABLES[$kind]) || isset(self::schema()['types'][$kind]) || isset(self::PARTS[$kind]);
     }
 
     /** The Google and system font lists. */
@@ -196,6 +259,15 @@ final class PanelTypes
         if (self::isStyle($key)) {
             return (array) ($defaults['styles'][$key] ?? []);
         }
+        if ($key === 'header') {
+            return self::schemaDefaults('header');
+        }
+        if ($key === 'footer') {
+            return self::schemaDefaults('footer') + ['rows' => [self::newRow()]];
+        }
+        if ($key === 'theme_menu') {
+            return ['items' => []];
+        }
 
         return match ($key) {
             'breakpoint' => ['px' => 1200],
@@ -218,7 +290,7 @@ final class PanelTypes
     private static function withOptions(array $field): array
     {
         if (isset($field['options']) && is_string($field['options'])) {
-            $field['options'] = self::schema()['options'][$field['options']] ?? [];
+            $field['options'] = self::schema()['options'][$field['options']] ?? self::parts()['options'][$field['options']] ?? [];
         }
 
         return $field;
@@ -227,6 +299,11 @@ final class PanelTypes
     private static function schema(): array
     {
         return self::$schema ??= (array) json_decode((string) File::get(self::root() . '/schemas/panel/styles.json'), true);
+    }
+
+    private static function parts(): array
+    {
+        return self::$parts ??= (array) json_decode((string) File::get(self::root() . '/schemas/panel/parts.json'), true);
     }
 
     private static function root(): string

@@ -4,8 +4,11 @@
    arrange the settings differently. */
 .xf { display: flex; flex-direction: column; width: 100%; }
 .xf-row { display: grid; grid-template-columns: minmax(180px, 28%) minmax(0, 1fr); align-items: center; gap: 16px; min-height: 48px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+/* dropdowns, pickers, selects and text inputs fill the control column; compact controls
+   (numbers, choices, switches, layout cards) keep their own width, from the left */
 .xf-row__control > .input, .xf-row__control > .select, .xf-row__control > .xp-refrow, .xf-row__control > .xp-ref,
-.xf-row__control > .xp-color, .xf-row__control > .xp-fam, .xf-row__control > .xp-role__btn { max-width: 520px; }
+.xf-row__control > .xp-color, .xf-row__control > .xp-fam, .xf-row__control > .xp-role__btn { width: 100%; max-width: none; }
+.xf-row__control > .xf-num, .xf-row__control > .seg, .xf-row__control > .switch, .xf-row__control > .xf-date { align-self: flex-start; }
 .xf-row__label { color: var(--ink-2); font-weight: var(--w-label); min-width: 0; overflow-wrap: anywhere; }
 .xf-row__control { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .xf-row--bare { grid-template-columns: minmax(0, 1fr); }

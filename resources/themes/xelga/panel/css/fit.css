@@ -29,11 +29,11 @@
 
 /* a number of items with its spacing (items per row, rules) */
 .xp-amount { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
-.xp-amount .xp-refrow { flex: 1 1 200px; max-width: 280px; }
+.xp-amount .xp-refrow { flex: 1 1 220px; }
 .xp-amount .xp-ref { height: var(--control-h-row); }
 .xf-row__control .xp-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0; border: 0; }
 .xf-row__control .xp-rule__range { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-.xp-role__btn { max-width: 300px; width: 100%; }
+.xp-role__btn { width: 100%; }
 
 /* the readability check above a color scheme's fields */
 .xp-checks { border-top: 0; padding-top: 0; }

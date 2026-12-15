@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\Schema;
  * settings as JSON and timestamps; types with an undeletable Default mark
  * it with is_default.
  *
- * Installing creates exactly one Default per variable type, per style type
- * and one Default color scheme (from database/panel-defaults.json), so every
- * reference has something to fall back to. Running it again on a store that
+ * Installing creates exactly one Default per variable type, per style type,
+ * one Default color scheme, one Default header and one Default footer (from
+ * database/panel-defaults.json), so every reference has something to fall
+ * back to. Running it again on a store that
  * already has a Default adds nothing. Uninstalling the theme drops it all.
  */
 return new class extends Migration
@@ -181,6 +182,16 @@ return new class extends Migration
                 'name' => 'Default', 'settings' => json_encode($roles),
                 'is_default' => true, 'created_at' => $now, 'updated_at' => $now,
             ]);
+        }
+
+        foreach ((array) ($defaults['parts'] ?? []) as $part => $settings) {
+            $table = ['header' => 'xelga_headers', 'footer' => 'xelga_footers'][$part] ?? null;
+            if ($table !== null && ! DB::table($table)->where('is_default', true)->exists()) {
+                DB::table($table)->insert([
+                    'name' => 'Default', 'settings' => json_encode($settings),
+                    'is_default' => true, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
         }
 
         foreach ((array) ($defaults['styles'] ?? []) as $type => $settings) {

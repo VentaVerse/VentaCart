@@ -7,6 +7,8 @@
 import { esc, icon, h, clone, same, toast, api, modal, confirmDelete, parseColor, colorCss, fontMeta, fonts, weightName, setFonts } from './util.js';
 import * as M from './model.js';
 import { area, group, row, bindArea, numberControl } from './field-area.js';
+import { rowsArea, rowsClick, bindRows } from './rows.js';
+import { menuArea, menuClick, menuInput, menuChange, storeMenuArea } from './menus.js';
 import { rowSample, editorSample, hasSample, valueText, lead, roleLead } from './samples.js';
 
 const SCREENS = [['desktop', 'Desktop', 'monitor'], ['laptop', 'Laptop', 'laptop'], ['tablet', 'Tablet', 'tablet'], ['phone', 'Phone', 'phone']];
@@ -21,6 +23,10 @@ const narrow = () => window.matchMedia('(max-width: 1179px)').matches;
 const T = (t) => M.type(t);
 const cur = () => pop || ed;
 const dirtyOf = (e) => !!e && (e.id === null || e.bad || !same(e.draft, e.orig));
+/* the menus core keeps (Store menu, Store footer menu) sit first in the Menus list: shown, never edited */
+const storeItems = (t) => (t === 'theme_menu' ? Object.entries(B.store_menus || {}).map(([id, m]) => ({ id, name: m.label, is_default: true, store: true, settings: {} })) : []);
+const findAny = (t, id) => storeItems(t).find((x) => x.id === id) || M.find(t, id);
+const listAll = (t) => storeItems(t).concat(M.list(t));
 const itemUrl = (t, id, tail) => B.urls.items.replace('__type__', t) + (id ? '/' + id : '') + (tail || '');
 
 export function startWorkspace(el, boot) {
@@ -44,7 +50,7 @@ export function startWorkspace(el, boot) {
   window.addEventListener('resize', fitPane);
   window.addEventListener('scroll', fitPane, { passive: true });
   renderList();
-  const first = (boot.selected && M.find(pageType, boot.selected)) || M.list(pageType)[0];
+  const first = (boot.selected && M.find(pageType, boot.selected)) || listAll(pageType)[0];
   if (first && (!narrow() || boot.selected)) open(pageType, first.id, true); else renderPane();
 }
 
@@ -52,7 +58,7 @@ export function startWorkspace(el, boot) {
 function renderList() {
   const t = pageType;
   const q = query.trim().toLowerCase();
-  const all = M.list(t);
+  const all = listAll(t);
   const rows = all.filter((v) => !q || v.name.toLowerCase().includes(q) || valueText(t, v).toLowerCase().includes(q));
   let body;
   if (!rows.length) body = '<div class="empty"><p class="empty__title">No ' + esc(T(t).label.toLowerCase()) + ' match "' + esc(query.trim()) + '"</p><button type="button" class="btn btn--secondary empty__act" data-clear>Clear search</button></div>';
@@ -73,13 +79,13 @@ async function listClick(e) {
   if (e.target.closest('[data-clear]')) { query = ''; const q = root.querySelector('#xp-q'); q.value = ''; renderList(); q.focus(); return; }
   const row = e.target.closest('.xp-row');
   if (!row) return;
-  const id = +row.dataset.id, v = M.find(pageType, id);
+  const id = /^\d+$/.test(row.dataset.id) ? +row.dataset.id : row.dataset.id, v = findAny(pageType, id);
   if (!v) return;
   const menuBtn = e.target.closest('[data-menu]');
   if (menuBtn) {
     menu(menuBtn, [
       { label: 'Edit', icon: 'pencil', run: async () => { if (ed && ed.id === id) { if (narrow()) openSheet(); return; } if (await leaveOk()) open(pageType, id); } },
-      { label: 'Duplicate', icon: 'copy', run: () => duplicate(pageType, id) },
+      ...(v.store ? [] : [{ label: 'Duplicate', icon: 'copy', run: () => duplicate(pageType, id) }]),
       ...(v.is_default ? [] : ['sep', { label: 'Delete', icon: 'trash', bad: true, run: () => del(pageType, id) }]),
     ]);
     return;
@@ -138,11 +144,11 @@ function failed(r) {
 
 /* ------------------------------------------------------------------ editor */
 function open(t, id, quiet) {
-  const v = id ? M.find(t, id) : null;
+  const v = id ? findAny(t, id) : null;
   const draft = v ? { name: v.name, settings: clone(v.settings) } : { name: '', settings: clone(B.starting[t]) };
   if (!v && t === 'color_scheme') Object.keys(draft.settings).forEach((k) => { draft.settings[k] = (M.def('color') || {}).id || null; });
   ed = { t, id: v ? v.id : null, draft, orig: clone(draft), errors: {}, bad: false };
-  if (v) history.replaceState(null, '', location.pathname + '?item=' + v.id);
+  if (v && !v.store) history.replaceState(null, '', location.pathname + '?item=' + v.id);
   renderPane();
   root.querySelectorAll('.xp-row').forEach((r) => {
     const on = +r.dataset.id === ed.id;
@@ -154,6 +160,8 @@ function open(t, id, quiet) {
   else if (!quiet && id === null) { const f = root.querySelector('#xe-name'); if (f) f.focus(); }
 }
 
+/* an element of the editor, looking first in its open settings dialog */
+function findIn(e, sel) { return document.querySelector('body > .xr-modal ' + sel) || paneOf(e).querySelector(sel); }
 function paneOf(e) { return e === pop ? pop.el.querySelector('.xp-pane--pop') : root.querySelector('#xp-pane'); }
 
 function renderPane(e) {
@@ -166,7 +174,10 @@ function renderPane(e) {
   }
   const body = pane.querySelector('.xp-ed__body');
   const y = body ? body.scrollTop : 0;
-  const t = e.t, v = e.id ? M.find(t, e.id) : null, inPop = e === pop;
+  const mb = document.querySelector('body > .xr-modal .xp-ed__body'), my = mb ? mb.scrollTop : 0;
+  document.querySelectorAll('body > .xr-modal').forEach((x) => x.remove());
+  const t = e.t, v = e.id ? findAny(t, e.id) : null, inPop = e === pop;
+  if (v && v.store) { renderStoreMenu(pane, e, v); return; }
   const title = e.id ? e.orig.name : 'New ' + T(t).one;
   /* the head carries the name, the Unsaved mark and the actions, so Save stays in view */
   pane.innerHTML =
@@ -177,6 +188,7 @@ function renderPane(e) {
     '<div class="xp-ed__acts">' +
     (v && !inPop ? '<button type="button" class="btn btn--ghost btn--icon" data-dup aria-label="Duplicate ' + esc(v.name) + '">' + icon('copy') + '</button>' +
       (v.is_default ? '' : '<button type="button" class="btn btn--ghost btn--icon xp-ed__del" data-del aria-label="Delete ' + esc(v.name) + '">' + icon('trash') + '</button>') : '') +
+    (t === 'footer' ? '<button type="button" class="btn btn--secondary" data-footersettings>' + icon('settings') + '<span>Footer settings</span></button>' : '') +
     (inPop && v ? '<button type="button" class="btn btn--secondary" data-savecopy>Save as a copy</button>' : '') +
     '<button type="button" class="btn btn--secondary" data-cancel>' + (inPop ? 'Cancel' : 'Discard') + '</button>' +
     '<button type="submit" class="btn btn--primary" data-save>' + (v ? 'Save' : 'Add ' + esc(T(t).one)) + '</button></div>' +
@@ -189,12 +201,33 @@ function renderPane(e) {
   const form = pane.querySelector('form');
   bindArea(form);
   bind(form, e);
+  if (t === 'footer') bindRows(ctx(e), form);
   drawSample(e);
   syncState(e);
   const nb = pane.querySelector('.xp-ed__body');
   if (nb) nb.scrollTop = y;
+  /* a settings dialog (footer, row, column) sits on the page itself, out of the editor's box */
+  const modal = pane.querySelector('.xr-modal');
+  if (modal) {
+    document.body.appendChild(modal);
+    bindArea(modal);
+    bind(modal, e);
+    if (t === 'footer') bindRows(ctx(e), modal);
+    const nmb = modal.querySelector('.xp-ed__body');
+    if (nmb) nmb.scrollTop = my;
+  }
   if (t === 'font') drawFamilies(e, form, true);
   if (e === ed) fitPane();
+}
+
+/* a store menu: its items as core composes them, read only */
+function renderStoreMenu(pane, e, v) {
+  pane.innerHTML = '<div class="xp-ed"><header class="xp-ed__head"><button type="button" class="btn btn--ghost btn--icon xp-ed__back" data-back aria-label="Back to the list">' + icon('left') + '</button>' +
+    '<div class="xp-ed__titles"><h2 class="xp-ed__title">' + esc(v.name) + '</h2><span class="xm xm--own">From the store</span></div></header>' +
+    '<div class="xp-ed__body">' + area(storeMenuArea(ctx(e), v.id)) + '</div></div>';
+  bindArea(pane);
+  pane.querySelector('[data-back]').addEventListener('click', () => closeSheet());
+  fitPane();
 }
 
 /* the editor never runs past the bottom of the window, so Save stays in reach */
@@ -205,6 +238,8 @@ function fitPane() {
   const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 52;
   const top = Math.max(pane.getBoundingClientRect().top, head + 12);
   box.style.maxHeight = Math.max(320, window.innerHeight - top - 12) + 'px';
+  /* the row editor fills the window down to its bottom */
+  box.style.minHeight = pageType === 'footer' ? box.style.maxHeight : '';
 }
 
 const errOf = (e, key) => e.errors[key] || null;
@@ -254,7 +289,9 @@ function settingsGroups(e) {
     }))];
   }
   if (t === 'items_per_row') return [name].concat(itemsGroups(e));
-  if (M.isStyle(t)) return [name].concat(styleGroups(e));
+  if (M.isSchema(t)) return [name].concat(styleGroups(e));
+  if (t === 'footer') return [name].concat(rowsArea(ctx(e)));
+  if (t === 'theme_menu') return [name].concat(menuArea(ctx(e)));
   return [name];
 }
 
@@ -330,34 +367,135 @@ function itemsGroups(e) {
   ];
 }
 
-/* styles: the type's groups, each field a row */
-function styleGroups(e) {
-  const t = e.t, s = e.draft.settings;
-  /* a section's first setting named like the section shows its control straight under the heading */
-  return M.groups(t).map((g) => group(t + ':' + g.title, g.title, g.fields.filter((f) => M.shown(f, s))
-    .map((f, i) => styleField(e, f, i === 0 && f.label.toLowerCase() === g.title.toLowerCase()))));
+/* fields from a schema (styles, headers, the footer's settings, rows, columns, Status): each a row.
+   prefix is where the values sit in the item's settings ('' or 'rows.0.settings.'); a schema with
+   tabs (Desktop, Mobile) shows the open tab's groups, then the groups both share. */
+function schemaGroups(e, schema, values, prefix) {
+  const tabs = (B.tabs || {})[schema] || [];
+  const tab = tabs.length ? (e.tab || tabs[0][0]) : null;
+  const groupsHtml = M.groups(schema).filter((g) => !g.tab || g.tab === tab).map((g) => group((e.t === schema ? '' : schema + ':') + e.t + ':' + (g.tab ? g.tab + ':' : '') + g.title, g.title,
+    g.fields.filter((f) => M.shown(f, values)).map((f, i) => styleField(e, f, i === 0 && f.label.toLowerCase() === g.title.toLowerCase(), values, prefix))));
+  if (!tabs.length) return groupsHtml;
+  const bar = '<div class="seg xp-seg xf-tabs" role="tablist" aria-label="Screen">' + tabs.map(([k, l, ic]) => '<button type="button" class="seg__opt" role="tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '" aria-checked="' + (k === tab) + '">' + icon(ic) + '<span>' + esc(l) + '</span></button>').join('') + '</div>';
+  return [bar].concat(groupsHtml);
 }
-function styleField(e, f, bare) {
-  const s = e.draft.settings, val = s[f.key], id = 'xe-s-' + f.key, err = { error: errOf(e, f.key), bare, bareLabel: f.label };
-  if (M.isRef(f.kind)) return row(f.key, f.label, refButton(e, f.key, f.kind, val, { inherited: M.inherited(e.t, f, e.id), labelId: labelId(f.key) }), err);
-  if (f.kind === 'choice') {
-    return row(f.key, f.label, '<div class="seg xp-seg xs-seg" role="radiogroup" aria-labelledby="' + labelId(f.key) + '">' +
-      f.options.map(([k, l]) => '<button type="button" class="seg__opt" role="radio" data-choice="' + f.key + '" data-v="' + esc(k) + '" aria-checked="' + (String(val) === String(k)) + '">' + esc(l) + '</button>').join('') + '</div>', err);
+function styleGroups(e) { return schemaGroups(e, e.t, e.draft.settings, ''); }
+
+function styleField(e, f, bare, values, prefix) {
+  values = values || e.draft.settings; prefix = prefix || '';
+  const path = prefix + f.key, val = values[f.key], id = 'xe-s-' + path.replace(/[^a-z0-9]/gi, '-');
+  const err = { error: errOf(e, path), bare, bareLabel: f.label }, lid = labelId(path);
+  const seg = (attr) => '<div class="seg xp-seg xs-seg" role="radiogroup" aria-labelledby="' + lid + '">' +
+    f.options.map(([k, l]) => '<button type="button" class="seg__opt" role="radio" ' + attr + '="' + esc(path) + '" data-v="' + esc(k) + '" aria-checked="' + (String(val) === String(k)) + '">' + esc(l) + '</button>').join('') + '</div>';
+  if (f.kind === 'theme_menu' || f.kind === 'module') {
+    return row(path, f.label, '<button type="button" class="xp-ref" data-pickone="' + esc(path) + '" data-kind="' + f.kind + '"' + (f.module_type ? ' data-mtype="' + esc(f.module_type) + '"' : '') + (f.empty != null ? ' data-empty="' + esc(f.empty) + '"' : '') +
+      ' aria-labelledby="' + lid + ' ' + id + '-v" aria-haspopup="menu"><span class="xp-ref__val" id="' + id + '-v">' + esc(pickOneName(f, val)) + '</span>' + icon('down') + '</button>', err);
   }
-  if (f.kind === 'toggle') return row(f.key, f.label, '<label class="switch xs-switch"><input type="checkbox" role="switch" id="' + id + '" data-toggle="' + f.key + '"' + (val ? ' checked' : '') + '><span class="switch__track" aria-hidden="true"></span><span class="sr-only">' + esc(f.label) + '</span></label>', err);
-  if (f.kind === 'text') return row(f.key, f.label, '<input class="input" id="' + id + '" data-text="' + f.key + '" maxlength="' + (f.max || 40) + '" autocomplete="off" value="' + esc(val) + '">', Object.assign({ for: id }, err));
-  if (f.kind === 'number') return row(f.key, f.label, numberControl(id, val, f.unit || '', { min: f.min, max: f.max, step: f.step, attrs: ' data-num="' + f.key + '"' }), Object.assign({ for: id }, err));
+  if (M.isRef(f.kind)) return row(path, f.label, refButton(e, path, f.kind, val, { inherited: M.inherited(e.t, f, e.id), labelId: lid }), err);
+  if (f.kind === 'choice') return row(path, f.label, seg('data-choice'), err);
+  if (f.kind === 'pictures') {
+    return row(path, f.label, '<div class="xs-pics" role="radiogroup" aria-labelledby="' + lid + '">' + f.options.map(([k, l]) => '<button type="button" class="xs-pic" role="radio" data-choice="' + esc(path) + '" data-v="' + esc(k) + '" aria-checked="' + (String(val) === String(k)) + '">' +
+      '<span class="xs-pic__art xs-pic__art--' + esc(k) + '" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>' + esc(l) + '</span></button>').join('') + '</div>', err);
+  }
+  if (f.kind === 'toggle') return row(path, f.label, '<label class="switch xs-switch"><input type="checkbox" role="switch" id="' + id + '" data-toggle="' + esc(path) + '"' + (val ? ' checked' : '') + '><span class="switch__track" aria-hidden="true"></span><span class="sr-only">' + esc(f.label) + '</span></label>', err);
+  if (f.kind === 'text') return row(path, f.label, '<input class="input" id="' + id + '" data-text="' + esc(path) + '" maxlength="' + (f.max || 40) + '" autocomplete="off" value="' + esc(val) + '">', Object.assign({ for: id }, err));
+  if (f.kind === 'date') return row(path, f.label, '<input type="date" class="input xf-date" id="' + id + '" data-text="' + esc(path) + '" value="' + esc(val) + '">', Object.assign({ for: id }, err));
+  if (f.kind === 'number') return row(path, f.label, numberControl(id, val, f.unit || '', { min: f.min, max: f.max, step: f.step, attrs: ' data-num="' + esc(path) + '"' }), Object.assign({ for: id }, err));
   if (f.kind === 'icon') {
-    return row(f.key, f.label, '<button type="button" class="xp-ref xp-iconref" data-icon="' + f.key + '" aria-labelledby="' + labelId(f.key) + ' ' + id + '-v" aria-haspopup="dialog">' +
+    return row(path, f.label, '<button type="button" class="xp-ref xp-iconref" data-icon="' + esc(path) + '" aria-labelledby="' + lid + ' ' + id + '-v" aria-haspopup="dialog">' +
       (val ? '<span class="xp-ref__lead">' + storeIcon(val) + '</span>' : '') + '<span class="xp-ref__val" id="' + id + '-v">' + esc(val ? iconLabel(val) : 'None') + '</span>' + icon('down') + '</button>', err);
+  }
+  if (f.kind === 'image') {
+    return row(path, f.label, '<div class="xf-image"><button type="button" class="btn btn--secondary" data-image="' + esc(path) + '">' + icon('image') + '<span>' + (val ? 'Change' : 'Choose an image') + '</span></button>' +
+      '<span class="xf-image__name">' + esc(val ? val.split('/').pop() : (f.empty || 'None')) + '</span>' + (val ? '<button type="button" class="btn btn--ghost btn--row" data-imageclear="' + esc(path) + '">Remove</button>' : '') + '</div>', err);
+  }
+  if (f.kind === 'checks' || f.kind === 'customer_groups') {
+    const opts = f.kind === 'checks' ? f.options : (B.customer_groups || []).map((g) => [g.id, g.name]);
+    if (!opts.length) return row(path, f.label, '<span class="xf-note">No customer groups</span>', err);
+    const on = (val || []).map(String);
+    return row(path, f.label, '<div class="xf-checks" role="group" aria-labelledby="' + lid + '">' + opts.map(([k, l]) => '<label class="xf-check"><input type="checkbox" class="check" data-checks="' + esc(path) + '" data-num-values="' + (f.kind === 'customer_groups' ? '1' : '') + '" value="' + esc(k) + '"' + (on.includes(String(k)) ? ' checked' : '') + '><span>' + esc(l) + '</span></label>').join('') + '</div>' +
+      (f.kind === 'customer_groups' ? '<span class="xf-note">' + (on.length ? '' : 'None ticked: every group') + '</span>' : ''), err);
   }
   if (f.kind === 'blocks') {
     const names = Object.fromEntries(f.options);
-    return row(f.key, f.label, '<ol class="xs-blocks" aria-labelledby="' + labelId(f.key) + '">' + val.map((b, i) => '<li class="xs-block' + (b.on ? '' : ' is-off') + '"><label class="xs-block__on"><input type="checkbox" class="check" data-block="' + i + '"' + (b.on ? ' checked' : '') + '><span>' + esc(names[b.key] || b.key) + '</span></label>' +
+    return row(path, f.label, '<ol class="xs-blocks" aria-labelledby="' + lid + '">' + val.map((b, i) => '<li class="xs-block' + (b.on ? '' : ' is-off') + '"><label class="xs-block__on"><input type="checkbox" class="check" data-block="' + i + '"' + (b.on ? ' checked' : '') + '><span>' + esc(names[b.key] || b.key) + '</span></label>' +
       '<button type="button" class="btn btn--ghost btn--row btn--icon" data-move="' + i + '" data-dir="-1" aria-label="Move ' + esc(names[b.key]) + ' up"' + (i === 0 ? ' disabled' : '') + '>' + icon('up') + '</button>' +
       '<button type="button" class="btn btn--ghost btn--row btn--icon" data-move="' + i + '" data-dir="1" aria-label="Move ' + esc(names[b.key]) + ' down"' + (i === val.length - 1 ? ' disabled' : '') + '>' + icon('down') + '</button></li>').join('') + '</ol>', err);
   }
   return '';
+}
+
+/* the schema field a settings path belongs to (a style's, a header's, a footer row's...) */
+function fieldAt(e, path) {
+  const find = (schema, k) => M.fields(schema).find((x) => x.key === k) || null;
+  if (!path.includes('.')) return M.isSchema(e.t) || e.t === 'footer' ? find(e.t, path) : null;
+  let m = path.match(/^rows\.\d+\.columns\.\d+\.(settings|status)\.(\w+)$/);
+  if (m) return find(m[1] === 'status' ? 'status' : 'column', m[2]);
+  m = path.match(/^rows\.\d+\.(settings|status)\.(\w+)$/);
+  if (m) return find(m[1] === 'status' ? 'status' : 'row', m[2]);
+  return null;
+}
+
+/* VentaCart's media library, through the hook its script sets (window.MediaLibrary); a click
+   made before the script has arrived opens it once it has */
+function openMedia(options) {
+  if (!document.getElementById('media-library-config')) { toast('The media library is not available here.', 'bad'); return; }
+  if (window.MediaLibrary) { window.MediaLibrary.open(options); return; }
+  document.addEventListener('media:ready', () => window.MediaLibrary && window.MediaLibrary.open(options), { once: true });
+}
+
+/* an image from the media library; the setting keeps the library path */
+function pickImage(e, btn) {
+  const path = btn.dataset.image, cur = getPath(e.draft.settings, path) || '';
+  openMedia({
+    mode: 'single', kind: 'theme', value: cur ? [cur] : [], opener: btn,
+    start: cur.includes('/') ? cur.slice(0, cur.lastIndexOf('/')) : undefined,
+    onChoose: (files) => {
+      const f = (files || [])[0];
+      if (!f || !f.path) return;
+      setPath(e.draft.settings, path, f.path);
+      renderPane(e); touched(e);
+      const b = findIn(e, '[data-image="' + CSS.escape(path) + '"]'); if (b) b.focus();
+    },
+  });
+}
+
+/* what the row editor and the menu editor are handed */
+function ctx(e, rerender) {
+  return { e, B, M, esc, icon, h, group, row, area, numberControl, schemaGroups, refButton, storeIcon, iconLabel, getPath, setPath, menu, toast,
+    rerender: rerender || ((sel) => { renderPane(e); if (sel) { const f = document.querySelector('body > .xr-modal ' + sel) || paneOf(e).querySelector(sel); if (f) f.focus({ preventScroll: true }); } }),
+    errOf: (k) => errOf(e, k), pane: () => paneOf(e), changed: () => touched(e) };
+}
+
+/* the name a menu or module pick shows */
+function pickOneName(f, val) {
+  if (f.kind === 'theme_menu') {
+    if (val === '' || val == null) return f.empty || 'Store menu';
+    if (B.store_menus[val]) return B.store_menus[val].label;
+    const m = M.find('theme_menu', val);
+    return m ? m.name : (f.empty || 'Store menu');
+  }
+  if (val === '' || val == null) return 'None';
+  const mod = (B.modules || []).find((x) => x.id === +val);
+  return mod ? mod.name : 'None';
+}
+function pickOne(e, btn) {
+  const path = btn.dataset.pickone, kind = btn.dataset.kind, val = getPath(e.draft.settings, path);
+  const set = (v) => { setPath(e.draft.settings, path, v); renderPane(e); const b = findIn(e, '[data-pickone="' + CSS.escape(path) + '"]'); if (b) b.focus(); touched(e); };
+  const items = [];
+  if (btn.dataset.empty != null) items.push({ label: btn.dataset.empty, on: val === '' || val == null, run: () => set('') });
+  if (kind === 'theme_menu') {
+    Object.entries(B.store_menus).forEach(([k, m]) => items.push({ label: m.label, on: val === k, run: () => set(k) }));
+    const own = M.list('theme_menu');
+    if (own.length) items.push('sep');
+    own.forEach((m) => items.push({ label: m.name, on: +val === m.id, run: () => set(m.id) }));
+  } else {
+    if (btn.dataset.empty == null) items.push({ label: 'None', on: !val, run: () => set('') });
+    const mods = (B.modules || []).filter((m) => !btn.dataset.mtype || m.type === btn.dataset.mtype);
+    if (!mods.length) items.push({ label: 'No modules of this kind yet', run: () => {} });
+    mods.forEach((m) => items.push({ label: m.name, meta: '#' + m.id, on: +val === m.id, run: () => set(m.id) }));
+  }
+  menu(btn, items);
 }
 
 /* ------------------------------------------------------------------ editor events */
@@ -367,11 +505,12 @@ function setPath(o, path, v) { const ks = path.split('.'); const last = ks.pop()
 function bind(form, e) {
   const rerender = (focusSel) => {
     renderPane(e);
-    if (focusSel) { const f = paneOf(e).querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+    if (focusSel) { const f = document.querySelector('body > .xr-modal ' + focusSel) || paneOf(e).querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   };
   const changed = (redraw) => { if (redraw) drawSample(e); touched(e); };
   form.addEventListener('submit', (ev) => { ev.preventDefault(); save(e); });
-  form.querySelector('#xe-name').addEventListener('input', (ev) => { e.draft.name = ev.target.value; changed(e.t === 'breakpoint'); });
+  const nameField = form.querySelector('#xe-name');
+  if (nameField) nameField.addEventListener('input', (ev) => { e.draft.name = ev.target.value; changed(e.t === 'breakpoint'); });
 
   form.addEventListener('click', async (ev) => {
     const tgt = ev.target;
@@ -407,7 +546,17 @@ function bind(form, e) {
     const rm = tgt.closest('[data-rm]');
     if (rm) { e.draft.settings.rules.splice(+rm.dataset.rm, 1); rerender('[data-addrule]'); changed(true); return; }
     const c = tgt.closest('[data-choice]');
-    if (c) { e.draft.settings[c.dataset.choice] = c.dataset.v; rerender('[data-choice="' + c.dataset.choice + '"][data-v="' + CSS.escape(c.dataset.v) + '"]'); changed(true); return; }
+    if (c) { setPath(e.draft.settings, c.dataset.choice, c.dataset.v); rerender('[data-choice="' + CSS.escape(c.dataset.choice) + '"][data-v="' + CSS.escape(c.dataset.v) + '"]'); changed(true); return; }
+    const tb = tgt.closest('[data-tab]');
+    if (tb) { e.tab = tb.dataset.tab; rerender('[data-tab="' + tb.dataset.tab + '"]'); return; }
+    const po = tgt.closest('[data-pickone]');
+    if (po) { pickOne(e, po); return; }
+    const im = tgt.closest('[data-image]');
+    if (im) { pickImage(e, im); return; }
+    const ic2 = tgt.closest('[data-imageclear]');
+    if (ic2) { setPath(e.draft.settings, ic2.dataset.imageclear, ''); rerender(); changed(true); return; }
+    if (e.t === 'footer' && rowsClick(ctx(e, rerender), ev)) { changed(true); return; }
+    if (e.t === 'theme_menu' && menuClick(ctx(e, rerender), ev)) { changed(true); return; }
     const mv = tgt.closest('[data-move]');
     if (mv) {
       const f = M.fields(e.t).find((x) => x.kind === 'blocks');
@@ -422,8 +571,9 @@ function bind(form, e) {
     const x = ev.target;
     if (x.matches('[data-px]')) { e.draft.settings.px = x.value.trim() === '' ? '' : (Number.isFinite(+x.value) ? +x.value : x.value); changed(true); return; }
     if (x.matches('[data-n]')) { setPath(e.draft.settings, x.dataset.n + '.items', +x.value || x.value); changed(true); return; }
-    if (x.matches('[data-text]')) { e.draft.settings[x.dataset.text] = x.value; changed(true); return; }
-    if (x.matches('[data-num]')) { e.draft.settings[x.dataset.num] = x.value.trim() === '' ? '' : +x.value; changed(true); return; }
+    if (x.matches('[data-text]')) { setPath(e.draft.settings, x.dataset.text, x.value); changed(true); return; }
+    if (x.matches('[data-num]')) { setPath(e.draft.settings, x.dataset.num, x.value.trim() === '' ? '' : +x.value); changed(true); return; }
+    if (e.t === 'theme_menu' && menuInput(ctx(e), ev)) { changed(true); return; }
     if (x.id === 'xe-pick') {
       e.draft.settings.hex = x.value.toUpperCase(); e.bad = false;
       if (+e.draft.settings.opacity === 0) e.draft.settings.opacity = 100;
@@ -450,7 +600,13 @@ function bind(form, e) {
     const x = ev.target;
     if (x.id === 'xe-w') { e.draft.settings.weight = parseInt(x.value, 10); e.draft.settings.style = /i$/.test(x.value) ? 'italic' : 'normal'; changed(true); return; }
     if (x.matches('[data-rf]')) { const r = e.draft.settings.rules[+x.dataset.i]; r[x.dataset.rf] = /^\d+$/.test(x.value) ? +x.value : x.value; changed(true); return; }
-    if (x.matches('[data-toggle]')) { e.draft.settings[x.dataset.toggle] = x.checked; rerender('[data-toggle="' + x.dataset.toggle + '"]'); changed(true); return; }
+    if (x.matches('[data-toggle]')) { setPath(e.draft.settings, x.dataset.toggle, x.checked); rerender('[data-toggle="' + CSS.escape(x.dataset.toggle) + '"]'); changed(true); return; }
+    if (x.matches('[data-checks]')) {
+      const path = x.dataset.checks, num = x.dataset.numValues === '1';
+      const vals = [...paneOf(e).querySelectorAll('[data-checks="' + CSS.escape(path) + '"]:checked')].map((y) => (num ? +y.value : y.value));
+      setPath(e.draft.settings, path, vals); changed(true); return;
+    }
+    if (e.t === 'theme_menu' && menuChange(ctx(e, rerender), ev)) { changed(true); return; }
     if (x.matches('[data-block]')) {
       const f = M.fields(e.t).find((y) => y.kind === 'blocks');
       e.draft.settings[f.key][+x.dataset.block].on = x.checked;
@@ -515,9 +671,9 @@ function showError(e, key, msg) {
 function refPick(e, btn) {
   const key = btn.dataset.ref, kind = btn.dataset.kind;
   const value = getPath(e.draft.settings, key);
-  const f = M.isStyle(e.t) ? M.fields(e.t).find((x) => x.key === key) : null;
+  const f = fieldAt(e, key);
   const inh = f ? M.inherited(e.t, f, e.id) : { item: M.def(kind) };
-  const set = (v) => { setPath(e.draft.settings, key, v); renderPane(e); const b = paneOf(e).querySelector('[data-ref="' + CSS.escape(key) + '"]'); if (b) b.focus(); touched(e); };
+  const set = (v) => { setPath(e.draft.settings, key, v); renderPane(e); const b = findIn(e, '[data-ref="' + CSS.escape(key) + '"]'); if (b) b.focus(); touched(e); };
   const items = [{ label: 'Inherit', meta: inh.role ? 'From the scheme: ' + M.roles()[inh.role] : nameOf(kind, inh.item), on: value === M.INHERIT || value == null, run: () => set(M.INHERIT) }];
   if (kind === 'color' && f) {
     Object.entries(M.roles()).forEach(([k, l]) => items.push({ label: 'From the scheme: ' + l, lead: roleLead(k), on: value === 'scheme:' + k, run: () => set('scheme:' + k) }));
@@ -559,10 +715,10 @@ const iconLabel = (name) => name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpp
 /* the icon picker: None, then a searchable grid of the store's icons */
 function iconPick(e, btn) {
   closeMenus();
-  const key = btn.dataset.icon, current = e.draft.settings[key] || '';
+  const key = btn.dataset.icon, current = getPath(e.draft.settings, key) || '';
   const m = h('<div class="menu xj-pop xp-icons" role="dialog" aria-label="Pick an icon"><div class="xp-icons__search">' + icon('search') + '<input class="input" type="search" placeholder="Search ' + Object.keys(B.icons).length + ' icons" aria-label="Search icons"></div><div class="xp-icons__grid" role="listbox" aria-label="Icons"></div></div>');
   const grid = m.querySelector('.xp-icons__grid'), q = m.querySelector('input');
-  const set = (name) => { e.draft.settings[key] = name; closeMenus(); renderPane(e); const b = paneOf(e).querySelector('[data-icon="' + CSS.escape(key) + '"]'); if (b) b.focus(); touched(e); };
+  const set = (name) => { setPath(e.draft.settings, key, name); closeMenus(); renderPane(e); const b = findIn(e, '[data-icon="' + CSS.escape(key) + '"]'); if (b) b.focus(); touched(e); };
   const draw = () => {
     const term = q.value.trim().toLowerCase().replace(/\s+/g, '-');
     const names = Object.keys(B.icons).filter((n) => !term || n.includes(term));
@@ -584,6 +740,7 @@ function menu(btn, items) {
   const m = h('<div class="menu xj-pop xp-pick" role="menu"></div>');
   items.forEach((it) => {
     if (it === 'sep') { if (m.lastElementChild && !m.lastElementChild.matches('hr')) m.appendChild(h('<hr class="menu__sep">')); return; }
+    if (it.heading) { m.appendChild(h('<p class="xp-pick__group">' + esc(it.label) + '</p>')); return; }
     const b = h('<button type="button" role="menuitem" class="menu__item' + (it.bad ? ' menu__item--bad' : '') + '"' + (it.on ? ' aria-current="true"' : '') + '>' +
       (it.lead ? '<span class="xp-pick__lead">' + it.lead + '</span>' : it.icon ? icon(it.icon) : '') + '<span class="xp-pick__label">' + esc(it.label) + '</span>' +
       (it.meta ? '<span class="xp-pick__meta">' + esc(it.meta) + '</span>' : '') + (it.on ? icon('check', 'xp-pick__on') : '') + '</button>');

@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Themes\Xelga\Panel\Models\ColorScheme;
+use Themes\Xelga\Panel\Models\Footer;
+use Themes\Xelga\Panel\Models\Header;
+use Themes\Xelga\Panel\Models\Module;
+use Themes\Xelga\Panel\Models\ThemeMenu;
 use Themes\Xelga\Panel\Models\Style;
 use Themes\Xelga\Panel\Models\Variable;
 
@@ -27,6 +31,9 @@ final class PanelItems
             PanelTypes::STORE_VARIABLE => Variable::query()->where('type', $type),
             PanelTypes::STORE_SCHEME => ColorScheme::query(),
             PanelTypes::STORE_STYLE => Style::query()->where('type', $type),
+            PanelTypes::STORE_HEADER => Header::query(),
+            PanelTypes::STORE_FOOTER => Footer::query(),
+            PanelTypes::STORE_MENU => ThemeMenu::query(),
             default => throw new \InvalidArgumentException('Unknown panel type.'),
         };
     }
@@ -69,16 +76,18 @@ final class PanelItems
             'name' => (string) $item->name,
             'is_default' => (bool) $item->is_default,
             // A style saved before its type gained a field reads that field's default.
-            'settings' => $item instanceof Style
-                ? array_merge(PanelTypes::starting((string) $item->type), (array) $item->settings)
-                : (array) $item->settings,
+            'settings' => match (true) {
+                $item instanceof Style => array_merge(PanelTypes::starting((string) $item->type), (array) $item->settings),
+                $item instanceof Header => array_merge(PanelTypes::starting('header'), (array) $item->settings),
+                default => (array) $item->settings,
+            },
         ];
     }
 
     public function create(string $type, string $name, array $settings): Model
     {
         $item = $this->query($type)->getModel()->newInstance();
-        if (PanelTypes::get($type)['store'] !== PanelTypes::STORE_SCHEME) {
+        if (in_array(PanelTypes::get($type)['store'], [PanelTypes::STORE_VARIABLE, PanelTypes::STORE_STYLE], true)) {
             $item->setAttribute('type', $type);
         }
         $item->fill(['name' => $name, 'settings' => $settings]);
@@ -101,6 +110,22 @@ final class PanelItems
         return DB::transaction(function () use ($type, $item) {
             return $this->create($type, $this->freeName($type, $item->name . ' copy'), (array) $item->settings);
         });
+    }
+
+    /** @return list<array{id: int, name: string, type: string}> the saved modules, for pickers */
+    public function modules(): array
+    {
+        return Module::query()->orderBy('type')->orderBy('name')->get(['id', 'name', 'type', 'group'])
+            ->map(fn (Module $m) => ['id' => (int) $m->id, 'name' => (string) $m->name, 'type' => (string) $m->type, 'group' => (string) $m->group])->all();
+    }
+
+    public function moduleExists(mixed $id, ?string $type = null): bool
+    {
+        if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
+            return false;
+        }
+
+        return Module::query()->whereKey((int) $id)->when($type !== null, fn ($q) => $q->where('type', $type))->exists();
     }
 
     public function delete(Model $item): void
@@ -154,7 +179,8 @@ final class PanelItems
             $rows = match ($type['store']) {
                 PanelTypes::STORE_VARIABLE => $variables[$key] ?? collect(),
                 PanelTypes::STORE_STYLE => $styles[$key] ?? collect(),
-                default => ColorScheme::query()->orderBy('id')->get(),
+                PanelTypes::STORE_SCHEME => ColorScheme::query()->orderBy('id')->get(),
+                default => $this->query($key)->orderBy('id')->get(),
             };
             $px = isset(PanelTypes::PX[$key]);
             $out[$key] = $rows->sortBy(fn (Model $m) => $px
