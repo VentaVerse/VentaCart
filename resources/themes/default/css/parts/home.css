@@ -1,0 +1,87 @@
+/* Home page sections: banner slider, product rows, category row, text block. */
+.sec { padding-top: var(--sec-pad); }
+.sec-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.sec-head h2 { font-family: var(--font-display); font-weight: var(--display-w); font-size: var(--h2); letter-spacing: var(--display-track); line-height: 1.1; }
+.sec-tools { display: flex; align-items: center; gap: 20px; margin-left: auto; }
+.more { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.more .i { width: 16px; height: 16px; transition: transform .2s; }
+.more:hover .i { transform: translateX(3px); }
+.row-arrows { display: flex; gap: 8px; }
+
+/* Banner slider: an inset rounded panel */
+.hero-wrap { padding-top: 12px; }
+.hero-wrap + .sec { padding-top: calc(var(--sec-pad) - 16px); }
+.hero { position: relative; overflow: hidden; isolation: isolate; border-radius: var(--r-panel); min-height: 560px; background: #1b2130; }
+.slide { position: absolute; inset: 0; display: flex; align-items: center; min-height: 560px; color: #fff; opacity: 0; visibility: hidden; transition: opacity .9s var(--ease), visibility 0s .9s; }
+.slide.is-on { position: relative; opacity: 1; visibility: visible; transition: opacity .9s var(--ease); }
+.slide > a.slide-hit { position: absolute; inset: 0; z-index: 1; }
+.slide picture, .slide-img { position: absolute; inset: 0; z-index: -2; }
+.slide-img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); transition: transform 7s cubic-bezier(.2, .6, .2, 1); }
+.slide.is-on .slide-img { transform: scale(1); }
+.slide.has-copy::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(10 14 24 / .7), rgb(10 14 24 / .1) 60%); }
+.slide-copy { position: relative; z-index: 2; max-width: 620px; padding: 0 64px; }
+.slide-copy > * { opacity: 0; transform: translateY(16px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.slide.is-on .slide-copy > * { opacity: 1; transform: none; }
+.slide.is-on .slide-copy > :nth-child(2) { transition-delay: .08s; }
+.slide.is-on .slide-copy > :nth-child(3) { transition-delay: .16s; }
+.slide-h { font-family: var(--font-display); font-weight: var(--display-w); letter-spacing: var(--display-track); line-height: 1.02; text-wrap: balance; font-size: 68px; margin-bottom: 18px; color: #fff; }
+.slide-copy p { font-size: 18px; margin-bottom: 30px; max-width: 40ch; color: rgb(255 255 255 / .8); }
+.slide .btn-primary { background: #fff; color: var(--ink); }
+.slide .btn-primary:hover { background: #e9ecf3; }
+.hero-dots { position: absolute; left: 64px; bottom: 36px; z-index: 3; display: flex; gap: 8px; }
+.hero-dots button { width: 44px; height: 24px; display: grid; align-items: center; border: 0; background: none; padding: 0; }
+.hero-dots i { display: block; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .4); overflow: hidden; position: relative; }
+.hero-dots i::after { content: ""; position: absolute; inset: 0; background: #fff; transform: scaleX(0); transform-origin: left; }
+.hero-dots [aria-selected="true"] i::after { transform: scaleX(1); }
+.hero-dots .run i::after { animation: fill 6s linear; }
+.hero.is-paused .hero-dots .run i::after { animation-play-state: paused; }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.hero-arrows { position: absolute; right: 28px; bottom: 28px; z-index: 3; display: flex; gap: 8px; }
+.hero-arrows .icon-btn { background: rgb(255 255 255 / .9); border: 0; }
+
+/* Category row */
+.cat-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); }
+.cat-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cat-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cat-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cat { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.cat-img { display: grid; place-items: center; overflow: hidden; border-radius: var(--r-card); background: var(--img-bg); aspect-ratio: 1; color: var(--muted); }
+.cat-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.cat-img .i { width: 36px; height: 36px; }
+.cat:hover .cat-img img { transform: scale(1.05); }
+.cat-name { font-weight: 600; margin-top: 12px; }
+.cat-count { font-size: 13px; color: var(--muted); }
+
+/* Text block */
+.about-in { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: start; background: var(--surface); border-radius: var(--r-panel); padding: 56px; }
+.about-in.no-heading { grid-template-columns: 1fr; }
+.about h2 { font-family: var(--font-display); font-weight: var(--display-w); font-size: 38px; letter-spacing: var(--display-track); line-height: 1.12; text-wrap: balance; }
+.about .prose { color: var(--muted); font-size: 16.5px; }
+
+/* A store with nothing on its home page yet */
+.home-empty { padding-top: 48px; }
+
+@media (max-width: 1180px) {
+  .hero, .slide { min-height: 480px; }
+  .slide-h { font-size: 52px; }
+  .cat-grid, .cat-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .sec-head { margin-bottom: 16px; }
+  .row-arrows { display: none; }
+  .hero-wrap { padding-top: 4px; }
+  .hero { border-radius: 20px; min-height: 0; }
+  .slide { min-height: 460px; align-items: flex-end; }
+  .slide-copy { padding: 0 22px 64px; }
+  .slide-h { font-size: 38px; margin-bottom: 10px; }
+  .slide-copy p { font-size: 15.5px; margin-bottom: 20px; }
+  .slide.has-copy::before { background: linear-gradient(0deg, rgb(10 14 24 / .8), rgb(10 14 24 / .05) 75%); }
+  .hero-dots { left: 22px; bottom: 22px; }
+  .hero-arrows { display: none; }
+  .cat-grid { gap: 12px; }
+  .cat-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cat-name { font-size: 14px; margin-top: 8px; }
+  .cat-count { font-size: 12px; }
+  .about-in { grid-template-columns: 1fr; gap: 16px; padding: 28px 22px; border-radius: 20px; }
+  .about h2 { font-size: 26px; }
+}

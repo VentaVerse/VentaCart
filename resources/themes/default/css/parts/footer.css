@@ -1,0 +1,20 @@
+/* Footer: the store's name and contact details, footer page links, the year. */
+.ftr { margin-top: var(--sec-pad); background: #0d1220; color: #fff; --ftr-muted: #a4abbc; --ftr-line: #262d3d; }
+.ftr-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding-block: 56px 48px; }
+.ftr .logo-mark { background: var(--accent); color: var(--accent-ink); }
+.ftr .logo img { max-height: 40px; }
+.ftr-logo-plate { display: inline-flex; padding: 8px 12px; border-radius: 12px; background: #fff; }
+.ftr-cols h3 { font-size: 13px; font-weight: 700; margin-bottom: 14px; color: #fff; }
+.ftr-cols ul a { display: inline-block; padding: 5px 0; color: var(--ftr-muted); transition: color .15s; }
+.ftr-cols ul a:hover { color: #fff; }
+.contact { margin: 18px 0 0; }
+.contact li { display: flex; align-items: flex-start; gap: 10px; color: var(--ftr-muted); padding: 4px 0; font-size: 14px; }
+.contact .i { width: 16px; height: 16px; margin-top: 3px; }
+.contact a:hover { color: #fff; }
+.ftr-base { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px 28px; border-top: 1px solid var(--ftr-line); font-size: 13px; color: var(--ftr-muted); }
+.ftr-base a:hover { color: #fff; }
+@media (max-width: 767px) {
+  .ftr-cols { grid-template-columns: 1fr 1fr; gap: 28px 16px; padding-block: 36px; }
+  .ftr-brand { grid-column: 1 / -1; }
+  .ftr-base { flex-direction: column; align-items: flex-start; }
+}

@@ -1,0 +1,97 @@
+/*
+ * Design tokens. The accent comes from the store's settings: the layout sets
+ * --accent and --accent-ink on <html>, and everything tinted derives from them.
+ */
+:root {
+  --font: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--font);
+  --display-w: 700;
+  --display-track: -.035em;
+
+  --bg: #fff;
+  --surface: #f4f5f8;
+  --ink: #0d1220;
+  --muted: #596173;
+  --line: #e8eaf0;
+  --line-strong: #d3d7e0;
+
+  --accent: #2f55e4;
+  --accent-ink: #fff;
+  --accent-text: color-mix(in oklab, var(--accent), var(--ink) 18%);
+  --accent-soft: color-mix(in oklab, var(--accent), #fff 90%);
+  --sale: #e0352b;
+  --sale-text: #d0281f;
+  --ok: #14855b;
+  --warn: #b45309;
+  --star: #f5a524;
+
+  --img-bg: #f1f2f5;
+  --r-sm: 10px;
+  --r-card: 18px;
+  --r-panel: 28px;
+  --r-btn: 999px;
+  --r-input: 999px;
+  --r-field: 12px;
+  --r-badge: 999px;
+
+  --h1: 48px;
+  --h2: 34px;
+  --h-pdp: 40px;
+  --gap: 24px;
+  --container: 1360px;
+  --gutter: 32px;
+  --gutter-m: 16px;
+  --sec-pad: 72px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+
+  /*
+   * The names the account, checkout and order pages use, mapped onto the
+   * tokens above so those pages wear the same look.
+   */
+  --color-bg: var(--bg);
+  --color-primary: var(--accent);
+  --color-secondary: var(--sale);
+  --color-btn-text: var(--accent-ink);
+  --color-text: #343b4b;
+  --color-text-heading: var(--ink);
+  --color-text-muted: var(--muted);
+  --color-content-text: #3a4152;
+  --color-border: var(--line);
+  --color-input-bg: #fff;
+  --color-input-border: var(--line-strong);
+  --color-search-bg: var(--surface);
+  --color-card-bg: var(--surface);
+  --color-card-hover: var(--accent);
+  --color-sidebar-bg: var(--surface);
+  --color-checkout-option-bg: var(--surface);
+  --color-review-bg: var(--surface);
+  --color-dropdown-bg: #fff;
+  --color-breadcrumb-bg: transparent;
+  --color-payment-badge-bg: var(--surface);
+  --color-price: var(--ink);
+  --color-sale-price: var(--sale-text);
+  --color-star-rating: var(--star);
+  --color-success: var(--ok);
+  --color-success-accent: var(--ok);
+  --color-success-bg: #ecf8f2;
+  --color-success-text: #0f6b49;
+  --color-warning: var(--warn);
+  --color-error: var(--sale-text);
+  --color-danger-accent: var(--sale);
+  --color-danger-bg: #fdf0ef;
+  --color-danger-border: #f6c9c5;
+  --color-danger-text: #a9231b;
+  --glow-primary: transparent;
+  --font-heading: var(--font);
+  --font-body: var(--font);
+  --font-price: var(--font);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --h1: 32px;
+    --h2: 24px;
+    --h-pdp: 28px;
+    --sec-pad: 48px;
+  }
+}

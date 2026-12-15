@@ -1,0 +1,20 @@
+/*
+ * The default theme's stylesheet. The theme's own parts are plain CSS on the
+ * tokens in parts/tokens.css. The account, checkout and order pages also use
+ * utility classes, so the utility layer is built after everything else.
+ */
+@import 'tailwindcss/base';
+@import './parts/fonts.css';
+@import './parts/tokens.css';
+@import './parts/base.css';
+@import './parts/header.css';
+@import './parts/footer.css';
+@import './parts/card.css';
+@import './parts/home.css';
+@import './parts/listing.css';
+@import './parts/product.css';
+@import './parts/cart.css';
+@import './parts/content.css';
+@import 'tailwindcss/components';
+@import './parts/forms.css';
+@import 'tailwindcss/utilities';

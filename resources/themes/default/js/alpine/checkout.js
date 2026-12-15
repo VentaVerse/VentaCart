@@ -1,0 +1,326 @@
+// Checkout: address, shipping, payment and review, through core's checkout endpoints.
+export default function register(Alpine) {
+    Alpine.data('checkoutWizard', (addresses, defaultAddressId, items, subtotal, shippingMethods, paymentMethods, countries, customerName = {}) => ({
+        step: 1,
+        addresses,
+        items,
+        subtotal,
+        shippingMethods,
+        paymentMethods,
+        countries,
+        customerName,
+        selectedAddressId: defaultAddressId,
+        selectedShipping: shippingMethods[0]?.key || 'flat_rate',
+        selectedPayment: paymentMethods[0]?.key || '',
+        differentBilling: false,
+        showNewAddressForm: addresses.length === 0,
+        editingAddress: null,
+        savingAddress: false,
+        addressErrors: [],
+        placing: false,
+        showConfirmModal: false,
+        comment: '',
+        courierComment: '',
+        stockWarning: '',
+        couponCode: '',
+        couponDiscount: 0,
+        couponFreeShipping: false,
+        couponInput: '',
+        couponLoading: false,
+        couponError: '',
+        creditBalance: 0,
+        qrOpen: false,
+        qrSrc: '',
+        qrName: '',
+        billing: { first_name: customerName.firstName || '', last_name: customerName.lastName || '', address_1: '', city: '', district: '', barangay: '', state: '', postcode: '', country_id: '', phone: '' },
+        newAddr: { first_name: customerName.firstName || '', last_name: customerName.lastName || '', address_1: '', city: '', district: '', barangay: '', state: '', postcode: '', country_id: '', phone: '' },
+    
+        get selectedShippingMethod() {
+            return this.shippingMethods.find(m => m.key === this.selectedShipping) || null;
+        },
+    
+        get selectedAddress() {
+            return this.addresses.find(a => a.id === this.selectedAddressId) || {};
+        },
+    
+        get selectedPaymentMethod() {
+            return this.paymentMethods.find(m => m.key === this.selectedPayment) || {};
+        },
+    
+        get shippingCost() {
+            const method = this.shippingMethods.find(m => m.key === this.selectedShipping);
+            return method ? method.cost : 0;
+        },
+    
+        get effectiveShippingCost() {
+            if (this.couponFreeShipping) return 0;
+            return this.shippingCost;
+        },
+    
+        get total() {
+            return Math.max(0, this.subtotal + this.effectiveShippingCost - this.couponDiscount);
+        },
+    
+        // Store credit (set by the extension's composer when the signed-in
+        // customer holds a balance; stays 0 otherwise). Mirrors the server
+        // pipeline: credit covers what is left AFTER the coupon.
+        get creditApplied() {
+            return Math.min(this.creditBalance || 0, this.total);
+        },
+    
+        get payableTotal() {
+            return Math.max(0, this.total - this.creditApplied);
+        },
+    
+        goToStep(n) {
+            if (n === 2 && !this.selectedAddressId) return;
+            this.step = n;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+    
+        loadingShipping: false,
+    
+        selectAddress(id) {
+            if (this.selectedAddressId !== id) {
+                this.selectedAddressId = id;
+                this.refreshShippingRates();
+            }
+        },
+    
+        async refreshShippingRates() {
+            if (!this.selectedAddressId) return;
+            this.loadingShipping = true;
+            try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+                const res = await fetch('/checkout/shipping-rates', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ address_id: this.selectedAddressId })
+                });
+                const data = await res.json();
+                if (data.methods) {
+                    this.shippingMethods = data.methods;
+                    if (data.methods.length > 0) {
+                        this.selectedShipping = data.methods[0].key;
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to fetch shipping rates', e);
+            }
+            this.loadingShipping = false;
+        },
+    
+        openNewAddressForm() {
+            this.editingAddress = null;
+            this.newAddr = { first_name: this.customerName.firstName || '', last_name: this.customerName.lastName || '', address_1: '', city: '', district: '', barangay: '', state: '', postcode: '', country_id: '', phone: '' };
+            this.showNewAddressForm = true;
+        },
+    
+        editAddress(addr) {
+            this.editingAddress = addr;
+            this.newAddr = {
+                first_name: addr.first_name || '',
+                last_name: addr.last_name || '',
+                address_1: addr.address_1 || '',
+                city: addr.city || '',
+                district: addr.district || '',
+                barangay: addr.barangay || '',
+                state: addr.state || '',
+                postcode: addr.postcode || '',
+                country_id: String(addr.country_id || ''),
+                phone: addr.phone || '',
+            };
+            this.showNewAddressForm = true;
+        },
+    
+        cancelAddressForm() {
+            this.showNewAddressForm = false;
+            this.editingAddress = null;
+            this.newAddr = { first_name: this.customerName.firstName || '', last_name: this.customerName.lastName || '', address_1: '', city: '', district: '', barangay: '', state: '', postcode: '', country_id: '', phone: '' };
+        },
+    
+        async saveNewAddress() {
+            this.savingAddress = true;
+            this.addressErrors = [];
+            try {
+                const body = { ...this.newAddr };
+                if (!this.editingAddress) {
+                    body.is_default = this.addresses.length === 0 ? 1 : 0;
+                }
+                const url = this.editingAddress
+                    ? `/account/addresses/${this.editingAddress.id}`
+                    : '/checkout/address';
+                const method = this.editingAddress ? 'PUT' : 'POST';
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json();
+    
+                if (!res.ok) {
+                    if (data.errors) {
+                        this.addressErrors = Object.values(data.errors).flat();
+                    } else if (data.message) {
+                        this.addressErrors = [data.message];
+                    } else {
+                        this.addressErrors = ['Failed to save address. Please check all required fields.'];
+                    }
+                    this.savingAddress = false;
+                    return;
+                }
+    
+                if (data.success || data.addresses) {
+                    this.addresses = data.addresses || this.addresses;
+                    if (data.address) {
+                        this.selectedAddressId = data.address.id;
+                    }
+                    this.showNewAddressForm = false;
+                    this.editingAddress = null;
+                    this.addressErrors = [];
+                    this.newAddr = { first_name: this.customerName.firstName || '', last_name: this.customerName.lastName || '', address_1: '', city: '', district: '', barangay: '', state: '', postcode: '', country_id: '', phone: '' };
+                    this.refreshShippingRates();
+                }
+            } catch (e) {
+                this.addressErrors = ['A network error occurred. Please try again.'];
+                console.error('Save address failed:', e);
+            }
+            this.savingAddress = false;
+        },
+    
+        async updateItemQty(item, newQty) {
+            newQty = parseInt(newQty) || 0;
+            if (newQty < 1) {
+                if (!confirm('Remove this item from cart?')) return;
+                newQty = 0;
+            }
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            try {
+                const res = await fetch(`/cart/${item.id}`, {
+                    method: 'PATCH',
+                    headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quantity: newQty })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    if (data.stock_warning) {
+                        this.stockWarning = data.stock_warning;
+                        newQty = data.quantity;
+                        setTimeout(() => { this.stockWarning = ''; }, 5000);
+                    }
+                    if (newQty === 0) {
+                        this.items = this.items.filter(function(i) { return i.id !== item.id; });
+                        if (this.items.length === 0) {
+                            window.location.href = '/cart';
+                            return;
+                        }
+                    } else {
+                        item.quantity = newQty;
+                        if (data.price != null) item.price = parseFloat(data.price);
+                    }
+                    this.subtotal = parseFloat(data.subtotal);
+                    window.dispatchEvent(new CustomEvent('cart-updated', { detail: { count: data.count, subtotal: data.subtotal, silent: true } }));
+                    this.refreshShippingRates();
+                }
+            } catch (e) {
+                console.error('Failed to update quantity', e);
+            }
+        },
+    
+        async removeCheckoutItem(item) {
+            await this.updateItemQty(item, 0);
+        },
+    
+        async applyCoupon() {
+            const code = this.couponInput.trim();
+            if (!code) return;
+            this.couponLoading = true;
+            this.couponError = '';
+            try {
+                const res = await fetch('/checkout/coupon/apply', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ code }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    this.couponCode = data.coupon_code;
+                    this.couponDiscount = parseFloat(data.discount);
+                    this.couponFreeShipping = data.free_shipping || false;
+                    this.couponInput = '';
+                    this.couponError = '';
+                    this.refreshShippingRates();
+                } else {
+                    this.couponError = data.message || 'Invalid coupon code.';
+                }
+            } catch (e) {
+                this.couponError = 'Something went wrong. Please try again.';
+                console.error('Apply coupon failed:', e);
+            }
+            this.couponLoading = false;
+        },
+    
+        async removeCoupon() {
+            try {
+                await fetch('/checkout/coupon/remove', {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json',
+                    },
+                });
+            } catch (e) {
+                console.error('Remove coupon failed:', e);
+            }
+            this.couponCode = '';
+            this.couponDiscount = 0;
+            this.couponFreeShipping = false;
+            this.couponError = '';
+            this.refreshShippingRates();
+        },
+    
+        init() {
+            // Coming back to this page with the browser's Back button (from a
+            // payment page, say) can restore it exactly as it was left, with
+            // the order already submitting. Let the shopper place again.
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted) {
+                    this.placing = false;
+                }
+            });
+        },
+    
+        submitOrder() {
+            if (this.placing || !this.selectedAddressId || !this.selectedPayment) return;
+            this.showConfirmModal = true;
+        },
+    
+        closeConfirmModal() {
+            // Once the order is submitting, the dialog stays: closing it would
+            // bring back a button that submits the same order again.
+            if (this.placing) return;
+            this.showConfirmModal = false;
+        },
+    
+        // Submits once. A second click, or Enter pressed again, does nothing
+        // while the first submit is on its way. This is only a courtesy: the
+        // server places one order per cart however often it is asked.
+        confirmOrder() {
+            if (this.placing) return;
+            this.placing = true;
+            this.$refs.orderForm.submit();
+        },
+    }));
+}
