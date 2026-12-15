@@ -195,6 +195,7 @@ final class ItemSettings
                 $kind === 'text' => $this->text($field, $value, $path, $in),
                 $kind === 'number' => $this->number($field, $value, $path),
                 $kind === 'blocks' => $this->blocks($field, $value, $path),
+                $kind === 'icon' => $this->icon($value, $path),
                 default => $field['default'] ?? null,
             };
         }
@@ -262,6 +263,19 @@ final class ItemSettings
         }
 
         return $n;
+    }
+
+    /** An icon of the store's set by name, or "" for none. */
+    private function icon(mixed $value, string $path): string
+    {
+        $name = is_string($value) ? $value : '';
+        if ($name !== '' && ! StoreIcons::has($name)) {
+            $this->errors[$path] = 'Pick an icon from the list';
+
+            return '';
+        }
+
+        return $name;
     }
 
     /** The list of blocks in the order given, each once, each known block present. */

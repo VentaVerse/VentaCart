@@ -87,6 +87,7 @@ class PanelController extends Controller
             'starting' => $starting,
             'roles' => PanelTypes::ROLES,
             'screens' => array_map(fn ($s) => ['label' => $s[0], 'max' => $s[1]], PanelTypes::SCREENS),
+            'icons' => \Themes\Xelga\Panel\StoreIcons::all(),
             'px' => array_map(fn ($p) => ['min' => $p[0], 'max' => $p[1], 'message' => $p[2]], PanelTypes::PX),
             'fonts' => PanelTypes::fonts(),
             'catalog' => $items->catalog(),

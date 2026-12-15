@@ -35,7 +35,11 @@ final class PanelTypes
         'card' => 'Card and photo background',
     ];
 
-    /** Screen sizes, widest first, each up to the width given (px). */
+    /**
+     * Screen sizes, widest first, each up to the width given (px). The widths
+     * are only the fallback: screens() reads them from the Breakpoints named
+     * Laptop, Tablet and Phone.
+     */
     public const SCREENS = [
         'desktop' => ['Desktop', null],
         'laptop' => ['Laptop', 1300],
@@ -62,6 +66,27 @@ final class PanelTypes
     ];
 
     private static ?array $schema = null;
+
+    /**
+     * The screen sizes with their upper widths taken from the Breakpoints of
+     * the same name (Laptop, Tablet, Phone, any case), each falling back to
+     * SCREENS when the store has no Breakpoint of that name.
+     *
+     * @return array<string, array{0: string, 1: ?int}>
+     */
+    public static function screens(PanelItems $items): array
+    {
+        $byName = [];
+        foreach ($items->list('breakpoint') as $bp) {
+            $byName[mb_strtolower(trim((string) $bp->name))] ??= (int) ($bp->settings['px'] ?? 0);
+        }
+        $out = [];
+        foreach (self::SCREENS as $key => [$label, $max]) {
+            $out[$key] = [$label, $max === null ? null : ($byName[mb_strtolower($label)] ?? $max)];
+        }
+
+        return $out;
+    }
 
     private static ?array $fonts = null;
 

@@ -61,7 +61,7 @@
 .xp-popbox { width: min(1240px, 100%); height: min(880px, calc(100dvh - 48px)); display: flex; }
 .xp-pane--pop { position: static !important; display: block !important; flex: 1; min-width: 0; background: none !important; animation: none !important; inset: auto !important; }
 .xp-pane--pop .xp-ed { height: 100%; max-height: none; box-shadow: var(--shadow-float); animation: modal-in var(--motion-base) var(--ease); width: 100%; border-radius: var(--radius-sheet); border: 1px solid var(--line); }
-.xp-pane--pop .xp-ed__back, .xp-pane--pop .xp-ed__acts { display: none !important; }
+.xp-pane--pop .xp-ed__back { display: none !important; }
 .xp-refrow { display: flex; gap: 6px; min-width: 0; }
 .xp-refrow .xp-ref { flex: 1; }
 .xp-ref__edit .icon { width: 16px; height: 16px; }
@@ -69,6 +69,5 @@
   .xp-popwrap { padding: 0; }
   .xp-popbox { width: 100%; height: 100%; }
   .xp-pane--pop .xp-ed { border-radius: 0; border: 0; }
-  .xp-pane--pop .xp-ed__foot { flex-wrap: wrap; }
 }
 .xp-num { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }

@@ -168,21 +168,23 @@ function renderPane(e) {
   const y = body ? body.scrollTop : 0;
   const t = e.t, v = e.id ? M.find(t, e.id) : null, inPop = e === pop;
   const title = e.id ? e.orig.name : 'New ' + T(t).one;
+  /* the head carries the name, the Unsaved mark and the actions, so Save stays in view */
   pane.innerHTML =
     '<form class="xp-ed" novalidate>' +
     '<header class="xp-ed__head"><button type="button" class="btn btn--ghost btn--icon xp-ed__back" data-back aria-label="Back to the list">' + icon('left') + '</button>' +
-    '<div class="xp-ed__titles"><h2 class="xp-ed__title">' + esc(title) + '</h2>' + (v && v.is_default ? '<div class="xp-ed__ids"><span class="xm xm--own">Default</span></div>' : '') + '</div>' +
-    (v && !inPop ? '<div class="xp-ed__acts"><button type="button" class="btn btn--ghost btn--row" data-dup>' + icon('copy') + '<span>Duplicate</span></button>' +
-      (v.is_default ? '' : '<button type="button" class="btn btn--danger btn--row" data-del>' + icon('trash') + '<span>Delete</span></button>') + '</div>' : '') +
+    '<div class="xp-ed__titles"><h2 class="xp-ed__title">' + esc(title) + '</h2>' + (v && v.is_default ? '<span class="xm xm--own">Default</span>' : '') +
+    '<span class="xm xm--unsaved" data-state hidden>Unsaved</span></div>' +
+    '<div class="xp-ed__acts">' +
+    (v && !inPop ? '<button type="button" class="btn btn--ghost btn--icon" data-dup aria-label="Duplicate ' + esc(v.name) + '">' + icon('copy') + '</button>' +
+      (v.is_default ? '' : '<button type="button" class="btn btn--ghost btn--icon xp-ed__del" data-del aria-label="Delete ' + esc(v.name) + '">' + icon('trash') + '</button>') : '') +
+    (inPop && v ? '<button type="button" class="btn btn--secondary" data-savecopy>Save as a copy</button>' : '') +
+    '<button type="button" class="btn btn--secondary" data-cancel>' + (inPop ? 'Cancel' : 'Discard') + '</button>' +
+    '<button type="submit" class="btn btn--primary" data-save>' + (v ? 'Save' : 'Add ' + esc(T(t).one)) + '</button></div>' +
     '</header>' +
     '<div class="xp-ed__body">' +
     (hasSample(t) ? '<section class="xp-ed__top" aria-label="Readability" data-sample></section>' : '') +
     area(settingsGroups(e)) +
     '</div>' +
-    '<footer class="xp-ed__foot"><span class="xp-ed__state" data-state></span>' +
-    (inPop && v ? '<button type="button" class="btn btn--secondary" data-savecopy>Save as a copy</button>' : '') +
-    '<button type="button" class="btn btn--secondary" data-cancel>' + (inPop ? 'Cancel' : 'Discard') + '</button>' +
-    '<button type="submit" class="btn btn--primary" data-save>' + (v ? 'Save' : 'Add ' + esc(T(t).one)) + '</button></footer>' +
     '</form>';
   const form = pane.querySelector('form');
   bindArea(form);
@@ -216,7 +218,7 @@ function syncState(e) {
   const p = paneOf(e);
   const s = p.querySelector('[data-state]'), b = p.querySelector('[data-save]');
   const d = dirtyOf(e);
-  if (s) s.textContent = e.id === null ? '' : d ? 'Unsaved changes' : '';
+  if (s) s.hidden = e.id === null || !d;
   if (b) b.disabled = e.id !== null && !d;
 }
 function touched(e) { syncState(e); }
@@ -228,33 +230,33 @@ function settingsGroups(e) {
   const name = row('name', 'Name', '<input class="input" id="xe-name" name="name" autocomplete="off" maxlength="40" value="' + esc(e.draft.name) + '">', { for: 'xe-name', error: errOf(e, 'name') });
   if (M.isPx(t)) {
     const label = t === 'breakpoint' ? 'Width' : t === 'font_size' ? 'Size' : 'Value';
-    return [group(t + ':general', 'General', [name, row('px', label, unit('xe-px', s.px, 'px', ' data-px'), { for: 'xe-px', error: errOf(e, 'px') })])];
+    return [name, row('px', label, unit('xe-px', s.px, 'px', ' data-px'), { for: 'xe-px', error: errOf(e, 'px') })];
   }
   if (t === 'color') {
-    return [group('color:general', 'General', [name,
+    return [name,
       row('hex', 'Color', '<div class="xp-color"><label class="xp-color__pick"><span class="sr-only">Pick a color</span><input type="color" id="xe-pick" value="' + esc(String(s.hex).toLowerCase()) + '"><span class="xs-sw"><span data-chip style="background:' + esc(colorCss(s)) + '"></span></span></label>' +
         '<input class="input mono" id="xe-hex" autocomplete="off" spellcheck="false" value="' + esc(s.hex) + '"></div>', { for: 'xe-hex', error: errOf(e, 'hex') }),
       row('opacity', 'Opacity', '<div class="xp-range"><input type="range" id="xe-a-r" min="0" max="100" value="' + esc(s.opacity) + '" aria-label="Opacity"><div class="affix xp-unit xp-unit--s"><input class="input num" id="xe-a" inputmode="numeric" value="' + esc(s.opacity) + '"><span class="affix__part">%</span></div></div>', { for: 'xe-a', error: errOf(e, 'opacity') }),
-    ])];
+    ];
   }
   if (t === 'font') {
     const meta = fontMeta(s) || { weights: [400], italic: false };
-    return [group('font:general', 'General', [name,
+    return [name,
       row('source', 'Type', '<div class="seg xp-seg" role="radiogroup" id="xe-src">' + [['google', 'Google'], ['system', 'System']].map(([k, l]) => '<button type="button" class="seg__opt" role="radio" data-src="' + k + '" aria-checked="' + (s.source === k) + '">' + l + '</button>').join('') + '</div>'),
       row('family', 'Family', '<div class="xp-fam"><div class="xp-fam__search">' + icon('search') + '<input class="input" id="xe-fq" type="search" autocomplete="off" placeholder="' + (s.source === 'google' ? fonts().google.length + ' Google fonts' : 'System fonts') + '" aria-controls="xe-fl"></div><ul class="xp-fam__list" id="xe-fl" role="listbox" aria-label="Family" tabindex="-1"></ul></div>', { for: 'xe-fq', error: errOf(e, 'family') }),
       row('weight', 'Variant', '<select class="select" id="xe-w">' + variantOpts(meta, s) + '</select>', { for: 'xe-w', error: errOf(e, 'weight') }),
-    ])];
+    ];
   }
   if (t === 'color_scheme') {
-    return [group('color_scheme:general', 'General', [name]), group('color_scheme:colors', 'Colors', Object.entries(M.roles()).map(([k, l]) => {
+    return [name, group('color_scheme:colors', 'Colors', Object.entries(M.roles()).map(([k, l]) => {
       const c = M.pick('color', s[k]);
       return row(k, l, '<button type="button" class="xp-role__btn" data-role="' + k + '" aria-labelledby="xf-l-' + k + ' xe-rv-' + k + '" aria-haspopup="menu">' +
         lead('color', c) + '<span class="xp-role__val" id="xe-rv-' + k + '">' + esc(c ? c.name : 'Pick a color') + '</span>' + icon('down') + '</button>', { error: errOf(e, k) });
     }))];
   }
-  if (t === 'items_per_row') return [group('items_per_row:general', 'General', [name])].concat(itemsGroups(e));
-  if (M.isStyle(t)) return [group(t + ':general', 'General', [name])].concat(styleGroups(e));
-  return [group(t + ':general', 'General', [name])];
+  if (t === 'items_per_row') return [name].concat(itemsGroups(e));
+  if (M.isStyle(t)) return [name].concat(styleGroups(e));
+  return [name];
 }
 
 function variantOpts(m, s) {
@@ -289,6 +291,15 @@ function nameOf(kind, item) {
 }
 const labelId = (key) => 'xf-l-' + String(key).replace(/[^a-z0-9]/gi, '-');
 
+/* the widths where Laptop, Tablet and Phone end: the Breakpoints of those names, else the usual ones */
+function screens() {
+  const by = {};
+  M.list('breakpoint').forEach((b) => { const n = b.name.trim().toLowerCase(); if (!(n in by)) by[n] = +b.settings.px; });
+  const out = {};
+  ['laptop', 'tablet', 'phone'].forEach((k) => { out[k] = by[k] != null ? by[k] : B.screens[k].max; });
+  return out;
+}
+
 /* items per row: a row per screen size, then the extra rules */
 function itemsGroups(e) {
   const s = e.draft.settings;
@@ -299,11 +310,11 @@ function itemsGroups(e) {
   const step = (path, n, label) => '<div class="xp-step"><button type="button" class="btn btn--secondary btn--row btn--icon" data-step="-1" data-path="' + path + '" aria-label="Fewer">' + icon('minus') + '</button>' +
     '<input class="input num" data-n="' + path + '" inputmode="numeric" value="' + esc(n) + '" aria-label="' + esc(label) + '"><button type="button" class="btn btn--secondary btn--row btn--icon" data-step="1" data-path="' + path + '" aria-label="More">' + icon('plus') + '</button></div>';
   const range = (k) => {
-    const sc = B.screens;
-    if (k === 'desktop') return (sc.laptop.max + 1) + ' px and up';
-    if (k === 'phone') return 'up to ' + sc.phone.max + ' px';
+    const sc = screens();
+    if (k === 'desktop') return (sc.laptop + 1) + ' px and up';
+    if (k === 'phone') return 'up to ' + sc.phone + ' px';
     const below = { laptop: 'tablet', tablet: 'phone' }[k];
-    return (sc[below].max + 1) + ' to ' + sc[k].max + ' px';
+    return (sc[below] + 1) + ' to ' + sc[k] + ' px';
   };
   const inh = { item: M.def('spacing') };
   const sizes = SCREENS.map(([k, l]) => row('sizes.' + k, l + ' (' + range(k) + ')', '<div class="xp-amount">' + step('sizes.' + k, s.sizes[k].items, l + ' items') + '<span class="xp-size__x">items, spacing</span>' +
@@ -336,6 +347,10 @@ function styleField(e, f) {
   if (f.kind === 'toggle') return row(f.key, f.label, '<label class="switch xs-switch"><input type="checkbox" role="switch" id="' + id + '" data-toggle="' + f.key + '"' + (val ? ' checked' : '') + '><span class="switch__track" aria-hidden="true"></span><span class="sr-only">' + esc(f.label) + '</span></label>', err);
   if (f.kind === 'text') return row(f.key, f.label, '<input class="input" id="' + id + '" data-text="' + f.key + '" maxlength="' + (f.max || 40) + '" autocomplete="off" value="' + esc(val) + '">', Object.assign({ for: id }, err));
   if (f.kind === 'number') return row(f.key, f.label, unit(id, val, f.unit || '', ' data-num="' + f.key + '"'), Object.assign({ for: id }, err));
+  if (f.kind === 'icon') {
+    return row(f.key, f.label, '<button type="button" class="xp-ref xp-iconref" data-icon="' + f.key + '" aria-labelledby="' + labelId(f.key) + ' ' + id + '-v" aria-haspopup="dialog">' +
+      (val ? '<span class="xp-ref__lead">' + storeIcon(val) + '</span>' : '') + '<span class="xp-ref__val" id="' + id + '-v">' + esc(val ? iconLabel(val) : 'None') + '</span>' + icon('down') + '</button>', err);
+  }
   if (f.kind === 'blocks') {
     const names = Object.fromEntries(f.options);
     return row(f.key, f.label, '<ol class="xs-blocks" aria-labelledby="' + labelId(f.key) + '">' + val.map((b, i) => '<li class="xs-block' + (b.on ? '' : ' is-off') + '"><label class="xs-block__on"><input type="checkbox" class="check" data-block="' + i + '"' + (b.on ? ' checked' : '') + '><span>' + esc(names[b.key] || b.key) + '</span></label>' +
@@ -379,6 +394,8 @@ function bind(form, e) {
     if (role) { rolePick(e, role); return; }
     const ref = tgt.closest('[data-ref]');
     if (ref) { refPick(e, ref); return; }
+    const ic = tgt.closest('[data-icon]');
+    if (ic) { iconPick(e, ic); return; }
     const pe = tgt.closest('[data-popedit]');
     if (pe) { openPopup(pe.dataset.kind, +pe.dataset.id, pe.dataset.popedit); return; }
     const st = tgt.closest('[data-step]');
@@ -528,7 +545,48 @@ function rolePick(e, btn) {
   menu(btn, items);
 }
 
-/* a popover menu; items may carry a leading sample */
+/* a popover under (or over) the button that opened it; Escape, a click outside or a resize closes it */
+function place(m, btn) {
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, ht = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  let top = r.bottom + 4; if (top + ht > window.innerHeight - 8) top = Math.max(8, r.top - ht - 4);
+  m.style.top = top + 'px';
+  setTimeout(() => {
+    const off = (ev) => { if (!m.contains(ev.target) && ev.target !== btn) close(); };
+    const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); btn.focus(); } };
+    const close = () => { m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key, true); window.removeEventListener('resize', close); };
+    m._close = close;
+    document.addEventListener('mousedown', off); document.addEventListener('keydown', key, true); window.addEventListener('resize', close);
+  });
+}
+
+/* an icon of the store's set, drawn as the store draws it */
+const storeIcon = (name) => (B.icons[name] ? '<svg class="xp-sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + B.icons[name] + '</svg>' : '');
+const iconLabel = (name) => name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+/* the icon picker: None, then a searchable grid of the store's icons */
+function iconPick(e, btn) {
+  closeMenus();
+  const key = btn.dataset.icon, current = e.draft.settings[key] || '';
+  const m = h('<div class="menu xj-pop xp-icons" role="dialog" aria-label="Pick an icon"><div class="xp-icons__search">' + icon('search') + '<input class="input" type="search" placeholder="Search ' + Object.keys(B.icons).length + ' icons" aria-label="Search icons"></div><div class="xp-icons__grid" role="listbox" aria-label="Icons"></div></div>');
+  const grid = m.querySelector('.xp-icons__grid'), q = m.querySelector('input');
+  const set = (name) => { e.draft.settings[key] = name; closeMenus(); renderPane(e); const b = paneOf(e).querySelector('[data-icon="' + CSS.escape(key) + '"]'); if (b) b.focus(); touched(e); };
+  const draw = () => {
+    const term = q.value.trim().toLowerCase().replace(/\s+/g, '-');
+    const names = Object.keys(B.icons).filter((n) => !term || n.includes(term));
+    grid.innerHTML = (term ? '' : '<button type="button" class="xp-icons__opt xp-icons__none" role="option" data-name="" aria-selected="' + (current === '') + '">None</button>') +
+      names.map((n) => '<button type="button" class="xp-icons__opt" role="option" data-name="' + esc(n) + '" aria-selected="' + (n === current) + '" title="' + esc(iconLabel(n)) + '" aria-label="' + esc(iconLabel(n)) + '">' + storeIcon(n) + '</button>').join('') +
+      (names.length ? '' : '<p class="xp-icons__empty">No icons match "' + esc(q.value.trim()) + '"</p>');
+  };
+  draw();
+  q.addEventListener('input', draw);
+  grid.addEventListener('click', (ev) => { const o = ev.target.closest('[data-name]'); if (o) set(o.dataset.name); });
+  place(m, btn);
+  setTimeout(() => q.focus(), 20);
+}
+
+/* a popover menu; items may carry a leading color square */
 function closeMenus() { document.querySelectorAll('.xj-pop').forEach((m) => (m._close ? m._close() : m.remove())); }
 function menu(btn, items) {
   closeMenus();
@@ -542,18 +600,7 @@ function menu(btn, items) {
     m.appendChild(b);
   });
   if (m.lastElementChild && m.lastElementChild.matches('hr')) m.lastElementChild.remove();
-  document.body.appendChild(m);
-  const r = btn.getBoundingClientRect(), w = m.offsetWidth, ht = m.offsetHeight;
-  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
-  let top = r.bottom + 4; if (top + ht > window.innerHeight - 8) top = Math.max(8, r.top - ht - 4);
-  m.style.top = top + 'px';
-  setTimeout(() => {
-    const off = (ev) => { if (!m.contains(ev.target) && ev.target !== btn) close(); };
-    const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); btn.focus(); } };
-    const close = () => { m.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', key, true); window.removeEventListener('resize', close); };
-    m._close = close;
-    document.addEventListener('mousedown', off); document.addEventListener('keydown', key, true); window.addEventListener('resize', close);
-  });
+  place(m, btn);
   const f = m.querySelector('[aria-current]') || m.querySelector('button');
   if (f) f.focus();
   m.addEventListener('keydown', (ev) => {

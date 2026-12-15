@@ -68,7 +68,10 @@ final class PanelItems
             'id' => (int) $item->getKey(),
             'name' => (string) $item->name,
             'is_default' => (bool) $item->is_default,
-            'settings' => (array) $item->settings,
+            // A style saved before its type gained a field reads that field's default.
+            'settings' => $item instanceof Style
+                ? array_merge(PanelTypes::starting((string) $item->type), (array) $item->settings)
+                : (array) $item->settings,
         ];
     }
 

@@ -143,8 +143,9 @@ final class PanelCss
             '--row-gap' => $this->spacingVar($size['spacing'] ?? null),
         ];
         $css = [$this->rule($class, $props((array) ($s['sizes']['desktop'] ?? [])))];
+        $screens = PanelTypes::screens($this->items);
         foreach (['laptop', 'tablet', 'phone'] as $screen) {
-            $max = PanelTypes::SCREENS[$screen][1];
+            $max = $screens[$screen][1];
             $css[] = '@media (max-width: ' . $max . 'px) { ' . $this->rule($class, $props((array) ($s['sizes'][$screen] ?? []))) . ' }';
         }
         foreach ((array) ($s['rules'] ?? []) as $rule) {
@@ -213,7 +214,7 @@ final class PanelCss
                     $props[$name] = $value ? '1' : '0';
                     break;
                 case 'number':
-                    $props[$name] = (string) (int) $value;
+                    $props[$name] = (int) $value . (($field['unit'] ?? '') === 'px' ? 'px' : '');
                     break;
             }
         }

@@ -65,7 +65,11 @@
       "case": "normal",
       "padding": "regular",
       "corners": "skin",
-      "full_width": false
+      "full_width": false,
+      "icon": "",
+      "icon_position": "before",
+      "icon_size": 16,
+      "icon_color": "inherit"
     },
     "product_grid": {
       "card": "plain",
