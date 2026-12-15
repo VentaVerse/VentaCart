@@ -21,12 +21,15 @@ export function initHome() {
         if (k === i && !reduceMotion()) { void d.offsetWidth; d.classList.add('run'); }
       });
     };
-    const play = () => { if (reduceMotion()) return; clearInterval(timer); timer = setInterval(() => go(i + 1), 6000); };
+    // The banner always moves on by itself. With animations off in the visitor's system the
+    // next slide appears at once instead of fading in (home.css).
+    const play = () => { clearInterval(timer); timer = setInterval(() => go(i + 1), 5000); };
     dots.forEach((d) => d.addEventListener('click', () => { go(+d.dataset.go); play(); }));
     $$('[data-step]', el).forEach((b) => b.addEventListener('click', () => { go(i + +b.dataset.step); play(); }));
     el.addEventListener('mouseenter', () => { clearInterval(timer); el.classList.add('is-paused'); });
     el.addEventListener('mouseleave', () => { el.classList.remove('is-paused'); play(); });
     el.addEventListener('focusin', () => clearInterval(timer));
+    el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget)) play(); });
     // Swipe on touch screens.
     let x0 = null;
     el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });

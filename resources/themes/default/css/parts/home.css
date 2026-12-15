@@ -33,7 +33,7 @@
 .hero-dots i { display: block; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .4); overflow: hidden; position: relative; }
 .hero-dots i::after { content: ""; position: absolute; inset: 0; background: #fff; transform: scaleX(0); transform-origin: left; }
 .hero-dots [aria-selected="true"] i::after { transform: scaleX(1); }
-.hero-dots .run i::after { animation: fill 6s linear; }
+.hero-dots .run i::after { animation: fill 5s linear; }
 .hero.is-paused .hero-dots .run i::after { animation-play-state: paused; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .hero-arrows { position: absolute; right: 28px; bottom: 28px; z-index: 3; display: flex; gap: 8px; }
