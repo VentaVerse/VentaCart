@@ -30,6 +30,9 @@ use Illuminate\Support\Facades\Storage;
  */
 class StoreIdentity
 {
+    /** The accent color a store has until it picks its own. */
+    public const DEFAULT_ACCENT_COLOR = '#2f55e4';
+
     /** Resolved once per request: three settings and at most two stats. */
     protected static ?array $memo = null;
 
@@ -80,6 +83,22 @@ class StoreIdentity
     public static function adminFaviconUrl(): string
     {
         return static::faviconUrl() ?? asset('images/brand/ventacart-icon.png');
+    }
+
+    /**
+     * The store's accent color as a lowercase #rrggbb code, else the default.
+     *
+     * Themes print it into a style attribute, so the stored value is checked
+     * again on read: a row written around the admin's validation (an import,
+     * a hand edit) must never reach the page as anything but a hex code.
+     */
+    public static function accentColor(): string
+    {
+        $value = app(ThemeService::class)->get('identity.accent_color');
+
+        return is_string($value) && preg_match('/^#[0-9a-fA-F]{6}$/', $value) === 1
+            ? strtolower($value)
+            : self::DEFAULT_ACCENT_COLOR;
     }
 
     /** First character of the store's name, for the fallback mark. */

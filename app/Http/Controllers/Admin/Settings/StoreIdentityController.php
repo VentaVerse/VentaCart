@@ -15,10 +15,11 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * The store's name, logo and favicon: the identity every surface wears.
+ * The store's name, logo, favicon and accent color: the identity every
+ * surface wears.
  * The General page saves the name with the store's contact details (email,
  * phone and address), which live on the store record rather than in
- * settings; the Branding page saves the logo and favicon.
+ * settings; the Branding page saves the logo, favicon and accent color.
  *
  * Marks are uploaded or chosen from the media library. Either way the file
  * is copied under one stable directory on the public disk and the settings
@@ -59,6 +60,16 @@ class StoreIdentityController extends Controller
                 ['group' => 'identity', 'key' => 'site_name'],
                 // Blank is stored as null so every reader falls back alike.
                 ['value' => trim((string) $request->input('site_name')) ?: null]
+            );
+        }
+
+        // The Branding page sends the accent color. Blank is stored as null,
+        // so the reader falls back to the default.
+        if ($request->exists('accent_color')) {
+            $accent = $request->validated('accent_color');
+            Setting::updateOrCreate(
+                ['group' => 'identity', 'key' => 'accent_color'],
+                ['value' => is_string($accent) && $accent !== '' ? strtolower($accent) : null]
             );
         }
 

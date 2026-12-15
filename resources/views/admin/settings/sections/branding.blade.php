@@ -1,7 +1,9 @@
-{{-- Branding: the store's logo and browser icon. Each is chosen from the media library (or, for
-     the browser icon, uploaded as an ICO or SVG file) and saved through the store identity
+{{-- Branding: the store's logo, browser icon and accent color. Each mark is chosen from the
+     media library (or, for the browser icon, uploaded as an ICO or SVG file) and saved through the
+     store identity
      endpoint, which keeps its own copy of the file. Removing one happens in place, with no page
-     load, so a choice made for the other mark is not lost. --}}
+     load, so a choice made for the other mark is not lost. The accent color is a hex code with a
+     color picker beside it; the picker only fills in the code, which is what is saved. --}}
 @php
     $formId = 'branding-form';
     $storeName = \App\Support\StoreIdentity::name();
@@ -19,6 +21,8 @@
             'url' => \App\Support\StoreIdentity::faviconUrl(),
         ],
     ];
+    $accentError = $errors->first('accent_color') ?: null;
+    $accent = old('accent_color', \App\Support\StoreIdentity::accentColor());
 @endphp
 <x-admin.settings-shell active="branding">
     <x-slot:actions><x-ui.save-actions :form="$formId" /></x-slot:actions>
@@ -59,5 +63,22 @@
                 </div>
             </x-ui.settings-sheet>
         @endforeach
+
+        <x-ui.settings-sheet title="Accent color" id="sheet-accent" line="The color the storefront uses for buttons, links and highlights.">
+            <div class="set-sheet__pad">
+                <x-ui.field for="f-accent-color" label="Accent color" :error="$accentError" error-id="f-accent-color-error">
+                    <span class="set-accent">
+                        <input type="color" class="set-accent__swatch" value="{{ preg_match('/^#[0-9a-fA-F]{6}$/', (string) $accent) ? strtolower($accent) : \App\Support\StoreIdentity::DEFAULT_ACCENT_COLOR }}"
+                            aria-label="Pick the accent color" data-dirty-ignore x-data
+                            @input="const hex = document.getElementById('f-accent-color'); hex.value = $el.value.toLowerCase(); hex.dispatchEvent(new Event('input', { bubbles: true }))">
+                        <input type="text" class="input mono set-accent__hex" id="f-accent-color" name="accent_color" value="{{ $accent }}"
+                            maxlength="7" placeholder="{{ \App\Support\StoreIdentity::DEFAULT_ACCENT_COLOR }}" spellcheck="false" x-data
+                            @input="if (/^#[0-9a-fA-F]{6}$/.test($el.value)) $el.previousElementSibling.value = $el.value.toLowerCase()"
+                            @if ($accentError) aria-invalid="true" aria-describedby="f-accent-color-error" @endif>
+                    </span>
+                </x-ui.field>
+                <p class="note">A hex code such as {{ \App\Support\StoreIdentity::DEFAULT_ACCENT_COLOR }}. Leave it blank for the default.</p>
+            </div>
+        </x-ui.settings-sheet>
     </x-ui.form>
 </x-admin.settings-shell>
