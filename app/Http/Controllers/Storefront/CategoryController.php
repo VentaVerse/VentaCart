@@ -35,22 +35,7 @@ class CategoryController extends Controller
                 ->withCount(['reviews as reviews_count' => fn($q) => $q->where('status', 'approved')]));
 
         // Filters
-        if ($request->filled('min_price')) {
-            $query->where('price', '>=', $request->input('min_price'));
-        }
-        if ($request->filled('max_price')) {
-            $query->where('price', '<=', $request->input('max_price'));
-        }
-        if ($request->filled('brand')) {
-            $brands = (array) $request->input('brand');
-            $query->whereIn('brand_id', $brands);
-        }
-        if ($request->filled('in_stock')) {
-            $query->where(function ($q) {
-                $q->where('quantity', '>', 0)->orWhere('track_stock', false);
-            });
-        }
-        \App\Support\ProductListing::applyOnSale($query, $request->query(\App\Support\ProductListing::ON_SALE));
+        \App\Support\FilterChoices::apply($query, $request);
         if ($request->filled('tag')) {
             $tags = (array) $request->input('tag');
             $query->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $tags));
@@ -76,6 +61,7 @@ class CategoryController extends Controller
         })->orderBy('name')->get();
 
         $availableAttributes = \App\Support\ProductAttributes::filters(clone $allProducts);
+        $filters = \App\Support\FilterChoices::for($allProducts);
 
         // Subcategories
         $subcategories = $category->children()->where('is_active', true)->orderBy('sort_order')->get();
@@ -91,7 +77,7 @@ class CategoryController extends Controller
 
         $data = compact(
             'category', 'products', 'availableBrands', 'priceRange',
-            'availableTags', 'availableAttributes', 'subcategories', 'breadcrumbs', 'sort', 'settings',
+            'availableTags', 'availableAttributes', 'filters', 'subcategories', 'breadcrumbs', 'sort', 'settings',
             'ogTitle', 'ogDescription'
         );
 

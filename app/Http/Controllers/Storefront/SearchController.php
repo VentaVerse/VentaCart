@@ -25,7 +25,9 @@ class SearchController extends Controller
             });
         }
 
-        ProductListing::applyOnSale($products, $request->query(ProductListing::ON_SALE));
+        // The choices are counted before the shopper's own filters narrow the list.
+        $filters = \App\Support\FilterChoices::for($products);
+        \App\Support\FilterChoices::apply($products, $request);
         ProductListing::applySort($products, $sort);
 
         $products = $products->with(['images', 'specials', 'discounts', 'brand', \App\Support\ProductAttributes::CARD_RELATION])
@@ -36,7 +38,7 @@ class SearchController extends Controller
                 ->withCount(['reviews as reviews_count' => fn($q) => $q->where('status', 'approved')]))
             ->paginate(ProductListing::perPage())->withQueryString();
 
-        return view('search.results', compact('products', 'query', 'sort'));
+        return view('search.results', compact('products', 'query', 'sort', 'filters'));
     }
 
     public function autocomplete(Request $request): JsonResponse

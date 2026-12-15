@@ -47,18 +47,7 @@ class BrandController extends Controller
                 ->withCount(['reviews as reviews_count' => fn($q) => $q->where('status', 'approved')]));
 
         // Filters
-        if ($request->filled('min_price')) {
-            $query->where('price', '>=', $request->input('min_price'));
-        }
-        if ($request->filled('max_price')) {
-            $query->where('price', '<=', $request->input('max_price'));
-        }
-        if ($request->filled('in_stock')) {
-            $query->where(function ($q) {
-                $q->where('quantity', '>', 0)->orWhere('track_stock', false);
-            });
-        }
-        \App\Support\ProductListing::applyOnSale($query, $request->query(\App\Support\ProductListing::ON_SALE));
+        \App\Support\FilterChoices::apply($query, $request);
         if ($request->filled('tag')) {
             $tags = (array) $request->input('tag');
             $query->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $tags));
@@ -76,6 +65,7 @@ class BrandController extends Controller
         $priceRange = Product::whereIn('id', $productIds)
             ->selectRaw('MIN(price) as min_price, MAX(price) as max_price')->first();
         $availableBrands = collect(); // Not needed on brand page but required by sidebar partial
+        $filters = \App\Support\FilterChoices::for($allBrandProducts);
         $availableTags = Tag::whereHas('products', function ($q) use ($brand) {
             $q->where('is_active', true)->where('brand_id', $brand->id);
         })->orderBy('name')->get();
@@ -88,7 +78,7 @@ class BrandController extends Controller
 
         return view('brand.show', compact(
             'brand', 'products', 'sort', 'settings',
-            'priceRange', 'availableBrands', 'availableTags',
+            'priceRange', 'availableBrands', 'availableTags', 'filters',
             'ogTitle', 'ogDescription'
         ));
     }
