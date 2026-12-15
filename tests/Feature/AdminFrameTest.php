@@ -109,7 +109,6 @@ class AdminFrameTest extends TestCase
             'customers' => ['admin.customers.index'],
             'customer groups' => ['admin.customer-groups.index'],
             'pages' => ['admin.pages.index'],
-            'menus' => ['admin.menus'],
             'extensions' => ['admin.extensions.index'],
             'settings' => ['admin.settings.index'],
             'users' => ['admin.users.index'],

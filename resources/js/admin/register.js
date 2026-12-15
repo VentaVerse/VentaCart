@@ -4,15 +4,12 @@
 // Alpine that app.js boots. No page loads a second Alpine.
 import { registerCustomerAddress } from './customer-address.js';
 import { registerMediaPicker } from '../media-library/picker.js';
-import { registerMenuTree } from './menu-tree.js';
 import { registerSecret } from './secret.js';
 
 export function registerV(Alpine) {
     // The one image browser, replacing five hand-rolled copies.
     registerMediaPicker(Alpine);
 
-    // Storefront > Header & footer, Main menu: the arrangeable tree and the item fields.
-    registerMenuTree(Alpine);
     // A customer's address page: the country's province, city, district and barangay lists.
     registerCustomerAddress(Alpine);
 

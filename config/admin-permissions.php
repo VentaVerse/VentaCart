@@ -96,9 +96,6 @@ return [
         'admin.pages.*' => 'pages',
         'admin.blog.*' => 'blog',
         'admin.blog-categories.*' => 'blog',
-        'admin.menus' => 'menus.view',
-        'admin.menus.*' => 'menus',
-        'admin.menus.arrange' => 'menus.edit',
 
         // Themes. A theme that brings its own editor maps that editor's
         // routes itself (AdminPermissions::map() from its provider, or

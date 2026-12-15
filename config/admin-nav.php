@@ -69,7 +69,6 @@ return [
         'segment' => 'content',
         'items' => [
             ['key' => 'pages', 'label' => 'Pages', 'route' => 'admin.pages.index', 'icon' => 'pages', 'permission' => null, 'keywords' => ['cms', 'static']],
-            ['key' => 'menus', 'label' => 'Menus', 'route' => 'admin.menus', 'icon' => 'link', 'permission' => null, 'keywords' => ['menu', 'nav', 'navigation', 'header links', 'mega menu']],
         ],
     ],
     [

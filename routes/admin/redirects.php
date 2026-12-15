@@ -321,10 +321,8 @@ foreach ([
     })->where('path', '.*');
 }
 
-// The menu, edited for a while on Storefront > Header & footer, is at
-// Content > Menus. What else that screen held (announcement, top bar,
-// footer) is edited in the live theme's own editor, reached from Themes.
-adminLegacyRedirect('storefront/header-footer/menu', 'admin.menus');
-adminLegacyRedirect('storefront/header-footer/menu/items/{item}/edit', 'admin.menus.items.edit');
+// What Storefront > Header & footer held (announcement, top bar, footer) is
+// edited in the live theme's own editor, reached from Themes. The store menu
+// is a switch on each category, so the old menu addresses have no page.
 adminLegacyRedirect('storefront/header-footer', 'admin.theme.index');
 adminLegacyRedirect('extensions/theme/customise', 'admin.theme.index');
