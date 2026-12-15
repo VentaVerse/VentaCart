@@ -23,6 +23,7 @@ class SettingsSectionController extends Controller
         'security' => ['security'],
         'scheduled-tasks' => [],
         'logs' => [],
+        'maintenance' => ['maintenance'],
     ];
 
     /** How many of the latest ERP sync calls the Logs page lists. */

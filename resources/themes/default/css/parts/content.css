@@ -132,3 +132,16 @@
 .btn--sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
 .btn--lg { min-height: 52px; padding: 0 28px; }
 .btn--block { width: 100%; }
+
+/* The store closed for maintenance */
+.closed { flex: 1 0 auto; display: grid; place-items: center; padding: 48px var(--gutter-m); background: var(--surface); }
+.closed-card { display: grid; justify-items: center; gap: 16px; width: min(560px, 100%); padding: 48px 40px; border-radius: var(--r-panel); background: var(--bg); text-align: center; box-shadow: 0 0 0 1px var(--line), 0 40px 80px -48px rgb(13 18 32 / .35); }
+.closed-logo { margin-bottom: 16px; }
+.closed-card .empty-ic { background: var(--accent-soft); color: var(--accent); }
+.closed-card h1 { font-family: var(--font-display); font-weight: var(--display-w); font-size: 40px; letter-spacing: var(--display-track); line-height: 1.08; text-wrap: balance; }
+.closed-card p { color: var(--muted); font-size: 16.5px; max-width: 44ch; }
+.closed-card .btn { margin-top: 8px; }
+@media (max-width: 767px) {
+  .closed-card { padding: 36px 22px; border-radius: 20px; }
+  .closed-card h1 { font-size: 30px; }
+}

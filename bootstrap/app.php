@@ -71,6 +71,18 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RegisterThemeViews::class,
         ]);
 
+        // Settings > Maintenance: storefront requests from shoppers get the
+        // maintenance page. Right after the session starts, so a signed-in
+        // admin is known and passes; before route bindings, so a closed
+        // store looks nothing up.
+        $middleware->web(append: [
+            \App\Http\Middleware\StoreMaintenance::class,
+        ]);
+        $middleware->appendToPriorityList(
+            \Illuminate\Session\Middleware\StartSession::class,
+            \App\Http\Middleware\StoreMaintenance::class,
+        );
+
         $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

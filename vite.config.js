@@ -92,6 +92,9 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/css/storefront/no-theme.css',
+                // The note a signed-in admin sees on the storefront while
+                // Maintenance is on.
+                'resources/css/storefront/maintenance-note.css',
                 'resources/js/admin/admin.js',
                 // The media library, printed by <x-media-library /> on any
                 // page that offers it, the admin's and a theme editor's alike.

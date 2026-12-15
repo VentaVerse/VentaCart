@@ -180,7 +180,7 @@ partials.product-card
 
 While the extension exists on disk: `blog.index`, `blog.show` (blog); `review.submit`, `review.thankyou` (reviews).
 
-Optional: `product.quick-view` (the quick view fragment; core answers 404 without it), `maintenance`, `sitemap`, `wishlist.index` (core draws its own inside the theme's layout with `partials.product-card`).
+Optional: `product.quick-view` (the quick view fragment; core answers 404 without it), `maintenance` (section 4.3), `not-found` (section 4.4), `sitemap`, `wishlist.index` (core draws its own inside the theme's layout with `partials.product-card`).
 
 Optional, for extensions (section 9): `extension-page`, a page of an extension's page type. It receives `pageType` (the type), `title` (string or null), `subject` (the model the page is about, or null), `breadcrumbs` (a list of `{label, url}`, labels as plain text and links already through `SafeInput::link`, `url` null when there is none) and `page` (every value the extension passed, for the page's sections to read).
 
@@ -199,6 +199,20 @@ Pages start with `<x-store-layout :title="…">` and yield their content inside 
     @vite('resources/themes/{slug}/css/pages/checkout.css')
 @endpush
 ```
+
+### 4.3 Maintenance
+
+Settings > Maintenance closes the storefront to shoppers. It is a store setting, not Laravel's `down` mode, and it never closes the admin or its sign-in. While it is on:
+
+- Every storefront request from a shopper (signed-in customers included) is answered with status 503, a `Retry-After` header and `X-Robots-Tag: noindex`. Page views get the maintenance page; JSON requests and form posts that do not ask for HTML get `{"success": false, "message": …}`. Adding to the cart, checkout and every other storefront write are refused the same way.
+- A signed-in admin sees and uses the whole store, with a small note above the page that the store is closed to shoppers. Core adds the note to any theme's page.
+- Always open: the admin, routes outside the web group (the API, images, built assets), routes that skip the CSRF check (payment and courier webhooks), and the routes `config/maintenance.php` lists (the payment return page and the order confirmation).
+
+The page is the live theme's `maintenance` view when it has one, else core's plain page. The view receives `$heading` and `$message`, both from core (`App\Support\Maintenance`), so every theme says the same words; print them as text. It is a whole page of its own (not inside `layouts.store`): links into the store would only lead back to it.
+
+### 4.4 Not found
+
+A storefront page that is not there (a GET from a shopper, not the admin, not JSON) is drawn by the live theme's `not-found` view when it has one, with status 404; otherwise core's error page. It receives nothing and draws inside the theme's own layout.
 
 ## 5. Reading core data
 

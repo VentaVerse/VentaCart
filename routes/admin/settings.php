@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\Settings\ApiSyncLogController;
 use App\Http\Controllers\Admin\Settings\CurrencyController;
 use App\Http\Controllers\Admin\Settings\EmailTemplateController;
 use App\Http\Controllers\Admin\Settings\LocalizationController;
+use App\Http\Controllers\Admin\Settings\MaintenanceController;
 use App\Http\Controllers\Admin\Settings\OrderStatusController;
 use App\Http\Controllers\Admin\Settings\SettingController;
 use App\Http\Controllers\Admin\Settings\SettingsHubController;
@@ -27,6 +28,7 @@ Route::prefix('settings')->group(function () {
     // generic setter has no business carrying, and replacing one has to
     // delete the file it replaced.
     Route::post('/identity', [StoreIdentityController::class, 'update'])->name('settings.identity.update');
+    Route::post('/maintenance', [MaintenanceController::class, 'update'])->name('settings.maintenance.update');
     Route::post('/identity/{asset}/remove', [StoreIdentityController::class, 'destroy'])->name('settings.identity.remove');
     Route::delete('/identity/{asset}', [StoreIdentityController::class, 'destroy'])
         ->whereIn('asset', ['logo', 'favicon'])
