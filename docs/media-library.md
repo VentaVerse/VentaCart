@@ -227,8 +227,17 @@ the center square of the picture instead, filling the copy edge to edge
 (`{side}x{side}c.jpg`); the admin's small list tiles use it, so a picture that is
 not square is never shown with white bands. A page makes at most 12
 uncapped copies per request and shows the original for the rest, so a cold page
-still answers in time. The storefront keeps its own smaller copies for `srcset`
-(`App\Support\ImageRenditions`) and draws originals with `MediaUrl::for()`.
+still answers in time.
+
+Pages show sized WebP copies, never an original. `MediaCache::sizedTarget($path, $width,
+$height, $crop)` names one without touching the disk: `{stem}-{w}x{h}.webp` fitted on white
+in a box, `{stem}-{w}x{h}c.webp` cropped to fill it, `{stem}-{w}w.webp` at a width that keeps
+the picture's shape. `sized()` makes one, and never copies a copy. The store's
+`App\Support\Images\ImageCache` gives pages those addresses for the sizes in
+`config/images.php` (which the theme may replace), and a route under
+`{media.url}/{cache_dir}` makes a missing copy the first time it is asked for, only at those
+sizes. The cache folder can be deleted at any time; `php artisan media:cache` makes every
+copy ahead of time.
 
 Copies an earlier version of the library wrote beside each original, named
 `{stem}_thumb.{ext}`, are no longer read or listed. `php artisan media:index

@@ -17,6 +17,16 @@ window.storageUrl = function (path) {
     return '/storage/' + path.split('/').map(encodeURIComponent).join('/');
 };
 
+// The cached copy of a stored picture fitted in a width by height box, as the server's
+// ImageCache names it: cache/<folder>/<name>-<width>x<height>.webp. A missing copy is made the
+// first time it is asked for.
+window.thumbUrl = function (path, width, height) {
+    if (!path || !width || !height) return window.storageUrl(path);
+    const dot = path.lastIndexOf('.');
+    const stem = dot > path.lastIndexOf('/') ? path.slice(0, dot) : path;
+    return window.storageUrl('cache/' + stem + '-' + width + 'x' + height + '.webp');
+};
+
 // ------------------------------------------------------------------
 // One copy mechanism for every copy button in the admin.
 //

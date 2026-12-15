@@ -5,18 +5,16 @@ namespace App\Providers;
 use App\Models\User;
 use App\Support\Media\ColumnReference;
 use App\Support\Media\MediaReferences;
-use App\Support\Media\Events\MediaDeleted;
 use App\Support\Media\Events\MediaMoved;
-use App\Support\Media\Events\MediaUploaded;
-use App\Support\MediaAdapters\KeepStorefrontCopiesInStep;
+use App\Support\MediaAdapters\KeepStorefrontSettingsInStep;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 /**
  * The store's side of the media library (App\Support\Media): where the store keeps library
- * paths, the Gate abilities the library authorizes with, and the storefront copies kept in
- * step with the library's changes. A theme or extension registers its own places on
+ * paths, the Gate abilities the library authorizes with, and the storefront's cached settings
+ * kept in step with the library's moves. A theme or extension registers its own places on
  * MediaReferences from its own provider.
  */
 class MediaServiceProvider extends ServiceProvider
@@ -63,8 +61,6 @@ class MediaServiceProvider extends ServiceProvider
             Gate::define($ability, fn ($user): bool => $user instanceof User && $user->hasPermission($ability));
         }
 
-        Event::listen(MediaUploaded::class, [KeepStorefrontCopiesInStep::class, 'uploaded']);
-        Event::listen(MediaMoved::class, [KeepStorefrontCopiesInStep::class, 'moved']);
-        Event::listen(MediaDeleted::class, [KeepStorefrontCopiesInStep::class, 'deleted']);
+        Event::listen(MediaMoved::class, [KeepStorefrontSettingsInStep::class, 'moved']);
     }
 }

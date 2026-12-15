@@ -10,7 +10,7 @@
         <span class="vphoto-wrap">
             <button type="button" class="vphoto" :class="variation.image && 'vphoto--img'" aria-haspopup="dialog"
                 @click="pickFor(variation, $event)" :aria-label="(variation.image ? 'Change' : 'Pick') + ' the photo for ' + variation.label">
-                <template x-if="variation.image"><img :src="storageUrl(variation.image)" alt=""></template>
+                <template x-if="variation.image"><img :src="thumbUrl(variation.image, {{ \App\Support\Images\ImageSizes::box('admin_thumb')['width'] }}, {{ \App\Support\Images\ImageSizes::box('admin_thumb')['height'] }})" alt=""></template>
                 <x-ui.icon name="image" />
             </button>
             <button type="button" class="vphoto__clear" :hidden="!variation.image" @click="variation.image = ''; touch()"
