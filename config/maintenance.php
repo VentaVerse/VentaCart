@@ -18,6 +18,9 @@ return [
     'open_routes' => [
         'checkout.hitpay.return',
         'checkout.confirmation',
+        // A shopper may always leave the newsletter, even while the store is closed.
+        'newsletter.unsubscribe',
+        'newsletter.resubscribe',
     ],
 
 ];

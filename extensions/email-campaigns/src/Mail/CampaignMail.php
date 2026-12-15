@@ -24,6 +24,7 @@ class CampaignMail extends Mailable
         public string $body,
         public string $storeName,
         public ?string $logo = null,
+        public ?string $unsubscribeUrl = null,
     ) {
         $this->subject($subject);
     }
@@ -36,6 +37,7 @@ class CampaignMail extends Mailable
                 'body' => $this->body,
                 'storeName' => $this->storeName,
                 'logo' => $this->logo,
+                'unsubscribeUrl' => $this->unsubscribeUrl,
             ],
         );
     }

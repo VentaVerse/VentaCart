@@ -1,5 +1,7 @@
-/* Email campaigns: what only the composer has, in the UI kit's tokens. The placeholder buttons
-   over the message body, and the audience's two figures, the second read against the first. */
+/* Marketing > Email, in the UI kit's tokens: the placeholder buttons over the message, the number
+   of people who get it, the customer and product pickers, and the send's progress line. */
+
+.ec-page { max-width: 960px; }
 
 .ec-tokens { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .ec-token {
@@ -14,15 +16,40 @@
 .ec-token__key { font-size: 12px; color: var(--ink-3); }
 @media (pointer: coarse) { .ec-token { min-height: var(--hit-touch); } }
 
-/* The audience's figures: how many it holds, and how many will get the email. */
-.ec-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
-.ec-figure { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); }
-.ec-figure__label { display: block; font-size: var(--text-caption); color: var(--ink-3); }
-.ec-figure__value { display: block; margin-top: 2px; font-size: 20px; color: var(--ink); }
-.ec-gap { margin: var(--space-2) 0 0; font-size: var(--text-small); color: var(--warn); }
+/* How many people get it. */
+.ec-count { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); }
+.ec-count__value { font-size: 20px; color: var(--ink); }
+.ec-count__label { font-size: var(--text-small); color: var(--ink-2); }
 
-/* A sent campaign is read only: its fields keep their layout. */
-.ec-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
+/* Pickers: the search, its matches, and the list of those added. */
+.ec-picker { display: grid; gap: var(--space-2); }
+.ec-picker .lsearch { max-width: none; }
+.ec-note { margin: 0; font-size: var(--text-small); color: var(--ink-2); }
+.ec-note:empty, .ec-note[hidden] { display: none; }
+.ec-results { list-style: none; margin: 0; padding: var(--space-1); border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); max-height: 280px; overflow-y: auto; }
+.ec-results[hidden] { display: none; }
+.ec-result {
+  display: flex; width: 100%; align-items: baseline; gap: var(--space-2); padding: var(--space-2); min-height: var(--hit-touch);
+  border: 0; border-radius: var(--radius-mark); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.ec-result:hover { background: var(--hover); }
+.ec-result:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset-inset); }
+.ec-result__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ec-result__note { flex: none; font-size: var(--text-small); color: var(--ink-2); }
+.ec-picks { list-style: none; margin: var(--space-2) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-control); max-height: 360px; overflow-y: auto; }
+.ec-picks:empty { display: none; }
+.ec-pick { display: flex; align-items: center; gap: var(--space-2); min-height: var(--row-h); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
+.ec-pick + .ec-pick { border-top: 1px solid var(--line); }
+.ec-pick__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ec-pick__note { flex: none; font-size: var(--text-small); color: var(--ink-2); }
+@media (max-width: 719px) {
+  /* The name, the address under it, the remove button beside both. */
+  .ec-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-2); padding-block: var(--space-2); }
+  .ec-pick__name { grid-column: 1; }
+  .ec-pick__note { grid-column: 1; grid-row: 2; }
+  .ec-pick .btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 
-/* A template's page is wider than a settings page, for the editor. */
-.pay-page.ec-page { max-width: 960px; }
+/* The send's progress: the line, and the button that continues a stopped send. */
+.ec-send__line { display: flex; flex-wrap: wrap; gap: 4px var(--space-2); }
+.ec-send[hidden] { display: none; }

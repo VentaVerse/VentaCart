@@ -14,6 +14,6 @@ class SelectedCustomersAudience implements Audience
 
     public function label(): string
     {
-        return 'Selected customers';
+        return 'Customers';
     }
 }

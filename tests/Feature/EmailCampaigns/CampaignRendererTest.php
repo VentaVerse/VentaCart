@@ -76,7 +76,7 @@ class CampaignRendererTest extends TestCase
         $this->assertStringContainsString('signature=', $rendered);
     }
 
-    /** OpenCart parity: no placeholder in the body means no link in the mail. */
+    /** The renderer adds no link of its own; only a newsletter email carries one, in its footer. */
     public function test_a_body_without_the_token_gets_no_unsubscribe_link(): void
     {
         $rendered = CampaignRenderer::render('<p>Just a note.</p>', $this->customer('Juan', 'juan@example.com'));

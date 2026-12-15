@@ -6,8 +6,8 @@
     $locked = $locked ?? false;
     $bodyError = $errors->first('body') ?: null;
 @endphp
-<div class="set-sheet__pad">
-    <x-ui.field for="ec-body" label="Body" :error="$bodyError" error-id="ec-body-error">
+<div>
+    <x-ui.field for="ec-body" label="Message" :error="$bodyError" error-id="ec-body-error">
         @unless ($locked)
             <div class="ec-tokens" role="toolbar" aria-label="Insert a placeholder">
                 @foreach ($tokens as $key => $label)

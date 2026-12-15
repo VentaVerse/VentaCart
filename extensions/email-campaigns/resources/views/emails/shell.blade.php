@@ -17,6 +17,9 @@
                 <tr>
                     <td style="padding:16px 24px 24px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#777777;border-top:1px solid #eeeeee;">
                         {{ $storeName }}
+                        @if (! empty($unsubscribeUrl))
+                            <br><a href="{{ $unsubscribeUrl }}" style="color:#777777;">Unsubscribe from our newsletter</a>
+                        @endif
                     </td>
                 </tr>
             </table>

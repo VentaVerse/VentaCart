@@ -5,12 +5,10 @@ namespace Extensions\EmailCampaigns\Audiences;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Who a campaign goes to, BEFORE consent is considered.
- *
- * A resolver returns a query and never a collection, so the caller can count
- * cheaply and append the consent filter. Consent is deliberately NOT applied
- * here: CampaignRecipients adds it to every audience, which is what stops a
- * future resolver from forgetting it.
+ * Who an email goes to. A resolver returns a query, never a collection, so
+ * the send can count it cheaply and walk it in id order. Only the newsletter
+ * subscribers choice looks at the newsletter answer; CampaignRecipients adds
+ * the rules every choice shares.
  */
 interface Audience
 {

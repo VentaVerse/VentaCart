@@ -5,6 +5,7 @@ namespace Extensions\EmailCampaigns\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerGroup;
+use App\Models\Product;
 use App\Models\Setting;
 use App\Support\StoreIdentity;
 use Extensions\EmailCampaigns\Audiences\AudienceRegistry;
@@ -12,171 +13,139 @@ use Extensions\EmailCampaigns\Http\Requests\EmailCampaignRequest;
 use Extensions\EmailCampaigns\Jobs\SendCampaignJob;
 use Extensions\EmailCampaigns\Mail\CampaignMail;
 use Extensions\EmailCampaigns\Models\EmailCampaign;
-use Extensions\EmailCampaigns\Models\EmailCampaignTemplate;
 use Extensions\EmailCampaigns\Services\CampaignRecipients;
 use Extensions\EmailCampaigns\Services\CampaignRenderer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
+/**
+ * Marketing > Email: one page that writes an email and sends it to the
+ * chosen customers, showing the send's progress until it ends.
+ */
 class AdminEmailCampaignController extends Controller
 {
-    public function index(Request $request)
+    /** How many matches a picker search returns. */
+    private const SEARCH_LIMIT = 20;
+
+    public function index()
     {
-        // The pager's rows choice, bounded to the sizes it offers.
-        $perPage = (int) $request->input('per', 20);
-        $perPage = in_array($perPage, [20, 50, 100], true) ? $perPage : 20;
+        $pickedCustomers = Customer::query()
+            ->whereIn('id', array_map('intval', (array) old('customer_ids', [])))
+            ->get(['id', 'first_name', 'last_name', 'email']);
+        $pickedProducts = Product::query()
+            ->whereIn('id', array_map('intval', (array) old('product_ids', [])))
+            ->get(['id', 'name', 'sku']);
+
+        $send = EmailCampaign::unfinished() ?? EmailCampaign::sends()->orderByDesc('id')->first();
 
         return view('email-campaigns::index', [
-            'campaigns' => EmailCampaign::latest()->orderByDesc('id')->paginate($perPage)->withQueryString(),
-            'audienceLabels' => AudienceRegistry::all(),
-        ]);
-    }
-
-    public function create(Request $request)
-    {
-        $template = $request->filled('from_template')
-            ? EmailCampaignTemplate::find($request->input('from_template'))
-            : null;
-
-        $selectedIds = array_map('intval', (array) old('customer_ids', []));
-
-        return view('email-campaigns::form', [
-            'campaign' => null,
-            'prefill' => $template,
             'audiences' => AudienceRegistry::all(),
-            'groups' => CustomerGroup::orderBy('name')->get(),
-            'customers' => $this->customerPickerOptions($selectedIds),
+            'groups' => CustomerGroup::orderBy('name')->get(['id', 'name']),
             'tokens' => CampaignRenderer::tokens(),
-            'templates' => EmailCampaignTemplate::orderBy('name')->get(),
+            'pickedCustomers' => $pickedCustomers,
+            'pickedProducts' => $pickedProducts,
+            'send' => $send?->progress(),
         ]);
     }
 
-    public function store(EmailCampaignRequest $request)
-    {
-        $campaign = EmailCampaign::create([
-            'store_id' => 1,
-            'subject' => $request->input('subject'),
-            'body' => $request->input('body'),
-            'audience_type' => $request->input('audience_type'),
-            'audience_params' => $request->audienceParams(),
-            'status' => $request->input('action') === 'send' ? 'queued' : 'draft',
-        ]);
-
-        if ($request->input('action') === 'send') {
-            SendCampaignJob::dispatch($campaign->id);
-
-            return redirect()->route('admin.email-campaigns.index')
-                ->with('success', 'Campaign queued for sending.');
-        }
-
-        return redirect()->route('admin.email-campaigns.edit', $campaign)
-            ->with('success', 'Draft saved.');
-    }
-
-    public function edit(EmailCampaign $campaign)
-    {
-        $selectedIds = array_map('intval', (array) old('customer_ids', $campaign->audience_params['customer_ids'] ?? []));
-
-        return view('email-campaigns::form', [
-            'campaign' => $campaign,
-            'prefill' => null,
-            'audiences' => AudienceRegistry::all(),
-            'groups' => CustomerGroup::orderBy('name')->get(),
-            'customers' => $this->customerPickerOptions($selectedIds),
-            'tokens' => CampaignRenderer::tokens(),
-            'templates' => EmailCampaignTemplate::orderBy('name')->get(),
-        ]);
-    }
-
-    public function update(EmailCampaignRequest $request, EmailCampaign $campaign)
-    {
-        // A campaign that has gone out is a record of what happened, not a draft.
-        if ($campaign->status === 'sent') {
-            return back()->with('error', 'This campaign has already been sent.');
-        }
-
-        $campaign->update([
-            'subject' => $request->input('subject'),
-            'body' => $request->input('body'),
-            'audience_type' => $request->input('audience_type'),
-            'audience_params' => $request->audienceParams(),
-            'status' => $request->input('action') === 'send' ? 'queued' : 'draft',
-        ]);
-
-        if ($request->input('action') === 'send') {
-            SendCampaignJob::dispatch($campaign->id);
-
-            return redirect()->route('admin.email-campaigns.index')
-                ->with('success', 'Campaign queued for sending.');
-        }
-
-        return back()->with('success', 'Draft saved.');
-    }
-
-    public function destroy(EmailCampaign $campaign)
-    {
-        $campaign->delete();
-
-        return redirect()->route('admin.email-campaigns.index')->with('success', 'Campaign deleted.');
-    }
-
-    /**
-     * A fresh draft carrying the same subject, body and audience. Never a
-     * copy of what happened: status, recipients_total and sent_at are the
-     * record of a specific send and start clean on the duplicate.
-     */
-    public function duplicate(EmailCampaign $campaign)
-    {
-        $copy = $campaign->replicate(['status', 'recipients_total', 'sent_at']);
-        $copy->status = 'draft';
-        $copy->recipients_total = 0;
-        $copy->sent_at = null;
-        $copy->subject = 'Copy of ' . $campaign->subject;
-        $copy->save();
-
-        return redirect()->route('admin.email-campaigns.edit', $copy)->with('success', 'Campaign duplicated.');
-    }
-
-    /** Live counts for the compose screen's audience picker. */
-    public function recipientCount(Request $request)
+    /** How many people the email would reach with the choice on the page. */
+    public function recipientCount(Request $request): JsonResponse
     {
         $request->validate([
-            'audience_type' => ['sometimes', Rule::in(array_keys(AudienceRegistry::all()))],
+            'audience_type' => ['required', Rule::in(array_keys(AudienceRegistry::all()))],
             'group_id' => ['nullable', 'integer'],
-            'customer_ids' => ['nullable', 'array'],
+            'customer_ids' => ['nullable', 'array', 'max:' . EmailCampaignRequest::PICKS_MAX],
             'customer_ids.*' => ['integer'],
+            'product_ids' => ['nullable', 'array', 'max:' . EmailCampaignRequest::PICKS_MAX],
+            'product_ids.*' => ['integer'],
         ]);
 
         $draft = new EmailCampaign([
-            'audience_type' => $request->input('audience_type', 'all'),
-            'audience_params' => match ($request->input('audience_type')) {
-                'group' => ['group_id' => (int) $request->input('group_id')],
-                'selected' => ['customer_ids' => array_map('intval', (array) $request->input('customer_ids', []))],
-                default => null,
-            },
+            'audience_type' => $request->input('audience_type'),
+            'audience_params' => EmailCampaignRequest::paramsFor($request->input('audience_type'), $request->all()),
         ]);
 
-        return response()->json([
-            'audience_total' => CampaignRecipients::audienceTotal($draft),
-            'will_receive' => CampaignRecipients::willReceive($draft),
-        ]);
+        return response()->json(['count' => CampaignRecipients::count($draft)]);
     }
 
     /**
-     * Mails the logged-in admin, who is not a customer and has no newsletter
-     * flag to consult, so the consent filter does not apply here.
-     *
-     * A JSON response rather than a redirect: this form posts from the
-     * compose screen without saving the campaign first, so a redirect (even
-     * with withInput()) has nothing to carry the unsaved audience selection
-     * back with it. The page never navigates; window.vPost() toasts the
-     * verdict in place.
+     * Starts a send. Only one runs at a time: the check and the new row are
+     * made under one lock, so two clicks cannot start two sends.
      */
-    public function test(Request $request)
+    public function send(EmailCampaignRequest $request): RedirectResponse
     {
-        $request->validate(['subject' => ['required', 'string'], 'body' => ['nullable', 'string']]);
+        $lock = Cache::lock('email-campaigns:start', 10);
+
+        if (! $lock->get()) {
+            return back()->withInput()->with('error', 'Another send is starting. Try again in a moment.');
+        }
+
+        try {
+            if (EmailCampaign::unfinished()) {
+                return back()->withInput()->with('error', 'An email is still being sent. Wait for it to finish, or continue it, before sending another.');
+            }
+
+            $campaign = new EmailCampaign([
+                'store_id' => 1,
+                'subject' => $request->input('subject'),
+                'body' => $request->input('body'),
+                'audience_type' => $request->input('audience_type'),
+                'audience_params' => $request->audienceParams(),
+            ]);
+
+            $total = CampaignRecipients::count($campaign);
+            if ($total === 0) {
+                return back()->withInput()->with('error', 'Nobody would receive this email.');
+            }
+
+            $campaign->fill([
+                'status' => EmailCampaign::QUEUED,
+                'recipients_total' => $total,
+                'started_at' => now(),
+            ])->save();
+        } finally {
+            $lock->release();
+        }
+
+        SendCampaignJob::dispatch($campaign->id);
+
+        return redirect()->route('admin.email-campaigns.index')
+            ->with('success', 'Sending to ' . number_format($total) . ' ' . ($total === 1 ? 'person' : 'people') . '.');
+    }
+
+    /** Continues a send that stopped, from the customer after the last one it reached. */
+    public function continueSend(EmailCampaign $campaign): RedirectResponse
+    {
+        if ($campaign->started_at === null || ! $campaign->canContinue()) {
+            return back()->with('error', 'This send is not stopped.');
+        }
+
+        $campaign->update(['status' => EmailCampaign::QUEUED]);
+        SendCampaignJob::dispatch($campaign->id);
+
+        return redirect()->route('admin.email-campaigns.index')->with('success', 'Sending continues.');
+    }
+
+    /** The current or latest send, for the page's progress line. */
+    public function status(): JsonResponse
+    {
+        $send = EmailCampaign::unfinished() ?? EmailCampaign::sends()->orderByDesc('id')->first();
+
+        return response()->json(['send' => $send?->progress()]);
+    }
+
+    /**
+     * Mails what is on the page to the signed-in admin, without sending it to
+     * anyone else and without leaving the page.
+     */
+    public function test(Request $request): JsonResponse
+    {
+        $request->validate(['subject' => ['required', 'string', 'max:255'], 'body' => ['nullable', 'string', 'max:500000']]);
 
         $admin = Auth::user();
         $storeName = StoreIdentity::name();
@@ -196,43 +165,60 @@ class AdminEmailCampaignController extends Controller
             CampaignRenderer::renderWith($request->input('body') ?? '', $sample),
             $storeName,
             $logo ? storage_url($logo) : null,
+            $request->input('audience_type') === 'subscribers' ? '#' : null,
         ));
 
         return response()->json(['ok' => true, 'message' => 'Test sent to ' . $admin->email . '.']);
     }
 
-    /**
-     * Options for the "selected" audience's picklist. Not in the Task 6
-     * brief's controller listing, but the compose screen's picklist (Step 7)
-     * has nothing to render without it. Capped rather than unbounded: a
-     * store-wide customer list is a checklist here, not a search index.
-     *
-     * A customer already targeted by a saved campaign is always included,
-     * cap or no cap: the picklist only renders a checkbox for the ids it is
-     * given, so leaving a selected id out of this list is how a saved
-     * recipient gets silently dropped the next time the campaign is saved.
-     *
-     * @param array<int, int> $selectedIds
-     */
-    private function customerPickerOptions(array $selectedIds = [])
+    /** Customers matching a name or address, for the Customers choice. */
+    public function customers(Request $request): JsonResponse
     {
-        $selected = collect();
+        $term = $this->term($request);
 
-        if (! empty($selectedIds)) {
-            $selected = Customer::where('store_id', 1)
-                ->whereIn('id', $selectedIds)
-                ->orderBy('first_name')->orderBy('last_name')
-                ->get(['id', 'first_name', 'last_name', 'email']);
+        // Every word must match the name or the address: "juan cruz" finds Juan Dela Cruz.
+        $query = Customer::query();
+        foreach (preg_split('/\s+/', $term) as $word) {
+            $query->where(fn ($q) => $q->where('email', 'like', "%{$word}%")
+                ->orWhere('first_name', 'like', "%{$word}%")
+                ->orWhere('last_name', 'like', "%{$word}%"));
         }
 
-        $pool = Customer::where('store_id', 1)
-            ->when($selected->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $selected->pluck('id')))
+        $customers = $query
             ->orderBy('first_name')->orderBy('last_name')
-            ->limit(1000)
+            ->limit(self::SEARCH_LIMIT)
             ->get(['id', 'first_name', 'last_name', 'email']);
 
-        return $selected->concat($pool)
-            ->sortBy([['first_name', 'asc'], ['last_name', 'asc']])
-            ->values();
+        return response()->json(['data' => $customers->map(fn (Customer $c) => [
+            'id' => (int) $c->id,
+            'name' => trim($c->first_name . ' ' . $c->last_name) ?: (string) $c->email,
+            'note' => (string) $c->email,
+        ])->all()]);
+    }
+
+    /** Products matching a name or SKU, for the Products choice. */
+    public function products(Request $request): JsonResponse
+    {
+        $term = $this->term($request);
+
+        $products = Product::query()
+            ->where(fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('sku', 'like', "%{$term}%"))
+            ->orderBy('name')
+            ->limit(self::SEARCH_LIMIT)
+            ->get(['id', 'name', 'sku']);
+
+        return response()->json(['data' => $products->map(fn (Product $p) => [
+            'id' => (int) $p->id,
+            'name' => (string) $p->name,
+            'note' => (string) $p->sku,
+        ])->all()]);
+    }
+
+    /** The search words, with LIKE's own wildcards taken literally. */
+    private function term(Request $request): string
+    {
+        $request->validate(['q' => ['required', 'string', 'max:100']]);
+
+        return addcslashes(trim((string) $request->input('q')), '%_\\');
     }
 }
