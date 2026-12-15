@@ -151,7 +151,7 @@ class HitPayPayment implements PaymentMethodInterface, ClosesUnpaidPayment
 
         $fee = $this->succeededPayment($request)['fees'] ?? null;
 
-        return is_numeric($fee) ? (float) $fee : null;
+        return $this->amount($fee);
     }
 
     /**
@@ -177,11 +177,13 @@ class HitPayPayment implements PaymentMethodInterface, ClosesUnpaidPayment
             return false;
         }
 
+        $amount = $this->amount($request['amount'] ?? null);
+
         $matches = ($request['id'] ?? null) === $paymentRequestId
             && ($request['status'] ?? null) === 'completed'
             && (string) ($request['reference_number'] ?? '') === (string) $order->id
-            && is_numeric($request['amount'] ?? null)
-            && abs((float) $request['amount'] - (float) $order->total) <= 0.01
+            && $amount !== null
+            && abs($amount - (float) $order->total) <= 0.01
             && $this->succeededPayment($request) !== null;
 
         if (! $matches) {
@@ -307,6 +309,36 @@ class HitPayPayment implements PaymentMethodInterface, ClosesUnpaidPayment
 
             return null;
         }
+    }
+
+    /**
+     * A figure HitPay reported, as a number.
+     *
+     * Their API writes an amount with a thousands separator ("1,250.00")
+     * while their own webhook sends the same figure raw ("1250.00"). The
+     * separator survives neither test a plain comparison makes:
+     * is_numeric() rejects it outright, and a float cast stops at it and
+     * reads 1,250.00 as 1.0. Read that way, every payment of a thousand or
+     * more would be refused although the money was taken.
+     *
+     * Null when there is no number in it at all, which both callers read
+     * as "not known" rather than as zero: a fee stays unrecorded and a
+     * payment stays unconfirmed, for the webhook to settle.
+     */
+    private function amount(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        // Thousands separators and the spaces some locales use for them.
+        $bare = str_replace([',', ' ', "\u{00A0}"], '', trim($value));
+
+        return is_numeric($bare) ? (float) $bare : null;
     }
 
     /**

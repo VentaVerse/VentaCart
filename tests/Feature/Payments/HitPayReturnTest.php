@@ -61,14 +61,22 @@ class HitPayReturnTest extends TestCase
         ]);
     }
 
-    /** What HitPay's API answers for pr_abc123, with any field overridden. */
+    /**
+     * What HitPay's API answers for pr_abc123, with any field overridden.
+     *
+     * The separator is theirs, not decoration: their API writes an amount
+     * as "1,250.00" while their webhook sends the same figure raw. A
+     * fixture that suppresses it lets a guard that cannot read a separator
+     * pass its tests while refusing every real payment over a thousand
+     * pesos.
+     */
     private function hitpaySays(Order $order, array $overrides = []): void
     {
         Http::fake(['*/payment-requests/pr_abc123' => Http::response(array_merge([
             'id' => 'pr_abc123',
             'status' => 'completed',
             'reference_number' => (string) $order->id,
-            'amount' => number_format((float) $order->total, 2, '.', ''),
+            'amount' => number_format((float) $order->total, 2, '.', ','),
             'payments' => [['id' => 'p_ok', 'status' => 'succeeded', 'fees' => '170.02']],
         ], $overrides), 200)]);
     }
@@ -95,7 +103,7 @@ class HitPayReturnTest extends TestCase
         $order = $this->order();
         $this->hitpaySays($order, ['status' => 'pending', 'payments' => []]);
 
-        $this->comeBack()->assertRedirect(route('account.orders.show', $order));
+        $this->comeBack()->assertRedirect(route('checkout.confirmation', $order));
 
         $this->assertSame($this->pending->id, (int) $order->fresh()->order_status_id);
     }
@@ -136,7 +144,7 @@ class HitPayReturnTest extends TestCase
         $order = $this->order();
         Http::fake(['*/payment-requests/*' => Http::response(['message' => 'down'], 503)]);
 
-        $this->comeBack()->assertRedirect(route('account.orders.show', $order))->assertSessionHas('success');
+        $this->comeBack()->assertRedirect(route('checkout.confirmation', $order))->assertSessionHas('success');
 
         $this->assertSame($this->pending->id, (int) $order->fresh()->order_status_id);
     }

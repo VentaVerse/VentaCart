@@ -511,4 +511,94 @@ class CheckoutAndPaymentTest extends TestCase
         $this->assertSame(1, $order->fresh()->histories()->count());
         $this->assertSame(1, RecordingChannel::$sends);
     }
+
+    // -----------------------------------------------------------------
+    // The return page reading HitPay's own number format
+    // -----------------------------------------------------------------
+
+    /** HitPay's API answering for this order, in whatever format they use. */
+    private function hitpayReplies(Order $order, string $amount, string $status): void
+    {
+        app(\App\Services\ExtensionManager::class)->install('payment-hitpay');
+        app(\App\Services\ExtensionManager::class)->bootEnabled();
+        Setting::updateOrCreate(['group' => 'payment', 'key' => 'hitpay_mode'], ['value' => 'sandbox']);
+        Setting::updateOrCreate(
+            ['group' => 'payment', 'key' => 'hitpay_sandbox_api_key'],
+            ['value' => Crypt::encryptString('test-key')]
+        );
+
+        Http::fake(['*/payment-requests/' . $order->payment_reference => Http::response([
+            'id' => $order->payment_reference,
+            'status' => $status,
+            'reference_number' => (string) $order->id,
+            'amount' => $amount,
+            'payments' => $status === 'completed'
+                ? [['id' => 'p_ok', 'status' => 'succeeded', 'fees' => '308.91']]
+                : [],
+        ], 200)]);
+    }
+
+    /**
+     * HitPay's API writes the amount with a thousands separator, while
+     * their own webhook sends the same figure raw. is_numeric() rejects a
+     * separator outright and a float cast stops at it, reading "1,250.00"
+     * as 1.0, so a guard comparing their figure to the order's would refuse
+     * every payment of a thousand pesos or more although the money was
+     * taken. The reply below is in the shape their API returns:
+     * {"status":"completed","reference_number":"DEMO-001","amount":"1,250.00"}
+     */
+    public function test_the_return_page_reads_an_amount_hitpay_wrote_with_a_thousands_separator(): void
+    {
+        $success = OrderStatus::create(['store_id' => 1, 'name' => 'Paid', 'sort_order' => 2]);
+        Setting::create(['group' => 'payment', 'key' => 'hitpay_success_status_id', 'value' => (string) $success->id]);
+
+        $customer = $this->customer();
+        $order = $this->order([
+            'customer_id' => $customer->id,
+            'payment_reference' => 'pr_comma_1',
+            'total' => 1250.00,
+        ]);
+        $this->hitpayReplies($order, '1,250.00', 'completed');
+
+        $this->actingAs($customer, 'customer')
+            ->get(route('checkout.hitpay.return', ['reference' => 'pr_comma_1', 'status' => 'completed']))
+            ->assertRedirect(route('checkout.confirmation', $order));
+
+        $this->assertSame(
+            $success->id,
+            $order->fresh()->order_status_id,
+            'HitPay said completed and the two figures are the same money: the order is paid.'
+        );
+    }
+
+    /**
+     * A payment HitPay has not settled yet is not an error: the signed
+     * webhook confirms it moments later. But a gateway order carries no
+     * status until then, and OrderHistoryController::show() aborts 404 on
+     * a status-less order, so a fallback to that page would show a customer
+     * who had just paid Not Found. Wherever this path sends them, it has to
+     * render.
+     */
+    public function test_a_payment_still_settling_never_lands_the_customer_on_a_missing_page(): void
+    {
+        $customer = $this->customer();
+        $order = $this->order([
+            'customer_id' => $customer->id,
+            'payment_reference' => 'pr_pending_1',
+            'total' => 1250.00,
+        ]);
+        $this->hitpayReplies($order, '1,250.00', 'pending');
+        $this->assertNull($order->order_status_name, 'A gateway order carries no status until its payment confirms.');
+
+        $response = $this->actingAs($customer, 'customer')
+            ->get(route('checkout.hitpay.return', ['reference' => 'pr_pending_1', 'status' => 'completed']));
+
+        $response->assertRedirect();
+
+        $this->actingAs($customer, 'customer')
+            ->get($response->headers->get('Location'))
+            ->assertOk();
+
+        $this->assertNull($order->fresh()->order_status_id, 'An unconfirmed payment still changes nothing about the order.');
+    }
 }

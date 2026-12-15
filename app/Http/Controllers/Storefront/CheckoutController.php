@@ -254,7 +254,12 @@ class CheckoutController extends Controller
         // the signed webhook confirms the order when the money lands, and
         // it clears the cart and sends the emails itself.
         if (! (new \Extensions\PaymentHitpay\HitPayPayment())->confirmsPayment($order)) {
-            return redirect()->route('account.orders.show', $order)
+            // Not account.orders.show: that page aborts 404 on an order
+            // carrying no status, which is what a gateway order is until its
+            // payment confirms, so a customer who had just paid would see
+            // Not Found. The confirmation page shows the order either way and
+            // already reads a missing status as Pending.
+            return redirect()->route('checkout.confirmation', $order)
                 ->with('success', 'Thank you. We are confirming your payment with HitPay, and this order updates as soon as it is confirmed.');
         }
 
