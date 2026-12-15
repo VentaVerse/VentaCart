@@ -80,7 +80,7 @@ final class NavTree
             ->where('is_active', true)
             ->where('show_in_menu', true)
             ->orderBy('sort_order')->orderBy('name')->orderBy('id')
-            ->get(['id', 'name', 'slug'])
+            ->get(['id', 'name', 'slug', 'image'])
             ->map(function (Category $category) {
                 $columns = self::subcategories((int) $category->id, 2);
 
@@ -89,6 +89,7 @@ final class NavTree
                     'type' => 'category',
                     'label' => (string) $category->name,
                     'url' => self::categoryUrl($category->slug),
+                    'image' => $category->image ?: null,
                     'new_tab' => false,
                     'accent' => null,
                     'children' => [],

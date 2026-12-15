@@ -62,7 +62,7 @@ class NavTreeTest extends TestCase
 
         $this->assertCount(1, $tree);
         $node = $tree[0];
-        $this->assertSame(['id', 'type', 'label', 'url', 'new_tab', 'accent', 'children', 'dropdown'], array_keys($node));
+        $this->assertSame(['id', 'type', 'label', 'url', 'image', 'new_tab', 'accent', 'children', 'dropdown'], array_keys($node));
         $this->assertSame('category', $node['type']);
         $this->assertFalse($node['new_tab']);
         $this->assertNull($node['accent']);
