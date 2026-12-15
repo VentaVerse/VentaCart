@@ -57,6 +57,11 @@ class ImageCacheRouteTest extends TestCase
         $this->get('/storage/cache/media/products/demo-001-333w.webp')->assertNotFound();
         $this->get('/storage/cache/media/products/missing-400x400.webp')->assertNotFound();
         $this->get('/storage/cache/media/../../.env-400x400.webp')->assertNotFound();
+        // A copy is never taken for an original, so copies of copies cannot fill the disk.
+        $this->get('/storage/cache/media/products/demo-001-400x400.webp')->assertOk();
+        $this->get('/storage/cache/cache/media/products/demo-001-400x400-400x400.webp')->assertNotFound();
+        $this->get('/storage/cache/cache%5Cmedia/products/demo-001-400x400-400x400.webp')->assertNotFound();
+        Storage::disk('public')->delete('cache/media/products/demo-001-400x400.webp');
         $this->assertFalse($this->get('/storage/cache/media/products/demo-001-400x400.jpg')->isOk());
 
         $this->assertSame(['demo-001.jpg'], array_map('basename', Storage::disk('public')->allFiles('media/products')));

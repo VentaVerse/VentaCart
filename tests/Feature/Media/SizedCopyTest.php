@@ -108,6 +108,8 @@ class SizedCopyTest extends TestCase
         $this->assertNull($this->cache()->sized('catalog/missing.jpg', 100, 100));
         $this->assertNull($this->cache()->sized('../outside.jpg', 100, 100));
         $this->assertNull($this->cache()->sized('cache/catalog/a-100x100.webp', 50, 50));
+        $this->assertNull($this->cache()->sized('cache\\catalog/a-100x100.webp', 50, 50));
+        $this->assertNull($this->cache()->sized('/cache/catalog/a-100x100.webp', 50, 50));
     }
 
     public function test_a_moved_or_deleted_picture_takes_its_sized_copies_with_it(): void

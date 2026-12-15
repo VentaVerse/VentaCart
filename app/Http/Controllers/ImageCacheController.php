@@ -20,8 +20,9 @@ class ImageCacheController extends Controller
 
     public function __invoke(string $path, MediaCache $cache): Response
     {
-        $sized = MediaCache::parseSized(MediaPath::cacheDir().'/'.$path);
-        if ($sized === null || ! ImageSizes::allows($sized['width'], $sized['height'], $sized['crop'])) {
+        $sized = str_contains($path, '\\') ? null : MediaCache::parseSized(MediaPath::cacheDir().'/'.$path);
+        if ($sized === null || ! ImageSizes::allows($sized['width'], $sized['height'], $sized['crop'])
+            || str_starts_with($sized['stem'].'/', MediaPath::cacheDir().'/')) {
             abort(404);
         }
 

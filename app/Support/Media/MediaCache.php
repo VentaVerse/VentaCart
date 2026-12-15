@@ -200,7 +200,10 @@ class MediaCache
      */
     public function sized(string $source, int $width, int $height = 0, bool $crop = false): ?string
     {
-        if ($width < 1 || $height < 0 || MediaPath::readable($source) === null || str_starts_with($source, MediaPath::cacheDir().'/')) {
+        // A copy is never copied again, however the cache folder is spelled.
+        $cached = MediaPath::cacheDir().'/';
+        if ($width < 1 || $height < 0 || MediaPath::readable($source) === null
+            || str_starts_with(str_replace('\\', '/', ltrim($source, '/\\')), $cached)) {
             return null;
         }
         $absolute = $this->original($source);
