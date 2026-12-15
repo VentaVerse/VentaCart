@@ -11,7 +11,7 @@
 <div class="account-sidebar" x-data="{ open: false }">
     <div class="account-sidebar-user">
         <div>
-            <div class="text-xs text-[var(--color-text)] tracking-wider font-heading">WELCOME BACK</div>
+            <div class="text-xs text-[var(--color-text)] font-heading">Welcome back</div>
             <div class="text-[var(--color-text-heading)] text-sm mt-1">{{ auth('customer')->user()->full_name }}</div>
         </div>
         <button type="button" class="account-sidebar-toggle" :aria-expanded="open" aria-controls="account-nav" @click="open = !open">

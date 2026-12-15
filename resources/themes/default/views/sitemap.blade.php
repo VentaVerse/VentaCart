@@ -1,67 +1,68 @@
 <x-store-layout title="Sitemap">
-    <div class="container-store py-10">
-        <h1 class="text-3xl font-bold text-[var(--color-text-heading)] mb-8">Sitemap</h1>
+    @include('partials.crumbs', ['vCrumbs' => [['Sitemap', null]]])
 
-        {{-- Pages & Account --}}
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
-            <div>
-                <h2 class="text-sm font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">Pages</h2>
-                <ul class="space-y-1.5">
-                    <li><a href="{{ route('home') }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">Home</a></li>
-                    <li><a href="{{ route('contact') }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">Contact Us</a></li>
-                    <li><a href="{{ route('sitemap') }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">Sitemap</a></li>
-                    @foreach ($pages as $page)
-                        <li><a href="/{{ $page->slug }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">{{ $page->title }}</a></li>
+    <div class="wrap">
+        <header class="page-head"><h1>Sitemap</h1>
+            <p>{{ $productCount }} {{ Str::plural('product', $productCount) }} across {{ $categories->count() }} {{ Str::plural('category', $categories->count()) }} and {{ $brands->count() }} {{ Str::plural('brand', $brands->count()) }}.</p>
+        </header>
+
+        <div class="map-grid">
+            <section>
+                <h2>Pages</h2>
+                <ul>
+                    <li><a href="{{ route('home') }}">Home</a></li>
+                    <li><a href="{{ route('contact') }}">Contact us</a></li>
+                    @foreach ($pages as $vPage)
+                        <li><a href="{{ route('page.show', $vPage->slug) }}">{{ $vPage->title }}</a></li>
                     @endforeach
                 </ul>
-            </div>
-            <div>
-                <h2 class="text-sm font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">Account</h2>
-                <ul class="space-y-1.5">
-                    <li><a href="{{ route('customer.login') }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">Sign In</a></li>
-                    <li><a href="{{ route('customer.register') }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">Create Account</a></li>
+            </section>
+            <section>
+                <h2>Account</h2>
+                <ul>
+                    <li><a href="{{ route('customer.login') }}">Sign in</a></li>
+                    <li><a href="{{ route('customer.register') }}">Create an account</a></li>
+                    <li><a href="{{ route('wishlist.index') }}">Wishlist</a></li>
                 </ul>
-            </div>
-            @if ($blogPosts->isNotEmpty())
-                <div>
-                    <h2 class="text-sm font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">Blog</h2>
-                    <ul class="space-y-1.5">
-                        <li><a href="{{ route('blog.index') }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">All Posts</a></li>
-                        @foreach ($blogPosts as $post)
-                            <li><a href="{{ route('blog.show', $post->slug) }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">{{ $post->title }}</a></li>
+            </section>
+            @if ($blogPosts->isNotEmpty() && Route::has('blog.index'))
+                <section>
+                    <h2>Blog</h2>
+                    <ul>
+                        <li><a href="{{ route('blog.index') }}">All posts</a></li>
+                        @foreach ($blogPosts as $vPost)
+                            <li><a href="{{ route('blog.show', $vPost->slug) }}">{{ $vPost->title }}</a></li>
                         @endforeach
                     </ul>
-                </div>
+                </section>
+            @endif
+            <section class="map-wide">
+                <h2>Categories</h2>
+                <ul class="map-cols">
+                    @foreach ($categories as $vCategory)
+                        <li>
+                            <a href="{{ route('category.show', $vCategory->slug) }}"><b>{{ $vCategory->name }}</b></a>
+                            @if ($vCategory->children->isNotEmpty())
+                                <ul>
+                                    @foreach ($vCategory->children as $vChild)
+                                        <li><a href="{{ route('category.show', $vChild->slug) }}">{{ $vChild->name }}</a></li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+            @if ($brands->isNotEmpty())
+                <section class="map-wide">
+                    <h2>Brands</h2>
+                    <ul class="map-cols">
+                        @foreach ($brands as $vBrand)
+                            <li><a href="{{ route('brand.show', $vBrand->slug) }}">{{ $vBrand->name }}</a></li>
+                        @endforeach
+                    </ul>
+                </section>
             @endif
         </div>
-
-        {{-- Categories --}}
-        <div class="mb-10">
-            <h2 class="text-sm font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">Categories ({{ $categories->count() }})</h2>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-1">
-                @foreach ($categories as $category)
-                    <div class="mb-2">
-                        <a href="{{ route('category.show', $category->slug) }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)]">{{ $category->name }}</a>
-                        @if ($category->children->isNotEmpty())
-                            @foreach ($category->children as $child)
-                                <div class="ml-3"><a href="{{ route('category.show', $child->slug) }}" class="text-xs text-[var(--color-text)] hover:text-[var(--color-primary)]">{{ $child->name }}</a></div>
-                            @endforeach
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        {{-- Brands --}}
-        <div class="mb-10">
-            <h2 class="text-sm font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">Brands ({{ $brands->count() }})</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-6 gap-y-1">
-                @foreach ($brands as $brand)
-                    <a href="{{ route('brand.show', $brand->slug) }}" class="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-primary)] truncate">{{ $brand->name }}</a>
-                @endforeach
-            </div>
-        </div>
-
-        <p class="text-xs text-[var(--color-text)]">{{ $productCount }} products across {{ $categories->count() }} categories and {{ $brands->count() }} brands.</p>
     </div>
 </x-store-layout>

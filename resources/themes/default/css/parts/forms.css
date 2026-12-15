@@ -945,3 +945,27 @@
 .free-shipping-note { color: var(--color-primary); }
 .free-shipping-note__icon { width: 16px; height: 16px; }
 .free-shipping-note__label { font-size: 0.875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/*
+ * The same pages in the theme's own voice: sentence case, rounded fields and
+ * pill buttons, the theme's type sizes. Outside the components layer so it
+ * wins over the rules above.
+ */
+.section-title { text-align: left; font-size: var(--h1); font-weight: var(--display-w); letter-spacing: var(--display-track); line-height: 1.05; padding-bottom: 0; margin: 12px 0 32px; text-transform: none; }
+.section-title::after { display: none; }
+.account-section-title, .checkout-section-title, .checkout-modal-title, .account-auth-title, .confirmation-bank-title { text-transform: none; letter-spacing: -.02em; font-weight: 700; }
+.account-auth-title { font-size: 30px; }
+.account-label, .checkout-modal-label, .checkout-step-label { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.account-input, .review-form-input, .search-sort-select { border-radius: var(--r-field); min-height: 48px; border-color: var(--line-strong); }
+.account-input:focus, .review-form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 82%); }
+.account-btn-primary, .account-btn-secondary, .account-btn-danger, .checkout-modal-btn-back, .checkout-modal-btn-confirm, .btn-checkout, .product-add-btn {
+  border-radius: 999px; text-transform: none; letter-spacing: 0; font-weight: 600; min-height: 48px; padding-inline: 22px;
+}
+.account-card, .account-sidebar, .account-auth-card, .checkout-address-card, .checkout-payment-option, .account-address-card, .checkout-modal, .order-summary-box { border-radius: var(--r-card); }
+.account-card, .account-auth-card { box-shadow: 0 0 0 1px var(--line), 0 24px 48px -36px rgb(13 18 32 / .25); border-color: transparent; }
+.account-sidebar-user p:first-child, .account-status-badge { letter-spacing: .02em; }
+.account-flash-success, .account-flash-error { border-radius: var(--r-sm); }
+.checkout-step-number { border-radius: 50%; }
+.account-table th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.container-store { max-width: var(--container); padding-inline: var(--gutter); }
+@media (max-width: 767px) { .container-store { padding-inline: var(--gutter-m); } }

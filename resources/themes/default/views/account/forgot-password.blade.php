@@ -1,7 +1,7 @@
 <x-store-layout title="Forgot Password">
     <div class="container-store py-16">
         <div class="account-auth-card">
-            <h1 class="account-auth-title text-center">FORGOT PASSWORD</h1>
+            <h1 class="account-auth-title text-center">Forgot password</h1>
             <p class="text-sm text-[var(--color-text)] text-center mb-6">Enter your email address and we'll send you a link to reset your password.</p>
 
             @if (session('status'))
@@ -27,7 +27,7 @@
 
                     <x-turnstile />
 
-                    <button type="submit" class="account-btn-primary w-full">SEND RESET LINK</button>
+                    <button type="submit" class="account-btn-primary w-full">Send reset link</button>
                 </div>
             </form>
 

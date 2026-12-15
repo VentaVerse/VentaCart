@@ -1,7 +1,7 @@
 <x-store-layout title="Reset Password">
     <div class="container-store py-16">
         <div class="account-auth-card">
-            <h1 class="account-auth-title text-center">SET NEW PASSWORD</h1>
+            <h1 class="account-auth-title text-center">Set new password</h1>
 
             @if ($errors->any())
                 <div class="account-flash-error mb-6">
@@ -32,7 +32,7 @@
                                class="account-input w-full">
                     </div>
 
-                    <button type="submit" class="account-btn-primary w-full">RESET PASSWORD</button>
+                    <button type="submit" class="account-btn-primary w-full">Reset password</button>
                 </div>
             </form>
         </div>

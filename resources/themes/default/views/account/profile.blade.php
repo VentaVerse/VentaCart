@@ -1,6 +1,6 @@
 <x-store-layout title="Profile Settings">
     <div class="container-store py-10">
-        <h1 class="section-title reveal">PROFILE SETTINGS</h1>
+        <h1 class="section-title reveal">Profile settings</h1>
 
         <div class="account-layout">
             @include('account.partials.sidebar')
@@ -41,7 +41,7 @@
                                 Subscribe to newsletter
                             </label>
 
-                            <button type="submit" class="account-btn-primary">SAVE CHANGES</button>
+                            <button type="submit" class="account-btn-primary">Save changes</button>
                         </div>
                     </form>
                 </div>
@@ -70,7 +70,7 @@
                                 <input type="password" name="password_confirmation" required class="account-input w-full">
                             </div>
 
-                            <button type="submit" class="account-btn-primary">UPDATE PASSWORD</button>
+                            <button type="submit" class="account-btn-primary">Update password</button>
                         </div>
                     </form>
                 </div>

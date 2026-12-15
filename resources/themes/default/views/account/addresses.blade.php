@@ -1,6 +1,6 @@
 <x-store-layout title="Address Book">
     <div class="container-store py-10">
-        <h1 class="section-title reveal">ADDRESS BOOK</h1>
+        <h1 class="section-title reveal">Address book</h1>
 
         <div class="account-layout">
             @include('account.partials.sidebar')
@@ -12,20 +12,20 @@
 
                 <div class="flex items-center justify-between mb-6 reveal">
                     <h2 class="account-section-title mb-0">Your Addresses</h2>
-                    <a href="{{ route('account.addresses.create') }}" class="account-btn-primary text-sm">ADD NEW</a>
+                    <a href="{{ route('account.addresses.create') }}" class="account-btn-primary text-sm">Add new</a>
                 </div>
 
                 @if ($addresses->isEmpty())
                     <div class="account-card text-center py-10 reveal">
                         <p class="text-[var(--color-text)] mb-4">You haven't added any addresses yet.</p>
-                        <a href="{{ route('account.addresses.create') }}" class="account-btn-primary inline-block">ADD YOUR FIRST ADDRESS</a>
+                        <a href="{{ route('account.addresses.create') }}" class="account-btn-primary inline-block">Add your first address</a>
                     </div>
                 @else
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 reveal">
                         @foreach ($addresses as $address)
                             <div class="account-address-card {{ $address->is_default ? 'default' : '' }}" x-data="{ confirmDelete: false }">
                                 @if ($address->is_default)
-                                    <span class="account-badge-default">DEFAULT</span>
+                                    <span class="account-badge-default">Default</span>
                                 @endif
 
                                 <div class="text-sm space-y-0.5 mb-4">

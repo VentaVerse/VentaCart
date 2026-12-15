@@ -152,13 +152,13 @@
                                     @if ($order->shipping_cost > 0)
                                         {{ store_money($order->shipping_cost) }}
                                     @else
-                                        <span class="account-free">FREE</span>
+                                        <span class="account-free">Free</span>
                                     @endif
                                 </span>
                             </div>
                         @endif
                         <div class="flex justify-end gap-8 pt-2 border-t border-[var(--color-border)]">
-                            <span class="text-[var(--color-text-heading)] font-heading-wide">TOTAL</span>
+                            <span class="text-[var(--color-text-heading)] font-heading-wide">Total</span>
                             <span class="text-lg text-[var(--color-text-heading)] w-28 font-heading">{{ store_money($order->total) }}</span>
                         </div>
                     </div>
@@ -207,7 +207,7 @@
                             <input id="cancel-reason" x-ref="reason" type="text" name="reason" maxlength="500" class="account-input w-full" value="{{ old('reason') }}">
                             <div class="account-cancel-panel__acts">
                                 <button type="submit" class="account-btn-danger account-btn-danger--solid">YES, CANCEL ORDER #{{ $order->id }}</button>
-                                <button type="button" class="account-btn-secondary" @click="open = false">KEEP IT</button>
+                                <button type="button" class="account-btn-secondary" @click="open = false">Keep it</button>
                             </div>
                         </form>
                     @endif
@@ -215,7 +215,7 @@
                         <a href="{{ route('account.orders') }}" class="account-link">&larr; Back to Orders</a>
                         {{ \App\Support\OrderPanels::render('order.detail.actions', $order) }}
                         @if ($canCancel ?? false)
-                            <button type="button" class="account-btn-danger" x-show="!open" :aria-expanded="open" aria-controls="cancel-panel" @click="open = true; $nextTick(() => $refs.reason.focus())">CANCEL THIS ORDER</button>
+                            <button type="button" class="account-btn-danger" x-show="!open" :aria-expanded="open" aria-controls="cancel-panel" @click="open = true; $nextTick(() => $refs.reason.focus())">Cancel this order</button>
                         @endif
                     </div>
                 </div>

@@ -17,7 +17,7 @@
 
 <x-store-layout :title="$address ? 'Edit Address' : 'Add Address'">
     <div class="container-store py-10">
-        <h1 class="section-title reveal">{{ $address ? 'EDIT ADDRESS' : 'ADD ADDRESS' }}</h1>
+        <h1 class="section-title reveal">{{ $address ? 'Edit address' : 'Add address' }}</h1>
 
         <div class="account-layout">
             @include('account.partials.sidebar')
@@ -161,7 +161,7 @@
                         </label>
 
                         <div class="flex items-center gap-3 pt-4 border-t border-[var(--color-border)]">
-                            <button type="submit" class="account-btn-primary">{{ $address ? 'UPDATE ADDRESS' : 'SAVE ADDRESS' }}</button>
+                            <button type="submit" class="account-btn-primary">{{ $address ? 'Update address' : 'Save address' }}</button>
                             <a href="{{ route('account.addresses') }}" class="account-btn-secondary">Cancel</a>
                         </div>
                     </div>

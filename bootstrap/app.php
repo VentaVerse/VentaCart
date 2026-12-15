@@ -74,5 +74,25 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // A storefront page that is not there is drawn by the live theme,
+        // inside the store's header and footer, when the theme has a
+        // not-found view. The admin, JSON callers and a store without a
+        // theme keep the plain error page.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, \Illuminate\Http\Request $request) {
+            $prefix = trim((string) config('admin.prefix', 'admin'), '/');
+            if (! $request->isMethodSafe() || $request->expectsJson() || $request->is($prefix, $prefix . '/*')) {
+                return null;
+            }
+            try {
+                if (! \App\Http\Middleware\RegisterThemeViews::register()
+                    || ! app(\App\Services\ThemeService::class)->hasActiveTheme()
+                    || ! view()->exists('not-found')) {
+                    return null;
+                }
+
+                return response()->view('not-found', [], 404);
+            } catch (\Throwable) {
+                return null;
+            }
+        });
     })->create();

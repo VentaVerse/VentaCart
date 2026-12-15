@@ -1,6 +1,6 @@
 <x-store-layout title="My Account">
     <div class="container-store py-10">
-        <h1 class="section-title reveal">MY ACCOUNT</h1>
+        <h1 class="section-title reveal">My account</h1>
 
         <div class="account-layout">
             @include('account.partials.sidebar')

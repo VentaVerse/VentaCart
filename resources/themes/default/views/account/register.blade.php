@@ -1,7 +1,7 @@
 <x-store-layout title="Create Account">
     <div class="container-store py-16">
         <div class="account-auth-card">
-            <h1 class="account-auth-title text-center">CREATE ACCOUNT</h1>
+            <h1 class="account-auth-title text-center">Create account</h1>
 
             @if ($errors->any())
                 <div class="account-flash-error mb-6">
@@ -59,7 +59,7 @@
 
                     <x-turnstile />
 
-                    <button type="submit" class="account-btn-primary w-full">CREATE ACCOUNT</button>
+                    <button type="submit" class="account-btn-primary w-full">Create account</button>
                 </div>
             </form>
 

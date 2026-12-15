@@ -33,7 +33,7 @@
          )"
          x-init="couponCode = {{ $couponCodeJson }}; couponDiscount = {{ $couponDiscountVal }}; couponFreeShipping = {{ $couponFreeShippingJson }}; creditBalance = {{ (float) ($creditBalance ?? 0) }}">
 
-        <h1 class="section-title reveal">CHECKOUT</h1>
+        <h1 class="section-title reveal">Checkout</h1>
 
         {{-- Errors --}}
         @if ($errors->any())
@@ -52,13 +52,13 @@
                     :class="{ 'active': step === 1, 'completed': step > 1 }"
                     @click="step > 1 && goToStep(1)">
                 <span class="checkout-step-number">1</span>
-                <span class="checkout-step-label">DELIVERY ADDRESS</span>
+                <span class="checkout-step-label">Delivery address</span>
             </button>
             <div class="checkout-step-line" :class="{ 'completed': step > 1 }"></div>
             <button class="checkout-step"
                     :class="{ 'active': step === 2 }">
                 <span class="checkout-step-number">2</span>
-                <span class="checkout-step-label">PAYMENT</span>
+                <span class="checkout-step-label">Payment</span>
             </button>
         </div>
 
@@ -71,7 +71,7 @@
                      ======================== --}}
                 <div x-show="step === 1" x-transition:enter.opacity.duration.300ms>
 
-                    <h2 class="checkout-section-title">SELECT DELIVERY ADDRESS</h2>
+                    <h2 class="checkout-section-title">Select delivery address</h2>
 
                     {{-- Address Cards Grid --}}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6" x-show="!showNewAddressForm">
@@ -81,7 +81,7 @@
                                  @click="selectAddress(addr.id)">
 
                                 <template x-if="addr.is_default">
-                                    <span class="account-badge-default">DEFAULT</span>
+                                    <span class="account-badge-default">Default</span>
                                 </template>
 
                                 <div class="text-sm space-y-0.5 mb-6">
@@ -100,7 +100,7 @@
                                     </template>
                                 </div>
 
-                                <button class="checkout-card-edit" @click.stop="editAddress(addr)">EDIT</button>
+                                <button class="checkout-card-edit" @click.stop="editAddress(addr)">Edit</button>
                             </div>
                         </template>
 
@@ -110,7 +110,7 @@
                                 <svg class="w-8 h-8 mx-auto mb-2 text-[var(--color-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v16m8-8H4"/>
                                 </svg>
-                                <span class="text-sm text-[var(--color-text)]" class="font-heading-wide">ADD NEW ADDRESS</span>
+                                <span class="text-sm text-[var(--color-text)] font-heading-wide">Add new address</span>
                             </div>
                         </div>
                     </div>
@@ -128,7 +128,7 @@
                          })"
                          x-effect="newAddr.country_id = countryCode; newAddr.state = state; newAddr.city = city; newAddr.district = district; newAddr.barangay = barangay;">
 
-                        <h3 class="checkout-section-title" x-text="editingAddress ? 'EDIT ADDRESS' : 'NEW ADDRESS'"></h3>
+                        <h3 class="checkout-section-title" x-text="editingAddress ? 'Edit address' : 'New address'"></h3>
 
                         <div class="space-y-4">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -256,8 +256,8 @@
                                 <a href="{{ route('cart.index') }}" class="account-btn-secondary" x-show="!editingAddress && addresses.length === 0">Cancel</a>
                                 <button @click="cancelAddressForm()" class="account-btn-secondary" x-show="editingAddress || addresses.length > 0">Cancel</button>
                                 <button @click="saveNewAddress()" class="account-btn-primary" :disabled="savingAddress">
-                                    <span x-show="!savingAddress" x-text="editingAddress ? 'UPDATE ADDRESS' : 'NEXT'"></span>
-                                    <span x-show="savingAddress">SAVING...</span>
+                                    <span x-show="!savingAddress" x-text="editingAddress ? 'Update address' : 'Next'"></span>
+                                    <span x-show="savingAddress">Saving…</span>
                                 </button>
                             </div>
                         </div>
@@ -284,7 +284,7 @@
                          })"
                          x-effect="billing.country_id = countryCode; billing.state = state; billing.city = city; billing.district = district; billing.barangay = barangay;">
 
-                        <h3 class="checkout-section-title">BILLING ADDRESS</h3>
+                        <h3 class="checkout-section-title">Billing address</h3>
 
                         <div class="space-y-4">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -404,7 +404,7 @@
                      ======================== --}}
                 <div x-show="step === 2" x-transition:enter.opacity.duration.300ms>
 
-                    <h2 class="checkout-section-title">PAYMENT METHOD</h2>
+                    <h2 class="checkout-section-title">Payment method</h2>
 
                     <div class="space-y-3 mb-8">
                         <template x-for="method in paymentMethods" :key="method.key">
@@ -459,7 +459,7 @@
                  ======================== --}}
             <div>
                 <div class="order-summary-box">
-                    <h3 class="text-lg tracking-[0.15em] mb-6 text-[var(--color-text-heading)]" class="font-heading">ORDER SUMMARY</h3>
+                    <h3 class="text-xl font-bold mb-6 text-[var(--color-text-heading)]">Order summary</h3>
 
                     {{-- Stock Warning --}}
                     <div x-show="stockWarning" x-transition.opacity class="bg-[var(--color-danger-bg)] border border-[var(--color-danger-border)] rounded-lg p-3 mb-4 text-xs text-[var(--color-danger-text)]" x-text="stockWarning"></div>
@@ -509,7 +509,7 @@
                     {{-- Subtotal --}}
                     <div class="flex justify-between text-sm mb-3">
                         <span class="text-[var(--color-text-muted)]">Subtotal</span>
-                        <span class="text-[var(--color-text-heading)]" class="font-heading"><span x-text="money(subtotal)"></span></span>
+                        <span class="text-[var(--color-text-heading)] font-heading"><span x-text="money(subtotal)"></span></span>
                     </div>
 
                     {{-- Shipping Methods --}}
@@ -533,9 +533,9 @@
                                                 <span class="text-[var(--color-text)] text-xs" x-text="'~' + sm.estimated_days + ' days'"></span>
                                             </template>
                                         </span>
-                                        <span class="text-[var(--color-text-heading)]" class="font-heading">
+                                        <span class="text-[var(--color-text-heading)] font-heading">
                                             <template x-if="sm.cost === 0">
-                                                <span class="text-emerald-400">FREE</span>
+                                                <span class="text-emerald-400">Free</span>
                                             </template>
                                             <template x-if="sm.cost > 0">
                                                 <span><span x-text="money(sm.cost)"></span></span>
@@ -567,8 +567,8 @@
                                            @keydown.enter.prevent="applyCoupon()">
                                     <button @click="applyCoupon()"
                                             :disabled="couponLoading || !couponInput.trim()"
-                                            class="px-3 py-1.5 text-xs tracking-wider bg-[var(--color-primary)] text-[var(--color-btn-text)] rounded-md hover:opacity-90 transition-opacity disabled:opacity-40">
-                                        <span x-show="!couponLoading">APPLY</span>
+                                            class="px-3 py-1.5 text-xs bg-[var(--color-primary)] text-[var(--color-btn-text)] rounded-md hover:opacity-90 transition-opacity disabled:opacity-40">
+                                        <span x-show="!couponLoading">Apply</span>
                                         <span x-show="couponLoading">...</span>
                                     </button>
                                 </div>
@@ -601,8 +601,8 @@
 
                     {{-- Total --}}
                     <div class="flex justify-between">
-                        <span class="text-[var(--color-text-heading)]" class="font-heading-wide">TOTAL</span>
-                        <span class="text-xl text-[var(--color-text-heading)]" class="font-heading"><span x-text="money(payableTotal)"></span></span>
+                        <span class="text-[var(--color-text-heading)] font-heading-wide">Total</span>
+                        <span class="text-xl text-[var(--color-text-heading)] font-heading"><span x-text="money(payableTotal)"></span></span>
                     </div>
 
                     @if ($activeCurrency && !$activeCurrency->is_default)
@@ -614,7 +614,7 @@
                     {{-- Step Actions --}}
                     <div class="checkout-summary-actions" x-show="step === 2 || !showNewAddressForm">
                         <div class="checkout-sticky-total" aria-hidden="true">
-                            <span>TOTAL</span>
+                            <span>Total</span>
                             <span x-text="money(payableTotal)"></span>
                         </div>
                         <div class="checkout-actions-row" x-show="step === 1">
@@ -623,7 +623,7 @@
                                     class="btn-checkout checkout-action-main"
                                     :disabled="!selectedAddressId"
                                     :class="{ 'opacity-50 cursor-not-allowed': !selectedAddressId }">
-                                CONTINUE TO PAYMENT
+                                Continue to payment
                             </button>
                         </div>
                         <div class="checkout-actions-row" x-show="step === 2">
@@ -632,8 +632,8 @@
                                     class="btn-checkout checkout-action-main"
                                     :disabled="!selectedPayment || !selectedShipping || placing"
                                     :class="{ 'opacity-50 cursor-not-allowed': !selectedPayment || !selectedShipping || placing }">
-                                <span x-show="!placing">PLACE ORDER</span>
-                                <span x-show="placing">PROCESSING...</span>
+                                <span x-show="!placing">Place order</span>
+                                <span x-show="placing">Processing…</span>
                             </button>
                         </div>
                     </div>
@@ -664,7 +664,7 @@
         {{-- Checkout Confirmation Modal --}}
         <div x-show="showConfirmModal" x-cloak class="checkout-modal-overlay" @click.self="closeConfirmModal()">
             <div class="checkout-modal" @click.stop>
-                <h2 class="checkout-modal-title">CONFIRM YOUR ORDER</h2>
+                <h2 class="checkout-modal-title">Confirm your order</h2>
 
                 {{-- Products --}}
                 <div class="checkout-modal-section">
@@ -719,7 +719,7 @@
                         <span x-text="selectedShippingMethod ? selectedShippingMethod.name : 'Not selected'"></span>
                         <span>
                             <template x-if="selectedShippingMethod && selectedShippingMethod.cost === 0">
-                                <span class="text-emerald-500">FREE</span>
+                                <span class="text-emerald-500">Free</span>
                             </template>
                             <template x-if="selectedShippingMethod && selectedShippingMethod.cost > 0">
                                 <span><span x-text="money(selectedShippingMethod.cost)"></span></span>
@@ -758,7 +758,7 @@
                         <span>Shipping</span>
                         <span>
                             <template x-if="effectiveShippingCost === 0">
-                                <span class="text-emerald-500">FREE</span>
+                                <span class="text-emerald-500">Free</span>
                             </template>
                             <template x-if="effectiveShippingCost > 0">
                                 <span><span x-text="money(effectiveShippingCost)"></span></span>

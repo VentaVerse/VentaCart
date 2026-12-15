@@ -9,7 +9,7 @@
         </div>
 
         {{-- Title --}}
-        <h1 class="section-title section-title--spaced reveal">ORDER CONFIRMED</h1>
+        <h1 class="section-title section-title--spaced reveal">Order confirmed</h1>
         <p class="confirmation-subtitle reveal">Thank you for your order!</p>
         <p class="confirmation-order-id reveal">Order #{{ $order->id }}</p>
 
@@ -17,7 +17,7 @@
 
             {{-- Order Summary Card --}}
             <div class="account-card reveal">
-                <h2 class="checkout-section-title">ORDER SUMMARY</h2>
+                <h2 class="checkout-section-title">Order summary</h2>
 
                 <div class="space-y-3 mb-4">
                     @foreach ($order->products as $item)
@@ -49,7 +49,7 @@
                             @if ($order->shipping_cost > 0)
                                 <span class="text-[var(--color-text-heading)]">{{ store_money($order->shipping_cost) }}</span>
                             @else
-                                <span class="text-emerald-400">FREE</span>
+                                <span class="text-emerald-400">Free</span>
                             @endif
                         </span>
                     </div>
@@ -66,7 +66,7 @@
                 <hr class="divider-glow my-4">
 
                 <div class="flex justify-between">
-                    <span class="text-[var(--color-text-heading)]" class="font-heading-wide">TOTAL</span>
+                    <span class="text-[var(--color-text-heading)] font-heading-wide">Total</span>
                     <span class="text-xl text-[var(--color-text-heading)] font-heading">{{ store_money($order->total) }}</span>
                 </div>
             </div>
@@ -76,7 +76,7 @@
                 {{-- Shipping Address Card --}}
                 @if ($order->shipping_address_1)
                     <div class="account-card reveal">
-                        <h2 class="checkout-section-title">SHIPPING ADDRESS</h2>
+                        <h2 class="checkout-section-title">Shipping address</h2>
                         <div class="text-sm text-[var(--color-text-muted)] space-y-0.5">
                             <p class="text-[var(--color-text-heading)]">{{ $order->shipping_first_name }} {{ $order->shipping_last_name }}</p>
                             <p>{{ $order->shipping_address_1 }}</p>
@@ -105,8 +105,8 @@
                 @endphp
                 <div class="account-card reveal">
                     <div class="text-center mb-4">
-                        <p class="text-xs text-[var(--color-text-muted)] uppercase tracking-widest mb-1">Order Status</p>
-                        <p class="text-2xl font-bold text-[var(--color-primary)] tracking-wide">{{ strtoupper($statusName) }}</p>
+                        <p class="text-xs text-[var(--color-text-muted)] mb-1">Order Status</p>
+                        <p class="text-2xl font-bold text-[var(--color-primary)]">{{ strtoupper($statusName) }}</p>
                     </div>
                     <hr class="border-[var(--color-border)] my-4">
                     <div class="text-sm">
@@ -124,7 +124,7 @@
 
                     @if ($bankInstructions || ($bankAcct && $bankAcct->qr_image))
                         <div class="confirmation-bank-instructions">
-                            <h3 class="confirmation-bank-title">BANK TRANSFER INSTRUCTIONS</h3>
+                            <h3 class="confirmation-bank-title">Bank transfer instructions</h3>
                             @if ($bankAcct && $bankAcct->qr_image)
                                 <div class="flex justify-center my-4">
                                     <img src="{{ storage_url($bankAcct->qr_image) }}" alt="QR Code: {{ $bankAcct->bank_name }}" class="max-w-[300px] rounded-lg border border-[var(--color-border)]">
@@ -141,7 +141,7 @@
 
         {{-- Action Buttons --}}
         <div class="confirmation-actions reveal">
-            <a href="{{ route('account.orders.show', $order) }}" class="btn-checkout">VIEW ORDER DETAILS</a>
+            <a href="{{ route('account.orders.show', $order) }}" class="btn-checkout">View order details</a>
             <a href="{{ route('home') }}" class="confirmation-continue-link">Continue Shopping</a>
         </div>
 

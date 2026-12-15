@@ -1,7 +1,7 @@
 <x-store-layout title="Sign In">
     <div class="container-store py-16">
         <div class="account-auth-card" x-data="loginForm()">
-            <h1 class="account-auth-title text-center">SIGN IN</h1>
+            <h1 class="account-auth-title text-center">Sign in</h1>
 
             @if (session('status'))
                 <div class="account-flash-success mb-6">
@@ -47,7 +47,7 @@
 
                     <x-turnstile />
 
-                    <button type="submit" class="account-btn-primary w-full">SIGN IN</button>
+                    <button type="submit" class="account-btn-primary w-full">Sign in</button>
                 </div>
             </form>
 

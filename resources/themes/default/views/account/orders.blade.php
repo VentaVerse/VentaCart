@@ -1,6 +1,6 @@
 <x-store-layout title="My Orders">
     <div class="container-store py-10">
-        <h1 class="section-title reveal">MY ORDERS</h1>
+        <h1 class="section-title reveal">My orders</h1>
 
         <div class="account-layout">
             @include('account.partials.sidebar')
@@ -10,7 +10,7 @@
                     <div class="account-card text-center py-10 reveal">
                         <svg class="w-16 h-16 mx-auto text-[var(--color-text-heading)] mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                         <p class="text-[var(--color-text)] mb-4">You haven't placed any orders yet.</p>
-                        <a href="{{ route('home') }}" class="account-btn-primary inline-block">START SHOPPING</a>
+                        <a href="{{ route('home') }}" class="account-btn-primary inline-block">Start shopping</a>
                     </div>
                 @else
                     <div class="account-card reveal">
@@ -61,7 +61,7 @@
                                                         <input id="cancel-reason-{{ $order->id }}" x-ref="reason" type="text" name="reason" maxlength="500" class="account-input w-full">
                                                         <div class="account-cancel-panel__acts">
                                                             <button type="submit" class="account-btn-danger account-btn-danger--solid">YES, CANCEL ORDER #{{ $order->id }}</button>
-                                                            <button type="button" class="account-btn-secondary" @click="open = false">KEEP IT</button>
+                                                            <button type="button" class="account-btn-secondary" @click="open = false">Keep it</button>
                                                         </div>
                                                     </form>
                                                 </td>
