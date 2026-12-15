@@ -50,6 +50,10 @@ use Illuminate\Support\Facades\DB;
  *   brand          int, a brand id. Missing or switched off returns nothing.
  *   limit          int, 1 to 48, default 12. Out-of-range values are clamped.
  *   variants       bool, default false: also eager-load the active variants.
+ *   in_stock       bool, default false: only products that can be bought now (stock above
+ *                  zero, or stock not tracked), as the listings' "In stock only" filter.
+ *   sort           a ProductListing::SORTS key ordering the list instead of the filter's own
+ *                  order. Ignored with ids, which keep the order given.
  *
  * Returned: an Eloquent Collection of Product, with images, specials,
  * discounts, brand and the card attributes loaded, and reviews_avg_rating / reviews_count set
@@ -69,7 +73,7 @@ final class ProductFeed
     public const IDS_MAX = 100;
 
     /**
-     * @param  array{filter?: string, ids?: array<int|string>, category?: int|string|null, subcategories?: bool, brand?: int|string|null, limit?: int|string|null, variants?: bool}  $criteria
+     * @param  array{filter?: string, ids?: array<int|string>, category?: int|string|null, subcategories?: bool, brand?: int|string|null, limit?: int|string|null, variants?: bool, in_stock?: bool, sort?: string}  $criteria
      * @return Collection<int, Product>
      */
     public static function get(array $criteria = []): Collection
@@ -100,6 +104,10 @@ final class ProductFeed
             $query->onSaleFor(CartService::customerGroupId());
         }
 
+        if (($criteria['in_stock'] ?? false) === true) {
+            $query->where(fn (Builder $q) => $q->where('quantity', '>', 0)->orWhere('track_stock', false));
+        }
+
         if ($ids !== null) {
             $position = array_flip($ids);
 
@@ -109,7 +117,11 @@ final class ProductFeed
                 ->values();
         }
 
-        self::order($query, $filter);
+        if (ProductListing::isSort($criteria['sort'] ?? null)) {
+            ProductListing::applySort($query, $criteria['sort']);
+        } else {
+            self::order($query, $filter);
+        }
 
         return $query->limit($limit)->get();
     }
