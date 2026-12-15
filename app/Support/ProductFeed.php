@@ -105,7 +105,7 @@ final class ProductFeed
         }
 
         if (($criteria['in_stock'] ?? false) === true) {
-            $query->where(fn (Builder $q) => $q->where('quantity', '>', 0)->orWhere('track_stock', false));
+            ProductListing::applyInStock($query, true);
         }
 
         if ($ids !== null) {

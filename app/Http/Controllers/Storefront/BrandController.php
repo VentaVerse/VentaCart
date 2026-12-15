@@ -53,11 +53,7 @@ class BrandController extends Controller
         if ($request->filled('max_price')) {
             $query->where('price', '<=', $request->input('max_price'));
         }
-        if ($request->filled('in_stock')) {
-            $query->where(function ($q) {
-                $q->where('quantity', '>', 0)->orWhere('track_stock', false);
-            });
-        }
+        \App\Support\ProductListing::applyInStock($query, $request->query('in_stock'));
         \App\Support\ProductListing::applyOnSale($query, $request->query(\App\Support\ProductListing::ON_SALE));
         if ($request->filled('tag')) {
             $tags = (array) $request->input('tag');

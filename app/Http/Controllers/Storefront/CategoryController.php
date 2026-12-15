@@ -45,11 +45,7 @@ class CategoryController extends Controller
             $brands = (array) $request->input('brand');
             $query->whereIn('brand_id', $brands);
         }
-        if ($request->filled('in_stock')) {
-            $query->where(function ($q) {
-                $q->where('quantity', '>', 0)->orWhere('track_stock', false);
-            });
-        }
+        \App\Support\ProductListing::applyInStock($query, $request->query('in_stock'));
         \App\Support\ProductListing::applyOnSale($query, $request->query(\App\Support\ProductListing::ON_SALE));
         if ($request->filled('tag')) {
             $tags = (array) $request->input('tag');

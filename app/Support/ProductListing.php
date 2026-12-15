@@ -152,6 +152,17 @@ final class ProductListing
         return self::onSale($requested) ? $query->onSaleFor(CartService::customerGroupId()) : $query;
     }
 
+    /**
+     * Only products a shopper can buy now: stock above zero, or stock not tracked. The one rule
+     * for "In stock only" on every listing (category, brand, search) and in ProductFeed.
+     */
+    public static function applyInStock(Builder $query, mixed $requested): Builder
+    {
+        return $requested === null || $requested === '' || $requested === false
+            ? $query
+            : $query->where(fn (Builder $q) => $q->where('quantity', '>', 0)->orWhere('track_stock', false));
+    }
+
     /** @return array<string, mixed> */
     private static function settings(): array
     {

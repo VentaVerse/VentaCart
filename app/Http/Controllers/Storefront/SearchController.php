@@ -26,6 +26,7 @@ class SearchController extends Controller
         }
 
         ProductListing::applyOnSale($products, $request->query(ProductListing::ON_SALE));
+        ProductListing::applyInStock($products, $request->query('in_stock'));
         ProductListing::applySort($products, $sort);
 
         $products = $products->with(['images', 'specials', 'discounts', 'brand', \App\Support\ProductAttributes::CARD_RELATION])

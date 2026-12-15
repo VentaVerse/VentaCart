@@ -34,7 +34,13 @@ class StorefrontBlogController extends Controller
             $query->whereHas('tags', fn ($q) => $q->where('slug', $request->input('tag')));
         }
 
-        $posts = $query->latest('published_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
+        // The order a theme or link asks for: newest (the default), oldest, or by title.
+        match ($request->query('sort')) {
+            'oldest' => $query->oldest('published_at')->orderBy('id'),
+            'title' => $query->orderBy('title')->orderBy('id'),
+            default => $query->latest('published_at')->orderByDesc('id'),
+        };
+        $posts = $query->paginate($perPage)->withQueryString();
 
         $categories = BlogCategory::withCount(['posts' => function ($q) {
             $q->where('is_published', true)->where('published_at', '<=', now());
