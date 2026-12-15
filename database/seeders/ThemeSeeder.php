@@ -97,6 +97,9 @@ class ThemeSeeder extends Seeder
             }
         }
 
+        // The bundled theme's starting home page list, added once per store.
+        \App\Support\HomePage::addDefaults(\App\Services\ThemeService::bundled());
+
         // Default Currency — generic platform default. Sites that operate in
         // a different currency override STORE_CURRENCY in .env before seeding,
         // or add their own currency in admin and disable USD afterwards.

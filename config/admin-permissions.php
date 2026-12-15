@@ -97,6 +97,9 @@ return [
         'admin.blog.*' => 'blog',
         'admin.blog-categories.*' => 'blog',
 
+        // Storefront: the active theme's home page list.
+        'admin.home-page.*' => 'home-page',
+
         // Themes. A theme that brings its own editor maps that editor's
         // routes itself (AdminPermissions::map() from its provider, or
         // "admin_permissions" in its manifest).

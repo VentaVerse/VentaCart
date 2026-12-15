@@ -1,0 +1,80 @@
+/* The home page list and a section's form. The parts are the kit's; this holds the list's move
+   column and the form's ordered lists (slides, picked products and categories). */
+
+/* The list: the move buttons sit above the row's link, so they take their own clicks. */
+.table-home .col-move { width: 84px; position: relative; z-index: var(--z-raised); }
+.table-home .col-when { width: 260px; color: var(--ink-2); }
+.hmove { display: inline-flex; gap: var(--space-1); }
+.hmove form { display: contents; }
+.hsub { display: block; margin-top: 2px; font-size: var(--text-small); color: var(--ink-2); }
+
+@media (max-width: 719px) {
+  .table-home .col-move, .table-home .col-when { width: auto; }
+  /* The move buttons and the row menu share the card's last line. */
+  .table-home .table--phone-cards td.col-move { grid-column: 1; order: 9; justify-content: center; }
+  .table-home .table--phone-cards td.col-menu { grid-column: 2; order: 10; }
+}
+
+/* Notes under a field: plain, small, quiet. */
+.hnote { margin: 0; font-size: var(--text-small); color: var(--ink-2); }
+.hnote:empty { display: none; }
+
+/* A row to add to a list: the chooser and its button, side by side, wrapping on a phone. */
+.hadd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.hadd .select { flex: 1 1 240px; max-width: 420px; width: auto; }
+
+/* The move and remove buttons of one item in a list. */
+.hitem__tools { display: inline-flex; gap: var(--space-1); flex: none; }
+
+/* Slides: one card each, the image on the left and the words beside it, stacked on a phone. */
+.hslides { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.hslide {
+  display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; gap: var(--space-4);
+  padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sheet); background: var(--surface);
+}
+.hslide__image { display: grid; gap: var(--space-2); align-content: start; justify-items: start; }
+.hslide__thumb { width: 180px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-control); border: 1px solid var(--line); background: var(--sunken); }
+.hslide__none {
+  width: 180px; aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
+  border: 1px dashed var(--line-2); border-radius: var(--radius-control); color: var(--ink-3); font-size: var(--text-small); background: var(--sunken);
+}
+.hslide__none[hidden], .hslide__thumb[hidden] { display: none; }
+.hslide__fields { display: grid; gap: var(--stack-gap); min-width: 0; }
+.hslide__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+.hslide .hitem__tools { flex-direction: column; }
+
+@media (max-width: 899px) {
+  .hslide { grid-template-columns: minmax(0, 1fr); }
+  .hslide .hitem__tools { flex-direction: row; justify-content: flex-end; order: -1; }
+  .hslide__thumb, .hslide__none { width: 100%; max-width: 360px; }
+  .hslide__pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Picked products and categories: one line each, in order. */
+.hpicks { list-style: none; margin: var(--space-2) 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.hpicks:empty { display: none; }
+.hpick { display: flex; align-items: center; gap: var(--space-2); min-height: var(--row-h); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
+.hpick + .hpick { border-top: 1px solid var(--line); }
+.hpick__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.hpick__note { flex: none; font-size: var(--text-small); color: var(--ink-2); font-family: var(--font-mono); }
+.hpick .hitem__tools { margin-left: auto; }
+
+@media (max-width: 719px) {
+  /* The name on its own line, then the SKU and the buttons. */
+  .hpick { flex-wrap: wrap; row-gap: 0; padding-top: var(--space-2); }
+  .hpick__name { flex-basis: 100%; }
+}
+
+/* The product search and its answers. */
+.hpicker { display: grid; gap: var(--space-2); }
+.hpicker .lsearch { max-width: none; }
+.hresults { list-style: none; margin: 0; padding: var(--space-1); border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); max-height: 280px; overflow-y: auto; }
+.hresults[hidden] { display: none; }
+.hresult {
+  display: flex; width: 100%; align-items: baseline; gap: var(--space-2); padding: var(--space-2); min-height: var(--hit-touch);
+  border: 0; border-radius: var(--radius-mark); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.hresult:hover { background: var(--hover); }
+.hresult:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset-inset); }
+.hresult__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.hresult__note { flex: none; font-size: var(--text-small); color: var(--ink-2); }
