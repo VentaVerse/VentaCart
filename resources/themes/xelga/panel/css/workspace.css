@@ -74,16 +74,12 @@
 
 
 /* controls */
-.xp-unit { width: 160px; }
-.xp-unit--s { width: 96px; flex: none; }
 .xp-color { display: flex; gap: 8px; align-items: center; }
 .xp-color__pick { position: relative; flex: none; cursor: pointer; }
 .xp-color__pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .xp-color__pick .xs-sw { width: 36px; height: 36px; border-radius: var(--radius-control); }
 .xp-color__pick:focus-within .xs-sw { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
 .xp-color .input { flex: 1; min-width: 0; }
-.xp-range { display: flex; align-items: center; gap: 12px; }
-.xp-range input[type="range"], .xp-prev__width input { flex: 1; min-width: 0; accent-color: var(--brand-mark); height: 24px; margin: 0; }
 .xp-seg { align-self: flex-start; }
 .xp-seg .seg__opt:disabled { opacity: .45; cursor: not-allowed; }
 .xp-2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
@@ -133,9 +129,6 @@
 .xp-size__name small { display: block; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
 .xp-size__x { font-size: var(--text-small); color: var(--ink-2); }
 .xp-size__sp, .xp-rule .select { height: var(--control-h-row); font-size: var(--text-small); padding-left: 10px; border-radius: var(--radius-mark); }
-.xp-step { display: inline-flex; align-items: center; gap: 4px; }
-.xp-step .input { width: 46px; height: var(--control-h-row); padding: 0 4px; text-align: center; border-radius: var(--radius-mark); font-family: var(--font-mono); }
-.xp-step .btn .icon { width: 15px; height: 15px; }
 .xp-rules { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .xp-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease); }
 .xp-rule.is-live { background: var(--brand-wash); }
@@ -184,7 +177,6 @@
   .xp-ed__head { padding-left: 14px; }
   .xp-size { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "name name name" "step x sp"; row-gap: 8px; padding: 8px; }
   .xp-size__name { grid-area: name; }
-  .xp-size .xp-step { grid-area: step; }
   .xp-size__x { grid-area: x; }
   .xp-size__sp { grid-area: sp; }
   .xp-size__name span { display: flex; align-items: baseline; gap: 8px; }

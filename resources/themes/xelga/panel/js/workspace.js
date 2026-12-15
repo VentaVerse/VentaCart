@@ -6,7 +6,7 @@
    and whatever pointed at a deleted item reads its type's Default from then on. */
 import { esc, icon, h, clone, same, toast, api, modal, confirmDelete, parseColor, colorCss, fontMeta, fonts, weightName, setFonts } from './util.js';
 import * as M from './model.js';
-import { area, group, row, bindArea } from './field-area.js';
+import { area, group, row, bindArea, numberControl } from './field-area.js';
 import { rowSample, editorSample, hasSample, valueText, lead, roleLead } from './samples.js';
 
 const SCREENS = [['desktop', 'Desktop', 'monitor'], ['laptop', 'Laptop', 'laptop'], ['tablet', 'Tablet', 'tablet'], ['phone', 'Phone', 'phone']];
@@ -208,7 +208,6 @@ function fitPane() {
 }
 
 const errOf = (e, key) => e.errors[key] || null;
-const unit = (id, val, u, attrs) => '<div class="affix xp-unit"><input class="input num" id="' + id + '" inputmode="numeric" autocomplete="off" value="' + esc(val) + '"' + (attrs || '') + '><span class="affix__part">' + u + '</span></div>';
 
 function drawSample(e) {
   const box = paneOf(e).querySelector('[data-sample]');
@@ -230,13 +229,13 @@ function settingsGroups(e) {
   const name = row('name', 'Name', '<input class="input" id="xe-name" name="name" autocomplete="off" maxlength="40" value="' + esc(e.draft.name) + '">', { for: 'xe-name', error: errOf(e, 'name') });
   if (M.isPx(t)) {
     const label = t === 'breakpoint' ? 'Width' : t === 'font_size' ? 'Size' : 'Value';
-    return [name, row('px', label, unit('xe-px', s.px, 'px', ' data-px'), { for: 'xe-px', error: errOf(e, 'px') })];
+    return [name, row('px', label, numberControl('xe-px', s.px, 'px', { min: B.px[t].min, max: B.px[t].max, attrs: ' data-px' }), { for: 'xe-px', error: errOf(e, 'px') })];
   }
   if (t === 'color') {
     return [name,
       row('hex', 'Color', '<div class="xp-color"><label class="xp-color__pick"><span class="sr-only">Pick a color</span><input type="color" id="xe-pick" value="' + esc(String(s.hex).toLowerCase()) + '"><span class="xs-sw"><span data-chip style="background:' + esc(colorCss(s)) + '"></span></span></label>' +
         '<input class="input mono" id="xe-hex" autocomplete="off" spellcheck="false" value="' + esc(s.hex) + '"></div>', { for: 'xe-hex', error: errOf(e, 'hex') }),
-      row('opacity', 'Opacity', '<div class="xp-range"><input type="range" id="xe-a-r" min="0" max="100" value="' + esc(s.opacity) + '" aria-label="Opacity"><div class="affix xp-unit xp-unit--s"><input class="input num" id="xe-a" inputmode="numeric" value="' + esc(s.opacity) + '"><span class="affix__part">%</span></div></div>', { for: 'xe-a', error: errOf(e, 'opacity') }),
+      row('opacity', 'Opacity', numberControl('xe-a', s.opacity, '%', { min: 0, max: 100 }), { for: 'xe-a', error: errOf(e, 'opacity') }),
     ];
   }
   if (t === 'font') {
@@ -307,8 +306,7 @@ function itemsGroups(e) {
   const bpOpts = (curV, edge) => (edge === 'start' ? '<option value="start"' + (curV === 'start' ? ' selected' : '') + '>Start (0 px)</option>' : '') +
     bps.map((b) => '<option value="' + b.id + '"' + (b.id === +curV ? ' selected' : '') + '>' + esc(b.name) + ' ' + b.settings.px + '</option>').join('') +
     (edge === 'end' ? '<option value="end"' + (curV === 'end' ? ' selected' : '') + '>Any width</option>' : '');
-  const step = (path, n, label) => '<div class="xp-step"><button type="button" class="btn btn--secondary btn--row btn--icon" data-step="-1" data-path="' + path + '" aria-label="Fewer">' + icon('minus') + '</button>' +
-    '<input class="input num" data-n="' + path + '" inputmode="numeric" value="' + esc(n) + '" aria-label="' + esc(label) + '"><button type="button" class="btn btn--secondary btn--row btn--icon" data-step="1" data-path="' + path + '" aria-label="More">' + icon('plus') + '</button></div>';
+  const step = (path, n, label) => numberControl('xe-n-' + path.replace(/\./g, '-'), n, 'items', { min: 1, max: 12, label, attrs: ' data-n="' + path + '"' });
   const range = (k) => {
     const sc = screens();
     if (k === 'desktop') return (sc.laptop + 1) + ' px and up';
@@ -317,12 +315,12 @@ function itemsGroups(e) {
     return (sc[below] + 1) + ' to ' + sc[k] + ' px';
   };
   const inh = { item: M.def('spacing') };
-  const sizes = SCREENS.map(([k, l]) => row('sizes.' + k, l + ' (' + range(k) + ')', '<div class="xp-amount">' + step('sizes.' + k, s.sizes[k].items, l + ' items') + '<span class="xp-size__x">items, spacing</span>' +
+  const sizes = SCREENS.map(([k, l]) => row('sizes.' + k, l + ' (' + range(k) + ')', '<div class="xp-amount">' + step('sizes.' + k, s.sizes[k].items, l + ' items') + '<span class="xp-size__x">spacing</span>' +
     refButton(e, 'sizes.' + k + '.spacing', 'spacing', s.sizes[k].spacing, { inherited: inh, noEdit: true, labelId: labelId('sizes.' + k) }) + '</div>'));
   const rules = s.rules.map((r, i) => row('rules.' + i, 'Rule ' + (i + 1), '<div class="xp-rule" data-rule="' + i + '"><span class="xp-rule__range">' +
     '<label class="xp-rule__part"><span>From</span><select class="select" data-rf="from" data-i="' + i + '">' + bpOpts(r.from, 'start') + '</select></label>' +
     '<label class="xp-rule__part"><span>up to</span><select class="select" data-rf="to" data-i="' + i + '">' + bpOpts(r.to, 'end') + '</select></label></span>' +
-    '<span class="xp-amount">' + step('rules.' + i, r.items, 'Rule ' + (i + 1) + ' items') + '<span class="xp-size__x">items, spacing</span>' +
+    '<span class="xp-amount">' + step('rules.' + i, r.items, 'Rule ' + (i + 1) + ' items') + '<span class="xp-size__x">spacing</span>' +
     refButton(e, 'rules.' + i + '.spacing', 'spacing', r.spacing, { inherited: inh, noEdit: true, labelId: labelId('rules.' + i) }) + '</span>' +
     '<button type="button" class="btn btn--ghost btn--row btn--icon xp-rule__rm" data-rm="' + i + '" aria-label="Remove rule ' + (i + 1) + '">' + icon('x') + '</button></div>', { error: errOf(e, 'rules.' + i) }));
   if (s.rules.length < 12) rules.push(row('addrule', null, '<button type="button" class="btn btn--secondary btn--row xp-rules__add" data-addrule>' + icon('plus') + '<span>Add rule</span></button>'));
@@ -346,7 +344,7 @@ function styleField(e, f) {
   }
   if (f.kind === 'toggle') return row(f.key, f.label, '<label class="switch xs-switch"><input type="checkbox" role="switch" id="' + id + '" data-toggle="' + f.key + '"' + (val ? ' checked' : '') + '><span class="switch__track" aria-hidden="true"></span><span class="sr-only">' + esc(f.label) + '</span></label>', err);
   if (f.kind === 'text') return row(f.key, f.label, '<input class="input" id="' + id + '" data-text="' + f.key + '" maxlength="' + (f.max || 40) + '" autocomplete="off" value="' + esc(val) + '">', Object.assign({ for: id }, err));
-  if (f.kind === 'number') return row(f.key, f.label, unit(id, val, f.unit || '', ' data-num="' + f.key + '"'), Object.assign({ for: id }, err));
+  if (f.kind === 'number') return row(f.key, f.label, numberControl(id, val, f.unit || '', { min: f.min, max: f.max, step: f.step, attrs: ' data-num="' + f.key + '"' }), Object.assign({ for: id }, err));
   if (f.kind === 'icon') {
     return row(f.key, f.label, '<button type="button" class="xp-ref xp-iconref" data-icon="' + f.key + '" aria-labelledby="' + labelId(f.key) + ' ' + id + '-v" aria-haspopup="dialog">' +
       (val ? '<span class="xp-ref__lead">' + storeIcon(val) + '</span>' : '') + '<span class="xp-ref__val" id="' + id + '-v">' + esc(val ? iconLabel(val) : 'None') + '</span>' + icon('down') + '</button>', err);
@@ -398,14 +396,6 @@ function bind(form, e) {
     if (ic) { iconPick(e, ic); return; }
     const pe = tgt.closest('[data-popedit]');
     if (pe) { openPopup(pe.dataset.kind, +pe.dataset.id, pe.dataset.popedit); return; }
-    const st = tgt.closest('[data-step]');
-    if (st) {
-      const p = st.dataset.path + '.items', n = Math.max(1, Math.min(12, (+getPath(e.draft.settings, p) || 0) + +st.dataset.step));
-      setPath(e.draft.settings, p, n);
-      st.parentElement.querySelector('[data-n]').value = n;
-      changed(true);
-      return;
-    }
     if (tgt.closest('[data-addrule]')) {
       const bps = M.list('breakpoint');
       e.draft.settings.rules.push({ from: bps[0] ? bps[0].id : 'start', to: 'end', items: 2, spacing: M.INHERIT });
@@ -444,7 +434,7 @@ function bind(form, e) {
       showError(e, 'hex', c ? null : 'Enter a color like #1F6FEB or rgba(31, 111, 235, 0.5)');
       changed(true); return;
     }
-    if (x.id === 'xe-a' || x.id === 'xe-a-r') {
+    if (x.id === 'xe-a') {
       const n = Number(x.value);
       const ok = x.value.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100;
       showError(e, 'opacity', ok ? null : 'Enter 0 to 100');
@@ -499,7 +489,6 @@ function syncColor(form, e, from) {
   if (from !== 'pick') form.querySelector('#xe-pick').value = s.hex.toLowerCase();
   if (from !== 'hex') form.querySelector('#xe-hex').value = s.opacity >= 100 ? s.hex : colorCss(s);
   if (from !== 'xe-a') form.querySelector('#xe-a').value = s.opacity;
-  if (from !== 'xe-a-r') form.querySelector('#xe-a-r').value = s.opacity;
 }
 
 function drawFamilies(e, form, center) {

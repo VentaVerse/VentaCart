@@ -16,9 +16,8 @@
 .xp-ed__del { color: var(--bad); }
 .xm--unsaved { color: var(--warn); background: var(--warn-wash); padding: 2px 8px; border-radius: 99px; }
 .xp-ed__body { display: flex; flex-direction: column; gap: 0; padding-top: 6px; }
-.xp-ed__top { max-width: 780px; margin-bottom: 8px; }
+.xp-ed__top { margin-bottom: 8px; }
 .xp-fam { width: 100%; }
-@container (min-width: 1100px) { .xp-ed__top { max-width: 1000px; margin-inline: auto; width: 100%; } }
 @media (max-width: 719px) {
   .xp-ed__head { flex-wrap: wrap; }
   .xp-ed__titles { order: 3; flex-basis: 100%; }

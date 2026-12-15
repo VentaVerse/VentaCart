@@ -30,7 +30,6 @@
 @container (max-width: 520px) {
   .xp-size { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "name name name" "step x sp"; row-gap: 8px; padding: 8px; }
   .xp-size__name { grid-area: name; }
-  .xp-size .xp-step { grid-area: step; }
   .xp-size__x { grid-area: x; }
   .xp-size__sp { grid-area: sp; }
   .xp-size__name span { display: flex; align-items: baseline; gap: 8px; }
@@ -57,8 +56,8 @@
 @media (max-width: 719px) { .xp-row__main, .xp-row__menu { grid-area: auto !important; } }
 
 /* the editor in a popup: the same fields, over the page */
-.xp-popwrap { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: 24px; background: var(--scrim); animation: fade-in var(--motion-base) var(--ease); }
-.xp-popbox { width: min(1240px, 100%); height: min(880px, calc(100dvh - 48px)); display: flex; }
+.xp-popwrap { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: 12px 2vw; background: var(--scrim); animation: fade-in var(--motion-base) var(--ease); }
+.xp-popbox { width: 96vw; height: calc(100dvh - 24px); display: flex; }
 .xp-pane--pop { position: static !important; display: block !important; flex: 1; min-width: 0; background: none !important; animation: none !important; inset: auto !important; }
 .xp-pane--pop .xp-ed { height: 100%; max-height: none; box-shadow: var(--shadow-float); animation: modal-in var(--motion-base) var(--ease); width: 100%; border-radius: var(--radius-sheet); border: 1px solid var(--line); }
 .xp-pane--pop .xp-ed__back { display: none !important; }
