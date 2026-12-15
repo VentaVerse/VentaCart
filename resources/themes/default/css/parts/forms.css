@@ -969,3 +969,27 @@
 .account-table th { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .container-store { max-width: var(--container); padding-inline: var(--gutter); }
 @media (max-width: 767px) { .container-store { padding-inline: var(--gutter-m); } }
+
+/* Checkout actions: under the summary on a desktop, a bar at the foot of the screen below it. */
+.btn-checkout { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; transition: background .2s; }
+.btn-checkout:hover { background: color-mix(in oklab, var(--accent), #000 12%); }
+.btn-checkout-loading { opacity: .7; pointer-events: none; }
+.checkout-currency-note { color: var(--muted); font-size: 12.5px; margin-top: 8px; text-align: right; }
+.checkout-summary-actions { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.checkout-sticky-total { display: none; }
+.checkout-actions-row { display: flex; flex-direction: column-reverse; gap: 10px; }
+.checkout-actions-row .account-btn-secondary { text-align: center; }
+.checkout-action-main { width: 100%; }
+@media (max-width: 1023px) {
+  .checkout-page { margin-bottom: 7rem; }
+  .checkout-summary-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin-top: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -18px rgb(13 18 32 / .25); }
+  .checkout-sticky-total { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
+  .checkout-actions-row { flex-direction: row; align-items: center; }
+  .checkout-actions-row .account-btn-secondary { flex: 0 0 auto; }
+  .checkout-action-main { flex: 1; width: auto; }
+}
+
+/* Order confirmation */
+.section-title--spaced.reveal { text-align: center; }
+.confirmation-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; margin-top: 32px; }
+.confirmation-continue-link { font-weight: 600; color: var(--accent-text); }

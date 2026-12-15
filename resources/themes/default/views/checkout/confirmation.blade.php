@@ -106,7 +106,7 @@
                 <div class="account-card reveal">
                     <div class="text-center mb-4">
                         <p class="text-xs text-[var(--color-text-muted)] mb-1">Order Status</p>
-                        <p class="text-2xl font-bold text-[var(--color-primary)]">{{ strtoupper($statusName) }}</p>
+                        <p class="text-2xl font-bold text-[var(--color-primary)]">{{ $statusName }}</p>
                     </div>
                     <hr class="border-[var(--color-border)] my-4">
                     <div class="text-sm">
@@ -142,7 +142,7 @@
         {{-- Action Buttons --}}
         <div class="confirmation-actions reveal">
             <a href="{{ route('account.orders.show', $order) }}" class="btn-checkout">View order details</a>
-            <a href="{{ route('home') }}" class="confirmation-continue-link">Continue Shopping</a>
+            <a href="{{ route('home') }}" class="confirmation-continue-link">Continue shopping</a>
         </div>
 
     </div>
