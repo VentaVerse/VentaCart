@@ -115,7 +115,7 @@
                         </div>
                     </div>
 
-                    {{-- Inline Address Form (new or edit) — x-if destroys/recreates addressForm on toggle so edit values load fresh --}}
+                    {{-- Inline Address Form (new or edit): x-if destroys/recreates addressForm on toggle so edit values load fresh --}}
                     <template x-if="showNewAddressForm">
                     <div class="account-card mb-6"
                          x-data="addressForm({
