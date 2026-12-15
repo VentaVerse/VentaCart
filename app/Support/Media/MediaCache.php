@@ -11,11 +11,18 @@ use Illuminate\Support\Str;
  * picture centered and never cropped, or, for a small tile that must be filled edge to edge,
  * cropped to the center square (`$cover`). A copy is fresh while it is no older than its
  * original. Channel pushes and existing copies depend on these exact names and bytes.
+ *
+ * Sized WebP copies (sized()) are what pages show: fitted on white in a box, cropped to
+ * fill it, or at a width that keeps the picture's shape. Their names carry the size, so a
+ * page can link one before it exists and the cache folder can be deleted at any time.
  */
 class MediaCache
 {
     /** Tried in order when a size has a byte cap; the first under the cap wins. */
     protected const QUALITIES = [88, 82, 76, 70, 64, 58];
+
+    /** The quality of a sized WebP copy. */
+    protected const WEBP_QUALITY = 82;
 
     /** A capped copy shrinks by 15% a step, but never below this side. */
     protected const MIN_CAPPED_SIDE = 300;
@@ -154,10 +161,70 @@ class MediaCache
         return MediaPath::cacheDir().'/'.$dir.$info['filename'].'-'.$side.'x'.$side.($cover ? 'c' : '').$stamp.'.jpg';
     }
 
+    /**
+     * Where a sized WebP copy of $source lives, worked out without touching the disk:
+     * `name-400x400.webp` fitted on white in a 400 by 400 box, `name-400x400c.webp` cropped
+     * to fill it, and `name-1280w.webp` at a width that keeps the picture's shape.
+     */
+    public static function sizedTarget(string $source, int $width, int $height = 0, bool $crop = false): string
+    {
+        $info = pathinfo($source);
+        $dir = ($info['dirname'] ?? '.') === '.' ? '' : $info['dirname'].'/';
+        $size = $height > 0 ? $width.'x'.$height.($crop ? 'c' : '') : $width.'w';
+
+        return MediaPath::cacheDir().'/'.$dir.$info['filename'].'-'.$size.'.webp';
+    }
+
+    /**
+     * A sized copy's path read back: the original's folder and stem, and the size asked
+     * for. Null for a path that is not one.
+     *
+     * @return array{stem: string, width: int, height: int, crop: bool}|null
+     */
+    public static function parseSized(string $target): ?array
+    {
+        $prefix = MediaPath::cacheDir().'/';
+        if (! str_starts_with($target, $prefix)) {
+            return null;
+        }
+        if (preg_match('/^(.+)-(\d{1,4})(?:x(\d{1,4})(c?)|w)\.webp$/', substr($target, strlen($prefix)), $m) !== 1) {
+            return null;
+        }
+
+        return ['stem' => $m[1], 'width' => (int) $m[2], 'height' => (int) ($m[3] ?? 0), 'crop' => ($m[4] ?? '') === 'c'];
+    }
+
+    /**
+     * The sized copy's path on the media disk, made now when missing or stale. Null when
+     * the source cannot be read safely, is not a picture, or is too large to decode.
+     */
+    public function sized(string $source, int $width, int $height = 0, bool $crop = false): ?string
+    {
+        if ($width < 1 || $height < 0 || MediaPath::readable($source) === null || str_starts_with($source, MediaPath::cacheDir().'/')) {
+            return null;
+        }
+        $absolute = $this->original($source);
+        if ($absolute === null) {
+            return null;
+        }
+
+        $target = static::sizedTarget($source, $width, $height, $crop);
+        if ($this->fresh($target, $source)) {
+            return $target;
+        }
+        if (MediaPath::isLink($target)) {
+            return null;
+        }
+
+        $bytes = $this->sizedWebp($absolute, $width, $height, $crop);
+
+        return $bytes !== null && $this->write($target, $bytes) ? $target : null;
+    }
+
     /** Matches every copy of one file name, marked or not, and no other stem's. */
     public static function copyPattern(string $filename): string
     {
-        return '/^'.preg_quote($filename, '/').'-\d+x\d+c?(-w[0-9a-f]+)?\.jpg$/';
+        return '/^'.preg_quote($filename, '/').'-(\d+x\d+c?(-w[0-9a-f]+)?\.jpg|\d+x\d+c?\.webp|\d+w\.webp)$/';
     }
 
     /** Removes the copies of a file, or the whole cache folder of a folder. */
@@ -228,6 +295,57 @@ class MediaCache
         }
 
         return null;
+    }
+
+    /**
+     * A box is fitted on white, or cropped to fill it; a width alone keeps the picture's
+     * shape and never makes it wider than it is, and keeps its transparency.
+     */
+    protected function sizedWebp(string $absolute, int $width, int $height, bool $crop): ?string
+    {
+        if (! function_exists('imagewebp')) {
+            return null;
+        }
+        $info = $this->header($absolute);
+        $ow = (int) ($info[0] ?? 0);
+        $oh = (int) ($info[1] ?? 0);
+        $cw = $height > 0 ? $width : min($width, $ow);
+        $ch = $height > 0 ? $height : max(1, (int) round($oh * $cw / max(1, $ow)));
+        if ($info === null || ! DecodeMemory::reserve($ow, $oh, $cw * $ch * 4)) {
+            return null;
+        }
+
+        $image = $this->open($absolute);
+        if ($image === null) {
+            return null;
+        }
+
+        $canvas = imagecreatetruecolor($cw, $ch);
+        if ($height > 0) {
+            imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+            $scale = $crop ? max($cw / $ow, $ch / $oh) : min($cw / $ow, $ch / $oh);
+            $w = max(1, (int) round($ow * $scale));
+            $h = max(1, (int) round($oh * $scale));
+            if ($crop) {
+                // The center of the picture, filling the box.
+                $sw = min($ow, (int) round($cw / $scale));
+                $sh = min($oh, (int) round($ch / $scale));
+                imagecopyresampled($canvas, $image, 0, 0, intdiv($ow - $sw, 2), intdiv($oh - $sh, 2), $cw, $ch, $sw, $sh);
+            } else {
+                imagecopyresampled($canvas, $image, intdiv($cw - $w, 2), intdiv($ch - $h, 2), 0, 0, $w, $h, $ow, $oh);
+            }
+        } else {
+            imagealphablending($canvas, false);
+            imagesavealpha($canvas, true);
+            imagefill($canvas, 0, 0, imagecolorallocatealpha($canvas, 0, 0, 0, 127));
+            imagecopyresampled($canvas, $image, 0, 0, 0, 0, $cw, $ch, $ow, $oh);
+        }
+
+        ob_start();
+        imagewebp($canvas, null, static::WEBP_QUALITY);
+        $out = (string) ob_get_clean();
+
+        return $out !== '' ? $out : null;
     }
 
     protected function encode(GdImage $image, ?int $maxBytes): ?string
