@@ -1,8 +1,0 @@
-{
-"cod": "<rect x=\"1\" y=\"1\" width=\"46\" height=\"30\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"16\" r=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M8 10v12M40 10v12\" stroke=\"currentColor\" stroke-width=\"2\"/>",
-"bank": "<rect x=\"1\" y=\"1\" width=\"46\" height=\"30\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M12 13 24 7l12 6M14 14v8M20 14v8M28 14v8M34 14v8M11 24h26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/>",
-"gcash": "<rect x=\"1\" y=\"1\" width=\"46\" height=\"30\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"24\" y=\"20.5\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">GCash</text>",
-"maya": "<rect x=\"1\" y=\"1\" width=\"46\" height=\"30\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"24\" y=\"20.5\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">Maya</text>",
-"visa": "<rect x=\"1\" y=\"1\" width=\"46\" height=\"30\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"24\" y=\"20.5\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"11\" font-weight=\"700\" fill=\"currentColor\">VISA</text>",
-"mastercard": "<rect x=\"1\" y=\"1\" width=\"46\" height=\"30\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><text x=\"24\" y=\"20.5\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"700\" fill=\"currentColor\">MC</text>"
-}

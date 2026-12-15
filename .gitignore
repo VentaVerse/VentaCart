@@ -85,3 +85,7 @@ resources/themes/*/extensions/zz-test-*
 
 # The bundled theme ships its product brief.
 !/resources/themes/xelga/PRODUCT.md
+
+# Themes installed beside the bundled default theme live in their own repositories.
+/resources/themes/*
+!/resources/themes/default/
