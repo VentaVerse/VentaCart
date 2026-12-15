@@ -74,6 +74,7 @@ class HomeSectionRequest extends FormRequest
             HomeSection::TYPE_SLIDER => $this->sliderRules($section),
             HomeSection::TYPE_PRODUCTS => $this->productRules(),
             HomeSection::TYPE_CATEGORIES => $this->categoryRules(),
+            HomeSection::TYPE_BRANDS => $this->brandRules(),
             HomeSection::TYPE_TEXT => ['body' => ['required', 'string', 'max:65000']],
             default => [],
         };
@@ -93,6 +94,8 @@ class HomeSectionRequest extends FormRequest
             'category_id.required' => 'Choose the category to show.',
             'category_ids.max' => 'A row holds at most :max categories.',
             'category_ids.*.exists' => 'One of the picked categories no longer exists.',
+            'brand_ids.max' => 'A row holds at most :max brands.',
+            'brand_ids.*.exists' => 'One of the picked brands no longer exists.',
             'body.required' => 'Write the text to show.',
         ];
     }
@@ -152,6 +155,9 @@ class HomeSectionRequest extends FormRequest
             HomeSection::TYPE_CATEGORIES => [
                 'category_ids' => array_values(array_unique(array_map('intval', $data['category_ids'] ?? []))),
             ],
+            HomeSection::TYPE_BRANDS => [
+                'brand_ids' => array_values(array_unique(array_map('intval', $data['brand_ids'] ?? []))),
+            ],
             // The same rule as every rich text field: raw HTML only for an
             // admin allowed to write code, the allow-list for everyone else.
             HomeSection::TYPE_TEXT => [
@@ -207,5 +213,13 @@ class HomeSectionRequest extends FormRequest
                 $fail('Enter a path on this store starting with / (such as /sale), or a full address starting with https://.');
             }
         };
+    }
+
+    private function brandRules(): array
+    {
+        return [
+            'brand_ids' => ['nullable', 'array', 'max:'.HomeSection::PICKS_MAX],
+            'brand_ids.*' => ['integer', 'distinct', 'exists:brands,id'],
+        ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\HomeSection;
 use App\Models\Setting;
@@ -33,6 +34,9 @@ final class HomePage
     /** The setting that records that a theme's starting list was added, so deleting it all sticks. */
     private const DEFAULTS_GROUP = 'home_page';
 
+    /** The most logos a brand logos row shows when no brands are picked. */
+    public const BRANDS_MAX = 60;
+
     /**
      * The sections to draw, top to bottom. Every section is a plain array with
      * id, type and heading, plus by type:
@@ -41,6 +45,7 @@ final class HomePage
      *   products    source, more_url (a page listing more of them, or null), products
      *               (Collection of Product, ready for product cards)
      *   categories  categories (Collection of Category, each with products_count)
+     *   brands      brands (Collection of Brand: id, name, slug, image)
      *   text        body (HTML, cleaned when it was saved)
      *
      * A section that resolves to nothing (no slides, no products, no
@@ -194,6 +199,7 @@ final class HomePage
             HomeSection::TYPE_SLIDER => self::slider($base, $settings),
             HomeSection::TYPE_PRODUCTS => self::products($base, $settings),
             HomeSection::TYPE_CATEGORIES => self::categories($base, $settings),
+            HomeSection::TYPE_BRANDS => self::brands($base, $settings),
             HomeSection::TYPE_TEXT => self::textBlock($base, $settings),
             default => null,
         };
@@ -285,6 +291,38 @@ final class HomePage
         }
 
         return $categories->isEmpty() ? null : $base + ['categories' => collect($categories->all())];
+    }
+
+    /**
+     * The brands whose logos a brand logos row shows: the picked ones in the
+     * picked order, else every active brand, in the brands' own order. Only
+     * brands with a logo count, since the row is pictures.
+     */
+    private static function brands(array $base, array $settings): ?array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', (array) ($settings['brand_ids'] ?? [])),
+            fn (int $id) => $id > 0
+        )));
+        $ids = array_slice($ids, 0, HomeSection::PICKS_MAX);
+
+        $query = Brand::query()
+            ->where('is_active', true)
+            ->whereNotNull('image')
+            ->where('image', '!=', '');
+
+        if ($ids === []) {
+            $brands = $query->orderBy('sort_order')->orderBy('name')
+                ->limit(self::BRANDS_MAX)
+                ->get(['id', 'name', 'slug', 'image']);
+        } else {
+            $position = array_flip($ids);
+            $brands = $query->whereIn('id', $ids)->get(['id', 'name', 'slug', 'image'])
+                ->sortBy(fn (Brand $brand) => $position[$brand->id])
+                ->values();
+        }
+
+        return $brands->isEmpty() ? null : $base + ['brands' => collect($brands->all())];
     }
 
     private static function textBlock(array $base, array $settings): ?array

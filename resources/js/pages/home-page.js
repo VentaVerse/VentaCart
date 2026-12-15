@@ -1,6 +1,6 @@
 // A section of the home page list (resources/views/admin/storefront/home-page/form.blade.php).
 //
-// Lists the page draws in full (slides, hand-picked products, picked categories) are grown,
+// Lists the page draws in full (slides, hand-picked products, picked categories and brands) are grown,
 // reordered and trimmed here by copying their <template>, so the kit's save bar sees every field
 // from the moment the page loads. A product row's source shows only the fields that source uses.
 // Slide images come from the media library through one bare picker, aimed at the slide whose
@@ -114,7 +114,7 @@ function wireSource() {
     apply();
 }
 
-/** Adds one picked product or category to its list, unless it is there already. */
+/** Adds one picked product, category or brand to its list, unless it is there already. */
 function pick(name, id, label, note = '') {
     const list = listOf(name);
     if (!list || !id) return false;
@@ -137,23 +137,28 @@ function pick(name, id, label, note = '') {
     return true;
 }
 
-function wireCategories() {
-    const select = form.querySelector('[data-category-add]');
-    const button = form.querySelector('[data-category-add-button]');
-    if (!select || !button) return;
+/** Lists filled from a select (categories, brands): the chosen option joins the list with Add. */
+function wirePickAdds() {
+    form.querySelectorAll('[data-pick-add]').forEach((select) => {
+        const name = select.dataset.pickAdd;
+        const button = form.querySelector(`[data-pick-add-button="${name}"]`);
+        if (!button) return;
 
-    // Choosing what to add is not a change to the section.
-    select.addEventListener('input', (event) => event.stopPropagation());
-    select.addEventListener('change', (event) => event.stopPropagation());
+        // Choosing what to add is not a change to the section.
+        select.addEventListener('input', (event) => event.stopPropagation());
+        select.addEventListener('change', (event) => event.stopPropagation());
 
-    button.addEventListener('click', () => {
-        const option = select.selectedOptions[0];
-        if (!option || !option.value) {
-            select.focus();
-            return;
-        }
-        pick('categories', option.value, option.textContent.trim());
-        select.value = '';
+        button.addEventListener('click', () => {
+            const option = select.selectedOptions[0];
+            if (!option || !option.value) {
+                select.focus();
+                return;
+            }
+            const note = option.dataset.note || '';
+            const label = note ? option.textContent.replace(` ${note}`, '').trim() : option.textContent.trim();
+            pick(name, option.value, label, note);
+            select.value = '';
+        });
     });
 }
 
@@ -269,7 +274,7 @@ function wireSlideImages() {
 if (form) {
     wireLists();
     wireSource();
-    wireCategories();
+    wirePickAdds();
     wireProductPicker();
     wireSlideImages();
 }

@@ -1,6 +1,6 @@
 import { $$, reduceMotion } from './util.js';
 
-/** Banner sliders and product rows. */
+/** Banner sliders, product rows and brand logo rows. */
 export function initHome() {
   $$('[data-slider]').forEach((el) => {
     const slides = $$('.slide', el);
@@ -57,5 +57,50 @@ export function initHome() {
     }));
     rail.addEventListener('scroll', update, { passive: true });
     update();
+  });
+
+  // Brand logos: one tile at a time, always, back to the first after the last. Nothing moves
+  // when every logo fits. With animations off the row steps without sliding.
+  $$('[data-logo-row]').forEach((row) => {
+    const sec = row.closest('.sec');
+    const arrows = sec?.querySelector('[data-logo-arrows]');
+    let timer = null;
+    let paused = false;
+
+    const tile = () => {
+      const first = row.firstElementChild;
+      if (!first) return 0;
+      return first.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap || '0');
+    };
+    const overflows = () => row.scrollWidth - row.clientWidth > 4;
+    const atEnd = () => row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+    const step = (dir) => {
+      const behavior = reduceMotion() ? 'auto' : 'smooth';
+      if (dir > 0 && atEnd()) row.scrollTo({ left: 0, behavior });
+      else if (dir < 0 && row.scrollLeft < 4) row.scrollTo({ left: row.scrollWidth, behavior });
+      else row.scrollBy({ left: dir * tile(), behavior });
+    };
+    const stop = () => { clearInterval(timer); timer = null; };
+    const play = () => {
+      stop();
+      if (!paused && overflows()) timer = setInterval(() => step(1), 3000);
+    };
+    const fit = () => {
+      if (arrows) arrows.hidden = !overflows();
+      play();
+    };
+
+    sec?.querySelectorAll('[data-logo-step]').forEach((b) => b.addEventListener('click', () => { step(+b.dataset.logoStep); play(); }));
+    [row, arrows].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('mouseenter', () => { paused = true; stop(); });
+      el.addEventListener('mouseleave', () => { paused = false; play(); });
+      el.addEventListener('focusin', () => { paused = true; stop(); });
+      el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget)) { paused = false; play(); } });
+    });
+    row.addEventListener('touchstart', () => { paused = true; stop(); }, { passive: true });
+    row.addEventListener('touchend', () => { paused = false; play(); }, { passive: true });
+    new ResizeObserver(fit).observe(row);
+    fit();
   });
 }

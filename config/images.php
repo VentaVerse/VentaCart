@@ -21,6 +21,7 @@ return [
         'product_thumb' => ['width' => 120, 'height' => 120, 'crop' => false],
         'cart' => ['width' => 120, 'height' => 120, 'crop' => false],
         'related' => ['width' => 400, 'height' => 400, 'crop' => false],
+        'brand_logo' => ['width' => 200, 'height' => 200, 'crop' => false],
         'admin_thumb' => ['width' => 200, 'height' => 200, 'crop' => false],
     ],
 

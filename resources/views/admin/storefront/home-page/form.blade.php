@@ -1,6 +1,6 @@
 {{-- One section of the home page list, for adding ($section not saved yet) and editing. An
      editor record: Save in the header. The main column holds the heading and the fields of the
-     section's type (slides, where the products come from, the categories, or the text); the side
+     section's type (slides, where the products come from, the categories, the brands, or the text); the side
      column holds whether it shows and its schedule. Lists (slides, hand-picked products, picked
      categories) are drawn here in full and grown or reordered by resources/js/pages/home-page.js,
      so the form's loaded state already holds every field. --}}
@@ -68,6 +68,8 @@
                             @include('admin.storefront.home-page.partials.product-fields')
                         @elseif ($type === 'categories')
                             @include('admin.storefront.home-page.partials.category-fields')
+                        @elseif ($type === 'brands')
+                            @include('admin.storefront.home-page.partials.brand-fields')
                         @elseif ($type === 'text')
                             @php $bodyError = $errors->first('body') ?: null; @endphp
                             <x-ui.field for="f-body" label="Text" required :error="$bodyError" error-id="f-body-error">

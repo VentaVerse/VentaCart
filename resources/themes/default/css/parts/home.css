@@ -85,3 +85,15 @@
   .about-in { grid-template-columns: 1fr; gap: 16px; padding: 28px 22px; border-radius: 20px; }
   .about h2 { font-size: 26px; }
 }
+
+/* Brand logos: square tiles, the logo whole on white; about 8 across on a desktop, 5 on a
+   tablet, 3 on a phone. The row scrolls one tile at a time (js/ui/home.js). */
+.logo-row { --logos: 8; --logo-gap: 16px; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--logos) - 1) * var(--logo-gap)) / var(--logos)); gap: var(--logo-gap); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.logo-row::-webkit-scrollbar { display: none; }
+.logo-row > li { scroll-snap-align: start; }
+.logo-tile { display: grid; place-items: center; aspect-ratio: 1; padding: 14%; border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; transition: border-color .2s, box-shadow .2s; }
+.logo-tile:hover { border-color: var(--line-strong); box-shadow: 0 12px 24px -18px rgb(13 18 32 / .35); }
+.logo-tile img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 1180px) { .logo-row { --logos: 5; } }
+@media (max-width: 767px) { .logo-row { --logos: 3; --logo-gap: 12px; } }
+.row-arrows[hidden] { display: none; }

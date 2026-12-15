@@ -20,13 +20,13 @@
     </ol>
     <p class="hnote" data-repeat-empty="categories" @if ($picked->isNotEmpty()) hidden @endif>None picked: the row shows the store's top-level categories.</p>
     <div class="hadd">
-        <select class="select" id="f-category-add" data-category-add>
+        <select class="select" id="f-category-add" data-pick-add="categories">
             <option value="">Choose a category to add</option>
             @foreach ($categoryOptions as $option)
                 <option value="{{ $option['id'] }}">{{ $option['name'] }}{{ $option['is_active'] ? '' : ' (off)' }}</option>
             @endforeach
         </select>
-        <x-ui.button icon="plus" data-category-add-button>Add</x-ui.button>
+        <x-ui.button icon="plus" data-pick-add-button="categories">Add</x-ui.button>
     </div>
     @if ($picksError)<p class="field__error"><x-ui.icon name="alert" />{{ $picksError }}</p>@endif
     <template data-repeat-template="categories">

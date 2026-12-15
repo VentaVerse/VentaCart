@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Storefront\HomeSectionMoveRequest;
 use App\Http\Requests\Admin\Storefront\HomeSectionProductSearchRequest;
 use App\Http\Requests\Admin\Storefront\HomeSectionRequest;
+use App\Models\Brand;
 use App\Models\HomeSection;
 use App\Models\Product;
 use App\Services\ThemeService;
@@ -159,12 +160,23 @@ class HomePageController extends Controller
             'section' => $section,
             'themeName' => $this->themeName($this->theme()),
             'categoryOptions' => [],
+            'brandOptions' => [],
             'pickedProducts' => collect(),
             'slideUrls' => [],
         ];
 
         if (in_array($section->type, [HomeSection::TYPE_PRODUCTS, HomeSection::TYPE_CATEGORIES], true)) {
             $data['categoryOptions'] = CategoryTree::options();
+        }
+
+        if ($section->type === HomeSection::TYPE_BRANDS) {
+            $data['brandOptions'] = Brand::query()->orderBy('sort_order')->orderBy('name')
+                ->get(['id', 'name', 'image', 'is_active'])
+                ->map(fn (Brand $brand) => [
+                    'id' => (int) $brand->id,
+                    'name' => (string) $brand->name,
+                    'note' => implode(', ', array_filter([$brand->image ? null : 'no logo', $brand->is_active ? null : 'off'])),
+                ])->all();
         }
 
         if ($section->type === HomeSection::TYPE_PRODUCTS) {
@@ -196,6 +208,7 @@ class HomePageController extends Controller
             HomeSection::TYPE_PRODUCTS => ['source' => 'latest', 'limit' => HomeSection::LIMIT_DEFAULT, 'product_ids' => []],
             HomeSection::TYPE_SLIDER => ['slides' => []],
             HomeSection::TYPE_CATEGORIES => ['category_ids' => []],
+            HomeSection::TYPE_BRANDS => ['brand_ids' => []],
             default => [],
         };
     }

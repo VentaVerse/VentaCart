@@ -14,7 +14,7 @@
             <x-ui.button variant="primary" icon="plus" aria-haspopup="true" aria-expanded="false" aria-controls="home-add-menu" data-menu>Add section</x-ui.button>
             <div class="menu" id="home-add-menu" hidden>
                 @foreach (\App\Models\HomeSection::TYPES as $type => $label)
-                    <x-ui.menu-item :href="route('admin.home-page.create', ['type' => $type])" :icon="match ($type) { 'slider' => 'image', 'products' => 'box', 'categories' => 'grid', default => 'file' }">{{ $label }}</x-ui.menu-item>
+                    <x-ui.menu-item :href="route('admin.home-page.create', ['type' => $type])" :icon="match ($type) { 'slider' => 'image', 'products' => 'box', 'categories' => 'grid', 'brands' => 'tag', default => 'file' }">{{ $label }}</x-ui.menu-item>
                 @endforeach
             </div>
         </div>
@@ -49,6 +49,9 @@
                         'categories' => count((array) $section->setting('category_ids', [])) === 0
                             ? 'Top-level categories'
                             : trans_choice('{1} 1 category|[2,*] :count categories', count((array) $section->setting('category_ids', []))),
+                        'brands' => count((array) $section->setting('brand_ids', [])) === 0
+                            ? 'Every brand with a logo'
+                            : trans_choice('{1} 1 brand|[2,*] :count brands', count((array) $section->setting('brand_ids', []))),
                         default => null,
                     };
                     $from = $section->starts_at;

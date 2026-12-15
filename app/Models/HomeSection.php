@@ -30,6 +30,8 @@ class HomeSection extends Model
 
     public const TYPE_CATEGORIES = 'categories';
 
+    public const TYPE_BRANDS = 'brands';
+
     public const TYPE_TEXT = 'text';
 
     /** Type => the name the admin shows, in the order the Add menu lists them. */
@@ -37,6 +39,7 @@ class HomeSection extends Model
         self::TYPE_SLIDER => 'Banner slider',
         self::TYPE_PRODUCTS => 'Product row',
         self::TYPE_CATEGORIES => 'Category row',
+        self::TYPE_BRANDS => 'Brand logos',
         self::TYPE_TEXT => 'Text block',
     ];
 
