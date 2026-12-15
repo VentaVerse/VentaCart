@@ -5,5 +5,6 @@
   "description": "A storefront theme with its own click-to-edit editor: sections, color schemes, matched fonts and eight starting stores.",
   "provider": "Themes\\Xelga\\XelgaServiceProvider",
   "editor": "admin.xelga.editor",
-  "storage": "own"
+  "storage": "own",
+  "links": [{ "label": "Theme panel", "route": "admin.xelga.panel.index" }]
 }

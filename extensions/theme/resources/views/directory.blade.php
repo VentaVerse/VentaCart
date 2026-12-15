@@ -35,6 +35,11 @@
                     $isLive = $slug === $active && $installed;
                     $update = ! empty($meta['update_available']);
                     $editor = ! empty($meta['editor']) && \Illuminate\Support\Facades\Route::has($meta['editor']) ? route($meta['editor']) : null;
+                    // Further admin pages a theme brings ("links" in theme.json: label and route).
+                    $links = collect((array) ($meta['links'] ?? []))
+                        ->filter(fn ($l) => is_array($l) && is_string($l['label'] ?? null) && is_string($l['route'] ?? null) && \Illuminate\Support\Facades\Route::has($l['route']))
+                        ->map(fn ($l) => [mb_substr($l['label'], 0, 40), route($l['route'])])
+                        ->values();
                     [$state, $word] = match (true) {
                         $isLive => ['good', 'Live'],
                         $installed => ['neutral', 'Installed'],
@@ -93,6 +98,11 @@
                                 <x-ui.row-menu :label="'More for '.$meta['name']" :id="'theme-menu-'.$slug">
                                     @if ($editor && ! $isLive)
                                         <x-ui.menu-item icon="pencil" :href="$editor">Edit</x-ui.menu-item>
+                                    @endif
+                                    @foreach ($links as [$linkLabel, $linkUrl])
+                                        <x-ui.menu-item icon="layers" :href="$linkUrl">{{ $linkLabel }}</x-ui.menu-item>
+                                    @endforeach
+                                    @if (($editor && ! $isLive) || $links->isNotEmpty())
                                         <hr class="menu__sep">
                                     @endif
                                     <form method="POST" action="{{ route('admin.theme.package.uninstall') }}">
