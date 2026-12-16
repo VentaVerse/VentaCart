@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The storefront currency selector sets a plain (JS) `currency` cookie, so
         // it must be exempt from Laravel's cookie encryption or it can't be read.
-        $middleware->encryptCookies(except: ['currency']);
+        $middleware->encryptCookies(except: [\App\Services\ThemeService::CURRENCY_COOKIE]);
 
         $middleware->alias([
             'customer.auth' => \App\Http\Middleware\CustomerAuthenticated::class,

@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\Cache;
 class ThemeService
 {
     /**
+     * Holds the currency a shopper chose. A theme's script writes it, unencrypted. The name is the
+     * store's own: cookies are shared by everything on a domain, and one another app left under a
+     * common name such as "currency" can be closed to scripts, so the choice would never stick.
+     */
+    public const CURRENCY_COOKIE = 'ventacart_currency';
+
+    /**
      * The slug the first theme shipped under.
      *
      * @deprecated Read bundled() instead. Kept with its original value for
@@ -346,7 +353,7 @@ class ThemeService
 
     /**
      * The currency the shopper is currently viewing prices in: the one named by
-     * the `currency` cookie (if still enabled), otherwise the store default.
+     * the CURRENCY_COOKIE cookie (if still enabled), otherwise the store default.
      * Memoized per request. Display-only — orders are still charged in the base
      * (default) currency.
      */
@@ -357,7 +364,7 @@ class ThemeService
         }
 
         $currencies = $this->getActiveCurrencies();
-        $code = request()?->cookie('currency');
+        $code = request()?->cookie(self::CURRENCY_COOKIE);
         $match = $code ? $currencies->firstWhere('code', $code) : null;
 
         return $this->activeCurrency = $match ?: $this->getDefaultCurrency();

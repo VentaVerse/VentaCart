@@ -52,7 +52,7 @@ class StoreCurrencyTest extends TestCase
 
     public function test_the_order_pages_print_the_store_currency_unconverted(): void
     {
-        $this->actingAs($this->customer, 'customer')->withUnencryptedCookie('currency', 'EUR');
+        $this->actingAs($this->customer, 'customer')->withUnencryptedCookie(ThemeService::CURRENCY_COOKIE, 'EUR');
 
         foreach ([
             route('checkout.confirmation', $this->order->id),
@@ -77,7 +77,7 @@ class StoreCurrencyTest extends TestCase
     {
         Route::middleware('web')->get('/testing/active-currency', fn () => (string) app(ThemeService::class)->getActiveCurrency()?->code . ' ' . money(10));
 
-        $this->withUnencryptedCookie('currency', 'EUR')->get('/testing/active-currency')->assertOk()->assertSeeText('EUR EUR 5.00');
+        $this->withUnencryptedCookie(ThemeService::CURRENCY_COOKIE, 'EUR')->get('/testing/active-currency')->assertOk()->assertSeeText('EUR EUR 5.00');
     }
 
     public function test_a_currency_the_store_does_not_offer_falls_back_to_the_default(): void
@@ -87,7 +87,7 @@ class StoreCurrencyTest extends TestCase
 
         foreach (['GBP', 'XYZ', '<b>'] as $code) {
             $this->app->forgetInstance(ThemeService::class);
-            $this->withUnencryptedCookie('currency', $code)->get('/testing/active-currency')->assertOk()->assertSeeText('USD $10.00');
+            $this->withUnencryptedCookie(ThemeService::CURRENCY_COOKIE, $code)->get('/testing/active-currency')->assertOk()->assertSeeText('USD $10.00');
         }
     }
 
@@ -103,5 +103,24 @@ class StoreCurrencyTest extends TestCase
             $this->assertStringNotContainsString('₱', $text, $file->getRelativePathname() . ' prints a hardcoded peso.');
             $this->assertDoesNotMatchRegularExpression('/[\'"]PHP[\'"]/', $text, $file->getRelativePathname() . ' names a hardcoded currency code.');
         }
+    }
+
+    public function test_a_currency_cookie_another_app_left_on_the_domain_is_not_the_shoppers_choice(): void
+    {
+        Route::middleware('web')->get('/testing/active-currency', fn () => (string) app(ThemeService::class)->getActiveCurrency()?->code . ' ' . money(10));
+
+        $this->withUnencryptedCookies(['currency' => 'EUR'])->get('/testing/active-currency')->assertOk()->assertSeeText('USD $10.00');
+        $this->app->forgetInstance(ThemeService::class);
+        $this->withUnencryptedCookies(['currency' => 'USD', ThemeService::CURRENCY_COOKIE => 'EUR'])->get('/testing/active-currency')->assertOk()->assertSeeText('EUR EUR 5.00');
+    }
+
+    public function test_the_default_theme_writes_the_cookie_the_store_reads(): void
+    {
+        $script = resource_path('themes/default/js/ui/header.js');
+        if (! is_file($script)) {
+            $this->markTestSkipped('The default theme is not here.');
+        }
+
+        $this->assertStringContainsString('`' . ThemeService::CURRENCY_COOKIE . '=', (string) file_get_contents($script));
     }
 }
