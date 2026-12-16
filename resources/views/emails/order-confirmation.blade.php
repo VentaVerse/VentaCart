@@ -22,7 +22,7 @@
                     <tr>
                         <td style="background-color: #1a1a1a; border-bottom: 2px solid {{ $primaryColor }}; padding: 32px 40px; text-align: center;">
                             @if ($storeLogo)
-                                <img src="{{ url('/storage/' . $storeLogo) }}" alt="{{ $storeName }}" style="max-height: 48px; max-width: 240px; margin-bottom: 8px;">
+                                <img src="{{ url(storage_url($storeLogo)) }}" alt="{{ $storeName }}" style="max-height: 48px; max-width: 240px; margin-bottom: 8px;">
                             @else
                                 <h1 style="margin: 0 0 8px 0; font-size: 28px; font-weight: 700; letter-spacing: 1px; color: #ffffff;">
                                     {{ $storeName }}
@@ -135,7 +135,7 @@
                                                 </table>
                                                 @if ($bankAcct->qr_image)
                                                     <div style="margin-top: 12px; text-align: center;">
-                                                        <img src="{{ url('/storage/' . $bankAcct->qr_image) }}" alt="QR Code" style="width: 100%; max-width: 240px; height: auto; border-radius: 6px; display: inline-block;">
+                                                        <img src="{{ url(storage_url($bankAcct->qr_image)) }}" alt="QR Code" style="width: 100%; max-width: 240px; height: auto; border-radius: 6px; display: inline-block;">
                                                     </div>
                                                 @endif
                                             @endif

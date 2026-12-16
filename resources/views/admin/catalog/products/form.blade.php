@@ -121,6 +121,7 @@
     $pageData = [
         'types' => $existingTypes,
         'variations' => $existingVariants,
+        'refused' => \App\Support\RefusedProductForm::was(),
         'basePrice' => old('price', $product?->price ?? 0),
         'storeSymbol' => $storeSymbol,
         'rowErrors' => (object) $variationErrors,

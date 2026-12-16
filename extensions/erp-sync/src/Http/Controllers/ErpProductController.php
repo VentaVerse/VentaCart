@@ -823,7 +823,7 @@ class ErpProductController extends Controller
             'is_active' => (bool) $variant->is_active,
             // Absolute, so the ERP can fetch it and hand the same value back
             // on the next push without us re-downloading our own file.
-            'image' => $variant->image ? Storage::disk('public')->url($variant->image) : null,
+            'image' => $variant->image ? url(storage_url($variant->image)) : null,
             'image_path' => $variant->image,
         ];
     }

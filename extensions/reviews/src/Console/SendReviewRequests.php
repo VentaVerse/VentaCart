@@ -110,7 +110,7 @@ class SendReviewRequests extends Command
                 // Get product image
                 $productImage = $product->images->first();
                 $productImageUrl = $productImage
-                    ? asset('storage/' . $productImage->path)
+                    ? asset(storage_url($productImage->path))
                     : '';
 
                 // Send review request email

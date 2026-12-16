@@ -20,7 +20,7 @@
                     <tr>
                         <td style="background-color: #1a1a1a; border-bottom: 2px solid {{ $primaryColor }}; padding: 32px 40px; text-align: center;">
                             @if ($storeLogo)
-                                <img src="{{ url('/storage/' . $storeLogo) }}" alt="{{ $storeName }}" style="max-height: 48px; max-width: 240px;">
+                                <img src="{{ url(storage_url($storeLogo)) }}" alt="{{ $storeName }}" style="max-height: 48px; max-width: 240px;">
                             @else
                                 <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: 1px; color: #ffffff;">
                                     {{ $storeName }}

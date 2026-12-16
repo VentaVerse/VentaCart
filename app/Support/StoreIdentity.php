@@ -193,7 +193,7 @@ class StoreIdentity
             return null;
         }
 
-        return asset('storage/' . $path);
+        return asset(storage_url($path));
     }
 
     /** Test seam: forget the per-request memo. */

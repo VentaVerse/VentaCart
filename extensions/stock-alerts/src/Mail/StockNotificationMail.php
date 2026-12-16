@@ -30,7 +30,7 @@ class StockNotificationMail extends Mailable
             'product_url' => route('product.show', $product->slug),
             'variant_name' => $variant ? ' (' . $variant->name . ')' : '',
             'product_image' => $product->images->first()
-                ? asset('storage/' . $product->images->first()->path)
+                ? asset(storage_url($product->images->first()->path))
                 : '',
             'store_name' => \App\Support\StoreIdentity::name(),
         ];

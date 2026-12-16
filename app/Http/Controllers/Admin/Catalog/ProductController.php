@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Catalog;
 
 use App\Support\Images\ImageCache;
+use App\Support\RefusedProductForm;
 use App\Support\RelatedProducts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkSelectionRequest;
@@ -134,6 +135,7 @@ class ProductController extends Controller
             ...$this->pricingView(null),
             'existingImages' => [],
             'pimToken' => (string) Str::uuid(),
+            ...$this->submittedRows(),
         ]);
     }
 
@@ -269,7 +271,18 @@ class ProductController extends Controller
         return view('admin.catalog.products.form', [
             ...compact('product', 'categories', 'customerGroups', 'tags', 'existingTypes', 'existingVariants', 'existingImages', 'pimToken', 'attributeGroups', 'attributeValues'),
             ...$this->pricingView($product),
+            ...$this->submittedRows(),
         ]);
+    }
+
+    /** After a refused save: the Variations and photos as submitted, in place of the stored ones. */
+    private function submittedRows(): array
+    {
+        return RefusedProductForm::was() ? [
+            'existingTypes' => RefusedProductForm::types(),
+            'existingVariants' => RefusedProductForm::variations(),
+            'existingImages' => RefusedProductForm::images(),
+        ] : [];
     }
 
     public function update(Request $request, Product $product)

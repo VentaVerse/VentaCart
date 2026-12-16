@@ -62,7 +62,9 @@ function productForm() {
         pickingFor: null,
 
         init() {
-            if (this.variationTypes.length > 0) {
+            // The rows are drawn as given: a combination that was removed stays removed. They are only
+            // made here when the types came without any.
+            if (this.variationTypes.length > 0 && this.variations.length === 0 && !d.refused) {
                 this.generateCombinations();
             }
             // Rows that lack a sign or an amount get the defaults.
