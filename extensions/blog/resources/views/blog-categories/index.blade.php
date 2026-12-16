@@ -5,7 +5,7 @@
     $total = $categories->count();
     $line = match ($total) { 0 => null, 1 => '1 category.', default => $total.' categories.' };
 @endphp
-<x-admin.page title="Blog categories" :line="$line" :trail="[['Blog posts', route('admin.blog.index')]]" :styles="['resources/css/pages/content.css']">
+<x-admin.page title="Blog categories" :line="$line" :styles="['resources/css/pages/content.css']">
     @if ($total > 0)
         <x-slot:actions>
             <x-ui.button variant="primary" icon="plus" :href="route('admin.blog-categories.create')">New category</x-ui.button>

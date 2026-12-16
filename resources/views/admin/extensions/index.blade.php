@@ -7,10 +7,9 @@
      On a phone the category, version and status sit under the name. --}}
 @php
     $tones = ['success' => 'good', 'warning' => 'warn', 'danger' => 'bad', 'neutral' => 'neutral'];
-    $trail = $heading !== 'Extensions' ? [['Extensions', route('admin.extensions.index')]] : [];
     $mayUpload = auth()->user()?->isSuperAdmin() || auth()->user()?->hasPermission('extensions.upload');
 @endphp
-<x-admin.page :title="$heading" :line="$standing" :trail="$trail">
+<x-admin.page :title="$heading" :line="$standing">
     @if ($mayUpload)
         <x-slot:actions>
             <x-ui.button icon="upload" :href="route('admin.extensions.upload')">Upload</x-ui.button>

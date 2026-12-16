@@ -68,7 +68,7 @@
         @if ($vBack !== null)
             <div class="phead">
                 <div class="phead__body">
-                    <a class="phead__back" href="{{ $vBack[1] }}"><x-ui.icon name="chevron-left" />{{ $vBack[0] }}</a>
+                    <a class="phead__back" href="{{ $vBack[1] }}" data-back><x-ui.icon name="arrow-left" />{{ $vBack[0] }}</a>
                     <h1 class="phead__title">{{ $vHeading }}</h1>
                     @if (filled($line))<p class="phead__line">{{ $line }}</p>@endif
                 </div>

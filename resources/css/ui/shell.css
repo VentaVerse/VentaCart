@@ -256,9 +256,15 @@ input, textarea { caret-color: var(--ink); }
 .phead__trail li + li::before { content: "/"; margin-right: 6px; color: var(--line-2); }
 .phead__trail a { border-radius: 4px; }
 .phead__trail a:hover { color: var(--ink); }
-.phead__back { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-small); color: var(--ink-3); margin-bottom: 6px; border-radius: 4px; }
-.phead__back:hover { color: var(--ink); }
-.phead__back .icon { width: 14px; height: 14px; }
+.phead__back {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  height: var(--control-h-row); margin-bottom: 10px; padding: 0 12px 0 9px;
+  border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface);
+  font-size: var(--text-small); font-weight: var(--w-label); color: var(--ink); white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease);
+}
+.phead__back:hover { background: var(--hover); }
+.phead__back .icon { width: 16px; height: 16px; flex: none; }
 .phead__title {
   margin: 0;
   font-size: var(--text-page); font-weight: var(--w-title);
@@ -279,6 +285,7 @@ input, textarea { caret-color: var(--ink); }
 @media (max-width: 719px) {
   .phead { flex-direction: column; gap: 12px; }
   .phead__acts { flex-wrap: wrap; }
+  .phead__back { height: var(--hit-touch); padding: 0 16px 0 12px; }
 }
 
 /* framed mode: an admin page shown inside another admin page */
