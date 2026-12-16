@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin\Storefront;
 
 use App\Models\HomeSection;
+use App\Support\Images\BannerSize;
 use App\Support\HomePage;
 use App\Support\Media\MediaImage;
 use App\Support\RichText;
@@ -42,13 +43,15 @@ class HomeSectionRequest extends FormRequest
             $merge[$field] = $trim($this->input($field));
         }
 
-        // Rows the form drew but left blank (a new slide with nothing chosen
-        // yet) are not slides.
-        if (is_array($this->input('slides'))) {
-            $merge['slides'] = array_values(array_filter(
-                array_map(fn ($slide) => is_array($slide) ? array_map($trim, $slide) : $slide, $this->input('slides')),
-                fn ($slide) => ! is_array($slide) || array_filter($slide, fn ($v) => $v !== null && $v !== '') !== []
-            ));
+        // Rows the form drew but left blank (a new slide or banner with
+        // nothing chosen yet) are not slides or banners.
+        foreach (['slides', 'banners'] as $list) {
+            if (is_array($this->input($list))) {
+                $merge[$list] = array_values(array_filter(
+                    array_map(fn ($item) => is_array($item) ? array_map($trim, $item) : $item, $this->input($list)),
+                    fn ($item) => ! is_array($item) || array_filter($item, fn ($v) => $v !== null && $v !== '') !== []
+                ));
+            }
         }
 
         $this->merge($merge);
@@ -71,7 +74,8 @@ class HomeSectionRequest extends FormRequest
         }
 
         return $rules + match ($type) {
-            HomeSection::TYPE_SLIDER => $this->sliderRules($section),
+            HomeSection::TYPE_SLIDER => $this->bannerRules('slides', 1, HomeSection::SLIDES_MAX, $section) + BannerSize::rules(),
+            HomeSection::TYPE_BANNERS => $this->bannerRules('banners', HomeSection::BANNERS_MIN, HomeSection::BANNERS_MAX, $section) + BannerSize::rules(),
             HomeSection::TYPE_PRODUCTS => $this->productRules(),
             HomeSection::TYPE_CATEGORIES => $this->categoryRules(),
             HomeSection::TYPE_BRANDS => $this->brandRules(),
@@ -88,6 +92,10 @@ class HomeSectionRequest extends FormRequest
             'slides.min' => 'Add at least one slide.',
             'slides.max' => 'A slider holds at most :max slides.',
             'slides.*.image.required' => 'Choose an image for this slide.',
+            'banners.required' => 'Add '.HomeSection::BANNERS_MIN.' or '.HomeSection::BANNERS_MAX.' banners.',
+            'banners.min' => 'Add '.HomeSection::BANNERS_MIN.' or '.HomeSection::BANNERS_MAX.' banners.',
+            'banners.max' => 'A banner row holds at most :max banners.',
+            'banners.*.image.required' => 'Choose an image for this banner.',
             'product_ids.required' => 'Pick at least one product.',
             'product_ids.max' => 'A row holds at most :max hand-picked products.',
             'product_ids.*.exists' => 'One of the picked products no longer exists.',
@@ -109,6 +117,10 @@ class HomeSectionRequest extends FormRequest
             'slides.*.text' => 'slide text',
             'slides.*.link' => 'slide link',
             'slides.*.button' => 'button label',
+            'banners.*.heading' => 'banner heading',
+            'banners.*.text' => 'banner text',
+            'banners.*.link' => 'banner link',
+            'banners.*.button' => 'button label',
         ];
     }
 
@@ -137,13 +149,8 @@ class HomeSectionRequest extends FormRequest
     private function settingsFor(string $type, array $data): array
     {
         return match ($type) {
-            HomeSection::TYPE_SLIDER => ['slides' => array_map(fn (array $slide) => [
-                'image' => $slide['image'],
-                'heading' => ($slide['heading'] ?? null) ?: null,
-                'text' => ($slide['text'] ?? null) ?: null,
-                'link' => ($slide['link'] ?? null) ?: null,
-                'button' => ($slide['button'] ?? null) ?: null,
-            ], array_values($data['slides'] ?? []))],
+            HomeSection::TYPE_SLIDER => ['slides' => $this->bannerItems($data['slides'] ?? [])] + $this->bannerSize($data),
+            HomeSection::TYPE_BANNERS => ['banners' => $this->bannerItems($data['banners'] ?? [])] + $this->bannerSize($data),
             HomeSection::TYPE_PRODUCTS => [
                 'source' => $data['source'],
                 'limit' => (int) ($data['limit'] ?? HomeSection::LIMIT_DEFAULT),
@@ -167,23 +174,45 @@ class HomeSectionRequest extends FormRequest
         };
     }
 
-    private function sliderRules(?HomeSection $section): array
+    /**
+     * A slider's slides or a banner row's banners: each an image from the
+     * media library, with words and a link.
+     */
+    private function bannerRules(string $list, int $min, int $max, ?HomeSection $section): array
     {
         // Images the section already holds pass even if the library has
         // since stopped listing them, as other image fields allow.
         $held = $section instanceof HomeSection
-            ? array_values(array_filter(array_column((array) $section->setting('slides', []), 'image'), 'is_string'))
+            ? array_values(array_filter(array_column((array) $section->setting($list, []), 'image'), 'is_string'))
             : [];
 
         return [
-            'slides' => ['required', 'array', 'min:1', 'max:'.HomeSection::SLIDES_MAX],
-            'slides.*' => ['array:image,heading,text,link,button'],
-            'slides.*.image' => ['required', 'string', 'max:255', new MediaImage($held)],
-            'slides.*.heading' => ['nullable', 'string', 'max:120'],
-            'slides.*.text' => ['nullable', 'string', 'max:300'],
-            'slides.*.link' => ['nullable', 'string', 'max:2048', $this->linkRule()],
-            'slides.*.button' => ['nullable', 'string', 'max:40'],
+            $list => ['required', 'array', 'min:'.$min, 'max:'.$max],
+            $list.'.*' => ['array:image,heading,text,link,button'],
+            $list.'.*.image' => ['required', 'string', 'max:255', new MediaImage($held)],
+            $list.'.*.heading' => ['nullable', 'string', 'max:120'],
+            $list.'.*.text' => ['nullable', 'string', 'max:300'],
+            $list.'.*.link' => ['nullable', 'string', 'max:2048', $this->linkRule()],
+            $list.'.*.button' => ['nullable', 'string', 'max:40'],
         ];
+    }
+
+    /** @return list<array{image: string, heading: ?string, text: ?string, link: ?string, button: ?string}> */
+    private function bannerItems(array $items): array
+    {
+        return array_map(fn (array $item) => [
+            'image' => $item['image'],
+            'heading' => ($item['heading'] ?? null) ?: null,
+            'text' => ($item['text'] ?? null) ?: null,
+            'link' => ($item['link'] ?? null) ?: null,
+            'button' => ($item['button'] ?? null) ?: null,
+        ], array_values($items));
+    }
+
+    /** @return array{width: int, height: int} */
+    private function bannerSize(array $data): array
+    {
+        return ['width' => (int) $data['width'], 'height' => (int) $data['height']];
     }
 
     private function productRules(): array

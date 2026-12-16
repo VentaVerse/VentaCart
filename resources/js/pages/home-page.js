@@ -3,8 +3,9 @@
 // Lists the page draws in full (slides, hand-picked products, picked categories and brands) are grown,
 // reordered and trimmed here by copying their <template>, so the kit's save bar sees every field
 // from the moment the page loads. A product row's source shows only the fields that source uses.
-// Slide images come from the media library through one bare picker, aimed at the slide whose
-// button opened it. Every real change raises input on the form so the save bar follows.
+// Slide and banner images come from the media library through one bare picker, aimed at the
+// item whose button opened it, and each shows the size it is drawn at. Every real change raises
+// input on the form so the save bar follows.
 
 const form = document.querySelector('form[data-home-section]');
 
@@ -240,35 +241,66 @@ function wireProductPicker() {
     });
 }
 
-function wireSlideImages() {
-    const picker = form.querySelector('[data-media-picker="__slide_image"]');
+/** The banner size and each photo's own size: a smaller photo is marked too small. */
+function bannerSize() {
+    const width = Number(form.querySelector('[data-banner-width]')?.value || 0);
+    const height = Number(form.querySelector('[data-banner-height]')?.value || 0);
+    return { width, height };
+}
+
+function markSize(item) {
+    const { width, height } = bannerSize();
+    const input = item.querySelector('[data-banner-image]');
+    const target = item.querySelector('[data-banner-target]');
+    const small = item.querySelector('[data-banner-small]');
+    if (target) target.textContent = width && height ? `${width} x ${height}` : '';
+    if (!input || !small) return;
+    const pw = Number(input.dataset.photoWidth || 0);
+    const ph = Number(input.dataset.photoHeight || 0);
+    const tooSmall = input.value !== '' && pw > 0 && ph > 0 && (pw < width || ph < height);
+    small.textContent = tooSmall ? `${pw} x ${ph}, too small` : '';
+    small.hidden = !tooSmall;
+}
+
+function wireBannerImages() {
+    const picker = form.querySelector('[data-media-picker="__banner_image"]');
     if (!picker) return;
-    let slide = null;
+    let item = null;
+    const markAll = () => form.querySelectorAll('[data-banner-image]').forEach((input) => markSize(input.closest('[data-repeat-item]')));
 
     form.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-slide-pick]');
+        const button = event.target.closest('[data-banner-pick]');
         if (!button) return;
-        slide = button.closest('[data-repeat-item]');
+        item = button.closest('[data-repeat-item]');
         picker.dispatchEvent(new CustomEvent('media:open', { detail: { from: button } }));
     });
 
     picker.addEventListener('media:picked', (event) => {
-        // The picker's own nudge to the form came before the slide holds the path; the input
+        // The picker's own nudge to the form came before the item holds the path; the input
         // raised at the end of this handler carries the real change.
         const path = event.detail?.paths?.[0] || '';
         const file = event.detail?.files?.[0] || null;
-        if (!slide || !path) return;
+        if (!item || !path) return;
 
-        slide.querySelector('[data-slide-image]').value = path;
-        const thumb = slide.querySelector('[data-slide-thumb]');
+        const input = item.querySelector('[data-banner-image]');
+        input.value = path;
+        input.dataset.photoWidth = file?.width ? String(file.width) : '';
+        input.dataset.photoHeight = file?.height ? String(file.height) : '';
+        const thumb = item.querySelector('[data-banner-thumb]');
         thumb.src = file?.thumb || file?.url || '';
         thumb.hidden = thumb.src === '';
-        slide.querySelector('[data-slide-none]').hidden = !thumb.hidden;
-        const button = slide.querySelector('[data-slide-pick]');
+        item.querySelector('[data-banner-none]').hidden = !thumb.hidden;
+        const button = item.querySelector('[data-banner-pick]');
         if (button) button.lastChild.textContent = 'Change image';
-        slide = null;
+        markSize(item);
+        item = null;
         touch();
     });
+
+    form.querySelectorAll('[data-banner-width], [data-banner-height]').forEach((input) => input.addEventListener('input', markAll));
+    // A banner added from the template shows the size too.
+    form.addEventListener('click', (event) => { if (event.target.closest('[data-repeat-add]')) markAll(); });
+    markAll();
 }
 
 if (form) {
@@ -276,5 +308,5 @@ if (form) {
     wireSource();
     wirePickAdds();
     wireProductPicker();
-    wireSlideImages();
+    wireBannerImages();
 }

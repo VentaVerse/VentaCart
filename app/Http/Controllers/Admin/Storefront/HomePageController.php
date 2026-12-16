@@ -11,6 +11,7 @@ use App\Models\HomeSection;
 use App\Models\Product;
 use App\Services\ThemeService;
 use App\Support\CategoryTree;
+use App\Support\Images\BannerSize;
 use App\Support\Media\MediaUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -163,6 +164,7 @@ class HomePageController extends Controller
             'brandOptions' => [],
             'pickedProducts' => collect(),
             'slideUrls' => [],
+            'photoSizes' => [],
         ];
 
         if (in_array($section->type, [HomeSection::TYPE_PRODUCTS, HomeSection::TYPE_CATEGORIES], true)) {
@@ -189,13 +191,24 @@ class HomePageController extends Controller
                 ->values();
         }
 
-        if ($section->type === HomeSection::TYPE_SLIDER) {
-            foreach ((array) $section->setting('slides', []) as $slide) {
-                $path = is_array($slide) ? ($slide['image'] ?? null) : null;
+        // A slider's slides and a banner row's banners: each photo's preview and its own size,
+        // for the size label beside it. After a failed save, what was sent.
+        $list = match ($section->type) {
+            HomeSection::TYPE_SLIDER => 'slides',
+            HomeSection::TYPE_BANNERS => 'banners',
+            default => null,
+        };
+        if ($list !== null) {
+            $items = old($list, $section->setting($list, []));
+            $paths = [];
+            foreach ((array) $items as $item) {
+                $path = is_array($item) ? ($item['image'] ?? null) : null;
                 if (is_string($path) && $path !== '') {
+                    $paths[] = $path;
                     $data['slideUrls'][$path] = MediaUrl::for($path);
                 }
             }
+            $data['photoSizes'] = BannerSize::measure($paths);
         }
 
         return $data;
@@ -206,7 +219,8 @@ class HomePageController extends Controller
     {
         return match ($type) {
             HomeSection::TYPE_PRODUCTS => ['source' => 'latest', 'limit' => HomeSection::LIMIT_DEFAULT, 'product_ids' => []],
-            HomeSection::TYPE_SLIDER => ['slides' => []],
+            HomeSection::TYPE_SLIDER => ['slides' => []] + BannerSize::defaults(HomeSection::TYPE_SLIDER),
+            HomeSection::TYPE_BANNERS => ['banners' => []] + BannerSize::defaults(HomeSection::TYPE_BANNERS),
             HomeSection::TYPE_CATEGORIES => ['category_ids' => []],
             HomeSection::TYPE_BRANDS => ['brand_ids' => []],
             default => [],

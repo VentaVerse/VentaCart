@@ -1,16 +1,24 @@
 {{-- Banner slider: pictures from the media library, each with an optional heading, text and link. --}}
-@php $vSlides = array_values(array_filter($section['slides'] ?? [], fn ($s) => ! empty($s['image']))); @endphp
+@php
+    $vSlides = array_values(array_filter($section['slides'] ?? [], fn ($s) => ! empty($s['image'])));
+    // A slider with a size keeps its shape on every screen; one saved before sliders had a size
+    // draws at the height it always had.
+    $vSize = $section['size'] ?? null;
+@endphp
 @if ($vSlides)
     <section class="hero-wrap" @if (! empty($section['heading'])) aria-label="{{ $section['heading'] }}" @else aria-label="Featured" @endif>
         <div class="wrap">
-            <div class="hero" data-slider aria-roledescription="carousel">
+            <div class="hero @if ($vSize) is-sized @endif" data-slider aria-roledescription="carousel" @if ($vSize) style="--banner-ratio: {{ (int) $vSize['width'] }} / {{ (int) $vSize['height'] }}" @endif>
                 @foreach ($vSlides as $vI => $vSlide)
                     @php
                         $vLink = \App\Support\SafeInput::link((string) ($vSlide['link'] ?? ''));
                         $vCopy = ! empty($vSlide['heading']) || ! empty($vSlide['text']);
                     @endphp
                     <div class="slide @if ($vI === 0) is-on @endif @if ($vCopy) has-copy @endif" @if ($vI > 0) aria-hidden="true" @endif aria-roledescription="slide" aria-label="{{ $vI + 1 }} of {{ count($vSlides) }}">
-                        <img class="slide-img" src="{{ \App\Support\Images\ImageCache::widthUrl($vSlide['image'], 1440) }}" srcset="{{ \App\Support\Images\ImageCache::widthSrcset($vSlide['image']) }}" sizes="(max-width: 1360px) 100vw, 1300px" alt="{{ $vCopy ? '' : ($vSlide['heading'] ?? '') }}" @if ($vI === 0) fetchpriority="high" @else loading="lazy" @endif>
+                        @include('home.partials.banner-picture', [
+                            'vItem' => $vSlide, 'vClass' => 'slide', 'vSizes' => '(max-width: 1360px) 100vw, 1300px',
+                            'vAlt' => $vCopy ? '' : ($vSlide['heading'] ?? ''), 'vEager' => $vI === 0,
+                        ])
                         @if ($vLink !== '' && ! $vCopy)
                             <a class="slide-hit" href="{{ $vLink }}" @if ($vI > 0) tabindex="-1" @endif><span class="sr">{{ $vSlide['button'] ?? 'Shop now' }}</span></a>
                         @endif
