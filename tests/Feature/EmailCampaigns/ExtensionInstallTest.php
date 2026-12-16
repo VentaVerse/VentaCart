@@ -29,7 +29,8 @@ class ExtensionInstallTest extends TestCase
         app(ExtensionManager::class)->install('email-campaigns');
 
         $this->assertTrue(Schema::hasTable('email_campaigns'));
-        $this->assertTrue(Schema::hasTable('email_campaign_templates'));
+        // Saved templates are no longer used; an empty table does not stay behind.
+        $this->assertFalse(Schema::hasTable('email_campaign_templates'));
     }
 
     public function test_its_nav_pointer_appears_only_once_installed(): void
@@ -40,5 +41,19 @@ class ExtensionInstallTest extends TestCase
         app(ExtensionManager::class)->bootEnabled();
 
         $this->assertTrue(\Illuminate\Support\Facades\Route::has('admin.email-campaigns.index'));
+    }
+
+    public function test_a_templates_table_that_holds_rows_is_left_alone(): void
+    {
+        Schema::create('email_campaign_templates', function ($table) {
+            $table->id();
+            $table->string('name', 128);
+        });
+        \Illuminate\Support\Facades\DB::table('email_campaign_templates')->insert(['name' => 'Kept']);
+
+        app(ExtensionManager::class)->install('email-campaigns');
+
+        $this->assertTrue(Schema::hasTable('email_campaign_templates'));
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('email_campaign_templates')->count());
     }
 }

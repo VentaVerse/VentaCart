@@ -31,6 +31,8 @@ class MediaServiceProvider extends ServiceProvider
             $references->register(ColumnReference::path('categories', 'image', 'categories'));
             $references->register(ColumnReference::path('brands', 'image', 'brands'));
             $references->register(ColumnReference::json('nav_menu_items', 'config', 'menus'));
+            // Home page sliders keep their slide images in the section's settings.
+            $references->register(ColumnReference::json('home_sections', 'settings', 'home page'));
             // Theme settings of type media and images, and any other setting holding a library path.
             $references->register(ColumnReference::json('settings', 'value', 'settings'));
             $references->register(ColumnReference::path('blog_posts', 'featured_image', 'blog posts'));
@@ -62,5 +64,9 @@ class MediaServiceProvider extends ServiceProvider
         }
 
         Event::listen(MediaMoved::class, [KeepStorefrontSettingsInStep::class, 'moved']);
+        // A move rewrites the stored paths in place; the cached home page list must follow.
+        Event::listen(MediaMoved::class, function (): void {
+            \App\Support\HomePage::forget();
+        });
     }
 }

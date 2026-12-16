@@ -42,8 +42,10 @@ class StoreLayout extends Component
         // page draws (a theme's partials read it) and handed to the layout.
         $bundle = [
             'siteName' => $siteName,
-            // The composed main menu, resolved: what the header draws now.
-            'navTree' => \App\Support\NavTree::for(\App\Models\NavMenu::MAIN),
+            // The store menu (categories switched on for it) and the footer
+            // links (pages switched on for it), resolved for drawing.
+            'navTree' => \App\Support\NavTree::for(\App\Support\NavTree::MAIN),
+            'footerLinks' => \App\Support\NavTree::footer(),
             'currencies' => $theme->getActiveCurrencies(),
             'defaultCurrency' => $theme->getDefaultCurrency(),
             'activeCurrency' => $theme->getActiveCurrency(),

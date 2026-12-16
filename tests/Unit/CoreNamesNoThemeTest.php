@@ -7,16 +7,16 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * Core never depends on the theme that ships with it: no core file names
- * that theme's classes or tables, so core keeps working with the theme
- * folder removed or another theme live. The bundled theme is named once,
- * as a folder slug, in config/themes.php.
+ * Core never depends on a theme installed beside it: no core file names
+ * Xelga's classes or tables, so core keeps working with that theme removed
+ * or another theme live. Themes are named only as folder slugs, and the
+ * bundled one only in config/themes.php.
  */
 class CoreNamesNoThemeTest extends TestCase
 {
     private const FOLDERS = ['app', 'config', 'database', 'routes', 'extensions', 'resources/views', 'resources/js', 'resources/css'];
 
-    public function test_no_core_file_names_the_bundled_themes_classes_or_tables(): void
+    public function test_no_core_file_names_an_installed_themes_classes_or_tables(): void
     {
         $root = dirname(__DIR__, 2);
         $found = [];

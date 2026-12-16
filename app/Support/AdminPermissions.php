@@ -81,7 +81,7 @@ class AdminPermissions
         'marketing' => self::CRUD,
         'pages' => self::CRUD,
         'blog' => self::CRUD,
-        'menus' => self::CRUD,
+        'home-page' => self::CRUD,
         'themes' => ['view', 'edit'],
         'extensions' => ['view', 'edit', 'upload'],
         'settings' => ['view', 'edit'],
@@ -106,7 +106,7 @@ class AdminPermissions
             'products', 'categories', 'brands', 'tags', 'attributes', 'media',
             'customers', 'customer-groups',
             'marketing',
-            'pages', 'blog', 'menus',
+            'pages', 'blog', 'home-page',
         ],
         'staff' => [
             'dashboard.view',

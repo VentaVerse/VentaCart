@@ -15,6 +15,6 @@ return [
     |
     */
 
-    'bundled' => 'xelga',
+    'bundled' => 'default',
 
 ];

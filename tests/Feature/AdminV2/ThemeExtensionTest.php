@@ -100,7 +100,7 @@ class ThemeExtensionTest extends TestCase
         $this->assertSame('enabled', $manager->state('theme'));
         $this->assertNull(collect(\App\Support\AdminNav::groups(User::factory()->create()))->firstWhere('label', 'Storefront'));
         $this->assertSame('Themes', \App\Support\AdminNav::homeOf('theme'));
-        $this->assertSame(['group' => null, 'item' => 'themes'], \App\Support\AdminNav::activeItemKey('/admin/extensions/theme/xelga/editor'));
+        $this->assertSame(['group' => null, 'item' => 'themes'], \App\Support\AdminNav::activeItemKey('/admin/extensions/theme/sample/editor'));
         $this->assertSame(['Themes'], array_column(\App\Support\Breadcrumbs::forPath('/admin/extensions/theme'), 'label'));
     }
 }

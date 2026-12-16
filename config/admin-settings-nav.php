@@ -47,6 +47,7 @@ return [
         'label' => 'System',
         'items' => [
             ['key' => 'scheduled-tasks', 'label' => 'Scheduled tasks', 'icon' => 'clock', 'route' => 'admin.settings.section', 'section' => 'scheduled-tasks', 'keywords' => ['cron', 'schedule', 'jobs', 'run now', 'sitemap', 'currency update', 'queue']],
+            ['key' => 'maintenance', 'label' => 'Maintenance', 'icon' => 'wrench', 'route' => 'admin.settings.section', 'section' => 'maintenance', 'keywords' => ['maintenance mode', 'closed', 'offline', 'down', 'coming soon', 'store closed']],
             ['key' => 'logs', 'label' => 'Logs', 'icon' => 'history', 'route' => 'admin.settings.section', 'section' => 'logs', 'keywords' => ['log', 'erp', 'erp sync', 'api', 'output', 'errors', 'history']],
         ],
     ],

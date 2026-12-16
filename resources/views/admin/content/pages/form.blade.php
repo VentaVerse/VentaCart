@@ -1,8 +1,8 @@
 {{-- The store page record, one view for adding a page ($page null) and for one page. An editor
      record: Save in the header. The main column holds the title and the body, which the rich text
      editor takes over
-     (resources/js/pages/content-editor.js). The side column holds Status (shown in the store, and its
-     place among the pages), Address (the slug and the link it makes) and SEO. View in store and
+     (resources/js/pages/content-editor.js). The side column holds Status (shown in the store, listed in the
+     store footer, and its place among the pages), Address (the slug and the link it makes) and SEO. View in store and
      Delete sit in the header's overflow menu, Delete behind the kit's confirm. --}}
 @php
     $creating = $page === null;
@@ -73,6 +73,10 @@
                         <div>
                             <x-ui.switch name="is_active" label="Active" :checked="$page?->is_active ?? true" />
                             @error('is_active')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <x-ui.switch name="show_in_footer" label="Show in the store footer" :checked="(bool) ($page?->show_in_footer ?? false)" />
+                            @error('show_in_footer')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                         </div>
                         <x-ui.input name="sort_order" label="Sort order" type="number" min="0" step="1" mono num
                             :value="(string) ($page?->sort_order ?? 0)" help="Pages with a lower number come first." />

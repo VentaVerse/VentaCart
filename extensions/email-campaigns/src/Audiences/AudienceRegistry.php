@@ -6,12 +6,13 @@ use InvalidArgumentException;
 
 class AudienceRegistry
 {
-    /** @var array<string, class-string<Audience>> */
+    /** @var array<string, class-string<Audience>> in the order the To choice lists them */
     private const TYPES = [
-        'group' => CustomerGroupAudience::class,
         'subscribers' => NewsletterSubscribersAudience::class,
         'all' => AllCustomersAudience::class,
+        'group' => CustomerGroupAudience::class,
         'selected' => SelectedCustomersAudience::class,
+        'products' => ProductsAudience::class,
     ];
 
     public static function for(string $type): Audience
@@ -23,7 +24,7 @@ class AudienceRegistry
         return app(self::TYPES[$type]);
     }
 
-    /** @return array<string, string> type => label, for the compose screen's select */
+    /** @return array<string, string> type => label, for the To choice */
     public static function all(): array
     {
         $out = [];

@@ -9,8 +9,7 @@ class NewsletterSubscribersAudience implements Audience
 {
     public function query(array $params): Builder
     {
-        // Consent is applied again by CampaignRecipients. Harmless, and it
-        // keeps this class honest about what it selects on its own.
+        // The one choice that asks whether the customer wants the newsletter.
         return Customer::query()->where('newsletter', true);
     }
 

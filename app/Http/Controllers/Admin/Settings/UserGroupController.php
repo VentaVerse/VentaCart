@@ -22,7 +22,7 @@ class UserGroupController extends Controller
         'Catalog' => ['products', 'categories', 'brands', 'tags', 'attributes', 'media'],
         'Customers' => ['customers', 'customer-groups'],
         'Marketing' => ['marketing'],
-        'Content' => ['pages', 'blog', 'menus'],
+        'Content' => ['pages', 'blog'],
         'Themes' => ['themes'],
         'Extensions' => ['extensions'],
         'System' => ['users', 'settings'],

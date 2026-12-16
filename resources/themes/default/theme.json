@@ -1,0 +1,6 @@
+{
+    "name": "Default",
+    "version": "1.0.0",
+    "author": "VentaCart",
+    "description": "VentaCart's default theme: a bright, modern storefront that draws every page from core. It reads the store's logo, name and accent color from Settings, and the home page from Storefront > Home page."
+}

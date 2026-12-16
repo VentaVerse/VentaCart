@@ -194,7 +194,7 @@ class CategoryListTest extends TestCase
         // Not under itself.
         $this->assertStringNotContainsString('<option value="' . $electric->id . '"', $html);
         $this->assertStringContainsString('Show in the store menu', $html);
-        $this->assertStringContainsString('name="in_menu"', $html);
+        $this->assertStringContainsString('name="show_in_menu"', $html);
         $this->assertStringContainsString('data-kind="categories"', $html);
         $this->assertStringContainsString('aria-label="More actions for Electric Guitars"', $html);
         $this->assertStringNotContainsString('role="tablist"', $html);

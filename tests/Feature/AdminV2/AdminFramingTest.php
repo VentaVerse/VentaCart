@@ -2,10 +2,9 @@
 
 namespace Tests\Feature\AdminV2;
 
+use App\Models\Page;
 use App\Models\User;
 use App\Services\ExtensionManager;
-use App\Models\NavMenu;
-use App\Models\NavMenuItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -43,15 +42,15 @@ class AdminFramingTest extends TestCase
         $this->assertNull($response->headers->get('Content-Security-Policy'));
     }
 
-    private function menuItem(): NavMenuItem
+    private function page(): Page
     {
-        return NavMenuItem::create(['menu_id' => NavMenu::main()->id, 'label' => 'Guitars', 'type' => 'custom', 'url' => '/guitars', 'sort_order' => 1, 'is_enabled' => true]);
+        return Page::create(['store_id' => 1, 'title' => 'Shipping', 'slug' => 'shipping', 'is_active' => true]);
     }
 
     public function test_a_save_inside_the_panel_lands_on_a_page_that_is_still_framed(): void
     {
-        $response = $this->put(route('admin.menus.items.update', $this->menuItem()) . '?embed=1', [
-            'label' => 'Guitars', 'type' => 'custom', 'url' => '/guitars', 'is_enabled' => '1',
+        $response = $this->put(route('admin.pages.update', $this->page()) . '?embed=1', [
+            'title' => 'Shipping', 'slug' => 'shipping', 'is_active' => '1',
         ]);
 
         $response->assertRedirect();
@@ -60,8 +59,8 @@ class AdminFramingTest extends TestCase
 
     public function test_an_unframed_save_redirects_without_the_flag(): void
     {
-        $response = $this->put(route('admin.menus.items.update', $this->menuItem()), [
-            'label' => 'Guitars', 'type' => 'custom', 'url' => '/guitars', 'is_enabled' => '1',
+        $response = $this->put(route('admin.pages.update', $this->page()), [
+            'title' => 'Shipping', 'slug' => 'shipping', 'is_active' => '1',
         ]);
 
         $response->assertRedirect();

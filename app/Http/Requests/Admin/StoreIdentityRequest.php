@@ -48,6 +48,9 @@ class StoreIdentityRequest extends FormRequest
             // deleted afterwards without breaking the store.
             'logo_media' => ['nullable', 'string', new MediaImage()],
             'favicon_media' => ['nullable', 'string', new MediaImage()],
+            // Printed into a style attribute on the storefront, so only a
+            // plain six-digit hex code is accepted. Blank means the default.
+            'accent_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             // The store email becomes every outgoing email's From address,
             // so it must also pass the check the mailer applies at boot.
             'email' => ['nullable', 'string', 'email:rfc,filter_unicode', 'max:255'],
@@ -99,6 +102,7 @@ class StoreIdentityRequest extends FormRequest
         return [
             'logo.max' => 'The logo may not be larger than '.IdentityAsset::LOGO_MAX_KB.' KB.',
             'favicon.max' => 'The favicon may not be larger than '.IdentityAsset::FAVICON_MAX_KB.' KB.',
+            'accent_color.regex' => 'The accent color must be a hex code such as #2f55e4.',
         ];
     }
 

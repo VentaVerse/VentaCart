@@ -7,17 +7,12 @@ use Extensions\EmailCampaigns\Models\EmailCampaign;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The single place consent is enforced.
- *
- * Opt-out is absolute (owner ruling 2026-08-19): a customer with
- * newsletter = false is skipped by EVERY audience, hand-picked included, so
- * "All customers" quietly means "all customers who have not opted out".
- * Applying the filter here rather than inside each resolver is what makes
- * that true of audiences nobody has written yet.
- *
- * enabled and a non-null email are design decisions rather than rulings: a
- * disabled account should not receive marketing, and a null address cannot be
- * mailed.
+ * Who an email actually reaches. Only the newsletter subscribers choice asks
+ * whether a customer wants the newsletter: "All customers" is every customer,
+ * because it carries announcements a customer must get whatever they chose
+ * about marketing, and a group, hand-picked customers or buyers of a product
+ * are named on purpose. Every choice skips disabled accounts and accounts
+ * with no address, which cannot be mailed.
  */
 class CampaignRecipients
 {
@@ -25,22 +20,14 @@ class CampaignRecipients
     {
         return AudienceRegistry::for($campaign->audience_type)
             ->query($campaign->audience_params ?? [])
-            ->where('newsletter', true)
             ->where('enabled', true)
             ->whereNotNull('email')
+            ->where('email', '!=', '')
             ->orderBy('id');
     }
 
-    /** Everyone the audience names, before consent. The bigger of the two figures. */
-    public static function audienceTotal(EmailCampaign $campaign): int
-    {
-        return AudienceRegistry::for($campaign->audience_type)
-            ->query($campaign->audience_params ?? [])
-            ->count();
-    }
-
-    /** Everyone who will actually be mailed. */
-    public static function willReceive(EmailCampaign $campaign): int
+    /** How many people the email goes to. */
+    public static function count(EmailCampaign $campaign): int
     {
         return self::for($campaign)->count();
     }

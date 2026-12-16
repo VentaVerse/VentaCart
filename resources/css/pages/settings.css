@@ -1,9 +1,17 @@
-/* The settings pages: the store's own parts inside the kit's settings shell (Branding's marks,
+/* The settings pages: the store's own parts inside the kit's settings shell (Branding's marks and accent color,
    Email's test send, the scheduled task list, the Logs page's output). The shell and its sheets
    are the kit's (resources/css/ui/settings.css). */
 
 /* A short text box: the store address, the default meta description. */
 .input.textarea.textarea--short { min-height: 88px; }
+
+/* Branding: the accent color, a picker swatch beside its hex code. */
+.set-accent { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.set-accent__swatch {
+  flex: none; width: var(--control-h); height: var(--control-h); padding: 2px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--surface); cursor: pointer;
+}
+.set-accent__hex { width: 120px; flex: none; }
 
 /* Branding: the saved mark, with Remove beside it. */
 .set-mark__now { display: flex; align-items: center; gap: 12px; min-width: 0; }

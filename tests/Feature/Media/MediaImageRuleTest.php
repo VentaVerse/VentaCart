@@ -4,8 +4,6 @@ namespace Tests\Feature\Media;
 
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\NavMenu;
-use App\Models\NavMenuItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Store;
@@ -94,19 +92,6 @@ class MediaImageRuleTest extends TestCase
 
         $this->assertSame(self::IMAGE, ProductVariant::where('sku', 'DEMO-001-R')->value('image'));
     }
-
-    public function test_menu_banner_accepts_a_library_image(): void
-    {
-        $menu = NavMenu::firstOrCreate(['key' => NavMenu::MAIN], ['name' => 'Main menu']);
-        $category = Category::create(['store_id' => 1, 'name' => 'Phones', 'slug' => 'phones', 'is_active' => true]);
-
-        $this->post(route('admin.menus.items.store', $menu), [
-            'type' => 'category', 'label' => 'Phones', 'category_id' => $category->id, 'banner' => self::IMAGE,
-        ])->assertSessionHasNoErrors();
-
-        $this->assertSame(self::IMAGE, NavMenuItem::first()->config['banner']);
-    }
-
     public function test_blog_featured_image_accepts_a_library_image(): void
     {
         app(ExtensionManager::class)->install('blog');

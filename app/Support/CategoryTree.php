@@ -96,6 +96,8 @@ final class CategoryTree
             Cache::forget("cat_descendants_{$id}");
         }
         Cache::forget('nav_subcategories');
+        // The store menu is built from categories and their subcategories.
+        NavTree::forget();
     }
 
     /** @return Collection<int, Collection<int, int>> parent id => child ids */

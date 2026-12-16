@@ -69,16 +69,18 @@ return [
         'segment' => 'content',
         'items' => [
             ['key' => 'pages', 'label' => 'Pages', 'route' => 'admin.pages.index', 'icon' => 'pages', 'permission' => null, 'keywords' => ['cms', 'static']],
-            ['key' => 'menus', 'label' => 'Menus', 'route' => 'admin.menus', 'icon' => 'link', 'permission' => null, 'keywords' => ['menu', 'nav', 'navigation', 'header links', 'mega menu']],
         ],
     ],
     [
-        // The theme directory: choose and install themes, and open the live
-        // theme's own editor. One entry, no group: a theme draws and edits
-        // the whole storefront, so there is nothing to put beside it. Its
-        // pages live under extensions/theme and light this entry.
-        'label' => null,
+        // What the shopper sees: the active theme's home page list, and the
+        // theme directory (choose and install themes, open the live theme's
+        // own editor). The theme pages live under extensions/theme and
+        // light the Themes entry.
+        'label' => 'Storefront',
+        'icon' => 'monitor',
+        'segment' => 'storefront',
         'items' => [
+            ['key' => 'home-page', 'label' => 'Home page', 'route' => 'admin.home-page.index', 'icon' => 'home', 'permission' => null, 'keywords' => ['home', 'homepage', 'front page', 'slider', 'banner', 'sections', 'featured products']],
             ['key' => 'themes', 'label' => 'Themes', 'route' => 'admin.theme.index', 'icon' => 'layers', 'permission' => null, 'extension' => 'theme', 'keywords' => ['theme', 'design', 'look', 'skin', 'template', 'storefront', 'header', 'footer', 'announcement']],
         ],
     ],
@@ -98,8 +100,8 @@ return [
         'items' => [
             // The directory is the group's landing (URL /extensions, no
             // child segment); activeItemKey() lights a group's first item
-            // at its root URL. Themes is not in this group: it has its own
-            // top-level entry above.
+            // at its root URL. Themes is not in this group: it sits in
+            // Storefront above.
             ['key' => 'all', 'label' => 'All Extensions', 'route' => 'admin.extensions.index', 'icon' => 'modules', 'permission' => null, 'keywords' => ['extensions', 'plugins', 'install']],
             ['key' => 'modules', 'label' => 'Modules', 'route' => 'admin.extensions.modules', 'icon' => 'modules', 'permission' => null, 'keywords' => ['modules', 'features', 'seo', 'stock alerts', 'abandoned carts']],
             ['key' => 'payments', 'label' => 'Payments', 'route' => 'admin.payment-settings.index', 'icon' => 'payments', 'permission' => null, 'keywords' => ['bank transfer', 'cod', 'hitpay', 'gateway', 'restrictions']],

@@ -18,7 +18,6 @@
     foreach ($parentOptions as $option) {
         $parents[$option['id']] = $option['name'];
     }
-    $inMenu = $creating ? false : \App\Support\MainMenu::holds($category);
 @endphp
 <x-admin.page :title="$title" :stamp="$stamp" :trail="[['Categories', $list]]" :styles="['resources/css/pages/catalog.css']">
     <x-slot:actions>
@@ -71,8 +70,8 @@
                             :value="(string) ($category?->sort_order ?? 0)" help="Categories with a lower number come first among their siblings." />
                         <div class="span-all">
                             {{-- Its subcategories come with it: a category in the menu opens onto its children. --}}
-                            <x-ui.switch name="in_menu" label="Show in the store menu" :checked="$inMenu" />
-                            @error('in_menu')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                            <x-ui.switch name="show_in_menu" label="Show in the store menu" :checked="(bool) ($category?->show_in_menu ?? false)" />
+                            @error('show_in_menu')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
                         </div>
                     </div>
                 </section>

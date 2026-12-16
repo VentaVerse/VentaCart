@@ -4,8 +4,6 @@ namespace Tests\Feature\Media;
 
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\NavMenu;
-use App\Models\NavMenuItem;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -64,13 +62,6 @@ class MediaFieldsTest extends TestCase
 
         $brand = Brand::create(['store_id' => 1, 'name' => 'Demo Brand', 'slug' => 'demo-brand']);
         $this->assertSharedPicker($this->get(route('admin.brands.edit', $brand))->assertOk()->getContent(), 'brands');
-
-        $menu = NavMenu::firstOrCreate(['key' => NavMenu::MAIN], ['name' => 'Main menu']);
-        $item = NavMenuItem::create([
-            'menu_id' => $menu->id, 'type' => 'category', 'label' => 'Phones',
-            'category_id' => $category->id, 'sort_order' => 1, 'is_enabled' => true, 'config' => ['banner' => self::IMAGE],
-        ]);
-        $this->assertSharedPicker($this->get(route('admin.menus.items.edit', $item))->assertOk()->getContent(), 'banners');
 
         app(ExtensionManager::class)->install('blog');
         app(ExtensionManager::class)->bootEnabled();

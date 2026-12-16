@@ -1,0 +1,995 @@
+/* Forms, account, checkout and order pages: the parts of the store drawn with utility classes. */
+@layer components {
+ /*
+ Section Titles
+ ============================================ */
+ .section-title {
+ letter-spacing: var(--track-heading, 0);
+ font-family: var(--font-heading);
+ font-size: var(--size-section-title);
+ @apply text-center mb-8 relative pb-4 font-bold; color: var(--color-text-heading);
+ }
+
+ .section-title::after {
+ content: '';
+ position: absolute;
+ bottom: 0;
+ left: 50%;
+ transform: translateX(-50%);
+ width: 60px;
+ height: 3px;
+ background: var(--color-primary);
+ border-radius: 2px;
+ }
+
+ /* ============================================
+ Utilities
+ ============================================ */
+ .container-store {
+ @apply max-w-7xl mx-auto px-4 sm:px-6;
+ }
+
+ .divider-glow {
+ @apply border-0 h-px bg-[var(--color-border)];
+ box-shadow: 0 0 8px var(--glow-primary);
+ }
+
+ /* ============================================
+ Breadcrumbs (shared across all pages)
+ ============================================ */
+ .page-breadcrumbs {
+ background-color: var(--color-breadcrumb-bg); @apply border-b border-[var(--color-border)] overflow-hidden;
+ }
+
+ .page-breadcrumbs nav {
+ @apply flex items-center gap-1.5 text-xs overflow-x-auto whitespace-nowrap py-3 px-4;
+ color: var(--color-text-muted);
+ scrollbar-width: none;
+ -ms-overflow-style: none;
+ }
+ .page-breadcrumbs nav::-webkit-scrollbar { display: none; }
+
+ .page-breadcrumbs a {
+ @apply hover:text-[var(--color-primary)] transition-colors shrink-0;
+ }
+
+ .page-breadcrumbs span:last-child {
+ @apply truncate min-w-0;
+ color: var(--color-text);
+ }
+
+ .product-page-breadcrumbs { background-color: var(--color-breadcrumb-bg); @apply border-b border-[var(--color-border)] overflow-hidden; }
+ .product-page-breadcrumbs nav {
+ @apply flex items-center gap-1.5 text-xs overflow-x-auto whitespace-nowrap py-3 px-4;
+ color: var(--color-text-muted);
+ scrollbar-width: none;
+ -ms-overflow-style: none;
+ }
+ .product-page-breadcrumbs nav::-webkit-scrollbar { display: none; }
+ .product-page-breadcrumbs a { @apply hover:text-[var(--color-primary)] transition-colors shrink-0; }
+ .product-page-breadcrumbs span:last-child { @apply truncate min-w-0; color: var(--color-text); }
+
+ /* ============================================
+ Blog
+ ============================================ */
+ .blog-content {
+ @apply leading-relaxed; color: var(--color-text-muted);
+ }
+
+ .blog-content p,
+ .blog-content div,
+ .blog-content span,
+ .blog-content li {
+ color: var(--color-footer-text) !important;
+ font-size: inherit;
+ }
+
+ .blog-content h1,
+ .blog-content h2,
+ .blog-content h3,
+ .blog-content h4 {
+ @apply font-semibold mb-3; color: var(--color-text);
+ }
+
+ .blog-content a {
+ color: var(--color-primary) !important;
+ }
+
+ .blog-content img {
+ @apply rounded my-2 inline-block align-top;
+ max-width: 100%;
+ height: auto;
+ }
+
+ /* ============================================
+ Form fields
+ ============================================ */
+ .form-field-dark {
+ @apply bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-md text-sm py-2.5 px-4 focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-colors; color: var(--color-text);
+ }
+
+ /* ============================================
+ Account Pages
+ ============================================ */
+ .account-layout {
+ @apply grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-8;
+ }
+
+ .account-sidebar {
+ @apply bg-[var(--color-dropdown-bg)] border border-[var(--color-border)] rounded-lg overflow-hidden self-start shadow-sm lg:sticky lg:top-6;
+ }
+
+ .account-sidebar-user {
+ @apply flex items-center justify-between gap-4 px-5 py-4 border-b border-[var(--color-border)];
+ }
+
+ /* The fold: below lg the menu hides behind a button naming the section
+    the customer is in, so an order page opens on the order. */
+ .account-sidebar-toggle {
+ font-family: var(--font-heading);
+ @apply inline-flex items-center gap-2 min-h-[2.75rem] px-3 rounded-md text-sm font-semibold border border-[var(--color-border)] lg:hidden;
+ color: var(--color-primary);
+ }
+
+ .account-sidebar-toggle:focus-visible {
+ outline: 2px solid var(--color-primary);
+ outline-offset: 2px;
+ }
+
+ .account-sidebar-nav {
+ @apply hidden lg:block;
+ }
+
+ .account-sidebar-nav.is-open {
+ @apply block;
+ }
+
+ .account-sidebar-nav {
+ @apply py-2;
+ }
+
+ .account-sidebar-nav a {
+ @apply min-h-[2.75rem];
+ }
+
+ .account-sidebar-nav a,
+ .account-sidebar-nav .logout-link {
+ @apply flex items-center gap-3 px-5 py-3 text-sm border-l-2 border-transparent transition-all duration-200; color: var(--color-text);
+ }
+
+ .account-sidebar-nav a:hover,
+ .account-sidebar-nav .logout-link:hover {
+ @apply bg-[var(--color-card-bg)]; color: var(--color-text);
+ }
+
+ .account-sidebar-nav a.active {
+ color: var(--color-text-heading);
+ border-left-color: var(--color-primary);
+ background: color-mix(in srgb, var(--color-primary) 10%, var(--color-dropdown-bg));
+ @apply font-semibold;
+ }
+
+ .account-sidebar-nav .logout-link {
+        @apply w-full text-left cursor-pointer border-t border-[var(--color-border)] mt-1; color: var(--color-text-muted);
+ }
+
+ .account-sidebar-nav .logout-link:hover {
+ color: var(--color-secondary);
+ }
+
+ .account-card {
+ @apply bg-[var(--color-dropdown-bg)] border border-[var(--color-border)] rounded-lg p-6 shadow-sm;
+ }
+
+ .account-section-title {
+ font-family: var(--font-heading);
+        color: var(--color-text-heading); @apply text-lg font-semibold mb-4;
+ }
+
+ .account-label {
+ @apply block text-xs mb-1.5 tracking-wide uppercase font-medium;
+ /* The muted token sits near 3:1 on white in every look; the label
+    borrows enough of the heading colour to clear 4.5:1 and stay muted. */
+ color: color-mix(in srgb, var(--color-text-muted) 55%, var(--color-text-heading));
+ font-family: var(--font-heading);
+ }
+
+ /* Text links in the account: a real target on a phone (44px), a plain
+    link on desktop. */
+ .account-link {
+ font-family: var(--font-heading);
+ @apply inline-flex items-center gap-1 min-h-[2.75rem] lg:min-h-0 text-sm font-semibold;
+ color: var(--color-primary);
+ }
+
+ .account-link:hover {
+ @apply underline;
+ }
+
+ .account-input {
+ @apply bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-md text-sm py-2.5 px-3 focus:outline-none transition-colors; color: var(--color-text);
+ }
+
+ .account-input:focus {
+ border-color: var(--color-primary);
+ box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+ }
+
+ .account-input option {
+ @apply bg-[var(--color-input-bg)]; color: var(--color-text);
+ }
+
+ .account-btn-primary {
+ font-family: var(--font-heading);
+ background: var(--color-primary);
+ color: var(--color-btn-text);
+ @apply py-2.5 px-6 rounded-md text-sm font-bold transition-all duration-300;
+ }
+
+ .account-btn-primary:hover {
+ box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3), 0 0 20px var(--glow-primary);
+ filter: brightness(1.1);
+ }
+
+ .account-btn-secondary {
+ @apply border border-[var(--color-input-border)] px-4 py-2 rounded-md text-sm transition-colors; color: var(--color-text-muted);
+ }
+
+ .account-btn-secondary:hover {
+ @apply border-[var(--color-text-muted)]; color: var(--color-text);
+ }
+
+ /* Destructive actions wear the theme's danger colours (Theme editor:
+    Danger accent / text / background / border), never a fixed red, so a
+    dark preset keeps its own. Outline asks; --solid confirms. */
+ .account-btn-danger {
+ font-family: var(--font-heading);
+ @apply px-4 py-2 rounded-md text-sm font-semibold transition-colors;
+ border: 1px solid var(--color-danger-accent);
+ background: var(--color-danger-bg);
+ color: var(--color-danger-text);
+ }
+
+ .account-btn-danger--solid {
+ /* The accent alone is under 4:1 with white text; darkened a step it
+    clears AA in a light look and still reads as the same red in a dark one. */
+ background: color-mix(in srgb, var(--color-danger-accent) 78%, black);
+ border-color: color-mix(in srgb, var(--color-danger-accent) 78%, black);
+ color: #FFFFFF;
+ }
+
+ .account-btn-danger--solid:hover {
+ filter: brightness(0.92);
+ @apply text-white;
+ }
+
+ .account-btn-danger:focus-visible,
+ .account-row-actions__danger:focus-visible {
+ outline: 2px solid var(--color-danger-accent);
+ outline-offset: 2px;
+ }
+
+ /* Row actions in the orders table: View, then Cancel when allowed. */
+ .account-row-actions {
+ @apply text-right whitespace-nowrap;
+ }
+
+ .account-row-actions a,
+ .account-row-actions__danger {
+ font-family: var(--font-heading);
+ @apply inline-flex items-center min-h-[2.75rem] lg:min-h-0 text-sm font-semibold;
+ }
+
+ .account-row-actions a {
+ color: var(--color-primary);
+ }
+
+ .account-row-actions a:hover {
+ @apply underline;
+ }
+
+ .account-row-actions__danger {
+ @apply ml-4;
+ color: var(--color-danger-text);
+ }
+
+ .account-row-actions__danger:hover {
+ @apply underline;
+ color: var(--color-danger-accent);
+ }
+
+ /* The wrapper is a size container so the confirm strip can measure it:
+    on a phone the table scrolls sideways, and a strip as wide as the
+    table would be cut at the right. Pinned to the visible width instead. */
+ .account-table-wrap {
+ container-type: inline-size;
+ }
+
+ .account-cancel-cell {
+ @apply !py-0 !border-b-0;
+ }
+
+ .account-table-wrap .account-cancel-panel {
+ position: sticky;
+ left: 0;
+ width: 100cqw;
+ max-width: 100%;
+ }
+
+ /* The confirm step: a danger-tinted panel with the reason and the two
+    answers. Same panel under a row and at the foot of an order. */
+ .account-cancel-panel {
+ @apply rounded-md p-4 space-y-3;
+ background: var(--color-danger-bg);
+ border: 1px solid var(--color-danger-border);
+ }
+
+ .account-cancel-panel .account-label {
+ color: var(--color-danger-text);
+ }
+
+ .account-cancel-panel__acts {
+ @apply flex flex-wrap gap-3 pt-1;
+ }
+
+ /* KEEP IT sits on the panel's tint: the muted default falls under 3:1
+    there, so inside the panel it reads in the heading colour. */
+ .account-cancel-panel .account-btn-secondary {
+ color: var(--color-text-heading);
+ border-color: var(--color-danger-border);
+ background: var(--color-dropdown-bg);
+ }
+
+ .account-free {
+ color: color-mix(in srgb, var(--color-success) 70%, var(--color-text-heading));
+ }
+
+ .account-copy {
+ font-family: var(--font-heading);
+ @apply inline-flex items-center gap-1 ml-2 px-2 min-h-[2.75rem] lg:min-h-0 lg:py-0.5 rounded text-xs font-semibold border border-[var(--color-border)] transition-colors;
+ color: var(--color-text);
+ }
+
+ .account-copy:hover {
+ border-color: var(--color-text);
+ color: var(--color-text-heading);
+ }
+
+ .account-copy.is-copied {
+ color: color-mix(in srgb, var(--color-success) 70%, var(--color-text-heading));
+ border-color: color-mix(in srgb, var(--color-success) 40%, var(--color-border));
+ }
+
+ .account-copy:focus-visible {
+ outline: 2px solid var(--color-primary);
+ outline-offset: 2px;
+ }
+
+ /* Order lines: one grid on a desk (product, price, qty, total), and on a
+    phone the name on its own line with "price x qty  total" beneath it,
+    so a long product name never squeezes into an 84px column. */
+ .account-items {
+ @apply text-sm;
+ }
+
+ .account-items__head {
+ font-family: var(--font-heading);
+ @apply hidden md:grid text-xs font-semibold pb-3 border-b border-[var(--color-border)];
+ color: color-mix(in srgb, var(--color-text-muted) 55%, var(--color-text-heading));
+ }
+
+ .account-items__head,
+ .account-item {
+ @apply md:grid md:items-center md:gap-4;
+ grid-template-columns: 3rem minmax(0, 1fr) 6rem 3rem 7rem;
+ }
+
+ .account-items__head span:nth-child(3),
+ .account-items__head span:nth-child(5) { @apply text-right; }
+ .account-items__head span:nth-child(4) { @apply text-center; }
+
+ /* The line's photo: a 48px square that keeps its place even when a line
+    has no image, so names stay in one column. On a phone it sits beside
+    the name; the money line wraps beneath both. */
+ .account-item__thumb {
+ @apply w-12 h-12 shrink-0 rounded-md overflow-hidden border border-[var(--color-border)] bg-[var(--color-card-bg)];
+ }
+
+ .account-item__thumb img {
+ @apply w-full h-full object-cover;
+ }
+
+ .account-item {
+ /* Declared before the md:grid rule above in the cascade? No: this rule
+    comes later, so its flex would beat the grid at md. md:flex-none is
+    not a thing; restate the grid here so the desk layout wins. */
+ @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 border-b border-[var(--color-search-bg)] md:grid;
+ color: var(--color-text);
+ }
+
+ .account-item__name {
+ @apply min-w-0;
+ flex: 1 1 60%;
+ }
+
+ .account-item__price { @apply md:text-right; color: var(--color-text-heading); }
+ .account-item__qty { @apply md:text-center; }
+ .account-item__x { @apply md:hidden mr-1; }
+ .account-item__total { @apply ml-auto md:ml-0 md:text-right; color: var(--color-text-heading); }
+
+ tbody .account-cancel-panel {
+ @apply my-3;
+ }
+
+ .account-order-foot {
+ @apply space-y-4;
+ }
+
+ .account-order-foot__row {
+ @apply flex flex-wrap items-center justify-between gap-3;
+ }
+
+ .account-btn-danger:hover {
+ background: var(--color-danger-accent);
+ border-color: var(--color-danger-accent);
+ @apply text-white;
+ }
+
+ .account-address-card {
+ @apply border border-[var(--color-border)] rounded-lg p-5 relative transition-colors;
+ }
+
+ .account-address-card.default {
+ border-color: var(--color-primary);
+ }
+
+ .account-badge-default {
+ font-family: var(--font-heading);
+ @apply absolute top-3 right-3 text-[10px] font-semibold px-2 py-0.5 rounded;
+ background: rgba(37, 99, 235, 0.1);
+ color: var(--color-primary);
+ }
+
+ .account-auth-card {
+ @apply max-w-md mx-auto bg-[var(--color-dropdown-bg)] border border-[var(--color-border)] rounded-lg p-8 shadow-sm;
+ }
+
+ .account-auth-title {
+ font-family: var(--font-heading);
+ @apply text-3xl font-bold mb-6; color: var(--color-text-heading);
+ }
+
+ .account-flash-success {
+ @apply px-4 py-3 rounded-md text-sm;
+ background: color-mix(in srgb, var(--color-success) 8%, transparent);
+ border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
+ color: var(--color-success);
+ }
+
+ .account-flash-error {
+ @apply px-4 py-3 rounded-md text-sm;
+ background: rgba(220, 38, 38, 0.06);
+ border: 1px solid rgba(220, 38, 38, 0.2);
+ color: var(--color-secondary);
+ }
+
+ /* Account Table */
+ .account-table {
+ @apply text-sm;
+ }
+
+ .account-table th {
+ font-family: var(--font-heading);
+ @apply text-left text-xs font-semibold pb-3 border-b border-[var(--color-border)];
+ color: color-mix(in srgb, var(--color-text-muted) 55%, var(--color-text-heading));
+ }
+
+ .account-table td {
+ @apply py-3 border-b border-[var(--color-search-bg)]; color: var(--color-text);
+ }
+
+ /* Status Badges: the tone is a setting on the status (Settings, Order
+    Status), never derived from its name. Each tone is one theme colour
+    with a tint of itself behind it, so every look keeps its own reds and
+    greens. Text is the tone colour pulled toward the heading colour for
+    contrast on the tint. */
+ .account-status-badge {
+ font-family: var(--font-heading);
+ --tone: var(--color-text-muted);
+ @apply inline-block text-sm font-semibold px-3 py-1 rounded-full leading-snug whitespace-nowrap;
+ background: color-mix(in srgb, var(--tone) 12%, var(--color-dropdown-bg));
+ color: color-mix(in srgb, var(--tone) 70%, var(--color-text-heading));
+ box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
+ }
+
+ .account-status-badge--sm {
+ @apply text-xs px-2 py-0.5;
+ }
+
+
+ /* Address select loading state */
+ .address-select-loading {
+ @apply opacity-50 pointer-events-none;
+ }
+
+ /* ============================================
+ Checkout
+ ============================================ */
+ .checkout-steps {
+ @apply flex items-center justify-center gap-0 mb-10;
+ }
+
+ .checkout-step {
+ @apply flex items-center gap-2 px-4 py-2 text-sm transition-colors cursor-default;
+ font-family: var(--font-heading);
+ color: var(--color-input-border);
+ }
+
+ .checkout-step.active {
+ color: var(--color-primary);
+ }
+
+ .checkout-step.completed {
+ color: var(--color-footer-text);
+ cursor: pointer;
+ }
+
+ .checkout-step.completed:hover {
+ color: var(--color-primary);
+ }
+
+ .checkout-step-number {
+ @apply w-7 h-7 flex items-center justify-center rounded-full text-xs;
+ border: 1px solid var(--color-input-border);
+ }
+
+ .checkout-step.active .checkout-step-number {
+ border-color: var(--color-primary);
+ color: var(--color-primary);
+ }
+
+ .checkout-step.completed .checkout-step-number {
+ border-color: var(--color-primary);
+ background: var(--color-primary);
+ color: var(--color-btn-text);
+ }
+
+ .checkout-step-label {
+ @apply hidden sm:inline;
+ }
+
+ .checkout-step-line {
+ @apply w-12 h-px;
+ background: var(--color-input-border);
+ }
+
+ .checkout-step-line.completed {
+ background: var(--color-primary);
+ }
+
+ .checkout-section-title {
+ @apply text-lg font-semibold mb-6;
+ font-family: var(--font-heading);
+        color: var(--color-text-heading);
+ }
+
+ .checkout-address-card {
+ @apply p-4 rounded-lg cursor-pointer transition-all relative;
+ border: 1px solid var(--color-border);
+ background: var(--color-bg);
+ min-height: 140px;
+ }
+
+ .checkout-address-card:hover {
+ @apply border-[var(--color-input-border)];
+ }
+
+ .checkout-address-card.selected {
+ border-color: var(--color-primary);
+ box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15), 0 0 12px var(--glow-primary);
+ }
+
+ .checkout-address-card.add-new {
+ @apply flex items-center justify-center;
+ border-style: dashed;
+ background: var(--color-card-bg);
+ }
+
+ .checkout-address-card.add-new:hover {
+ border-color: var(--color-primary);
+ }
+
+ .checkout-card-edit {
+ @apply absolute bottom-3 right-3 text-xs transition-colors;
+ font-family: var(--font-heading);
+        color: var(--color-text-muted);
+ }
+
+ .checkout-card-edit:hover {
+ color: var(--color-primary);
+ }
+
+ .checkout-payment-option {
+ @apply flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all;
+ border: 1px solid var(--color-border);
+ background: var(--color-checkout-option-bg);
+ }
+
+ .checkout-payment-option:hover {
+ @apply border-[var(--color-input-border)];
+ }
+
+ .checkout-payment-option.selected {
+ border-color: var(--color-primary);
+ }
+
+    .checkout-items-scroll::-webkit-scrollbar {
+ width: 4px;
+ }
+
+    .checkout-items-scroll::-webkit-scrollbar-thumb {
+ @apply rounded;
+ background: var(--color-input-border);
+ }
+
+ /* ---- Order Confirmation ---- */
+
+ .confirmation-icon {
+ @apply w-20 h-20 mx-auto rounded-full flex items-center justify-center;
+ border: 2px solid var(--color-primary);
+ color: var(--color-primary);
+ background: rgba(37, 99, 235, 0.05);
+ box-shadow: 0 0 30px var(--glow-primary);
+ }
+
+ .confirmation-subtitle {
+ @apply text-center text-sm mt-2; color: var(--color-text-muted);
+ font-family: var(--font-body);
+ }
+
+ .confirmation-order-id {
+ @apply text-center text-lg font-bold mt-1;
+ font-family: var(--font-heading);
+ color: var(--color-primary);
+ }
+
+ .confirmation-bank-instructions {
+ @apply mt-5 p-4 rounded-lg;
+ background: var(--color-card-bg);
+ border: 1px solid var(--color-border);
+ }
+
+ .confirmation-bank-title {
+ @apply text-xs font-semibold mb-3;
+ font-family: var(--font-heading);
+ color: var(--color-primary);
+ }
+
+ .confirmation-bank-text {
+ @apply text-xs whitespace-pre-wrap; color: var(--color-text);
+ font-family: var(--font-body);
+ line-height: 1.7;
+ }
+
+ .confirmation-actions {
+ @apply flex flex-col sm:flex-row items-center justify-center gap-4 mt-10;
+ }
+
+ .confirmation-continue-link {
+ @apply text-sm transition-colors;
+ color: var(--color-primary);
+ }
+
+ .confirmation-continue-link:hover {
+        color: var(--color-text-heading);
+ }
+
+ /* ============================================
+ Impersonation Bar
+ ============================================ */
+ .impersonation-bar {
+ background-color: var(--color-warning);
+ color: #000;
+ font-family: var(--font-body);
+ z-index: 9999;
+ position: relative;
+ }
+
+ .impersonation-bar-link {
+ color: #000;
+ text-decoration: underline;
+ font-weight: 600;
+ }
+
+ .impersonation-bar-link:hover {
+ color: #333;
+ }
+
+ /* ============================================
+ Checkout Confirmation Modal
+ ============================================ */
+ .checkout-modal-overlay {
+ position: fixed;
+ inset: 0;
+ z-index: 9998;
+ background: rgba(0, 0, 0, 0.5);
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ padding: 1rem;
+ }
+
+ .checkout-modal {
+ background: var(--color-bg);
+ border: 1px solid var(--color-border);
+ border-radius: 0.5rem;
+ box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+ max-width: 32rem;
+ width: 100%;
+ max-height: 90vh;
+ overflow-y: auto;
+ padding: 1rem;
+ }
+
+ @media (min-width: 640px) {
+ .checkout-modal {
+ padding: 1.5rem;
+ }
+ }
+
+ .checkout-modal-title {
+ font-family: var(--font-heading);
+ letter-spacing: 0.15em;
+ font-size: 1.125rem;
+        color: var(--color-text-heading);
+ margin-bottom: 1.5rem;
+ padding-bottom: 0.75rem;
+ border-bottom: 1px solid var(--color-border);
+ }
+
+ .checkout-modal-section {
+ margin-bottom: 1rem;
+ padding-bottom: 1rem;
+ border-bottom: 1px solid var(--color-border);
+ }
+
+ .checkout-modal-label {
+ font-family: var(--font-heading);
+ letter-spacing: 0.1em;
+ font-size: 0.75rem;
+ color: var(--color-primary);
+ text-transform: uppercase;
+ margin-bottom: 0.5rem;
+ }
+
+ .checkout-modal-items {
+ max-height: 200px;
+ overflow-y: auto;
+ }
+
+ .checkout-modal-item {
+ display: flex;
+ align-items: flex-start;
+ gap: 0.75rem;
+ padding: 0.5rem 0;
+ }
+
+ .checkout-modal-item-img {
+ width: 2.5rem;
+ height: 2.5rem;
+ flex-shrink: 0;
+ border-radius: 0.25rem;
+ overflow: hidden;
+ background: var(--color-card-bg);
+ }
+
+ .checkout-modal-item-img img {
+ width: 100%;
+ height: 100%;
+ object-fit: contain;
+ padding: 2px;
+ }
+
+ .checkout-modal-totals {
+ margin-top: 1rem;
+ padding-top: 1rem;
+ border-top: 1px solid var(--color-border);
+ }
+
+ .checkout-modal-totals > div {
+ margin-bottom: 0.25rem;
+ }
+
+ .checkout-modal-total-line {
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ padding-top: 0.75rem;
+ margin-top: 0.5rem;
+ border-top: 1px solid var(--color-border);
+        color: var(--color-text-heading);
+ font-family: var(--font-heading);
+ letter-spacing: 0.1em;
+ }
+
+ .checkout-modal-actions {
+ display: flex;
+ gap: 0.75rem;
+ margin-top: 1.5rem;
+ }
+
+ .checkout-modal-btn-back {
+ flex: 1;
+ padding: 0.75rem;
+ border: 1px solid var(--color-input-border);
+ border-radius: 0.375rem;
+ color: var(--color-footer-text);
+ font-size: 0.875rem;
+ font-family: var(--font-heading);
+ letter-spacing: 0.1em;
+ text-transform: uppercase;
+ transition: all 0.2s;
+ }
+
+ .checkout-modal-btn-back:hover {
+ border-color: var(--color-text-muted);
+        color: var(--color-text-heading);
+ }
+
+ .checkout-modal-btn-confirm {
+ flex: 1;
+ padding: 0.75rem;
+ background: var(--color-primary);
+ color: var(--color-btn-text);
+ border-radius: 0.375rem;
+ font-size: 0.875rem;
+ font-family: var(--font-heading);
+ letter-spacing: 0.1em;
+ font-weight: 600;
+ text-transform: uppercase;
+ transition: all 0.2s;
+ }
+
+ .checkout-modal-btn-confirm:hover {
+ filter: brightness(1.1);
+ }
+
+ .checkout-modal-btn-confirm:disabled {
+ opacity: 0.5;
+ cursor: not-allowed;
+ }
+
+ /* Search Results */
+ .search-sort-select {
+ background: var(--color-bg);
+ border: 1px solid var(--color-input-border);
+        color: var(--color-text);
+ font-size: 0.8125rem;
+ padding: 0.375rem 2rem 0.375rem 0.75rem;
+ border-radius: 0.375rem;
+ cursor: pointer;
+ }
+
+ /* Star Rating */
+ .star-rating {
+ display: inline-flex;
+ gap: 0.125rem;
+ color: var(--color-star-rating);
+ font-size: 0.875rem;
+ }
+
+ .star-rating .star-empty {
+ color: var(--color-input-border);
+ }
+
+ /* Review Card */
+ .review-card {
+ padding: 1rem 1.25rem;
+ background: var(--color-review-bg);
+ border: 1px solid var(--color-border);
+ border-radius: 0.5rem;
+ }
+
+ /* Review Form Input */
+ .review-form-input {
+ background: var(--color-bg);
+ border: 1px solid var(--color-input-border);
+        color: var(--color-text);
+ border-radius: 0.375rem;
+ padding: 0.625rem 0.75rem;
+ font-size: 0.875rem;
+ transition: border-color 0.2s;
+ }
+
+ .review-form-input:focus {
+ outline: none;
+ border-color: var(--color-primary);
+ }
+
+ .review-form-input::placeholder {
+        color: var(--color-text-muted);
+ }
+
+}
+
+/* Status badge tones, outside the components layer on purpose: the class
+   is written as account-status-badge--{tone} from the status record, so
+   it never appears literally in a view and a layered rule would be purged
+   at build time. */
+/* In progress is the heading colour, not the primary: in a look whose
+   primary is green it would be indistinguishable from Done. Five steps
+   read apart in every palette: muted grey, dark, amber, green, red. */
+.account-status-badge--info { --tone: var(--color-text-heading); }
+.account-status-badge--warning { --tone: var(--color-warning); }
+.account-status-badge--success { --tone: var(--color-success); }
+.account-status-badge--danger { --tone: var(--color-danger-accent); }
+
+
+/* Circled icon on a storefront notice, e.g. the migrated-account prompt on
+   login. Its own rule rather than colour utilities on the element, so it
+   follows --color-warning instead of a fixed amber. */
+.notice-icon-warning {
+ background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+ color: var(--color-warning);
+}
+.reviews-pager__btn { padding: 6px 12px; font-size: 13px; border-radius: 6px; border: 1px solid var(--color-input-border); color: var(--color-content-text); background: transparent; cursor: pointer; }
+.reviews-pager__btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.reviews-pager__page { font-size: 13px; color: var(--color-text-muted); }
+.checkout-items-scroll { max-height: 360px; overflow-y: auto; }
+.modal-scrim { background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(4px); }
+.section-title--spaced { margin-top: 1.5rem; }
+.account-auth-card--wide { max-width: 36rem; }
+.account-input--textarea { resize: vertical; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.free-shipping-note { color: var(--color-primary); }
+.free-shipping-note__icon { width: 16px; height: 16px; }
+.free-shipping-note__label { font-size: 0.875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/*
+ * The same pages in the theme's own voice: sentence case, rounded fields and
+ * pill buttons, the theme's type sizes. Outside the components layer so it
+ * wins over the rules above.
+ */
+.section-title { text-align: left; font-size: var(--h1); font-weight: var(--display-w); letter-spacing: var(--display-track); line-height: 1.05; padding-bottom: 0; margin: 12px 0 32px; text-transform: none; }
+.section-title::after { display: none; }
+.account-section-title, .checkout-section-title, .checkout-modal-title, .account-auth-title, .confirmation-bank-title { text-transform: none; letter-spacing: -.02em; font-weight: 700; }
+.account-auth-title { font-size: 30px; }
+.account-label, .checkout-modal-label, .checkout-step-label { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.account-input, .review-form-input, .search-sort-select { border-radius: var(--r-field); min-height: 48px; border-color: var(--line-strong); }
+.account-input:focus, .review-form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 82%); }
+.account-btn-primary, .account-btn-secondary, .account-btn-danger, .checkout-modal-btn-back, .checkout-modal-btn-confirm, .btn-checkout, .product-add-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; text-transform: none; letter-spacing: 0; font-weight: 600; min-height: 48px; padding-inline: 22px;
+}
+.account-card, .account-sidebar, .account-auth-card, .checkout-address-card, .checkout-payment-option, .account-address-card, .checkout-modal, .order-summary-box { border-radius: var(--r-card); }
+.account-card, .account-auth-card { box-shadow: 0 0 0 1px var(--line), 0 24px 48px -36px rgb(13 18 32 / .25); border-color: transparent; }
+.account-sidebar-user p:first-child, .account-status-badge { letter-spacing: .02em; }
+.account-flash-success, .account-flash-error { border-radius: var(--r-sm); }
+.checkout-step-number { border-radius: 50%; }
+.account-table th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.container-store { max-width: var(--container); padding-inline: var(--gutter); }
+@media (max-width: 767px) { .container-store { padding-inline: var(--gutter-m); } }
+
+/* Checkout actions: under the summary on a desktop, a bar at the foot of the screen below it. */
+.btn-checkout { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; transition: background .2s; }
+.btn-checkout:hover { background: color-mix(in oklab, var(--accent), #000 12%); }
+.btn-checkout-loading { opacity: .7; pointer-events: none; }
+.checkout-currency-note { color: var(--muted); font-size: 12.5px; margin-top: 8px; text-align: right; }
+.checkout-summary-actions { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.checkout-sticky-total { display: none; }
+.checkout-actions-row { display: flex; flex-direction: column-reverse; gap: 10px; }
+.checkout-actions-row .account-btn-secondary { text-align: center; }
+.checkout-action-main { width: 100%; }
+@media (max-width: 1023px) {
+  .checkout-page { margin-bottom: 7rem; }
+  .checkout-summary-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin-top: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -18px rgb(13 18 32 / .25); }
+  .checkout-sticky-total { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
+  .checkout-actions-row { flex-direction: row; align-items: center; }
+  .checkout-actions-row .account-btn-secondary { flex: 0 0 auto; }
+  .checkout-action-main { flex: 1; width: auto; }
+}
+
+/* Order confirmation */
+.section-title--spaced.reveal { text-align: center; }
+.confirmation-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; margin-top: 32px; }
+.confirmation-continue-link { font-weight: 600; color: var(--accent-text); }

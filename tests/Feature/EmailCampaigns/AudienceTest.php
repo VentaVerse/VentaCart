@@ -2,128 +2,78 @@
 
 namespace Tests\Feature\EmailCampaigns;
 
-use App\Models\Customer;
-use App\Models\CustomerGroup;
-use App\Models\Store;
-use Extensions\EmailCampaigns\Models\EmailCampaign;
 use Extensions\EmailCampaigns\Services\CampaignRecipients;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/**
- * Opt-out is absolute (owner ruling 2026-08-19). The filter lives in
- * CampaignRecipients, AFTER the resolver, so a future audience cannot forget
- * it. Every test here that names an audience also proves the filter applied.
- */
+/** Who each To choice reaches. Only "All newsletter subscribers" asks about the newsletter. */
 class AudienceTest extends TestCase
 {
-    use RefreshDatabase;
-
-    private CustomerGroup $resellers;
-    private CustomerGroup $default;
+    use BuildsEmailData, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
-        app(\App\Services\ExtensionManager::class)->install('email-campaigns');
-        app(\App\Services\ExtensionManager::class)->bootEnabled();
-
-        Store::firstOrCreate(['id' => 1], ['name' => 'Test', 'code' => 'test']);
-        $this->default = CustomerGroup::create(['store_id' => 1, 'name' => 'Default']);
-        $this->resellers = CustomerGroup::create(['store_id' => 1, 'name' => 'Resellers']);
+        $this->bootEmail();
     }
 
-    private function customer(string $email, CustomerGroup $group, bool $newsletter, bool $active = true): Customer
+    private function emails(string $audience, ?array $params = null): array
     {
-        return Customer::create([
-            'store_id' => 1,
-            'customer_group_id' => $group->id,
-            'first_name' => 'Test',
-            'last_name' => 'Person',
-            'email' => $email,
-            'password' => bcrypt('secret'),
-            'newsletter' => $newsletter,
-            'enabled' => $active,
-        ]);
+        return CampaignRecipients::for($this->send($audience, $params))->pluck('email')->all();
     }
 
-    private function campaign(string $type, ?array $params = null): EmailCampaign
+    public function test_a_customer_who_said_no_to_the_newsletter_gets_all_customers_but_not_subscribers(): void
     {
-        return EmailCampaign::create([
-            'store_id' => 1,
-            'subject' => 'Hello',
-            'body' => '<p>Hi</p>',
-            'audience_type' => $type,
-            'audience_params' => $params,
-        ]);
+        $this->customer('yes@example.com');
+        $this->customer('no@example.com', false);
+
+        $this->assertEqualsCanonicalizing(['yes@example.com', 'no@example.com'], $this->emails('all'));
+        $this->assertSame(['yes@example.com'], $this->emails('subscribers'));
     }
 
-    public function test_the_group_audience_returns_only_that_groups_opted_in_members(): void
+    public function test_a_customer_group_ignores_the_newsletter_answer(): void
     {
-        $in = $this->customer('in@example.com', $this->resellers, true);
-        $this->customer('optedout@example.com', $this->resellers, false);
-        $this->customer('othergroup@example.com', $this->default, true);
+        $wholesale = $this->group('Wholesale');
+        $this->customer('member@example.com', false, ['customer_group_id' => $wholesale->id]);
+        $this->customer('other@example.com');
 
-        $emails = CampaignRecipients::for($this->campaign('group', ['group_id' => $this->resellers->id]))
-            ->pluck('email')->all();
-
-        $this->assertSame([$in->email], $emails);
+        $this->assertSame(['member@example.com'], $this->emails('group', ['group_id' => $wholesale->id]));
     }
 
-    public function test_the_subscribers_audience_returns_everyone_opted_in(): void
+    public function test_picked_customers_ignore_the_newsletter_answer(): void
     {
-        $a = $this->customer('a@example.com', $this->default, true);
-        $b = $this->customer('b@example.com', $this->resellers, true);
-        $this->customer('c@example.com', $this->default, false);
+        $picked = $this->customer('picked@example.com', false);
+        $this->customer('left@example.com');
 
-        $emails = CampaignRecipients::for($this->campaign('subscribers'))->pluck('email')->sort()->values()->all();
-
-        $this->assertSame([$a->email, $b->email], $emails);
+        $this->assertSame(['picked@example.com'], $this->emails('selected', ['customer_ids' => [$picked->id]]));
     }
 
-    /** "All Customers" quietly means "all customers who have not opted out". */
-    public function test_all_customers_still_skips_the_opted_out(): void
+    public function test_products_reach_each_buyer_once_and_only_for_placed_orders(): void
     {
-        $in = $this->customer('in@example.com', $this->default, true);
-        $this->customer('out@example.com', $this->default, false);
+        $phone = $this->product('DEMO-001');
+        $case = $this->product('DEMO-002');
+        $other = $this->product('DEMO-003');
 
-        $emails = CampaignRecipients::for($this->campaign('all'))->pluck('email')->all();
+        $twice = $this->customer('twice@example.com', false);
+        $this->order($twice, [$phone]);
+        $this->order($twice, [$phone, $case]);
+        $this->order($this->customer('case@example.com'), [$case]);
+        $this->order($this->customer('abandoned@example.com'), [$phone], placed: false);
+        $this->order($this->customer('other@example.com'), [$other]);
 
-        $this->assertSame([$in->email], $emails);
+        $this->assertEqualsCanonicalizing(
+            ['twice@example.com', 'case@example.com'],
+            $this->emails('products', ['product_ids' => [$phone->id, $case->id]]),
+        );
     }
 
-    /** The one people assume is exempt. It is not. */
-    public function test_hand_picked_customers_are_still_filtered_by_consent(): void
+    public function test_disabled_accounts_and_empty_addresses_are_skipped_by_every_choice(): void
     {
-        $in = $this->customer('in@example.com', $this->default, true);
-        $out = $this->customer('out@example.com', $this->default, false);
+        $this->customer('ok@example.com');
+        $this->customer('off@example.com', true, ['enabled' => false]);
+        $this->customer('', true);
 
-        $emails = CampaignRecipients::for(
-            $this->campaign('selected', ['customer_ids' => [$in->id, $out->id]])
-        )->pluck('email')->all();
-
-        $this->assertSame([$in->email], $emails);
-    }
-
-    public function test_disabled_accounts_and_missing_addresses_are_excluded(): void
-    {
-        $ok = $this->customer('ok@example.com', $this->default, true);
-        $this->customer('disabled@example.com', $this->default, true, false);
-
-        $emails = CampaignRecipients::for($this->campaign('all'))->pluck('email')->all();
-
-        $this->assertSame([$ok->email], $emails);
-    }
-
-    public function test_the_compose_screen_can_report_both_figures(): void
-    {
-        $this->customer('in@example.com', $this->default, true);
-        $this->customer('out1@example.com', $this->default, false);
-        $this->customer('out2@example.com', $this->default, false);
-
-        $campaign = $this->campaign('all');
-
-        $this->assertSame(3, CampaignRecipients::audienceTotal($campaign));
-        $this->assertSame(1, CampaignRecipients::willReceive($campaign));
+        $this->assertSame(['ok@example.com'], $this->emails('all'));
+        $this->assertSame(['ok@example.com'], $this->emails('subscribers'));
     }
 }

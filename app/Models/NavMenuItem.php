@@ -8,27 +8,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Route;
 
 /**
- * One entry in a composed menu. Its type says what it points at and how it
- * opens; its config carries the richer choices (a category's mega menu,
- * an HTML dropdown, an accent colour). Items nest through parent_id.
+ * One entry in a hand-composed menu. Its type says what it points at and how
+ * it opens; its config carries the richer choices (a category's mega menu,
+ * an HTML dropdown, an accent color). Items nest through parent_id.
+ *
+ * Read only, like NavMenu: nothing writes these rows any more. They are kept
+ * so a theme can import a custom menu; a later release drops them.
  */
 class NavMenuItem extends Model
 {
     public $timestamps = false;
-
-    /** Every kind of item, with the word the composer shows for it. */
-    public const TYPES = [
-        'custom' => 'Link',
-        'category' => 'Category',
-        'page' => 'Page',
-        'categories' => 'All categories',
-        'brands' => 'Brands',
-        'html' => 'Custom HTML dropdown',
-        'system' => 'Store page',
-        'home' => 'Home',
-        'title' => 'Title',
-        'separator' => 'Separator',
-    ];
 
     /** The store's own pages a system item may point at. */
     public const SYSTEM = [

@@ -1,0 +1,22 @@
+/* The note a signed-in admin sees on the storefront while Maintenance is on.
+   Core's own, laid over whatever theme draws the page. */
+.maintenance-note {
+    position: relative;
+    z-index: 2147483000;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 16px;
+    padding: 8px 16px;
+    background: #b45309;
+    color: #fff;
+    font: 500 13.5px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    text-align: center;
+}
+.maintenance-note a {
+    color: #fff;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}

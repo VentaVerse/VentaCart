@@ -186,36 +186,22 @@ class DemoCatalogSeeder extends Seeder
     }
 
     /**
-     * The departments in the main menu.
+     * The departments switched on for the store menu.
      *
      * A store with categories and an empty menu is a store with no way to
-     * browse it. Only the top level goes in: a category item opens onto its
-     * own children, so Computers arrives with Laptops and Monitors under it.
+     * browse it. Only the top level goes in: a category in the menu opens
+     * onto its own children, so Computers arrives with Laptops and Monitors
+     * under it.
      *
      * @param  array<string, Category>  $categories
      */
     private function menu(array $categories): void
     {
-        $at = 0;
+        $ids = collect(['Phones', 'Computers', 'Tablets', 'Accessories'])
+            ->filter(fn (string $name) => isset($categories[$name]))
+            ->map(fn (string $name) => $categories[$name]->id);
 
-        foreach (['Phones', 'Computers', 'Tablets', 'Accessories'] as $name) {
-            if (! isset($categories[$name])) {
-                continue;
-            }
-
-            \App\Support\MainMenu::set($categories[$name], true);
-
-            // Stated here rather than inherited from the category's own sort
-            // order, which is a catalog ordering and says nothing about
-            // where a department belongs in a menu bar.
-            \App\Models\NavMenuItem::where('type', 'category')
-                ->where('category_id', $categories[$name]->id)
-                ->update(['sort_order' => $at++]);
-        }
-
-        // Whatever the install already put in the menu (a Blog link) sits
-        // after the departments rather than in the middle of them.
-        \App\Models\NavMenuItem::where('type', '!=', 'category')->update(['sort_order' => $at]);
+        Category::whereIn('id', $ids)->update(['show_in_menu' => true]);
 
         \App\Support\NavTree::forget();
     }

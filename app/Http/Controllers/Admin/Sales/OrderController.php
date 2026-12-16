@@ -424,7 +424,7 @@ class OrderController extends Controller
         // An unpaid order kept this way has already given back its credit,
         // so it stays as an abandoned order.
         try {
-            $deleted = $order->delete();
+            $deleted = StockService::deleteOrder($order);
         } catch (\DomainException $e) {
             return redirect()->to($this->afterRefusedDelete($order))->with('error', $e->getMessage());
         } catch (\Throwable $e) {

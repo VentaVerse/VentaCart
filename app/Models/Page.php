@@ -12,8 +12,15 @@ class Page extends Model
     protected $fillable = [
         'store_id', 'title', 'slug', 'body',
         'meta_title', 'meta_description', 'og_title', 'og_description',
-        'is_active', 'sort_order',
+        'is_active', 'show_in_footer', 'sort_order',
     ];
+
+    protected static function booted(): void
+    {
+        // The store footer lists pages, so its cached links follow any change.
+        static::saved(fn () => \App\Support\NavTree::forget());
+        static::deleted(fn () => \App\Support\NavTree::forget());
+    }
 
     public function seoSuggestions(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
@@ -24,6 +31,7 @@ class Page extends Model
     {
         return [
             'is_active' => 'boolean',
+            'show_in_footer' => 'boolean',
         ];
     }
 

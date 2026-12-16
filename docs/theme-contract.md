@@ -2,7 +2,7 @@
 
 A theme is a package that draws the storefront. Core owns the data (products, prices, menus, settings) and the routes; the theme owns every view, its stylesheet, its script and its look, and draws its pages itself. Any package that keeps this contract works with every storefront route. The contract is enforced in code by `App\Support\ThemeContract::check()` at install time; this document is the written form of the same rules.
 
-VentaCart bundles one theme, Xelga (`resources/themes/xelga`), named in `config/themes.php` (`'bundled' => 'xelga'`). It is a theme package like any other: core never loads its classes, and core boots and passes its tests with the folder removed. A fresh store installs and runs the bundled theme; when the stored live theme's folder is gone, the storefront falls back to it; and an upload may not replace it, because its updates ship with VentaCart. Other themes can still be installed beside it.
+VentaCart bundles one theme, Default (`resources/themes/default`), named in `config/themes.php` (`'bundled' => 'default'`). It draws every page plainly from core: its only settings are the store's logo, name and accent color in core's Settings, and its home page is the Home page list (Storefront > Home page). It is a theme package like any other: core never loads its classes, and core boots and passes its tests with the folder removed. A fresh store installs and runs the bundled theme; when the stored live theme's folder is gone, the storefront falls back to it; and an upload may not replace it, because its updates ship with VentaCart. Other themes can still be installed beside it.
 
 ## 1. Package
 
@@ -137,7 +137,7 @@ A theme or extension adds its own extras with `DemoContentService::afterProduct(
 
 A theme that declares `"storage": "own"` keeps its settings and page designs in tables of its own (from its `database/migrations`, named with its own prefix) and only reads core. Switching to it sets `identity.active_theme` and nothing else. Uninstalling it rolls its migrations back, so its tables go with it.
 
-`editor` names the route of the theme's own editor; the Themes page links to it. A theme that brings code of its own (an editor, routes, listeners) names its `provider`; its `src/` is autoloaded at runtime by the extension kernel, not by Composer, and the provider boots whenever the theme is installed, live or not, so it must act only while the theme is live and never write data as it boots. Xelga is the worked example of all three.
+`editor` names the route of the theme's own editor; the Themes page links to it. A theme that brings code of its own (an editor, routes, listeners) names its `provider`; its `src/` is autoloaded at runtime by the extension kernel, not by Composer, and the provider boots whenever the theme is installed, live or not, so it must act only while the theme is live and never write data as it boots. A theme with its own editor, such as Xelga (installed beside core from its own repository), is the worked example of all three.
 
 ## 3. Page types
 
@@ -180,7 +180,7 @@ partials.product-card
 
 While the extension exists on disk: `blog.index`, `blog.show` (blog); `review.submit`, `review.thankyou` (reviews).
 
-Optional: `product.quick-view` (the quick view fragment; core answers 404 without it), `maintenance`, `sitemap`, `wishlist.index` (core draws its own inside the theme's layout with `partials.product-card`).
+Optional: `product.quick-view` (the quick view fragment; core answers 404 without it), `maintenance` (section 4.3), `not-found` (section 4.4), `sitemap`, `wishlist.index` (core draws its own inside the theme's layout with `partials.product-card`).
 
 Optional, for extensions (section 9): `extension-page`, a page of an extension's page type. It receives `pageType` (the type), `title` (string or null), `subject` (the model the page is about, or null), `breadcrumbs` (a list of `{label, url}`, labels as plain text and links already through `SafeInput::link`, `url` null when there is none) and `page` (every value the extension passed, for the page's sections to read).
 
@@ -199,6 +199,20 @@ Pages start with `<x-store-layout :title="…">` and yield their content inside 
     @vite('resources/themes/{slug}/css/pages/checkout.css')
 @endpush
 ```
+
+### 4.3 Maintenance
+
+Settings > Maintenance closes the storefront to shoppers. It is a store setting, not Laravel's `down` mode, and it never closes the admin or its sign-in. While it is on:
+
+- Every storefront request from a shopper (signed-in customers included) is answered with status 503, a `Retry-After` header and `X-Robots-Tag: noindex`. Page views get the maintenance page; JSON requests and form posts that do not ask for HTML get `{"success": false, "message": …}`. Adding to the cart, checkout and every other storefront write are refused the same way.
+- A signed-in admin sees and uses the whole store, with a small note above the page that the store is closed to shoppers. Core adds the note to any theme's page.
+- Always open: the admin, routes outside the web group (the API, images, built assets), routes that skip the CSRF check (payment and courier webhooks), and the routes `config/maintenance.php` lists (the payment return page and the order confirmation).
+
+The page is the live theme's `maintenance` view when it has one, else core's plain page. The view receives `$heading` and `$message`, both from core (`App\Support\Maintenance`), so every theme says the same words; print them as text. It is a whole page of its own (not inside `layouts.store`): links into the store would only lead back to it.
+
+### 4.4 Not found
+
+A storefront page that is not there (a GET from a shopper, not the admin, not JSON) is drawn by the live theme's `not-found` view when it has one, with status 404; otherwise core's error page. It receives nothing and draws inside the theme's own layout.
 
 ## 5. Reading core data
 
@@ -292,7 +306,7 @@ Menus are core data, edited at Content > Menus (`nav_menus`, nested `nav_menu_it
 
 ## 8. Checklist for a new theme
 
-1. Start from a copy of a theme that keeps the contract: `tests/fixtures/themes/sample` is a plain one, `resources/themes/xelga` a full one with its own editor and storage. Change `name`, `version`, `description` in `theme.json`.
+1. Start from a copy of a theme that keeps the contract: `tests/fixtures/themes/sample` is a plain one, `resources/themes/default` the bundled one. Change `name`, `version`, `description` in `theme.json`.
 2. Set the theme's colors and fonts in `css/theme.css`.
 3. Keep every view in section 4.
 4. `npm run build`, then Themes > Install. The install check names anything missing.
@@ -423,7 +437,7 @@ A `CustomerAddress` carries `first_name`, `last_name`, `company`, `address_1`, `
 
 Every input is printed as text. Inside the content, an extension that wants to look native uses the theme's published class list; for any other theme it uses its own view (`@includeFirst(["marketplace::themes.{$theme}.returns", 'marketplace::returns'])`). Its CSS goes in its own build entry pushed to `head`, never inline.
 
-The bundled theme (Xelga) publishes these classes for API 1; renaming one is a new API version:
+These class names are published for API 1 (the bundled theme draws them in its own style); renaming one is a new API version:
 
 | area | classes |
 |---|---|
@@ -455,65 +469,9 @@ Event::listen('store-credit.history', function (): void {
 - With several registrations, the first that answers wins; one that throws is reported and skipped.
 - Paging: lines are built from the newest entry on every page, so a folded line always sits whole on one page and pages never shift.
 
-### 9.7 The bundled theme's own hooks (Xelga, API 1)
+### 9.7 A theme's own hooks
 
-Xelga also lets an extension add section types, blocks, page templates and default placements to its editor. Core knows nothing of these: they are Xelga's, reached without any Xelga class, and absent in any other theme. The full guide is `resources/themes/xelga/docs/ARCHITECTURE.md`, section 14; in short:
-
-**Registration.** From the provider's `boot()`, listen for a named event. Xelga fires it the first time in a request that it reads its catalog, after every provider has booted; without Xelga it is never fired.
-
-```php
-\Illuminate\Support\Facades\Event::listen('xelga.extend', function ($xelga): void {
-    $xelga->parts('marketplace', dirname(__DIR__) . '/resources/xelga');
-    $xelga->previewUrl('shop', fn (): ?string => /* a page of this store to preview the template on, or null */ null);
-});
-```
-
-**Parts folder** (inside the extension's own folder; no links; every failed check is logged and skips that part, nothing throws):
-
-```
-resources/xelga/
-  xelga.json                                     {"api": 1, "stylesheet": "resources/css/xelga.css"}
-  schemas/sections/marketplace.seller-card.json  section types, named {extension}.{name}
-  schemas/blocks/marketplace.seller.json         block types for the theme's own sections
-  views/sections/marketplace.seller-card.blade.php
-  views/blocks/marketplace.seller.blade.php
-  templates/shop.json                            defaults for the template of the page type `shop`
-  placements.json                                where a section or block goes by default
-```
-
-**Schemas.** A section schema has Xelga's shape plus `data_class` (optional; in the extension's namespace, implementing `Themes\Xelga\Rendering\SectionData`) and `icon`; its `templates` may name the theme's templates (`home`, `product`, `category`, `brand`, `search`, `page`, `blog`, …), `*custom`, extension page types and `*extension` (every extension page type). Group `template` only; every setting type but `scheme-colors`. A block schema has `type`, `label`, `settings`, `limit` (1 to 4, default 1), optional `data_class`, and `targets`, the theme sections it may join; a theme section takes extension blocks only when its own schema says `"extension_blocks": true` (in API 1: `product-main`). Values go through Xelga's checks like its own; views receive only checked values, `$data` from the data class and `$context` (the page's data: `$context->get('product')`).
-
-**Span (API 1 addition).** A section schema may declare `"span": {"min": N}`, the narrowest place it fits, in twelfths of the page: 3, 4, 6, 8 or 12. A variant in `variants` may set its own `"span": N` (a number), which counts while that variant is chosen. A schema without `span` is full width only: it is never placed beside another section, and an older Xelga that does not read `span` treats every section so. A main section (one whose schema has `"main": true`) never declares a span below 12. Nothing else in API 1 changes, and an extension without `span` works as before. Xelga puts each placement from `placements.json` in a one-column row of its own, so a placement is never put beside another section; on a page with sides, a placement in Content is still measured against the content width, and one that no longer fits moves to Top or Bottom as described below. The linter refuses a `span` that is not one of the allowed values and a main section with a narrow one. It does not check how the extension's stylesheet narrows the section: a section that declares a narrow span should size its layout from its own width, using container queries on the section, not from the window width (`container-type: inline-size` on its own element, never on a column, side or `main`), but that file may be generated or built elsewhere, so how it does so is the extension's business.
-
-**Areas, sides and the effective span (API 1 addition).** A Xelga page template whose page type has a main section has three areas: Top, Content and Bottom. That is every page type but Home and the cart, and an extension's page type when its `templates/{type}.json` has a main section. Home and the cart are rows only. Top and Bottom run the whole page width. The page may also have a left and a right side, each three twelfths of the page, and they stand beside Content only, never beside Top or Bottom (and never the header or footer). On a page with sides, every section in Content, an extension's included, draws at the content width the sides leave: 9 twelfths beside one side, 6 beside two. A column's real width is its part of the row times that content width over 12, and `span.min` is checked against that effective span, so a section in a column never draws narrower than it declares: a section with `span.min` 6 fits a half row without sides (6) but not beside one side (6 x 9 / 12 = 4.5). In Content the check covers every row, one-column rows included, except the main section, which takes the whole content area whatever its span. Top and Bottom are measured on the whole page. A side is measured on the whole page too, so an extension section sits in a side only with `span.min` 3. A section that no longer fits Content moves to Top when it sat above the page content, or to Bottom when it sat below, together with the rows between it and that area, and the save reports it; a stored page is never refused for it. Below 990px the sides stack above and below Content, and Content takes the page's whole width again. A section that sizes itself from its own width, as above, needs nothing more for sides.
-
-**Picker group and order.** Xelga's own schemas carry `picker_group` and `picker_order`, which place a type among the tiles of the editor's section picker. An extension's sections always form a group of their own, under the extension's title, in catalog order; Xelga does not read these two keys from an extension's schema.
-
-**Page templates.** An extension page type (section 9.1) for which the parts folder ships `templates/{type}.json` (one main section, the extension's own; no store records) becomes a Xelga template the merchant edits; `StorefrontPage::render()` draws it with Xelga's `extension-page` view.
-
-**Placements.**
-
-```json
-{ "placements": [
-  { "key": "seller-card", "section": "marketplace.seller-card", "preset": "default",
-    "templates": ["product"], "custom_templates": true, "after": "product-main", "otherwise": "end" },
-  { "key": "seller", "block": "marketplace.seller", "section": "product-main", "after": "title" }
-] }
-```
-
-Applied when a page is read, for shoppers and in the editor, never written at install: insert only, once per document (the document records `placed`), never again after the merchant removes it. A save records only ids of placements that exist or were already recorded.
-
-A placement gets a one-column row of its own, right after the row of the section it names in `after` (or right before the row of the one in `before`), in that row's area. A placement after the main section starts Bottom; one after a section above the main section stays in that section's area. `otherwise` says what happens when the section named in `after` or `before` is not on the page: `end` (the default) puts it at the end of the page, `start` at the start, and `skip` leaves it out. At the end means the end of Bottom on a page with areas, after the last row on a page without. A placement never goes into a side or a column, and one that is too wide for the content width the sides leave leaves Content: it goes to Top when its row is above the page content and to Bottom when it is below. If the merchant later moves a placed section, it stays where they put it.
-
-Extension schemas cannot use `shared_groups`, `own_row`, `limit_per_area`, `content_only` or `fixed` in API 1; Xelga's own sections use them. An extension written for API 1 changes nothing to work with areas.
-
-**Switched off or removed.** Nothing draws for shoppers; the editor shows a note naming the extension; saved pages keep its sections and blocks with their settings and hidden flags across saves and publishes, and switching back on restores them. They can be moved and removed, never added: a save that brings a section or block of an absent extension the stored page did not have is refused. Its templates leave the editor and wait, untouched. A waiting extension page template keeps exactly what was stored, its sides and rows included, until the extension is back.
-
-**Where they draw.** Extension sections go in page templates only, never the header or footer. Whatever a stored page holds, an extension section is drawn only on a template its schema allows, a main one only on its own page type, and no more of a type than its `limit`; extension blocks no more than their `limit` and the section's maximum.
-
-**The stylesheet.** `xelga.json`'s `stylesheet` is a plain CSS file under the extension's `resources/`, loaded on every storefront page after Xelga's own. Xelga loads it from the store's build when that has the entry, else from the `build/` the package ships (section 1), else it serves the file itself, exactly as it ships, at `/xelga/extensions/{name}/{fingerprint}.css` (route `xelga.extension-css`, cached for a year, a new address for each new file, only while the extension is switched on). So an extension installed from an upload is styled without `npm run build`, provided the file is CSS a browser reads as it is: no `@import` of build-time sources, no Tailwind directives. That last case is logged once each time the catalog is compiled, not on every request.
-
-**Checks.** `php artisan xelga:lint --extension=marketplace`; range settings get their CSS rules from `node resources/themes/xelga/bin/ranges.mjs --schemas <parts>/schemas/sections --out <stylesheet>`.
+A theme may let extensions add to its own editor (section types, blocks, page templates). Core knows nothing of these; each theme documents its own hooks in its own repository, and they are absent in any other theme.
 
 ### 9.9 Product card lines (API 1 addition)
 
