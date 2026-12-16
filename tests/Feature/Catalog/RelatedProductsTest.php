@@ -60,6 +60,22 @@ class RelatedProductsTest extends TestCase
         $this->assertSame(['Beta'], $c->relatedProducts()->pluck('name')->all());
     }
 
+    public function test_a_link_that_came_in_one_way_stays_so_when_either_product_is_saved(): void
+    {
+        [$a, $b, $c] = [$this->product('Alpha'), $this->product('Beta'), $this->product('Gamma')];
+        \Illuminate\Support\Facades\DB::table('product_related')->insert(['product_id' => $a->id, 'related_id' => $b->id, 'sort_order' => 0]);
+        $names = fn (Product $p) => $p->relatedProducts()->pluck('name')->all();
+
+        RelatedProducts::save($a, [$b->id]);
+        RelatedProducts::save($b, []);
+        $this->assertSame([['Beta'], []], [$names($a), $names($b)]);
+
+        RelatedProducts::save($a, [$b->id, $c->id]);
+        $this->assertSame([['Beta', 'Gamma'], [], ['Alpha']], [$names($a), $names($b), $names($c)]);
+        RelatedProducts::save($a, []);
+        $this->assertSame([[], [], []], [$names($a), $names($b), $names($c)]);
+    }
+
     public function test_the_search_finds_by_name_or_sku_and_leaves_the_product_itself_out(): void
     {
         $a = $this->product('Canvas Bag');

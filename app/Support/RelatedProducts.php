@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The related products a merchant picks by hand. Relating one product to another relates both:
- * each shows the other, and taking one off takes it off on both sides.
+ * each shows the other, and taking one off takes it off on both sides. Links that came in one
+ * way only, from an import, keep that until one of the two is added or taken off.
  */
 final class RelatedProducts
 {
@@ -23,17 +24,22 @@ final class RelatedProducts
 
         DB::transaction(function () use ($id, $wanted) {
             $table = fn () => DB::table('product_related');
+            $had = $table()->where('product_id', $id)->pluck('related_id')->map(fn ($v) => (int) $v)->all();
             $table()->where('product_id', $id)->delete();
-            $table()->where('related_id', $id)->whereNotIn('product_id', $wanted ?: [0])->delete();
-            if ($wanted === []) {
-                return;
+            if ($wanted !== []) {
+                $table()->insert(array_map(fn (int $other, int $i) => ['product_id' => $id, 'related_id' => $other, 'sort_order' => $i], $wanted, array_keys($wanted)));
             }
-            $table()->insert(array_map(fn (int $other, int $i) => ['product_id' => $id, 'related_id' => $other, 'sort_order' => $i], $wanted, array_keys($wanted)));
 
-            // The other side keeps its own order; a new pair goes to the end of it.
-            $known = $table()->where('related_id', $id)->pluck('product_id')->map(fn ($v) => (int) $v)->all();
-            $last = $table()->whereIn('product_id', $wanted)->groupBy('product_id')->selectRaw('product_id, MAX(sort_order) as last')->pluck('last', 'product_id');
-            $back = array_map(fn (int $other) => ['product_id' => $other, 'related_id' => $id, 'sort_order' => isset($last[$other]) ? (int) $last[$other] + 1 : 0], array_values(array_diff($wanted, $known)));
+            // The other side follows what was added or taken off here, and nothing else: a link
+            // an import brought one way stays as it is when either product is saved.
+            $off = array_values(array_diff($had, $wanted));
+            if ($off !== []) {
+                $table()->where('related_id', $id)->whereIn('product_id', $off)->delete();
+            }
+            $new = array_values(array_diff($wanted, $had));
+            $known = $new === [] ? [] : $table()->where('related_id', $id)->whereIn('product_id', $new)->pluck('product_id')->map(fn ($v) => (int) $v)->all();
+            $last = $new === [] ? [] : $table()->whereIn('product_id', $new)->groupBy('product_id')->selectRaw('product_id, MAX(sort_order) as last')->pluck('last', 'product_id')->all();
+            $back = array_map(fn (int $other) => ['product_id' => $other, 'related_id' => $id, 'sort_order' => isset($last[$other]) ? (int) $last[$other] + 1 : 0], array_values(array_diff($new, $known)));
             if ($back !== []) {
                 $table()->insert($back);
             }
