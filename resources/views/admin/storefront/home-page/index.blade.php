@@ -14,7 +14,7 @@
             <x-ui.button variant="primary" icon="plus" aria-haspopup="true" aria-expanded="false" aria-controls="home-add-menu" data-menu>Add section</x-ui.button>
             <div class="menu" id="home-add-menu" hidden>
                 @foreach (\App\Models\HomeSection::TYPES as $type => $label)
-                    <x-ui.menu-item :href="route('admin.home-page.create', ['type' => $type])" :icon="match ($type) { 'slider' => 'image', 'products' => 'box', 'categories' => 'grid', 'brands' => 'tag', default => 'file' }">{{ $label }}</x-ui.menu-item>
+                    <x-ui.menu-item :href="route('admin.home-page.create', ['type' => $type])" :icon="match ($type) { 'slider' => 'image', 'banners' => 'image', 'products' => 'box', 'categories' => 'grid', 'brands' => 'tag', default => 'file' }">{{ $label }}</x-ui.menu-item>
                 @endforeach
             </div>
         </div>
@@ -42,6 +42,7 @@
                     $name = $section->heading ?: $section->typeLabel();
                     $detail = match ($section->type) {
                         'slider' => trans_choice('{0} No slides|{1} 1 slide|[2,*] :count slides', count((array) $section->setting('slides', []))),
+                        'banners' => trans_choice('{0} No banners|{1} 1 banner|[2,*] :count banners', count((array) $section->setting('banners', []))),
                         'products' => (\App\Models\HomeSection::SOURCES[$section->setting('source')] ?? 'Latest')
                             .($section->setting('source') === 'hand_picked'
                                 ? ', '.trans_choice('{0} none picked|{1} 1 product|[2,*] :count products', count((array) $section->setting('product_ids', [])))

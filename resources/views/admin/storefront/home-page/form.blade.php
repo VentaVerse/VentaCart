@@ -1,6 +1,6 @@
 {{-- One section of the home page list, for adding ($section not saved yet) and editing. An
      editor record: Save in the header. The main column holds the heading and the fields of the
-     section's type (slides, where the products come from, the categories, the brands, or the text); the side
+     section's type (slides or banners, where the products come from, the categories, the brands, or the text); the side
      column holds whether it shows and its schedule. Lists (slides, hand-picked products, picked
      categories) are drawn here in full and grown or reordered by resources/js/pages/home-page.js,
      so the form's loaded state already holds every field. --}}
@@ -63,7 +63,9 @@
                             help="Shown above the section. Leave blank for none." />
 
                         @if ($type === 'slider')
-                            @include('admin.storefront.home-page.partials.slider-fields')
+                            @include('admin.storefront.home-page.partials.banner-list', ['list' => 'slides', 'noun' => 'slide', 'min' => 1, 'max' => \App\Models\HomeSection::SLIDES_MAX])
+                        @elseif ($type === 'banners')
+                            @include('admin.storefront.home-page.partials.banner-list', ['list' => 'banners', 'noun' => 'banner', 'min' => \App\Models\HomeSection::BANNERS_MIN, 'max' => \App\Models\HomeSection::BANNERS_MAX])
                         @elseif ($type === 'products')
                             @include('admin.storefront.home-page.partials.product-fields')
                         @elseif ($type === 'categories')

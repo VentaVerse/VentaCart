@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\HomeSection;
 use App\Models\Setting;
+use App\Support\Images\BannerSize;
 use App\Services\ThemeService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -41,7 +42,10 @@ final class HomePage
      * The sections to draw, top to bottom. Every section is a plain array with
      * id, type and heading, plus by type:
      *
-     *   slider      slides: list of {image (a media library path), heading, text, link, button}
+     *   slider      size ({width, height}, or null for a slider saved before banners had a size),
+     *               slides: list of {image (a media library path), photo ({width, height} or null),
+     *               fills (the photo is big enough to fill the size), heading, text, link, button}
+     *   banners     size ({width, height}), banners: listed as a slider's slides
      *   products    source, more_url (a page listing more of them, or null), products
      *               (Collection of Product, ready for product cards)
      *   categories  categories (Collection of Category, each with products_count)
@@ -197,6 +201,7 @@ final class HomePage
 
         return match ($row['type']) {
             HomeSection::TYPE_SLIDER => self::slider($base, $settings),
+            HomeSection::TYPE_BANNERS => self::bannerRow($base, $settings),
             HomeSection::TYPE_PRODUCTS => self::products($base, $settings),
             HomeSection::TYPE_CATEGORIES => self::categories($base, $settings),
             HomeSection::TYPE_BRANDS => self::brands($base, $settings),
@@ -207,23 +212,49 @@ final class HomePage
 
     private static function slider(array $base, array $settings): ?array
     {
-        $slides = [];
-        foreach ((array) ($settings['slides'] ?? []) as $slide) {
-            if (! is_array($slide) || ! is_string($slide['image'] ?? null) || $slide['image'] === '') {
-                continue;
-            }
+        $size = BannerSize::of($settings);
+        $slides = self::bannerItems((array) ($settings['slides'] ?? []), $size);
 
-            $link = $slide['link'] ?? null;
-            $slides[] = [
-                'image' => $slide['image'],
-                'heading' => self::text($slide['heading'] ?? null),
-                'text' => self::text($slide['text'] ?? null),
+        return $slides === [] ? null : $base + ['size' => $size, 'slides' => $slides];
+    }
+
+    private static function bannerRow(array $base, array $settings): ?array
+    {
+        $size = BannerSize::of($settings) ?? BannerSize::defaults(HomeSection::TYPE_BANNERS);
+        $banners = array_slice(self::bannerItems((array) ($settings['banners'] ?? []), $size), 0, HomeSection::BANNERS_MAX);
+
+        return $banners === [] ? null : $base + ['size' => $size, 'banners' => $banners];
+    }
+
+    /**
+     * A slider's slides or a banner row's banners, ready to draw: those whose
+     * photo is still in the library, each with the photo's own size and
+     * whether it fills the banner or shows at its own size.
+     *
+     * @param  array{width: int, height: int}|null  $size
+     * @return list<array<string, mixed>>
+     */
+    private static function bannerItems(array $items, ?array $size): array
+    {
+        $items = array_values(array_filter($items, fn ($item) => is_array($item)
+            && is_string($item['image'] ?? null)
+            && \App\Support\Media\MediaPath::readable($item['image']) !== null));
+        $photos = BannerSize::measure(array_column($items, 'image'));
+
+        return array_map(function (array $item) use ($photos, $size) {
+            $photo = $photos[$item['image']] ?? null;
+            $link = $item['link'] ?? null;
+
+            return [
+                'image' => $item['image'],
+                'photo' => $photo,
+                'fills' => BannerSize::fills($photo, $size),
+                'heading' => self::text($item['heading'] ?? null),
+                'text' => self::text($item['text'] ?? null),
                 'link' => self::isSafeLink($link) ? $link : null,
-                'button' => self::text($slide['button'] ?? null),
+                'button' => self::text($item['button'] ?? null),
             ];
-        }
-
-        return $slides === [] ? null : $base + ['slides' => $slides];
+        }, $items);
     }
 
     private static function products(array $base, array $settings): ?array

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * One section of a theme's home page list: a banner slider, a product row, a
+ * One section of a theme's home page list: a banner slider, a banner row, a product row, a
  * category row or a text block. The type's own choices live in settings, in
  * the shape App\Http\Requests\Admin\Storefront\HomeSectionRequest saves.
  *
@@ -26,6 +26,8 @@ class HomeSection extends Model
 {
     public const TYPE_SLIDER = 'slider';
 
+    public const TYPE_BANNERS = 'banners';
+
     public const TYPE_PRODUCTS = 'products';
 
     public const TYPE_CATEGORIES = 'categories';
@@ -37,6 +39,7 @@ class HomeSection extends Model
     /** Type => the name the admin shows, in the order the Add menu lists them. */
     public const TYPES = [
         self::TYPE_SLIDER => 'Banner slider',
+        self::TYPE_BANNERS => 'Banner row',
         self::TYPE_PRODUCTS => 'Product row',
         self::TYPE_CATEGORIES => 'Category row',
         self::TYPE_BRANDS => 'Brand logos',
@@ -62,6 +65,11 @@ class HomeSection extends Model
     public const SLIDES_MAX = 10;
 
     public const PICKS_MAX = 24;
+
+    /** A banner row holds two or three banners side by side. */
+    public const BANNERS_MIN = 2;
+
+    public const BANNERS_MAX = 3;
 
     protected $fillable = [
         'theme', 'type', 'heading', 'is_enabled', 'sort_order', 'starts_at', 'ends_at', 'settings',
