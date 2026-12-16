@@ -403,6 +403,37 @@ final class ProductFeed
     }
 
     /**
+     * How many pieces of each product were ordered, over the same order lines as the
+     * best-seller ranking; 0 for one never ordered. Kept for an hour, like the ranking.
+     *
+     * @param  array<int|string>  $productIds
+     * @return array<int, int>
+     */
+    public static function unitsSold(array $productIds): array
+    {
+        $ids = self::ids($productIds);
+        $key = fn (int $id): string => 'product_feed_units_sold_' . $id;
+        $kept = $ids === [] ? [] : Cache::many(array_map($key, $ids));
+        $missing = array_values(array_filter($ids, fn (int $id) => ($kept[$key($id)] ?? null) === null));
+
+        if ($missing !== []) {
+            $sold = OrderProduct::query()->whereIn('product_id', $missing)->groupBy('product_id')
+                ->selectRaw('product_id, SUM(quantity) as units')->pluck('units', 'product_id');
+            foreach ($missing as $id) {
+                $kept[$key($id)] = max(0, (int) ($sold[$id] ?? 0));
+            }
+            Cache::putMany(array_intersect_key($kept, array_flip(array_map($key, $missing))), self::BEST_SELLERS_TTL);
+        }
+
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = (int) $kept[$key($id)];
+        }
+
+        return $out;
+    }
+
+    /**
      * Order a product query by best sellers: the ranked products first, in
      * the order of bestSellerIds(), then the rest by views, then the newest
      * id, so the order is the same on every page of a listing.

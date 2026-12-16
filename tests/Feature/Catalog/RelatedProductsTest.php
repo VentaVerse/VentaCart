@@ -104,6 +104,7 @@ class RelatedProductsTest extends TestCase
             }
         }
         $this->assertSame(['Backpack', 'Tote'], $this->names($about + ['relation' => 'also_bought']));
+        $this->assertSame([$main->id => 2, $tote->id => 2, $off->id => 0], ProductFeed::unitsSold([$main->id, $tote->id, $off->id]));
     }
 
     public function test_a_list_mixes_categories_brands_prices_stock_and_variations(): void
