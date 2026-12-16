@@ -584,6 +584,19 @@ import { fieldEntries, samePicture, retakeName, retakePart, whenDrawn } from './
         forms.forEach(function (form) { unbusy(form); form.removeAttribute('data-submitting'); });
     });
 
+    /* ---------------------------------------------------------------- back button */
+    // Back opens the list as it was left: its page, search and filters, kept for this browser tab.
+    var backLink = doc.querySelector('[data-back]');
+    try {
+        if (backLink) {
+            var list = new URL(backLink.href, window.location.href);
+            var kept = list.search === '' && list.origin === window.location.origin && window.sessionStorage.getItem('admin-list:' + list.pathname);
+            if (kept) backLink.href = list.pathname + kept;
+        } else if (!body.classList.contains('is-framed')) {
+            window.sessionStorage.setItem('admin-list:' + window.location.pathname, window.location.search);
+        }
+    } catch (e) { /* storage is off: Back opens the list from its start */ }
+
     /* ---------------------------------------------------------------- bulk select */
     all('[data-bulk-scope]').forEach(function (scope) {
         var bar = scope.querySelector('[data-bulk]');

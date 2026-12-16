@@ -521,4 +521,16 @@ class AdminFrameTest extends TestCase
             $this->assertStringNotContainsString('v-control', $html, $url);
         }
     }
+
+    /** A page under a menu's page has a Back button to it; the menu's own page has none. */
+    public function test_only_pages_under_a_menu_page_have_a_back_button(): void
+    {
+        $this->actingAs(User::factory()->role(Role::SUPER_ADMIN)->create());
+
+        $this->get(route('admin.products.create'))->assertOk()
+            ->assertSee('<a class="phead__back" href="' . route('admin.products.index') . '" data-back>', false);
+        foreach (['admin.products.index', 'admin.extensions.index', 'admin.extensions.modules', 'admin.extensions.order-totals'] as $home) {
+            $this->get(route($home))->assertOk()->assertDontSee('data-back', false);
+        }
+    }
 }

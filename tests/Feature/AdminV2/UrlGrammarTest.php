@@ -596,7 +596,7 @@ class UrlGrammarTest extends TestCase
         // A kit page: the header leads back to the list it belongs to, above its own title.
         $response->assertOk();
         $this->assertMatchesRegularExpression(
-            '/<a class="phead__back" href="' . preg_quote(route('admin.pages.index'), '/') . '">.*?Pages<\/a>\s*<h1 class="phead__title">New page<\/h1>/s',
+            '/<a class="phead__back" href="' . preg_quote(route('admin.pages.index'), '/') . '" data-back>.*?Pages<\/a>\s*<h1 class="phead__title">New page<\/h1>/s',
             $response->getContent()
         );
     }

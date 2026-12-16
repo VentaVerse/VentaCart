@@ -13,7 +13,7 @@
     $module = $manifest ? \App\Support\ExtensionCard::for($manifest, $manager) : null;
     $categoryNames = $categories->pluck('name', 'id')->all();
 @endphp
-<x-admin.page title="Blog posts" :line="$line" :trail="[['Extensions', route('admin.extensions.index')]]" :styles="['resources/css/pages/content.css']">
+<x-admin.page title="Blog posts" :line="$line" :styles="['resources/css/pages/content.css']">
     <x-slot:actions>
         @if ($module)
             @include('admin.extensions.partials.row-actions')

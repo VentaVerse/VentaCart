@@ -94,9 +94,12 @@
             @if ($header)
             <div class="phead">
                 <div class="phead__body">
-                    @if (count($trail) === 1)
-                        <a class="phead__back" href="{{ $trail[0][1] }}"><x-ui.icon name="chevron-left" />{{ $trail[0][0] }}</a>
-                    @elseif (count($trail) > 1)
+                    {{-- A page under another one goes back to it; a menu's own page has no trail and no button. --}}
+                    @if (count($trail) > 0)
+                        @php [$backTo, $backUrl] = $trail[array_key_last($trail)]; @endphp
+                        <a class="phead__back" href="{{ $backUrl }}" data-back><x-ui.icon name="arrow-left" />{{ $backTo }}</a>
+                    @endif
+                    @if (count($trail) > 1)
                         <nav aria-label="Trail"><ol class="phead__trail">
                             @foreach ($trail as [$label, $url])
                                 <li><a href="{{ $url }}">{{ $label }}</a></li>
