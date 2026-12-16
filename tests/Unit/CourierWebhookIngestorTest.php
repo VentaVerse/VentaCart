@@ -174,4 +174,37 @@ class CourierWebhookIngestorTest extends TestCase
 
         $this->assertSame('4001', $order->fresh()->courier_status);
     }
+
+    /** "In transit" arriving after "Delivered" changes nothing: no move back, no email. */
+    public function test_an_update_older_than_the_last_one_leaves_the_status_alone(): void
+    {
+        $shipped = OrderStatus::create(['store_id' => 1, 'name' => 'Shipped', 'sort_order' => 2]);
+        $done = OrderStatus::create(['store_id' => 1, 'name' => 'Complete', 'sort_order' => 3]);
+        \App\Models\Setting::create(['group' => 'courier', 'key' => 'quadx_status_map', 'value' => json_encode([
+            'in_transit' => ['order_status_id' => $shipped->id], 'delivered' => ['order_status_id' => $done->id],
+        ])]);
+        $order = $this->makeOrder(['courier_provider' => 'quadx', 'courier_tracking_number' => 'QX-1', 'courier_status' => 'picked_up']);
+
+        CourierWebhookIngestor::ingest('quadx', [$this->event($order, ['status' => 'delivered', 'occurred_at' => '2026-01-02 10:00:00'])]);
+        CourierWebhookIngestor::ingest('quadx', [$this->event($order, ['status' => 'in_transit', 'occurred_at' => '2026-01-01 09:00:00', 'meta' => ['driver' => 'Juan']])]);
+
+        $order->refresh();
+        $this->assertSame('delivered', $order->courier_status);
+        $this->assertSame($done->id, $order->order_status_id);
+        $this->assertSame(0, $order->histories()->where('order_status_id', $shipped->id)->count());
+        $this->assertSame('Juan', json_decode($order->courier_meta, true)['driver'], 'What else it carried is kept.');
+
+        // A newer one still counts: the parcel came back after all.
+        CourierWebhookIngestor::ingest('quadx', [$this->event($order, ['status' => 'returned', 'occurred_at' => '2026-01-03 10:00:00'])]);
+        $this->assertSame('returned', $order->fresh()->courier_status);
+    }
+
+    public function test_an_update_without_a_time_never_reopens_a_delivered_parcel(): void
+    {
+        $order = $this->makeOrder(['courier_provider' => 'quadx', 'courier_tracking_number' => 'QX-1', 'courier_status' => 'delivered']);
+
+        CourierWebhookIngestor::ingest('quadx', [$this->event($order, ['status' => 'in_transit'])]);
+
+        $this->assertSame('delivered', $order->fresh()->courier_status);
+    }
 }

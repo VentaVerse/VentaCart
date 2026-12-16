@@ -121,7 +121,17 @@ class CourierWebhookIngestor
         }
 
         $status = isset($event['status']) && $event['status'] !== '' ? (string) $event['status'] : null;
+        $happenedAt = CourierStatusTime::of($event['occurred_at'] ?? null);
         $fill = [];
+        // Updates can arrive out of order. One older than what the order already shows adds its
+        // facts below and leaves the status alone: no move back, no email about it.
+        if ($status !== null && CourierStatusTime::isLate($order, $status, $happenedAt)) {
+            Log::info('Courier webhook: older than the status the order already has, status left as it is', [
+                'provider' => $provider, 'order' => $order->id,
+                'order_status' => $order->courier_status, 'event' => self::loggable($event),
+            ]);
+            $status = null;
+        }
         if ($status !== null) {
             $fill['courier_status'] = $status;
         }
@@ -130,7 +140,7 @@ class CourierWebhookIngestor
         // estimate, driver, proof photos, the running actual fee).
         $facts = is_array($event['meta'] ?? null) ? $event['meta'] : [];
         $fee = isset($event['actual_fee']) && is_numeric($event['actual_fee']) ? round((float) $event['actual_fee'], 2) : null;
-        if ($facts !== [] || $fee !== null) {
+        if ($facts !== [] || $fee !== null || ($status !== null && $happenedAt !== null)) {
             $meta = $order->courier_meta ? (json_decode((string) $order->courier_meta, true) ?: []) : [];
             foreach ($facts as $key => $value) {
                 if ($key === 'proofs' && is_array($value)) {
@@ -141,6 +151,9 @@ class CourierWebhookIngestor
             }
             if ($fee !== null) {
                 $meta['webhook_actual_fee'] = $fee;
+            }
+            if ($status !== null && $happenedAt !== null) {
+                $meta[CourierStatusTime::KEY] = $happenedAt;
             }
             $fill['courier_meta'] = json_encode($meta);
 
