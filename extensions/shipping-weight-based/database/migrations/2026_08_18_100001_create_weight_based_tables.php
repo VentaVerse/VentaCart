@@ -31,18 +31,19 @@ return new class extends Migration
             });
         }
 
+        // The keys are named: MySQL refuses the long names Laravel would give them.
         if (! Schema::hasTable('weight_based_method_geo_zone')) {
             Schema::create('weight_based_method_geo_zone', function (Blueprint $table) {
-                $table->foreignId('weight_based_method_id')->constrained()->cascadeOnDelete();
-                $table->foreignId('geo_zone_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('weight_based_method_id')->constrained(indexName: 'wbm_gz_method_fk')->cascadeOnDelete();
+                $table->foreignId('geo_zone_id')->constrained(indexName: 'wbm_gz_zone_fk')->cascadeOnDelete();
                 $table->primary(['weight_based_method_id', 'geo_zone_id'], 'wbm_geo_zone_primary');
             });
         }
 
         if (! Schema::hasTable('weight_based_method_customer_group')) {
             Schema::create('weight_based_method_customer_group', function (Blueprint $table) {
-                $table->foreignId('weight_based_method_id')->constrained()->cascadeOnDelete();
-                $table->foreignId('customer_group_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('weight_based_method_id')->constrained(indexName: 'wbm_cg_method_fk')->cascadeOnDelete();
+                $table->foreignId('customer_group_id')->constrained(indexName: 'wbm_cg_group_fk')->cascadeOnDelete();
                 $table->primary(['weight_based_method_id', 'customer_group_id'], 'wbm_customer_group_primary');
             });
         }

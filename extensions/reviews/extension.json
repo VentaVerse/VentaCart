@@ -1,7 +1,7 @@
 {
     "name": "reviews",
     "title": "Reviews",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Product reviews: moderation, storefront submissions, review request emails, coupon rewards.",
     "provider": "Extensions\\Reviews\\ReviewsServiceProvider",
     "icon": "reviews",

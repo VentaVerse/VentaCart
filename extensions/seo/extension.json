@@ -1,7 +1,7 @@
 {
     "name": "seo",
     "title": "SEO",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "AI meta suggestions, redirects, 404 log, Search Console, slugs, sitemap.",
     "provider": "Extensions\\Seo\\SeoServiceProvider",
     "icon": "seo",

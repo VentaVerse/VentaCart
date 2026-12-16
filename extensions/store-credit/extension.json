@@ -1,7 +1,7 @@
 {
     "name": "store-credit",
     "title": "Store Credit",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Customer credit balances: a signed transaction ledger, auto-applied against the order total at checkout.",
     "provider": "Extensions\\StoreCredit\\StoreCreditServiceProvider",
     "icon": "coupons",
