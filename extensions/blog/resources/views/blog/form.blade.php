@@ -108,7 +108,7 @@
                                 :items="$tags->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all()"
                                 :selected="old('tags', $post?->tags?->pluck('id')->toArray() ?? [])" />
                         @endif
-                        @error('tags')<p class="field__error"><x-ui.icon name="alert" />{{ $message }}</p>@enderror
+                        @if ($errors->hasAny(['tags', 'tags.*']))<p class="field__error"><x-ui.icon name="alert" />{{ $errors->first('tags') ?: $errors->first('tags.*') }}</p>@endif
                     </div>
                 </section>
 

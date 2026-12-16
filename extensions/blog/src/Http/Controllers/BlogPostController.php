@@ -65,7 +65,8 @@ class BlogPostController extends Controller
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
             'tags' => 'nullable|array',
-        ]);
+            'tags.*' => 'integer|distinct|exists:tags,id',
+        ], ['tags.*.exists' => 'A chosen tag no longer exists. Choose the tags again.']);
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);
@@ -111,7 +112,8 @@ class BlogPostController extends Controller
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
             'tags' => 'nullable|array',
-        ]);
+            'tags.*' => 'integer|distinct|exists:tags,id',
+        ], ['tags.*.exists' => 'A chosen tag no longer exists. Choose the tags again.']);
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['title']);

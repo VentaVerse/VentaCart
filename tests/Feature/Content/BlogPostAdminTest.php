@@ -214,4 +214,19 @@ class BlogPostAdminTest extends TestCase
     {
         $this->get(route('admin.blog.home'))->assertRedirect(route('admin.blog.index'));
     }
+
+    public function test_a_tag_that_does_not_exist_is_refused_on_its_field(): void
+    {
+        $post = $this->blogPost('Hello');
+        $typed = ['title' => 'Hello again', 'content' => '<p>Body</p>', 'tags' => [999]];
+
+        $this->post(route('admin.blog.store'), $typed)->assertSessionHasErrors('tags.0');
+        $this->put(route('admin.blog.update', $post), $typed)->assertSessionHasErrors('tags.0');
+
+        $this->assertSame(['Hello'], BlogPost::pluck('title')->all());
+
+        Tag::create(['name' => 'Demo', 'slug' => 'demo']);
+        $this->from(route('admin.blog.create'))->followingRedirects()->post(route('admin.blog.store'), $typed)
+            ->assertSee('A chosen tag no longer exists. Choose the tags again.');
+    }
 }
