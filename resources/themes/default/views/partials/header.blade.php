@@ -1,4 +1,4 @@
-{{-- Header: logo, the store menu, search, account, wishlist and cart. --}}
+{{-- Header: logo, the store menu, search, currency, account, wishlist and cart. --}}
 @php
     $vCustomer = auth('customer')->check();
     $vNav = $navTree ?? [];
@@ -70,16 +70,7 @@
         @include('partials.search', ['vSearchId' => 'q'])
 
         <div class="actions">
-            @if (($currencies ?? collect())->count() > 1)
-                <label class="currency">
-                    <span class="sr">Currency</span>
-                    <select data-currency>
-                        @foreach ($currencies as $vCurrency)
-                            <option value="{{ $vCurrency->code }}" @selected($vCurrency->code === $activeCurrency?->code)>{{ $vCurrency->code }}</option>
-                        @endforeach
-                    </select>
-                </label>
-            @endif
+            @include('partials.currency', ['vCompact' => true])
             <a class="act act-account" href="{{ $vCustomer ? route('account.dashboard') : route('customer.login') }}" aria-label="{{ $vCustomer ? 'Your account' : 'Sign in' }}">
                 <svg class="i" aria-hidden="true"><use href="#i-user"/></svg>
             </a>

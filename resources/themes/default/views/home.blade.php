@@ -10,8 +10,8 @@
         <section class="wrap home-empty">
             <div class="empty">
                 <span class="empty-ic"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg></span>
-                <h1 class="sr">{{ $siteName }}</h1>
-                <h2>Welcome to {{ $siteName }}</h2>
+                <h1 class="sr">{{ \App\Support\StoreIdentity::name() }}</h1>
+                <h2>Welcome to {{ \App\Support\StoreIdentity::name() }}</h2>
                 <p>Browse the store menu, or search for what you are looking for.</p>
             </div>
         </section>

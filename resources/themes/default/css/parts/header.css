@@ -76,10 +76,13 @@
 .drawer-links { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
 .drawer-links a, .drawer-links button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; font-weight: 500; border: 0; background: none; text-align: left; }
 
-/* Currency picker */
-.currency { position: relative; }
-.currency select { appearance: none; height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-btn); background: none; font-weight: 600; font-size: 14px; cursor: pointer; }
+/* Currency picker: the code with an arrow in the header, a full row in the menu on small screens */
+.currency { position: relative; display: flex; align-items: center; }
+.currency select { appearance: none; height: 44px; padding: 0 34px 0 14px; border: 0; border-radius: var(--r-btn); background: none; font-weight: 600; font-size: 14px; cursor: pointer; }
 .currency select:hover { background: var(--surface); }
+.currency .i { position: absolute; right: 12px; width: 14px; height: 14px; pointer-events: none; }
+.drawer .currency { justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 500; }
+.drawer .currency select { max-width: 70%; border: 1px solid var(--line); }
 
 /* The admin's "viewing as a customer" strip */
 .impersonating { background: var(--accent); color: var(--accent-ink); font-size: 13.5px; }

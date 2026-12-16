@@ -50,5 +50,6 @@
             @endif
             <li><a href="{{ route('contact') }}"><svg class="i" aria-hidden="true"><use href="#i-mail"/></svg> Contact us</a></li>
         </ul>
+        @include('partials.currency')
     </aside>
 </div>
