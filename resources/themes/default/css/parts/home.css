@@ -82,6 +82,19 @@
 /* A store with nothing on its home page yet */
 .home-empty { padding-top: 48px; }
 
+/* Words beside a photo shown at its own size: dark on white, the photo on the other side. */
+@media (min-width: 768px) {
+  .slide.has-copy:has(.is-natural)::before { display: none; }
+  .slide.has-copy .slide-media.is-natural .slide-img { margin: auto 64px auto auto; max-width: calc(50% - 80px); }
+  .slide:has(.is-natural) .slide-copy { max-width: 50%; }
+  .slide:has(.is-natural) .slide-h { color: var(--ink); }
+  .slide:has(.is-natural) .slide-copy p { color: var(--muted); }
+  .slide:has(.is-natural) .btn-primary { background: var(--ink); color: #fff; }
+  .hero:has(.slide.is-on .is-natural) .hero-dots i { background: rgb(13 18 32 / .18); }
+  .hero:has(.slide.is-on .is-natural) .hero-dots i::after { background: var(--ink); }
+  .hero:has(.slide.is-on .is-natural) .hero-arrows .icon-btn { border: 1px solid var(--line); }
+}
+
 @media (max-width: 1180px) {
   .hero, .slide { min-height: 480px; }
   .slide-h { font-size: 52px; }

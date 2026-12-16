@@ -28,6 +28,7 @@ class AdminShell
         'customers' => 'users',
         'pages' => 'file',
         'layers' => 'layers',
+        'monitor' => 'monitor',
         'coupons' => 'megaphone',
         'modules' => 'plug',
         'settings' => 'settings',
