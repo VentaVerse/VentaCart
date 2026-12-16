@@ -18,6 +18,7 @@ use App\Services\ActivityLogger;
 use App\Services\PaymentRestrictionService;
 use App\Mail\OrderConfirmationMail;
 use App\Support\NotifyChoice;
+use App\Support\OrderEmail;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -895,29 +896,7 @@ class CheckoutService
 
     public static function sendOrderConfirmationEmail(Order $order): void
     {
-        $order->loadMissing('products.product');
-        $currency = (string) app(ThemeService::class)->getDefaultCurrency()?->symbol;
-
-        $itemsHtml = self::buildOrderItemsHtml($order, $currency);
-        $addressHtml = self::buildShippingAddressHtml($order);
-        $shippingCostLabel = $order->shipping_cost > 0
-            ? $currency . number_format($order->shipping_cost, 2)
-            : '<span style="color: #4ade80;">FREE</span>';
-
-        $sent = TemplateMailService::send('order_confirmation', $order->email, [
-            'customer_name' => $order->first_name . ' ' . $order->last_name,
-            'order_id' => $order->id,
-            'subtotal' => $currency . number_format($order->subtotal, 2),
-            'shipping_method' => $order->courier_label,
-            'shipping_cost' => $shippingCostLabel,
-            'order_total' => $currency . number_format($order->total, 2),
-            'order_items' => $itemsHtml,
-            'shipping_address' => $addressHtml,
-            'payment_method' => $order->payment_method_label,
-            'payment_details' => self::buildPaymentDetailsHtml($order),
-            'comment' => self::buildCommentHtml($order, 'Order Note'),
-            'store_name' => config('app.name'),
-        ]);
+        $sent = TemplateMailService::send('order_confirmation', $order->email, OrderEmail::forCustomer($order));
 
         // Fallback to Blade mailable if template is disabled or missing
         if (!$sent) {
@@ -935,160 +914,6 @@ class CheckoutService
         $adminEmail = \App\Support\StoreIdentity::email();
         if (!$adminEmail) return;
 
-        $order->loadMissing('products.product');
-        $currency = (string) app(ThemeService::class)->getDefaultCurrency()?->symbol;
-
-        $itemsHtml = self::buildOrderItemsHtml($order, $currency);
-        $addressHtml = self::buildShippingAddressHtml($order);
-        $shippingCostLabel = $order->shipping_cost > 0
-            ? $currency . number_format($order->shipping_cost, 2)
-            : '<span style="color: #4ade80;">FREE</span>';
-
-        TemplateMailService::send('new_order_admin', $adminEmail, [
-            'order_id' => $order->id,
-            'customer_name' => $order->first_name . ' ' . $order->last_name,
-            'customer_email' => $order->email,
-            'payment_method' => $order->payment_method_label,
-            'subtotal' => $currency . number_format($order->subtotal, 2),
-            'shipping_method' => $order->courier_label,
-            'shipping_cost' => $shippingCostLabel,
-            'order_total' => $currency . number_format($order->total, 2),
-            'order_items' => $itemsHtml,
-            'shipping_address' => $addressHtml,
-            'comment' => self::buildCommentHtml($order, 'Customer Note'),
-        ]);
-    }
-
-    private static function buildPaymentDetailsHtml(Order $order): string
-    {
-        $label = $order->payment_method_label;
-        $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 16px 0;">'
-            . '<tr><td style="padding: 16px 20px; background-color: #222222; border-radius: 6px;">'
-            . '<p style="margin: 0 0 6px 0; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 1px;">Payment Method</p>'
-            . '<p style="margin: 0; font-size: 14px; color: #e8e8e8;">' . e($label) . '</p>';
-
-        if (str_starts_with($order->payment_method, 'bank_transfer')) {
-            $bankAcct = null;
-            if (preg_match('/^bank_transfer_(\d+)$/', $order->payment_method, $m)) {
-                $bankAcct = class_exists(\Extensions\PaymentBankTransfer\Models\BankAccount::class) ? \Extensions\PaymentBankTransfer\Models\BankAccount::find((int) $m[1]) : null;
-            }
-            if ($bankAcct) {
-                $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 12px; border-top: 1px solid #333;">'
-                    . '<tr><td style="padding: 8px 0 2px 0; font-size: 13px; color: #999;">Bank:</td>'
-                    . '<td style="padding: 8px 0 2px 0; font-size: 13px; color: #e8e8e8; text-align: right;">' . e($bankAcct->bank_name) . '</td></tr>'
-                    . '<tr><td style="padding: 2px 0; font-size: 13px; color: #999;">Account Name:</td>'
-                    . '<td style="padding: 2px 0; font-size: 13px; color: #e8e8e8; text-align: right;">' . e($bankAcct->account_name) . '</td></tr>'
-                    . '<tr><td style="padding: 2px 0 8px 0; font-size: 13px; color: #999;">Account Number:</td>'
-                    . '<td style="padding: 2px 0 8px 0; font-size: 13px; color: #e8e8e8; text-align: right;">' . e($bankAcct->account_number) . '</td></tr>'
-                    . '<tr><td colspan="2" style="padding: 8px 0 0 0; font-size: 13px; color: #999; border-top: 1px solid #333;">Instructions:</td></tr>'
-                    . '<tr><td colspan="2" style="padding: 4px 0 0 0; font-size: 13px; color: #e8e8e8; line-height: 1.5;">'
-                    . ($bankAcct->instructions ? nl2br(e($bankAcct->instructions)) : '<span style="color: #666;">-</span>')
-                    . '</td></tr></table>';
-
-                if ($bankAcct->qr_image) {
-                    $qrUrl = url('/storage/' . $bankAcct->qr_image);
-                    $html .= '<div style="margin-top: 12px; text-align: center;">'
-                        . '<img src="' . e($qrUrl) . '" alt="QR Code" style="width: 100%; max-width: 240px; height: auto; border-radius: 6px; display: inline-block;">'
-                        . '</div>';
-                }
-            }
-        }
-
-        $html .= '</td></tr></table>';
-        return $html;
-    }
-
-    private static function buildCommentHtml(Order $order, string $heading = 'Order Note'): string
-    {
-        $noteText = $order->comment
-            ? nl2br(e($order->comment))
-            : '<span style="color: #666;">-</span>';
-
-        $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 12px 0; background-color: #222222; border-radius: 6px;">'
-            . '<tr><td style="padding: 16px 20px;">'
-            . '<p style="margin: 0 0 6px 0; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 1px;">' . e($heading) . '</p>'
-            . '<p style="margin: 0; font-size: 13px; color: #e8e8e8; line-height: 1.5;">' . $noteText . '</p>'
-            . '</td></tr></table>';
-
-        // The courier message rides the same {comment} placeholder so no
-        // email template changes, and only appears when one was written.
-        if ($order->courier_comment) {
-            $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 12px 0; background-color: #222222; border-radius: 6px;">'
-                . '<tr><td style="padding: 16px 20px;">'
-                . '<p style="margin: 0 0 6px 0; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 1px;">Courier Note</p>'
-                . '<p style="margin: 0; font-size: 13px; color: #e8e8e8; line-height: 1.5;">' . nl2br(e($order->courier_comment)) . '</p>'
-                . '</td></tr></table>';
-        }
-
-        return $html;
-    }
-
-    private static function buildOrderItemsHtml(Order $order, string $currency): string
-    {
-        $html = '';
-        foreach ($order->products as $item) {
-            $imgHtml = '';
-            if ($item->image) {
-                $imgUrl = url('/storage/' . $item->image);
-                $imgHtml = '<td style="width: 50px; padding: 4px 8px 4px 0; vertical-align: middle;">'
-                    . '<img src="' . e($imgUrl) . '" alt="" width="50" height="50" style="width: 50px; height: 50px; object-fit: cover; border-radius: 4px; display: block;">'
-                    . '</td>';
-            }
-
-            $textHtml = e($item->name)
-                . ($item->variant_label ? ' (' . e($item->variant_label) . ')' : '')
-                . ' &times; ' . $item->quantity
-                . ' = ' . $currency . number_format($item->total, 2);
-
-            $html .= '<table cellpadding="0" cellspacing="0" border="0" style="margin: 2px 0; width: 100%;"><tr>'
-                . $imgHtml
-                . '<td style="font-size: 13px; color: #ccc; vertical-align: middle;">' . $textHtml . '</td>'
-                . '</tr></table>';
-        }
-        return $html;
-    }
-
-    private static function buildShippingAddressHtml(Order $order): string
-    {
-        $lines = [];
-        $lines[] = e($order->shipping_first_name . ' ' . $order->shipping_last_name);
-        if ($order->shipping_address_1) {
-            $lines[] = e($order->shipping_address_1);
-        }
-        // Extension fields (e.g. PH address): rendered only if populated
-        if ($order->shipping_barangay) {
-            $lines[] = e($order->shipping_barangay);
-        }
-        $cityLine = '';
-        if ($order->shipping_district) {
-            $cityLine = e($order->shipping_district) . ', ';
-        }
-        $cityLine .= e($order->shipping_city ?? '');
-        if ($cityLine) {
-            $lines[] = $cityLine;
-        }
-        $stateLine = '';
-        if ($order->shipping_state) {
-            $stateLine .= e($order->shipping_state);
-        }
-        if ($order->shipping_postcode) {
-            $stateLine .= ($stateLine ? ' ' : '') . e($order->shipping_postcode);
-        }
-        if ($stateLine) {
-            $lines[] = $stateLine;
-        }
-        $country = $order->shipping_country_id ? \App\Models\Country::find($order->shipping_country_id) : null;
-        $countryName = $order->shipping_country_name ?? $country?->name;
-        if ($countryName) {
-            $lines[] = e($countryName);
-        }
-        if ($order->shipping_phone) {
-            $phoneCode = '';
-            if ($country && $country->phone_code) {
-                $phoneCode = '+' . $country->phone_code . ' ';
-            }
-            $lines[] = 'Phone: ' . $phoneCode . e($order->shipping_phone);
-        }
-        return implode('<br>', $lines);
+        TemplateMailService::send('new_order_admin', $adminEmail, OrderEmail::forStore($order));
     }
 }

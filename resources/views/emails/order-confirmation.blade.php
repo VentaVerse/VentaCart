@@ -245,7 +245,7 @@
                                         @endif
                                     </td>
                                 </tr>
-                                @foreach (collect($order->total_lines ?? []) as $line)
+                                @foreach ($order->adjustmentLines() as $line)
                                     @if (($line['amount'] ?? 0) != 0)
                                         <tr>
                                             <td style="padding: 8px 12px; font-size: 14px; color: #999999; text-align: right;">

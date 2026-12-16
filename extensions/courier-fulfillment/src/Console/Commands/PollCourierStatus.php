@@ -88,6 +88,12 @@ class PollCourierStatus extends Command
                 }
 
                 $status = $result['status'] ?? null;
+                // The courier's own update may have landed while it was being asked: that one is
+                // the newer, so this answer is dropped and the next run asks again.
+                if ($order->newQuery()->whereKey($order->getKey())->value('courier_status') !== $old) {
+                    $skipped++;
+                    continue;
+                }
                 $statusChanged = $status && $status !== $old;
 
                 // Tracking links / timeline can appear (or change) without a status
