@@ -31,10 +31,10 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
     ];
 
     /** Slugs in the catalog that a later migration adds, not this one. */
-    private const LATER = ['media.edit', 'media.upload'];
+    private const LATER = ['media.edit', 'media.upload', 'home-page.view', 'home-page.create', 'home-page.edit', 'home-page.delete'];
 
-    /** Slugs this migration adds that a later migration renames: media.create became media.upload. */
-    private const RENAMED = ['media.create'];
+    /** Slugs this migration adds that a later migration renames: media.create became media.upload, menus.* became home-page.*. */
+    private const RENAMED = ['media.create', 'menus.view', 'menus.create', 'menus.edit', 'menus.delete'];
 
     private function migrate(): void
     {
@@ -140,6 +140,22 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
         // The seeder only fills in what later migrations add.
         $this->assertSame($count + count(self::LATER), Permission::count());
         $this->assertNotContains('brands.delete', $this->slugsOf('store-manager'));
+    }
+
+    public function test_roles_that_arranged_menus_keep_the_home_page(): void
+    {
+        $this->originalStore();
+        $this->migrate();
+        $rename = require database_path('migrations/2026_12_15_120000_give_menu_permissions_to_the_home_page.php');
+
+        $rename->up();
+        $rename->up();
+
+        $this->assertContains('home-page.edit', $this->slugsOf('store-manager'));
+        $this->assertContains('home-page.delete', $this->slugsOf('super-admin'));
+        $this->assertNotContains('home-page.view', $this->slugsOf('staff'));
+        $this->assertSame(0, Permission::where('slug', 'like', 'menus.%')->count());
+        $this->assertSame(AdminPermissions::label('home-page.view'), Permission::where('slug', 'home-page.view')->value('name'));
     }
 
     public function test_on_a_fresh_install_the_seeder_grants_the_shipped_roles(): void

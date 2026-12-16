@@ -68,12 +68,12 @@ class ThemeExtensionTest extends TestCase
         $this->assertNotSame('', $service->getActiveTheme());
     }
 
-    public function test_themes_is_one_entry_outside_every_group_while_installed(): void
+    public function test_themes_is_an_entry_of_storefront_while_installed(): void
     {
         $user = User::factory()->create();
 
         $labels = fn () => collect(\App\Support\AdminNav::groups($user))
-            ->where('label', null)->flatMap(fn ($group) => $group['items'])->all();
+            ->where('label', 'Storefront')->flatMap(fn ($group) => $group['items'])->all();
 
         $this->assertNotContains('Themes', collect($labels())->pluck('label')->all());
 
@@ -98,9 +98,8 @@ class ThemeExtensionTest extends TestCase
             }
         }
         $this->assertSame('enabled', $manager->state('theme'));
-        $this->assertNull(collect(\App\Support\AdminNav::groups(User::factory()->create()))->firstWhere('label', 'Storefront'));
-        $this->assertSame('Themes', \App\Support\AdminNav::homeOf('theme'));
-        $this->assertSame(['group' => null, 'item' => 'themes'], \App\Support\AdminNav::activeItemKey('/admin/extensions/theme/sample/editor'));
-        $this->assertSame(['Themes'], array_column(\App\Support\Breadcrumbs::forPath('/admin/extensions/theme'), 'label'));
+        $this->assertSame('Storefront > Themes', \App\Support\AdminNav::homeOf('theme'));
+        $this->assertSame(['group' => 'Storefront', 'item' => 'themes'], \App\Support\AdminNav::activeItemKey('/admin/extensions/theme/sample/editor'));
+        $this->assertSame(['Storefront', 'Themes'], array_column(\App\Support\Breadcrumbs::forPath('/admin/extensions/theme'), 'label'));
     }
 }

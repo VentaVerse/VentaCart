@@ -240,7 +240,7 @@ class UiKitTest extends TestCase
         preg_match_all('~<li class="nav__item">\s*<(?:a|button)[^>]*>.*?<span class="nav__label">([^<]+)</span>~s', $this->topLevelNav($html), $m);
 
         $this->assertSame(
-            ['Dashboard', 'Sales', 'Fulfillment', 'Catalog', 'Customers', 'Content', 'Themes', 'Marketing', 'Extensions', 'Settings'],
+            ['Dashboard', 'Sales', 'Fulfillment', 'Catalog', 'Customers', 'Content', 'Storefront', 'Marketing', 'Extensions', 'Settings'],
             $m[1],
         );
         $this->assertStringContainsString('href="' . route('admin.orders.index') . '"', $html);
