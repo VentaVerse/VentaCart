@@ -54,6 +54,20 @@ use Illuminate\Support\Facades\DB;
  *                  zero, or stock not tracked), as the listings' "In stock only" filter.
  *   sort           a ProductListing::SORTS key ordering the list instead of the filter's own
  *                  order. Ignored with ids, which keep the order given.
+ *   about          list<int>: the products the list is about (the one being viewed, or the
+ *                  ones in a cart). None of them is ever in the list. With 'relation':
+ *   relation       'related':         the related products picked by hand, in their order
+ *                  'category':        products in the same category, the deepest the product is in
+ *                  'parent_category': products anywhere under that category's parent
+ *                  'brand':           products of the same brand
+ *                  'also_bought':     products ordered together with it, most often first
+ *                  With a relation and nothing it is about, or no match, the list is empty.
+ *   categories, brands   list<int>: products in any of them, when the list mixes several.
+ *   on_sale        bool: only products on sale, whatever the filter orders by.
+ *   min_price, max_price, min_quantity, max_quantity   numbers, each optional.
+ *   attributes     array<int, list<string>>: attribute id => values, any of them; every
+ *                  attribute named has to match.
+ *   options        array<string, list<string>>: a Variation type's name => values, the same way.
  *
  * Returned: an Eloquent Collection of Product, with images, specials,
  * discounts, brand and the card attributes loaded, and reviews_avg_rating / reviews_count set
@@ -62,6 +76,8 @@ use Illuminate\Support\Facades\DB;
 final class ProductFeed
 {
     public const FILTERS = ['new', 'best_sellers', 'on_sale', 'most_viewed', 'random'];
+
+    public const RELATIONS = ['related', 'category', 'parent_category', 'brand', 'also_bought'];
 
     public const LIMIT_MIN = 1;
 
@@ -73,7 +89,7 @@ final class ProductFeed
     public const IDS_MAX = 100;
 
     /**
-     * @param  array{filter?: string, ids?: array<int|string>, category?: int|string|null, subcategories?: bool, brand?: int|string|null, limit?: int|string|null, variants?: bool, in_stock?: bool, sort?: string}  $criteria
+     * @param  array{filter?: string, ids?: array<int|string>, category?: int|string|null, subcategories?: bool, brand?: int|string|null, limit?: int|string|null, variants?: bool, in_stock?: bool, sort?: string, about?: array<int|string>, relation?: string, categories?: array<int|string>, brands?: array<int|string>, on_sale?: bool, min_price?: int|float|string|null, max_price?: int|float|string|null, min_quantity?: int|string|null, max_quantity?: int|string|null, attributes?: array<int|string, array<string>>, options?: array<string, array<string>>}  $criteria
      * @return Collection<int, Product>
      */
     public static function get(array $criteria = []): Collection
@@ -82,7 +98,13 @@ final class ProductFeed
         $filter = in_array($criteria['filter'] ?? null, self::FILTERS, true) ? $criteria['filter'] : 'new';
         $ids = array_key_exists('ids', $criteria) ? self::ids($criteria['ids']) : null;
 
-        if ($ids === []) {
+        $about = self::ids($criteria['about'] ?? []);
+        $relation = in_array($criteria['relation'] ?? null, self::RELATIONS, true) ? $criteria['relation'] : null;
+        if ($relation === 'related' || $relation === 'also_bought') {
+            $ids = $relation === 'related' ? RelatedProducts::ids($about) : self::alsoBoughtIds($about);
+        }
+
+        if ($ids === [] || ($relation !== null && $about === [])) {
             return new Collection();
         }
 
@@ -90,16 +112,23 @@ final class ProductFeed
             ->where('is_active', true)
             ->with(self::relations((bool) ($criteria['variants'] ?? false)));
 
-        if (! self::narrowToCategory($query, $criteria) || ! self::narrowToBrand($query, $criteria)) {
+        if ($about !== []) {
+            $query->whereNotIn('id', $about);
+        }
+
+        if (! self::narrowToCategory($query, $criteria) || ! self::narrowToBrand($query, $criteria)
+            || ! self::narrowToRelation($query, $relation, $about) || ! self::narrowToLists($query, $criteria)) {
             return new Collection();
         }
+        self::narrowToAmounts($query, $criteria);
+        self::narrowToValues($query, $criteria);
 
         if (Reviews::enabled()) {
             $query->withAvg(['reviews as reviews_avg_rating' => fn ($q) => $q->where('status', 'approved')], 'rating')
                 ->withCount(['reviews as reviews_count' => fn ($q) => $q->where('status', 'approved')]);
         }
 
-        if ($filter === 'on_sale') {
+        if ($filter === 'on_sale' || ($criteria['on_sale'] ?? false) === true) {
             // On sale: an active special price below the regular price.
             $query->onSaleFor(CartService::customerGroupId());
         }
@@ -215,6 +244,127 @@ final class ProductFeed
         $query->where('brand_id', (int) $id);
 
         return true;
+    }
+
+    /** False when what the list is about has no category or brand to share. @param list<int> $about */
+    private static function narrowToRelation(Builder $query, ?string $relation, array $about): bool
+    {
+        if ($relation === 'brand') {
+            $brands = Product::query()->whereIn('id', $about)->whereNotNull('brand_id')->pluck('brand_id')->unique()->all();
+            $query->whereIn('brand_id', $brands ?: [0]);
+
+            return $brands !== [];
+        }
+        if ($relation === 'category' || $relation === 'parent_category') {
+            $ids = self::sharedCategoryIds($about, $relation === 'parent_category');
+            $query->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $ids ?: [0]));
+
+            return $ids !== [];
+        }
+
+        return true;
+    }
+
+    /**
+     * The categories products in the same place are found in. A product is usually filed under a
+     * category and the ones above it, so its place is the deepest: one that has none of its other
+     * categories below it. The parent's is that place's parent with everything under it, or the
+     * place itself when it has no parent.
+     *
+     * @param  list<int>  $about
+     * @return list<int>
+     */
+    private static function sharedCategoryIds(array $about, bool $parent): array
+    {
+        $out = [];
+        $products = Product::query()->whereIn('id', $about)->with(['categories' => fn ($q) => $q->where('is_active', true)])->get(['id']);
+        foreach ($products as $product) {
+            $above = $product->categories->pluck('parent_id')->filter()->all();
+            foreach ($product->categories as $category) {
+                if (in_array($category->id, $above, true)) {
+                    continue;
+                }
+                $from = $parent && $category->parent_id ? Category::whereKey($category->parent_id)->where('is_active', true)->first() ?? $category : $category;
+                array_push($out, ...($parent ? $from->selfAndDescendantIds() : [(int) $category->id]));
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /** False when a list of categories or brands names none that can be shown. */
+    private static function narrowToLists(Builder $query, array $criteria): bool
+    {
+        $categories = self::ids($criteria['categories'] ?? []);
+        if ($categories !== []) {
+            $all = Category::whereIn('id', $categories)->where('is_active', true)->get()
+                ->flatMap(fn (Category $c) => ($criteria['subcategories'] ?? true) ? $c->selfAndDescendantIds() : [$c->id])->unique()->all();
+            if ($all === []) {
+                return false;
+            }
+            $query->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $all));
+        }
+        $brands = self::ids($criteria['brands'] ?? []);
+        if ($brands !== []) {
+            $active = Brand::whereIn('id', $brands)->where('is_active', true)->pluck('id')->all();
+            if ($active === []) {
+                return false;
+            }
+            $query->whereIn('brand_id', $active);
+        }
+
+        return true;
+    }
+
+    private static function narrowToAmounts(Builder $query, array $criteria): void
+    {
+        foreach (['min_price' => ['price', '>='], 'max_price' => ['price', '<='], 'min_quantity' => ['quantity', '>='], 'max_quantity' => ['quantity', '<=']] as $key => [$column, $is]) {
+            if (is_numeric($criteria[$key] ?? null)) {
+                $query->where($query->qualifyColumn($column), $is, (float) $criteria[$key]);
+            }
+        }
+    }
+
+    private static function narrowToValues(Builder $query, array $criteria): void
+    {
+        $values = fn (mixed $list): array => array_slice(array_values(array_filter(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : '', (array) $list), fn ($v) => $v !== '')), 0, 50);
+        foreach ((array) ($criteria['attributes'] ?? []) as $id => $list) {
+            if (($any = $values($list)) !== []) {
+                $query->whereHas('productAttributes', fn ($q) => $q->where('attribute_id', (int) $id)->whereIn('value', $any));
+            }
+        }
+        foreach ((array) ($criteria['options'] ?? []) as $name => $list) {
+            if (($any = $values($list)) !== []) {
+                $query->whereHas('variantTypes', fn ($q) => $q->where('name', (string) $name)->whereHas('values', fn ($v) => $v->whereIn('value', $any)));
+            }
+        }
+    }
+
+    /**
+     * Products in the same orders as these, most orders first. Kept for an hour like the
+     * best-seller ranking: it reads order lines, and the answer is the same for every shopper.
+     *
+     * @param  list<int>  $about
+     * @return list<int>
+     */
+    public static function alsoBoughtIds(array $about): array
+    {
+        if ($about === []) {
+            return [];
+        }
+        sort($about);
+
+        return Cache::remember('product_feed_also_bought_' . md5(implode(',', $about)), self::BEST_SELLERS_TTL, fn () => OrderProduct::query()
+            ->whereIn('order_id', OrderProduct::query()->whereIn('product_id', $about)->select('order_id'))
+            ->whereNotNull('product_id')
+            ->whereNotIn('product_id', $about)
+            ->groupBy('product_id')
+            ->orderByRaw('COUNT(DISTINCT order_id) DESC')
+            ->orderByDesc('product_id')
+            ->limit(self::IDS_MAX)
+            ->pluck('product_id')
+            ->map(fn ($id) => (int) $id)
+            ->all());
     }
 
     /** Products ranked for best sellers; the rest follow by views. */

@@ -32,7 +32,7 @@
     $tabFields = [
         'general' => ['name', 'sku', 'brand_id', 'description', 'date_available', 'price', 'cost_amount', 'cost_percentage', 'cost_additional', 'quantity', 'minimum_quantity', 'weight', 'weight_unit', 'length', 'width', 'height', 'is_active', 'track_stock', 'attribute_values'],
         'images' => ['images_json'],
-        'links' => ['category_ids', 'tag_ids', 'customer_group_ids'],
+        'links' => ['category_ids', 'tag_ids', 'related_ids', 'customer_group_ids'],
         'variations' => ['variants', 'variant_types'],
         'pricing' => ['pricing', 'specials', 'discounts', '_pricing'],
         'seo' => ['slug', 'meta_title', 'meta_description', 'meta_keywords'],
@@ -90,6 +90,12 @@
     // Every category by its full path at any depth ("Guitars > Electric Guitars > Strings").
     $allCategories = array_map(fn ($o) => ['id' => $o['id'], 'name' => $o['name']], \App\Support\CategoryTree::options());
     $selectedCategoryIds = array_map('intval', (array) old('category_ids', $product?->categories->pluck('id')->all() ?? []));
+    // The related products as last submitted when the save was refused, otherwise as stored, in
+    // their order; the rest of the catalog is found by searching.
+    $relatedIds = array_map('intval', array_filter((array) old('related_ids', $product?->relatedProducts()->withoutGlobalScopes()->pluck('products.id')->all() ?? []), 'is_scalar'));
+    $relatedRows = $relatedIds === [] ? collect() : \App\Models\Product::withoutGlobalScopes()->whereIn('id', $relatedIds)->get(['id', 'name', 'sku', 'is_active'])->keyBy('id');
+    $related = array_values(array_filter(array_map(fn (int $id) => ($p = $relatedRows->get($id)) ? ['id' => $id, 'name' => $p->name, 'note' => trim($p->sku.($p->is_active ? '' : ' (off)'))] : null, $relatedIds)));
+
     $allTags = ($tags ?? collect())->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values()->all();
     $selectedTagIds = array_map('intval', (array) old('tag_ids', $product?->tags->pluck('id')->all() ?? []));
 
@@ -123,6 +129,7 @@
         'selectedCategoryIds' => $selectedCategoryIds,
         'tags' => $allTags,
         'selectedTagIds' => $selectedTagIds,
+        'related' => ['chosen' => $related, 'searchUrl' => route('admin.products.search', $creating ? [] : ['except' => $product->id])],
         'images' => array_values($existingImages ?? []),
         'attributes' => array_map(fn ($row) => ['id' => $row['id'], 'name' => $row['name'], 'group' => $row['group']], $attributeRows),
         'shownAttributeIds' => $shownAttributeIds,

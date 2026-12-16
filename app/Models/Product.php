@@ -189,6 +189,13 @@ class Product extends Model
         return $this->belongsToMany(Tag::class, 'product_tag');
     }
 
+    /** Related products picked by hand, in their order (written by App\Support\RelatedProducts). */
+    public function relatedProducts(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'product_related', 'product_id', 'related_id')
+            ->withPivot('sort_order')->orderByPivot('sort_order')->orderByPivot('related_id');
+    }
+
     public function reviews(): HasMany
     {
         return $this->hasMany(\Extensions\Reviews\Models\Review::class);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Catalog;
 
 use App\Support\Images\ImageCache;
+use App\Support\RelatedProducts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Models\Category;
@@ -136,6 +137,19 @@ class ProductController extends Controller
         ]);
     }
 
+    /** Products for the form's Related products search: id, name and SKU, by name or SKU. */
+    public function search(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $term = addcslashes(trim((string) $request->validate(['q' => ['required', 'string', 'max:100']])['q']), '\\%_');
+
+        return response()->json(Product::query()
+            ->where(fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('sku', 'like', "%{$term}%"))
+            ->when($request->integer('except'), fn ($q, $id) => $q->whereKeyNot($id))
+            ->orderByDesc('is_active')->orderBy('name')->limit(15)
+            ->get(['id', 'name', 'sku', 'is_active'])
+            ->map(fn (Product $p) => ['id' => (int) $p->id, 'name' => (string) $p->name, 'note' => trim($p->sku . ($p->is_active ? '' : ' (off)'))]));
+    }
+
     public function store(Request $request)
     {
         $lists = $this->pricingLists($request, null);
@@ -163,6 +177,7 @@ class ProductController extends Controller
 
             $product->tags()->sync($request->input('tag_ids', []));
             $product->customerGroups()->sync($request->input('customer_group_ids', []));
+            RelatedProducts::save($product, (array) $request->input('related_ids', []));
 
             $this->syncVariants($product, $request);
             $this->syncQuantityFromVariants($product);
@@ -299,6 +314,7 @@ class ProductController extends Controller
 
             $product->tags()->sync($request->input('tag_ids', []));
             $product->customerGroups()->sync($request->input('customer_group_ids', []));
+            RelatedProducts::save($product, (array) $request->input('related_ids', []));
 
             $this->syncVariants($product, $request);
             $this->syncQuantityFromVariants($product);
@@ -521,6 +537,8 @@ class ProductController extends Controller
             'images_json' => ['nullable', 'string'],
             'category_ids' => ['nullable', 'array'],
             'category_ids.*' => ['exists:categories,id'],
+            'related_ids' => ['nullable', 'array', 'max:' . RelatedProducts::MAX],
+            'related_ids.*' => ['integer', 'exists:products,id'],
             'attribute_values' => ['nullable', 'array', function ($attribute, $value, $fail) {
                 $ids = array_map('intval', array_keys((array) $value));
                 if ($ids !== [] && \App\Models\Attribute::whereIn('id', $ids)->count() !== count(array_unique($ids))) {
@@ -555,6 +573,8 @@ class ProductController extends Controller
             // Named by row, because the generic message points at the General
             // tab and leaves a merchant hunting thirty-six rows for the one
             // that is empty.
+            'related_ids.max' => 'A product holds at most :max related products.',
+            'related_ids.*.exists' => 'One of the related products no longer exists.',
             'variants.*.sku.required' => 'Every variant needs its own SKU. Row :position has none.',
             ...CostFields::messages(),
             ...CostFields::messages('variants.*.'),

@@ -1,6 +1,6 @@
 // The product page (create and edit). Its fields are Alpine components, which this script
 // defines before Alpine starts: productForm (the Variations), brandSearch, chipPicker (categories
-// and tags), attributePicker (the Attributes card) and imageManager. The page's starting values
+// and tags), relatedPicker (related products), attributePicker (the Attributes card) and imageManager. The page's starting values
 // come from the product-form-data block. The description editor is TinyMCE. The Specials &
 // Discounts tab is drawn by the server and its rows are worked by the shared price-rows script.
 // The product's own cost boxes give way to the Variations' costs as rows come and go, through the
@@ -283,6 +283,62 @@ function chipPicker(listKey, selectedKey) {
     };
 }
 
+/* ---- related products: chips in the order they were added, found by searching the catalog ---- */
+function relatedPicker() {
+    const related = (data && data.related) || { chosen: [], searchUrl: '' };
+    let asked = 0;
+
+    return {
+        chosen: [...related.chosen],
+        results: [],
+        search: '',
+        status: '',
+        open: false,
+
+        async find() {
+            const term = this.search.trim();
+            const ticket = ++asked;
+            this.open = true;
+            if (term === '') {
+                this.results = [];
+                this.status = '';
+                return;
+            }
+            try {
+                const url = new URL(related.searchUrl, window.location.origin);
+                url.searchParams.set('q', term);
+                const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (!response.ok) throw new Error(String(response.status));
+                const found = await response.json();
+                if (ticket !== asked) return;
+                this.results = found.filter((item) => !this.chosen.some((c) => c.id === item.id));
+                this.status = this.results.length ? '' : 'No product matches.';
+            } catch (e) {
+                if (ticket !== asked) return;
+                this.results = [];
+                this.status = 'The search did not answer. Try again.';
+            }
+        },
+
+        first() {
+            if (this.open && this.results.length) this.add(this.results[0]);
+        },
+
+        add(item) {
+            if (!this.chosen.some((c) => c.id === item.id)) this.chosen.push(item);
+            asked++;
+            this.search = '';
+            this.results = [];
+            this.status = '';
+            this.open = false;
+        },
+
+        remove(id) {
+            this.chosen = this.chosen.filter((item) => item.id !== id);
+        },
+    };
+}
+
 /* ---- the Attributes card: the ones the product has, and a search to add another ---- */
 // Every attribute's field is on the page, so the form posts what it always has: a hidden one
 // posts empty, which leaves it off the product. Adding one shows its field; removing one
@@ -461,6 +517,7 @@ function startDescriptionEditor() {
 window.productForm = productForm;
 window.brandSearch = brandSearch;
 window.chipPicker = chipPicker;
+window.relatedPicker = relatedPicker;
 window.attributePicker = attributePicker;
 window.imageManager = imageManager;
 

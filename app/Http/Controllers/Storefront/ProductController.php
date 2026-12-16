@@ -7,6 +7,7 @@ use App\Http\Requests\Storefront\ProductReviewsRequest;
 use App\Models\Product;
 use App\Services\ThemeService;
 use App\Services\CartService;
+use App\Support\ProductFeed;
 use Illuminate\Http\JsonResponse;
 
 class ProductController extends Controller
@@ -70,35 +71,13 @@ class ProductController extends Controller
         $relatedProducts = collect();
         $sameBrandProducts = collect();
 
-        if (in_array('related', $belowModules) || in_array('you_might_like', $belowModules)) {
-            $categoryIds = $product->categories->pluck('id');
-            $relatedProducts = Product::where('is_active', true)
-                ->where('id', '!=', $product->id)
-                ->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $categoryIds))
-                ->with('images', 'specials', 'discounts', \App\Support\ProductAttributes::CARD_RELATION)
-                ->when(\App\Support\Reviews::enabled(), fn ($rq) => $rq
-
-                    ->withAvg(['reviews as reviews_avg_rating' => fn($q) => $q->where('status', 'approved')], 'rating')
-
-                    ->withCount(['reviews as reviews_count' => fn($q) => $q->where('status', 'approved')]))
-                ->inRandomOrder()
-                ->limit(8)
-                ->get();
+        // Related: the merchant's own picks, from the product's Links tab.
+        if (in_array('related', $belowModules, true)) {
+            $relatedProducts = ProductFeed::get(['about' => [$product->id], 'relation' => 'related', 'limit' => 8]);
         }
 
-        if (in_array('same_brand', $belowModules) && $product->brand_id) {
-            $sameBrandProducts = Product::where('is_active', true)
-                ->where('id', '!=', $product->id)
-                ->where('brand_id', $product->brand_id)
-                ->with('images', 'specials', 'discounts', \App\Support\ProductAttributes::CARD_RELATION)
-                ->when(\App\Support\Reviews::enabled(), fn ($rq) => $rq
-
-                    ->withAvg(['reviews as reviews_avg_rating' => fn($q) => $q->where('status', 'approved')], 'rating')
-
-                    ->withCount(['reviews as reviews_count' => fn($q) => $q->where('status', 'approved')]))
-                ->inRandomOrder()
-                ->limit(8)
-                ->get();
+        if (in_array('same_brand', $belowModules, true)) {
+            $sameBrandProducts = ProductFeed::get(['about' => [$product->id], 'relation' => 'brand', 'filter' => 'random', 'limit' => 8]);
         }
 
         // Breadcrumb from first category

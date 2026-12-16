@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('catalog')->group(function () {
     // Products
+    Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
     Route::post('products/bulk-status', [ProductController::class, 'bulkStatus'])->name('products.bulk-status');
     Route::post('products/bulk-delete', [ProductController::class, 'bulkDelete'])->name('products.bulk-delete');
     Route::resource('products', ProductController::class)->except(['show']);
