@@ -43,7 +43,7 @@ class DefaultThemeTest extends TestCase
 
     public function test_the_currency_picked_shows_as_picked(): void
     {
-        $html = $this->withUnencryptedCookie('currency', 'EUR')->get('/')->assertOk()->getContent();
+        $html = $this->withUnencryptedCookie(\App\Services\ThemeService::CURRENCY_COOKIE, 'EUR')->get('/')->assertOk()->getContent();
 
         $this->assertSame(2, substr_count($html, 'value="EUR" selected'));
     }

@@ -42,7 +42,7 @@ export function initHeader() {
 
   $$('[data-currency]').forEach((select) => select.addEventListener('change', () => {
     if (!/^[A-Z]{3}$/.test(select.value)) return;
-    document.cookie = `currency=${select.value};path=/;max-age=31536000;samesite=lax`;
+    document.cookie = `ventacart_currency=${select.value};path=/;max-age=31536000;samesite=lax`;
     location.reload();
   }));
 }
