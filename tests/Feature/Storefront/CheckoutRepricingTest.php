@@ -5,6 +5,7 @@ namespace Tests\Feature\Storefront;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Country;
+use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\CustomerGroup;
@@ -335,6 +336,7 @@ class CheckoutRepricingTest extends TestCase
 
     public function test_a_coupon_minimum_is_judged_on_the_new_subtotal(): void
     {
+        Currency::updateOrCreate(['code' => 'PHP'], ['name' => 'Philippine Peso', 'symbol' => '₱', 'rate' => 1, 'is_default' => true, 'is_active' => true]);
         Coupon::create([
             'code' => 'SPEND1000', 'name' => 'Spend 1000', 'type' => 'fixed', 'discount_value' => 100,
             'min_order_total' => 1000, 'customer_eligibility' => 'all', 'is_active' => true,
@@ -360,6 +362,7 @@ class CheckoutRepricingTest extends TestCase
 
     public function test_applying_a_coupon_uses_current_prices(): void
     {
+        Currency::updateOrCreate(['code' => 'PHP'], ['name' => 'Philippine Peso', 'symbol' => '₱', 'rate' => 1, 'is_default' => true, 'is_active' => true]);
         Coupon::create([
             'code' => 'SPEND1000', 'name' => 'Spend 1000', 'type' => 'fixed', 'discount_value' => 100,
             'min_order_total' => 1000, 'customer_eligibility' => 'all', 'is_active' => true,

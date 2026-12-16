@@ -38,7 +38,7 @@ class FreeShippingRule extends Model
     {
         $parts = [];
         if ($this->min_order_total) {
-            $parts[] = "Min ₱" . number_format($this->min_order_total, 2);
+            $parts[] = 'Min ' . store_money($this->min_order_total);
         }
         if ($this->min_quantity) {
             $parts[] = "Min {$this->min_quantity} items";

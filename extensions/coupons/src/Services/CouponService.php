@@ -55,8 +55,7 @@ class CouponService
 
         // Minimum order total
         if ($coupon->min_order_total && $subtotal < (float) $coupon->min_order_total) {
-            $min = number_format((float) $coupon->min_order_total, 2);
-            return CouponResult::fail("Minimum order total of ₱{$min} required.");
+            return CouponResult::fail('Minimum order total of ' . money($coupon->min_order_total) . ' required.');
         }
 
         // Global usage limit

@@ -86,7 +86,7 @@
                     <div class="sheet__head"><h2 class="sheet__title" id="review-coupon-title">Coupon sent</h2></div>
                     <div class="kvs">
                         <div class="kv"><span>Code</span><span class="mono">{{ $review->coupon->coupon_code }}</span></div>
-                        <div class="kv"><span>Discount</span><span class="mono">{{ $review->coupon->discount_type === 'percent' ? $review->coupon->discount_value.'%' : '₱'.number_format((float) $review->coupon->discount_value, 2) }}</span></div>
+                        <div class="kv"><span>Discount</span><span class="mono">{{ $review->coupon->discount_type === 'percent' ? $review->coupon->discount_value.'%' : store_money($review->coupon->discount_value) }}</span></div>
                         <div class="kv"><span>Expires</span><span class="mono">{{ $review->coupon->expires_at?->format('Y-m-d') ?? 'Never' }}</span></div>
                         <div class="kv"><span>Used</span><span>{{ $review->coupon->used ? 'Yes' : 'No' }}</span></div>
                     </div>

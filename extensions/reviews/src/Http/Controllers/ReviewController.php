@@ -108,7 +108,7 @@ class ReviewController extends Controller
             $storeName = \App\Support\StoreIdentity::name();
             $discountLabel = $couponType === 'percent'
                 ? "{$couponValue}%"
-                : '₱' . number_format($couponValue, 2);
+                : store_money($couponValue);
 
             TemplateMailService::send('review_thankyou', $review->email, [
                 'customer_name' => $review->name,
