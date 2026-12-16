@@ -103,9 +103,9 @@ final class SafeInput
     /**
      * A file path inside the public storage disk ("banners/hero.jpg"), as
      * the media library stores it. No scheme, no leading slash, no ".."
-     * segment, no backslash, quote, angle bracket or control character.
-     * Spaces and brackets are allowed, since uploaded file names carry them;
-     * print it through storage_url(), which encodes them.
+     * segment, no backslash, double quote, angle bracket or control character.
+     * Spaces, brackets and apostrophes are allowed, since uploaded file names
+     * carry them; print it through storage_url(), which encodes them.
      */
     public static function storagePath(mixed $value): string
     {
@@ -118,7 +118,7 @@ final class SafeInput
             return '';
         }
 
-        if (preg_match('/[\x00-\x1F\x7F<>"\'`\\\\:]/', $value) === 1 || preg_match(self::INVISIBLE, str_replace(' ', '', $value)) === 1) {
+        if (preg_match('/[\x00-\x1F\x7F<>"`\\\\:]/', $value) === 1 || preg_match(self::INVISIBLE, str_replace(' ', '', $value)) === 1) {
             return '';
         }
 
