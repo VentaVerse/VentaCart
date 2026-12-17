@@ -11,7 +11,7 @@ globalThis.document = {
 await import('../../../resources/js/pages/order-form.js');
 
 // The server: shipping is 50 a unit, SAVE10 takes a tenth off, and five or more of a product cost
-// 900 each instead of 1000. Product 404 has left the catalog.
+// 900 each instead of 1000. Group 3 pays 200 less. Product 404 has left the catalog.
 let sent = [];
 let refusal = null;
 let hold = null;
@@ -34,7 +34,7 @@ beforeEach(() => {
             if (pricesFail) return { ok: false, json: async () => ({ message: 'Server Error' }) };
             return { ok: true, json: async () => ({ prices: body.items.map((item) => {
                 if (item.product_id === 404) return null;
-                const price = item.quantity >= 5 ? 900 : 1000;
+                const price = (item.quantity >= 5 ? 900 : 1000) - (body.customer_group_id === 3 ? 200 : 0);
                 return { price, base_price: 1000, group_price: price, group_price_mode: price < 1000 ? 'sale' : 'regular' };
             }) }) };
         }
@@ -43,7 +43,7 @@ beforeEach(() => {
                 ? { success: false, message: refusal }
                 : { success: true, coupon_code: 'SAVE10', discount: body.subtotal / 10 }) };
         }
-        return { ok: true, json: async () => ({ methods: [] }) };
+        return { ok: true, json: async () => ({ methods: url === '/payments' ? [{ key: 'cod', name: 'Cash on delivery' }] : [] }) };
     };
 });
 
@@ -311,4 +311,103 @@ test('a save stops once when the prices could not be read', async () => {
     assert.match(form.lookupMessage, /price/);
     assert.equal(form.items[0].price, '1000.00');
     assert.equal((await save(form)).stopped, false);
+});
+
+const reseller = { id: 6, name: 'Maria Santos', first_name: 'Maria', last_name: 'Santos', email: 'maria@example.com', customer_group_id: 3, customer_group_name: 'Resellers', addresses: [] };
+
+test('changing the customer empties both addresses and keeps the products', async () => {
+    const form = await open({ shipping: { country_id: '9', city: 'Makati' }, billing: { first_name: 'Juan', city: 'Makati' }, differentBilling: true });
+    form.clearCustomer();
+
+    assert.equal(form.items.length, 1);
+    assert.equal(form.shipping.city, '');
+    assert.equal(form.billing.city, '');
+    assert.equal(form.billing.first_name, '');
+    assert.equal(form.differentBilling, false);
+    assert.equal(form.shippingMethod, '');
+    assert.equal(form.shippingCost, 0, 'The quote was for the address that went.');
+});
+
+test('the products take the new customer\'s prices, and a typed price stays', async () => {
+    const line = { product_variant_id: null, quantity: 1, group_price: 1000, base_price: 1000 };
+    const form = await open({ items: [{ ...line, product_id: 3, price: '1000.00' }, { ...line, product_id: 4, price: '950' }] });
+    form.clearCustomer();
+    form.selectCustomer(reseller);
+    await settled();
+
+    assert.equal(form.items[0].price, 800);
+    assert.equal(form.items[1].price, '950');
+    assert.equal(form.couponDiscount, 175);
+});
+
+test('a typed shipping cost outlives a change of customer', async () => {
+    const form = await open();
+    form.shippingCost = 99;
+    form.clearCustomer();
+    assert.equal(form.shippingCost, 99);
+});
+
+test('a quote for the address that went is dropped when it answers late', async () => {
+    const form = await open();
+    let answer;
+    hold = (url) => (url === '/shipping' ? new Promise((done) => { answer = done; }) : null);
+    form.refreshMethods();
+    await settled();
+    form.clearCustomer();
+    answer();
+    await settled();
+    assert.deepEqual(form.availableShippingMethods, []);
+    assert.equal(form.loadingShipping, false);
+});
+
+test('a new customer is priced as the default group', async () => {
+    const form = await open({ customer: { id: '6', groupId: 3 }, items: [{ product_id: 3, product_variant_id: null, price: 800, quantity: 1, group_price: 800, base_price: 1000 }] });
+    form.clearCustomer();
+    form.startNewCustomer();
+    await settled();
+    assert.equal(form.items[0].price, 1000);
+});
+
+test('an order with no customer shows its buyer and takes products; a new order waits for one', async () => {
+    const none = { id: '', firstName: 'Juan' };
+    assert.equal((await open({ customer: none, noCustomer: true })).hasBuyer, true);
+    const fresh = await open({ customer: none, noCustomer: false });
+    assert.equal(fresh.hasBuyer, false);
+    fresh.startNewCustomer();
+    assert.equal(fresh.hasBuyer, true);
+});
+
+test('linking an order that had no customer keeps the address it has', async () => {
+    const form = await open({ customer: { id: '' }, noCustomer: true, shipping: { country_id: '9', city: 'Makati' } });
+    form.selectCustomer(reseller);
+    await settled();
+    assert.equal(form.shipping.city, 'Makati');
+    assert.equal(form.customerFirstName, 'Maria');
+});
+
+test('saved methods that are no longer offered are listed by name and stay chosen', async () => {
+    const form = await open({ initialShippingMethod: 'Old Courier', initialPaymentMethod: 'old_gateway', paymentTitle: 'Old Gateway' });
+
+    assert.equal(form.shippingMethod, 'Old Courier');
+    assert.equal(form.keptShipping, 'Old Courier');
+    assert.equal(form.paymentMethod, 'old_gateway');
+    assert.deepEqual(form.keptPayment, { key: 'old_gateway', name: 'Old Gateway' });
+
+    await change(form, (f) => { f.items[0].quantity = 2; });
+    assert.equal(form.shippingMethod, 'Old Courier');
+    assert.equal(form.paymentMethod, 'old_gateway');
+});
+
+test('a saved method that is still offered is not listed twice', async () => {
+    const form = await open({ initialPaymentMethod: 'cod', paymentTitle: 'Cash on delivery' });
+    assert.equal(form.shippingMethod, 'Flat');
+    assert.equal(form.keptShipping, '');
+    assert.equal(form.paymentMethod, 'cod');
+    assert.equal(form.keptPayment, null);
+});
+
+test('an order with no country keeps its saved methods', async () => {
+    const form = await open({ shipping: { country_id: '' }, initialPaymentMethod: 'old_gateway', paymentTitle: 'Old Gateway', initialShippingMethod: 'Old Courier' });
+    assert.equal(form.shippingMethod, 'Old Courier');
+    assert.equal(form.paymentMethod, 'old_gateway');
 });

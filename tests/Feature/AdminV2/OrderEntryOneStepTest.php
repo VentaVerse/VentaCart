@@ -122,4 +122,48 @@ class OrderEntryOneStepTest extends TestCase
 
         $this->assertStringContainsString('Quoted once the order has products.', $html);
     }
+
+    private function importedOrder(array $with = []): Order
+    {
+        $status = OrderStatus::create(['store_id' => 1, 'name' => 'Processing', 'sort_order' => 2]);
+
+        return Order::create($with + [
+            'store_id' => 1, 'order_status_id' => $status->id, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'email' => 'juan@example.test',
+            'payment_method' => 'old_gateway', 'payment_method_title' => 'Old Gateway', 'shipping_method' => 'Old Courier', 'subtotal' => 0, 'total' => 0,
+        ]);
+    }
+
+    private function pageData(string $html): array
+    {
+        preg_match('~<script type="application/json" id="order-form-data">(.*?)</script>~s', $html, $m);
+
+        return json_decode($m[1], true);
+    }
+
+    public function test_an_order_with_no_customer_says_so_and_names_its_own_payment_method(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $data = $this->pageData($this->get(route('admin.orders.edit', $this->importedOrder()))->assertOk()->getContent());
+        $this->assertTrue($data['noCustomer']);
+        $this->assertSame('old_gateway', $data['initialPaymentMethod']);
+        $this->assertSame('Old Gateway', $data['paymentTitle']);
+
+        $this->assertFalse($this->pageData($this->get(route('admin.orders.create'))->getContent())['noCustomer']);
+    }
+
+    public function test_saving_an_order_keeps_the_name_of_a_payment_method_no_longer_offered(): void
+    {
+        $order = $this->importedOrder();
+        $save = fn (string $method) => $this->actingAs(User::factory()->create())->put(route('admin.orders.update', $order), [
+            'store_id' => 1, 'order_status_id' => $order->order_status_id, 'first_name' => 'Juan', 'last_name' => 'Dela Cruz',
+            'email' => 'juan@example.test', 'payment_method' => $method, 'shipping_method' => 'Old Courier',
+        ])->assertSessionHasNoErrors();
+
+        $save('old_gateway');
+        $this->assertSame('Old Gateway', $order->fresh()->payment_method_title);
+        $this->assertNull($order->fresh()->customer_id);
+
+        $save('Paid in store');
+        $this->assertSame('Paid in store', $order->fresh()->payment_method_title);
+    }
 }

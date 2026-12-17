@@ -69,6 +69,7 @@
 
     $pageData = [
         'orderId' => $order?->id,
+        'noCustomer' => $order !== null && $order->customer_id === null,
         'storeSymbol' => $storeSymbol,
         'items' => $formItems,
         'shippingCost' => (float) old('shipping_cost', $order?->shipping_cost ?? 0),
@@ -91,6 +92,8 @@
         'countriesPhoneCodes' => $countries->pluck('phone_code', 'id'),
         'initialShippingMethod' => (string) old('shipping_method', $order?->shipping_method ?? ''),
         'initialPaymentMethod' => (string) old('payment_method', $order?->payment_method ?? ''),
+        // The name the order keeps for its own payment method, which may no longer be offered.
+        'paymentTitle' => $order !== null && old('payment_method', $order->payment_method) === $order->payment_method ? (string) $order->payment_method_title : '',
         'providers' => app(\App\Services\AddressProviderRegistry::class)->toFrontendManifest(),
         'coupon' => [
             'code' => (string) old('coupon_code', $order?->coupon_code ?? ''),

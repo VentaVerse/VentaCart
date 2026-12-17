@@ -17,6 +17,7 @@
                     <template x-for="pm in availablePaymentMethods" :key="pm.key">
                         <option :value="pm.key" x-text="pm.name"></option>
                     </template>
+                    <template x-if="keptPayment"><option :value="keptPayment.key" x-text="keptPayment.name"></option></template>
                     <option value="custom">Other (type it below)</option>
                 </select>
             </x-ui.field>

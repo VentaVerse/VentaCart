@@ -317,7 +317,7 @@ class OrderController extends Controller
         $validated = $this->validateOrder($request, $order->id);
 
         // Re-snapshot human-facing facts only when their underlying fields changed.
-        if ($request->has('payment_method')) {
+        if ($request->has('payment_method') && $request->input('payment_method') !== $order->payment_method) {
             $validated['payment_method_title'] = $this->resolvePaymentTitle($request->input('payment_method'));
         }
         if (array_key_exists('shipping_country_id', $validated)) {

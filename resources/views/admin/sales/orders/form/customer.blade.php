@@ -2,7 +2,8 @@
 
      The customer is picked from the store's customers or started as a new one, whose account is
      created on save. The customer's group prices the lines and decides which shipping and
-     payment methods apply; it comes with the customer and is shown, not chosen. --}}
+     payment methods apply; it comes with the customer and is shown, not chosen. A saved order
+     linked to no customer shows the name and email it has, and can still be linked to one. --}}
 <section class="sheet" aria-labelledby="order-form-customer-title" data-panel="customer">
     <div class="sheet__head"><h2 class="sheet__title" id="order-form-customer-title">Customer</h2></div>
     <div class="stack">
@@ -43,10 +44,10 @@
                     </template>
                 </ul>
             </div>
-            <x-ui.button variant="ghost" size="row" icon="plus" class="ocustomer__new" x-on:click="isNewCustomer = true">New customer</x-ui.button>
+            <x-ui.button variant="ghost" size="row" icon="plus" class="ocustomer__new" x-on:click="startNewCustomer()">New customer</x-ui.button>
         </div>
 
-        <div class="grid grid--2" x-show="customerId || isNewCustomer">
+        <div class="grid grid--2" x-show="hasBuyer">
             <x-ui.field for="f-first-name" label="First name" required :error="$errors->first('first_name') ?: null" error-id="f-first-name-error">
                 <input class="input" type="text" id="f-first-name" name="first_name" required maxlength="255" x-model="customerFirstName" autocomplete="off">
             </x-ui.field>

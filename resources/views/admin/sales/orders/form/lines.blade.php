@@ -80,7 +80,7 @@
         </table>
     </div>
 
-    <div class="lookup" x-show="customerId || isNewCustomer" @click.outside="productDropdownOpen = false">
+    <div class="lookup" x-show="hasBuyer" @click.outside="productDropdownOpen = false">
         <label class="label" for="order-line-search">Add a product</label>
         <div class="olookup">
             <input class="input" type="search" id="order-line-search" autocomplete="off" placeholder="Name or SKU, two letters or more"

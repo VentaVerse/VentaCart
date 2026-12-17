@@ -16,6 +16,7 @@
                     <template x-for="sm in availableShippingMethods" :key="sm.key">
                         <option :value="sm.name" x-text="sm.name + ': ' + money(sm.cost)"></option>
                     </template>
+                    <template x-if="keptShipping"><option :value="keptShipping" x-text="keptShipping"></option></template>
                     <option value="custom">Other (type it below)</option>
                 </select>
             </x-ui.field>

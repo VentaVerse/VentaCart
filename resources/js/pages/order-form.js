@@ -84,6 +84,7 @@ function orderForm() {
     let couponRun = Promise.resolve();
     let shippingFor = null;
     let shippingTurn = 0;
+    let paymentsTurn = 0;
     let shippingRun = Promise.resolve();
     let quotedCost = null;
     let opened = false;
@@ -106,6 +107,8 @@ function orderForm() {
         customerResults: [],
         customerDropdownOpen: false,
         isNewCustomer: !!customer.isNew,
+        // A saved order nobody's account is linked to: imported, or its customer was deleted.
+        noCustomer: !!data.noCustomer,
         customerAddresses: [],
         customerGroupId: customer.groupId ?? null,
         customerGroupName: customer.groupName ?? null,
@@ -120,8 +123,7 @@ function orderForm() {
         shippingDropdowns: emptyLists(),
         billingDropdowns: emptyLists(),
 
-        // Shipping and payment methods. Each starts empty, so its select shows its prompt while
-        // the options load; the saved value is put back once they have.
+        // Shipping and payment methods. Each starts empty, until the saved one is an option.
         paymentMethod: '',
         paymentMethodCustom: '',
         shippingMethod: '',
@@ -132,6 +134,9 @@ function orderForm() {
         loadingPayments: false,
         initialShippingMethod: data.initialShippingMethod || '',
         initialPaymentMethod: data.initialPaymentMethod || '',
+        // The chosen methods when today's lists do not have them, so their selects still name them.
+        keptShipping: '',
+        keptPayment: null,
 
         // Product lookup
         productSearch: '',
@@ -146,6 +151,11 @@ function orderForm() {
         couponInput: '',
         couponLoading: false,
         couponError: '',
+
+        // Whether the order has someone to sell to, so its name and products can be filled in.
+        get hasBuyer() {
+            return Boolean(this.customerId) || this.isNewCustomer || this.noCustomer;
+        },
 
         money(value) {
             return symbol + amount.format(parseFloat(value || 0) || 0);
@@ -234,6 +244,8 @@ function orderForm() {
             this.customerDropdownOpen = true;
         },
 
+        // The addresses were the customer's, so they go, with what was quoted for them. The products
+        // stay, and are priced again once there is another customer.
         clearCustomer() {
             this.customerId = '';
             this.customerFirstName = '';
@@ -245,14 +257,30 @@ function orderForm() {
             this.customerGroupId = null;
             this.customerGroupName = null;
             this.isNewCustomer = false;
-            this.items = [];
+            shippingTurn += 1;
+            paymentsTurn += 1;
+            this.loadingShipping = false;
+            this.loadingPayments = false;
             this.availableShippingMethods = [];
             this.availablePaymentMethods = [];
             this.shippingMethod = '';
             this.paymentMethod = '';
+            this.keptShipping = '';
+            this.keptPayment = null;
+            if (quotedCost !== null && this.shippingCost === quotedCost) this.shippingCost = 0;
+            quotedCost = null;
             this.shipping = emptyAddress();
             this.shippingDropdowns = emptyLists();
+            this.billing = emptyAddress();
+            this.billingDropdowns = emptyLists();
+            this.differentBilling = false;
             this.phoneCode = '63';
+            this.touch();
+        },
+
+        startNewCustomer() {
+            this.isNewCustomer = true;
+            this.$nextTick(() => this.refreshMethods());
             this.touch();
         },
 
@@ -509,18 +537,20 @@ function orderForm() {
                 methods = [];
             }
             if (turn !== shippingTurn) return;
+            const chosen = this.shippingMethod;
+            const match = methods.find((sm) => sm.name === chosen);
             this.availableShippingMethods = methods;
+            this.keptShipping = chosen && chosen !== 'custom' && !match ? chosen : '';
             if (this.initialShippingMethod) {
-                const saved = this.initialShippingMethod;
                 this.initialShippingMethod = '';
-                const match = methods.find((sm) => sm.name === saved);
                 // A saved cost is the quote's own only when the two agree.
                 if (match && parseFloat(match.cost) === this.shippingCost) quotedCost = this.shippingCost;
-                this.$nextTick(() => { this.shippingMethod = match ? match.name : saved; });
             } else {
                 this.followQuote();
             }
             this.loadingShipping = false;
+            await this.$nextTick();
+            await this.syncSelect(this, 'shippingMethod');
         },
 
         // The cost still is what the method was quoted at, so it takes the new quote. A typed one is left.
@@ -536,7 +566,9 @@ function orderForm() {
                 this.availablePaymentMethods = [];
                 return;
             }
+            const turn = ++paymentsTurn;
             this.loadingPayments = true;
+            let methods = [];
             try {
                 const weight = this.items.reduce((sum, i) => sum + (parseFloat(i.weight) || 0) * (i.quantity || 1), 0);
                 const quantity = this.items.reduce((sum, i) => sum + (i.quantity || 1), 0);
@@ -552,17 +584,18 @@ function orderForm() {
                     customer_group_id: this.customerGroupId,
                     shipping_method_key: this.shippingMethod !== 'custom' ? this.shippingMethod : null,
                 });
-                this.availablePaymentMethods = answer.methods || [];
-                if (this.initialPaymentMethod) {
-                    const saved = this.initialPaymentMethod;
-                    this.initialPaymentMethod = '';
-                    const match = this.availablePaymentMethods.find((pm) => pm.key === saved);
-                    this.$nextTick(() => { this.paymentMethod = match ? match.key : saved; });
-                }
+                methods = answer.methods || [];
             } catch (e) {
-                this.availablePaymentMethods = [];
+                methods = [];
             }
+            if (turn !== paymentsTurn) return;
+            const chosen = this.paymentMethod;
+            const named = this.availablePaymentMethods.find((pm) => pm.key === chosen) || this.keptPayment || { key: chosen, name: chosen };
+            this.availablePaymentMethods = methods;
+            this.keptPayment = chosen && chosen !== 'custom' && !methods.some((pm) => pm.key === chosen) ? { key: named.key, name: named.name } : null;
             this.loadingPayments = false;
+            await this.$nextTick();
+            await this.syncSelect(this, 'paymentMethod');
         },
 
         // What a coupon is judged on: the lines, their sub-total and the customer.
@@ -683,7 +716,17 @@ function orderForm() {
             return opening;
         },
 
+        // The saved methods, chosen before the lists load, so a save never goes without them.
+        async showSavedMethods() {
+            this.keptShipping = this.initialShippingMethod;
+            this.keptPayment = this.initialPaymentMethod ? { key: this.initialPaymentMethod, name: data.paymentTitle || this.initialPaymentMethod } : null;
+            await this.$nextTick();
+            this.shippingMethod = this.keptShipping;
+            this.paymentMethod = this.initialPaymentMethod;
+        },
+
         async open() {
+            await this.showSavedMethods();
             if (this.unpricedLines().length > 0) await this.fetchPrices();
             if (this.shipping.country_id) await this._onCountryChange(this.shipping, this.shippingDropdowns, true);
             if (this.billing.country_id) await this._onCountryChange(this.billing, this.billingDropdowns, true);
