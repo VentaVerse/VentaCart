@@ -9,13 +9,14 @@ class CartItem extends Model
 {
     protected $fillable = [
         'cart_id', 'product_id', 'product_variant_id',
-        'quantity', 'name', 'variant_label', 'price', 'sku',
+        'quantity', 'name', 'variant_label', 'price', 'sku', 'image', 'is_selected',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:2',
+            'is_selected' => 'boolean',
         ];
     }
 
@@ -38,26 +39,32 @@ class CartItem extends Model
     }
 
     /**
-     * Can this line no longer be bought?
-     *
-     * True when its product is gone or switched off, or it names a variant
-     * that is gone or switched off. A cart keeps a line from before the
-     * switch was turned, so the cart page and checkout both ask this rather
-     * than trusting that the line was valid when it was added.
+     * Can this line no longer be bought whatever its quantity? True when its
+     * product is gone, switched off or hidden, or its variation is (see
+     * CartLineState). A cart keeps such a line so the shopper sees what
+     * changed; it is never ordered.
      */
     public function isUnavailable(): bool
     {
-        if (! $this->product || ! $this->product->is_active) {
-            return true;
-        }
-
-        return $this->product_variant_id !== null
-            && (! $this->productVariant || ! $this->productVariant->is_active);
+        return in_array(
+            \App\Support\CartLineState::of($this, false),
+            [\App\Support\CartLineState::GONE, \App\Support\CartLineState::VARIATION],
+            true,
+        );
     }
 
     public function getLineTotalAttribute(): float
     {
         return $this->price * $this->quantity;
+    }
+
+    /**
+     * The order this line was last placed as, written by checkout only,
+     * which is why it is not fillable. Paying that order removes the line.
+     */
+    public function placedOrder(): BelongsTo
+    {
+        return $this->belongsTo(Order::class, 'placed_order_id');
     }
 
     /**
@@ -68,12 +75,14 @@ class CartItem extends Model
      * The colourway's own photo first: it is what the shopper picked and what
      * they expect to recognise in their cart. Then the product's primary
      * image, then its first gallery image for a product whose primary was
-     * never set.
+     * never set. Last, the picture saved on the line when it was added, so a
+     * line whose product is gone still shows what it was.
      */
     public function getImageAttribute(): ?string
     {
         return $this->productVariant?->image
             ?: $this->product?->image
-            ?: $this->product?->images?->first()?->path;
+            ?: $this->product?->images?->first()?->path
+            ?: ($this->attributes['image'] ?? null);
     }
 }

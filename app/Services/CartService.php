@@ -8,10 +8,12 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\ActivityLogger;
+use App\Support\CartLineState;
 use App\Support\Pricing\PriceResolver;
 use App\Support\Pricing\ResolvedPrice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CartService
@@ -57,7 +59,7 @@ class CartService
      */
     public function getCart(): Cart
     {
-        if ($this->cart) {
+        if ($this->findCart()) {
             return $this->cart;
         }
 
@@ -155,6 +157,7 @@ class CartService
         // Resolve best price considering customer group and quantity
         $price = self::resolvePrice($product, $variant, $totalQty);
 
+        // Adding again means the shopper wants it: the line is ticked.
         if ($existing) {
             $existing->update([
                 'quantity' => $totalQty,
@@ -162,6 +165,8 @@ class CartService
                 'name' => $name,
                 'variant_label' => $variantLabel,
                 'sku' => $sku,
+                'image' => self::pictureOf($product, $variant),
+                'is_selected' => true,
             ]);
 
             ActivityLogger::log($cart->customer_id, 'cart_add', "Added {$name} to cart", $product, ['quantity' => $quantity, 'variant' => $variantLabel]);
@@ -177,6 +182,8 @@ class CartService
             'variant_label' => $variantLabel,
             'price' => $price,
             'sku' => $sku,
+            'image' => self::pictureOf($product, $variant),
+            'is_selected' => true,
         ]);
 
         ActivityLogger::log($cart->customer_id, 'cart_add', "Added {$name} to cart", $product, ['quantity' => $quantity, 'variant' => $variantLabel]);
@@ -184,6 +191,12 @@ class CartService
         return $item;
     }
 
+    /**
+     * Set a line's quantity; zero or less removes it. A line that was
+     * short of stock and now fits is ticked again: lowering the quantity is
+     * how the shopper says they still want it. A line whose product is gone
+     * keeps its price.
+     */
     public function update(int $cartItemId, int $quantity): ?CartItem
     {
         $cart = $this->findCart();
@@ -191,16 +204,27 @@ class CartService
             return null;
         }
 
-        $item = $cart->items()->with(['product.specials', 'product.discounts'])->findOrFail($cartItemId);
+        $item = $cart->items()->with(['product.specials', 'product.discounts', 'productVariant'])->findOrFail($cartItemId);
 
         if ($quantity <= 0) {
             $this->remove($cartItemId);
             return null;
         }
 
-        $price = self::resolvePrice($item->product, self::lineVariant($item), $quantity);
+        $blocks = CartLineState::blocksOutOfStock();
+        $wasShort = CartLineState::of($item, $blocks) === CartLineState::SHORT;
 
-        $item->update(['quantity' => $quantity, 'price' => $price]);
+        $changes = ['quantity' => $quantity];
+        if ($item->product) {
+            $changes['price'] = self::resolvePrice($item->product, self::lineVariant($item), $quantity);
+        }
+
+        $item->fill($changes);
+        if ($wasShort && CartLineState::of($item, $blocks) === CartLineState::OK) {
+            $item->is_selected = true;
+        }
+        $item->save();
+
         return $item->fresh();
     }
 
@@ -222,20 +246,201 @@ class CartService
         $cart->items()->delete();
     }
 
+    /** Every line of the cart, whatever its state: what a cart page draws. */
     public function getItems(): Collection
     {
         $cart = $this->findCart();
         if (!$cart) {
-            return new Collection();
+            return new \Illuminate\Database\Eloquent\Collection();
         }
 
         $items = $cart->items()
-            ->with(['product.images', 'product.specials', 'product.discounts', 'productVariant'])
+            ->with(['product.images', 'product.specials', 'product.discounts', 'product.variants', 'productVariant'])
+            ->orderBy('id')
             ->get();
 
         $this->refreshPrices($items);
 
         return $items;
+    }
+
+    /**
+     * The chosen lines: ticked by the shopper and buyable now, priced as
+     * getItems() prices them. Everything about money (subtotal, shipping,
+     * coupons, payment rules, the order itself) is worked out on these.
+     */
+    public function checkoutItems(?Collection $items = null): Collection
+    {
+        $items ??= $this->getItems();
+        $states = self::lineStates($items);
+
+        return $items->filter(fn (CartItem $item) => $item->is_selected && $states[$item->id] === CartLineState::OK)->values();
+    }
+
+    /**
+     * Each line's state, by line id.
+     *
+     * @return array<int, string>
+     */
+    public static function lineStates(Collection $items): array
+    {
+        $blocks = CartLineState::blocksOutOfStock();
+        $states = [];
+        foreach ($items as $item) {
+            $states[$item->id] = CartLineState::of($item, $blocks);
+        }
+
+        return $states;
+    }
+
+    /**
+     * What a theme needs to draw one line, the same shape on the cart
+     * page, in the mini cart and in every cart write's answer. Stock is
+     * only given where the storefront would show it anyway: for a line that
+     * is short, or when few are left.
+     *
+     * @return array<string, mixed>
+     */
+    public static function presentLine(CartItem $item, string $state, ?bool $blocksOutOfStock = null): array
+    {
+        $left = in_array($state, [CartLineState::OK, CartLineState::SHORT], true)
+            ? CartLineState::stockFor($item, $blocksOutOfStock)
+            : null;
+        $showLeft = $left !== null && ($state === CartLineState::SHORT || $left <= CartLineState::LOW_STOCK);
+        $image = $item->image;
+
+        return [
+            'id' => (int) $item->id,
+            'name' => (string) $item->name,
+            'variant_label' => $item->variant_label,
+            'quantity' => (int) $item->quantity,
+            'price' => (float) $item->price,
+            'line_total' => round((float) $item->price * (int) $item->quantity, 2),
+            'image' => $image,
+            'image_url' => $image ? \App\Support\Images\ImageCache::url($image, 'cart') : null,
+            'url' => CartLineState::hasPage($state) && $item->product ? route('product.show', $item->product->slug) : null,
+            'state' => $state,
+            'note' => CartLineState::note($state, $left),
+            'selected' => (bool) $item->is_selected && $state === CartLineState::OK,
+            'selectable' => CartLineState::selectable($state),
+            'can_change_variation' => CartLineState::canChangeVariation($item, $state),
+            'max' => $showLeft ? max(0, $left) : null,
+        ];
+    }
+
+    /**
+     * Every line presented, in cart order.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function presentLines(Collection $items): array
+    {
+        $blocks = CartLineState::blocksOutOfStock();
+
+        return $items->map(fn (CartItem $item) => self::presentLine($item, CartLineState::of($item, $blocks), $blocks))->values()->all();
+    }
+
+    /**
+     * Tick or untick lines of this cart. Only a line that can be bought now
+     * is ticked; any line can be unticked. Ids of other carts' lines are
+     * ignored.
+     *
+     * @param  list<int>  $lineIds
+     */
+    public function select(array $lineIds, bool $selected): void
+    {
+        $cart = $this->findCart();
+        if (! $cart || $lineIds === []) {
+            return;
+        }
+
+        $lines = $this->getItems()->whereIn('id', array_map('intval', $lineIds));
+        if ($selected) {
+            $states = self::lineStates($lines);
+            $lines = $lines->filter(fn (CartItem $item) => $states[$item->id] === CartLineState::OK);
+        }
+
+        $ids = $lines->pluck('id')->all();
+        if ($ids !== []) {
+            CartItem::where('cart_id', $cart->id)->whereIn('id', $ids)->update(['is_selected' => $selected]);
+        }
+    }
+
+    /**
+     * Give a line another variation of its product. The variation must be
+     * the product's, switched on, and in stock under the same rule as a
+     * line's state. When the cart already holds that variation the two
+     * lines become one: the quantities are added (capped at the stock when
+     * the store blocks orders beyond it) and the other line is removed.
+     * Without a merge the quantity stays as it was, so a line asking for
+     * more than is left shows as short rather than shrinking unseen.
+     * Either way the line is ticked and no longer belongs to an order
+     * waiting for payment.
+     *
+     * @return CartItem the line that now holds the variation
+     */
+    public function changeVariant(int $lineId, int $variantId): CartItem
+    {
+        $cart = $this->findCart();
+        if (! $cart) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(CartItem::class, [$lineId]);
+        }
+
+        return DB::transaction(function () use ($cart, $lineId, $variantId) {
+            $line = CartItem::where('cart_id', $cart->id)->whereKey($lineId)->lockForUpdate()->firstOrFail();
+            $product = $line->product_id ? Product::whereKey($line->product_id)->where('is_active', true)->first() : null;
+
+            if (! $product) {
+                throw ValidationException::withMessages(['variant_id' => 'This product is no longer available.']);
+            }
+
+            $variant = ProductVariant::whereKey($variantId)
+                ->where('product_id', $product->id)
+                ->where('is_active', true)
+                ->with('values')
+                ->first();
+
+            if (! $variant) {
+                throw ValidationException::withMessages(['variant_id' => 'That option is no longer available.']);
+            }
+
+            $blocks = CartLineState::blocksOutOfStock();
+            if ($product->track_stock && $blocks && (int) $variant->quantity <= 0) {
+                throw ValidationException::withMessages(['variant_id' => 'That option is out of stock.']);
+            }
+
+            $twin = CartItem::where('cart_id', $cart->id)
+                ->where('product_id', $product->id)
+                ->where('product_variant_id', $variant->id)
+                ->whereKeyNot($line->id)
+                ->lockForUpdate()
+                ->first();
+
+            $target = $twin ?? $line;
+            $quantity = $twin ? (int) $twin->quantity + (int) $line->quantity : (int) $line->quantity;
+            if ($twin && $product->track_stock && $blocks) {
+                $quantity = min($quantity, (int) $variant->quantity);
+            }
+
+            if ($twin) {
+                $line->delete();
+            }
+
+            $product->loadMissing(['specials', 'discounts']);
+            $target->forceFill([
+                'product_variant_id' => $variant->id,
+                'quantity' => $quantity,
+                'name' => $product->name,
+                'variant_label' => $variant->name,
+                'sku' => $variant->sku ?: $product->sku,
+                'image' => self::pictureOf($product, $variant),
+                'price' => self::resolvePrice($product, $variant, $quantity),
+                'is_selected' => true,
+                'placed_order_id' => null,
+            ])->save();
+
+            return $target->fresh();
+        });
     }
 
     /**
@@ -247,6 +452,12 @@ class CartService
         $customerGroupId = Auth::guard('customer')->user()?->customer_group_id;
 
         foreach ($items as $item) {
+            // A line whose variation is gone would otherwise be priced as
+            // the bare product; it keeps the price it was added at.
+            if (in_array(CartLineState::of($item, false), [CartLineState::GONE, CartLineState::VARIATION], true)) {
+                continue;
+            }
+
             $correctPrice = self::currentLinePrice($item, $customerGroupId);
             if ($correctPrice === null) {
                 continue;
@@ -304,33 +515,17 @@ class CartService
         return abs(round($a, 2) - round($b, 2)) < 0.005;
     }
 
+    /** How many items the cart holds, every line counted: the badge. */
     public function getCount(): int
     {
-        $customer = Auth::guard('customer')->user();
+        $cart = $this->findCart();
 
-        if ($customer) {
-            $cart = Cart::where('customer_id', $customer->id)
-                ->where('store_id', $this->storeId)
-                ->first();
-        } else {
-            $sessionId = session()->getId();
-            $cart = Cart::where('session_id', $sessionId)
-                ->where('store_id', $this->storeId)
-                ->whereNull('customer_id')
-                ->first();
-        }
-
-        if (!$cart) {
-            return 0;
-        }
-
-        return (int) $cart->items()->sum('quantity');
+        return $cart ? (int) $cart->items()->sum('quantity') : 0;
     }
 
     /**
-     * The cart's item count and subtotal from one read of its lines, for a
-     * page frame that shows both (getCount() and getSubtotal() would each
-     * look the cart up again).
+     * The cart's item count (every line) and the subtotal of its chosen
+     * lines, from one read of its lines, for a page frame that shows both.
      *
      * @return array{count: int, subtotal: float}
      */
@@ -340,16 +535,35 @@ class CartService
 
         return [
             'count' => (int) $items->sum('quantity'),
-            'subtotal' => (float) $items->sum(fn ($item) => $item->price * $item->quantity),
+            'subtotal' => (float) $this->checkoutItems($items)->sum(fn ($item) => $item->price * $item->quantity),
         ];
     }
 
+    /** The subtotal of the chosen lines. */
     public function getSubtotal(): float
     {
-        $items = $this->getItems();
-        return $items->sum(fn($item) => $item->price * $item->quantity);
+        return (float) $this->checkoutItems()->sum(fn ($item) => $item->price * $item->quantity);
     }
 
+    /**
+     * The picture a line shows: the variation's own, then the product's
+     * primary image, then its first gallery image.
+     */
+    public static function pictureOf(Product $product, ?ProductVariant $variant): ?string
+    {
+        return $variant?->image
+            ?: $product->image
+            ?: $product->images()->value('path');
+    }
+
+    /**
+     * Move a guest's cart into the customer's, on signing in or
+     * registering: the guest cart is the one of the session that signed
+     * in. Lines of the same product and
+     * variation are added together; any other line is copied as it is, a
+     * line whose product is gone included. Nothing is capped here: a line
+     * that now asks for more than is left shows as short.
+     */
     public function migrateGuestCart(string $guestSessionId, Customer $customer): void
     {
         $guestCart = Cart::where('session_id', $guestSessionId)
@@ -357,43 +571,56 @@ class CartService
             ->whereNull('customer_id')
             ->first();
 
-        if (!$guestCart || $guestCart->items()->count() === 0) {
+        $this->cart = null;
+
+        if (!$guestCart) {
             return;
         }
 
-        $customerCart = Cart::firstOrCreate(
-            ['customer_id' => $customer->id, 'store_id' => $this->storeId],
-            ['session_id' => session()->getId()]
-        );
+        if ($guestCart->items()->count() === 0) {
+            $guestCart->delete();
 
-        foreach ($guestCart->items as $guestItem) {
-            $existingQuery = $customerCart->items()
-                ->where('product_id', $guestItem->product_id);
-
-            if ($guestItem->product_variant_id) {
-                $existingQuery->where('product_variant_id', $guestItem->product_variant_id);
-            } else {
-                $existingQuery->whereNull('product_variant_id');
-            }
-
-            $existing = $existingQuery->first();
-
-            if ($existing) {
-                $existing->update([
-                    'quantity' => $existing->quantity + $guestItem->quantity,
-                ]);
-            } else {
-                $customerCart->items()->create($guestItem->only([
-                    'product_id', 'product_variant_id', 'quantity',
-                    'name', 'variant_label', 'price', 'sku',
-                ]));
-            }
+            return;
         }
 
-        $guestCart->items()->delete();
-        $guestCart->delete();
+        DB::transaction(function () use ($guestCart, $customer) {
+            $customerCart = Cart::firstOrCreate(
+                ['customer_id' => $customer->id, 'store_id' => $this->storeId],
+                ['session_id' => session()->getId()]
+            );
 
-        $this->cart = null;
+            foreach ($guestCart->items()->orderBy('id')->get() as $guestItem) {
+                $existing = null;
+                if ($guestItem->product_id !== null) {
+                    $existingQuery = $customerCart->items()
+                        ->where('product_id', $guestItem->product_id);
+
+                    if ($guestItem->product_variant_id) {
+                        $existingQuery->where('product_variant_id', $guestItem->product_variant_id);
+                    } else {
+                        $existingQuery->whereNull('product_variant_id');
+                        $existingQuery->where('variant_label', $guestItem->variant_label);
+                    }
+
+                    $existing = $existingQuery->first();
+                }
+
+                if ($existing) {
+                    $existing->update([
+                        'quantity' => $existing->quantity + $guestItem->quantity,
+                        'is_selected' => $existing->is_selected || $guestItem->is_selected,
+                    ]);
+                } else {
+                    $customerCart->items()->create($guestItem->only([
+                        'product_id', 'product_variant_id', 'quantity',
+                        'name', 'variant_label', 'price', 'sku', 'image', 'is_selected',
+                    ]));
+                }
+            }
+
+            $guestCart->items()->delete();
+            $guestCart->delete();
+        });
     }
 
     /**

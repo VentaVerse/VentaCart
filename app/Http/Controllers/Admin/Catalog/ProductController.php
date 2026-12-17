@@ -352,9 +352,11 @@ class ProductController extends Controller
      *
      * Children (variants, variant types, images, special prices, discounts,
      * category and tag links, reviews, stock notifications, seo suggestions,
-     * cart items, low stock alerts) are removed by the ON DELETE CASCADE foreign keys.
+     * low stock alerts) are removed by the ON DELETE CASCADE foreign keys.
      * order_products is ON DELETE SET NULL and carries its own snapshot of
-     * name/sku/price, so order history survives intact.
+     * name/sku/price, so order history survives intact. Cart lines are
+     * ON DELETE SET NULL too: they stay in shoppers' carts, shown as no
+     * longer available, until the shopper removes them.
      */
     public function destroy(Product $product)
     {
