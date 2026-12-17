@@ -34,13 +34,10 @@ VentaCart gives a store its catalog, cart, checkout, orders and customers in one
 - Rules that limit payment methods by group, total or address
 
 **Storefront**
-- **Xelga**, the bundled theme: a visual editor with a layout board, sections, skins, colors and fonts, previewed live before publishing
+- A bright, responsive default theme that follows the store's logo, name and accent color, with a home page built from a list of sections: slider, products, categories, brands, banners and text
+- Further themes install beside it as packages
 - Responsive photos (WebP copies at several widths) and SEO tools: meta suggestions, redirects, a 404 log, sitemap and Search Console
 - A blog, menus and content pages
-
-<p align="center">
-  <img src="docs/readme/theme-editor.png" alt="The Xelga theme editor: a live preview of the home page beside the main banner's settings" width="900">
-</p>
 
 **Running the store**
 - Staff accounts with user groups and permissions
@@ -80,11 +77,10 @@ Open `http://localhost:8000/admin/setup` to create the first admin account. No l
 ## Tests
 
 ```bash
-php artisan test --testsuite=Unit,Feature   # core
-php artisan test --testsuite=Xelga          # the bundled theme
+php artisan test
 ```
 
-Core is tested with no theme present, so it never depends on Xelga.
+A theme installed beside the default one brings its own tests. Core's tests never depend on it.
 
 ## Themes
 
@@ -92,7 +88,7 @@ A theme lives in `resources/themes/<name>` and reads the store through core: it 
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run both test suites before opening a pull request, and keep comments, test data and commit messages free of store or customer details.
+Issues and pull requests are welcome. Please run the tests before opening a pull request, and keep comments, test data and commit messages free of store or customer details.
 
 ## License
 

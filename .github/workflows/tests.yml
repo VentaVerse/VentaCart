@@ -9,22 +9,12 @@ on:
 
 jobs:
   tests:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.suite }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Core
-            suite: Unit,Feature
-            without_bundled_theme: false
-          - name: Xelga
-            suite: Xelga
-            without_bundled_theme: false
-          # Core must boot and pass with the bundled theme removed.
-          - name: Core without Xelga
-            suite: Unit,Feature
-            without_bundled_theme: true
+        suite: [Unit, Feature]
 
     steps:
       - uses: actions/checkout@v4
@@ -43,10 +33,6 @@ jobs:
           cp .env.example .env
           touch database/database.sqlite
           php artisan key:generate
-
-      - name: Remove the bundled theme
-        if: matrix.without_bundled_theme
-        run: rm -rf resources/themes/xelga
 
       - name: Run the tests
         run: php artisan test --testsuite=${{ matrix.suite }}
