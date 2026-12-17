@@ -325,9 +325,10 @@ Routes (storefront, CSRF; a line must be in the visitor's own cart, else 403):
 | `PATCH /cart/{line}/variation` | `cart.variation` | `{variant_id}` | changes the line's variation; answers `line_id` and `merged` too |
 | `PATCH /cart/{line}` | `cart.update` | `{quantity}` | raising stops at the stock (`stock_warning`, `available_stock`); a line over it can come down |
 | `DELETE /cart/{line}` | `cart.remove` | | |
+| `POST /cart/add` | `cart.add` | `{product_id, quantity, variant_id}` | answers `line_id` too; refused with 422 and core's reason in `message` |
 | `GET /cart/mini` | `cart.mini` | | `{items, subtotal, count, groups}`, `items` as presented lines |
 
-Every cart write (`cart.add` included) answers `{success, count, subtotal, lines, groups}`, plus what the route adds, so a page draws the server's answer rather than working the cart out itself.
+Every cart write (`cart.add` included) answers `{success, count, subtotal, lines, groups}`, plus what the route adds, so a page draws the server's answer rather than working the cart out itself. `cart.add` adds `line_id`, the line it made or grew, so a page can show the product just added first.
 
 `cart.variations` answers `{success, message, data}`, where `data` is:
 

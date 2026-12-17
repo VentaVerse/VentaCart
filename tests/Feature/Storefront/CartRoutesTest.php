@@ -196,6 +196,21 @@ class CartRoutesTest extends TestCase
         $this->assertSame($this->sizes['S']->id, (int) $line->fresh()->product_variant_id);
     }
 
+    public function test_adding_answers_the_line_it_made_or_grew(): void
+    {
+        $this->line($this->cable);
+
+        $made = $this->as()->postJson(route('cart.add'), ['product_id' => $this->shirt->id, 'variant_id' => $this->sizes['S']->id])
+            ->assertOk()->assertJsonPath('success', true);
+        $line = CartItem::where('cart_id', $this->cart->id)->where('product_variant_id', $this->sizes['S']->id)->sole();
+        $this->assertSame($line->id, $made->json('line_id'));
+        $this->assertContains($line->id, array_column($made->json('lines'), 'id'));
+
+        $grown = $this->as()->postJson(route('cart.add'), ['product_id' => $this->shirt->id, 'variant_id' => $this->sizes['S']->id, 'quantity' => 2])->assertOk();
+        $this->assertSame($line->id, $grown->json('line_id'));
+        $this->assertSame(3, $line->fresh()->quantity);
+    }
+
     public function test_the_mini_cart_carries_each_lines_state(): void
     {
         $ok = $this->line($this->cable);

@@ -56,13 +56,14 @@ class CartController extends Controller
             'variant_id' => 'nullable|integer|exists:product_variants,id',
         ]);
 
-        $this->cartService->add(
+        $line = $this->cartService->add(
             $request->integer('product_id'),
             $request->integer('quantity', 1),
             $request->integer('variant_id') ?: null,
         );
 
-        return $this->answer(['message' => 'Added to cart']);
+        // The line that took the product, so a page can show it first.
+        return $this->answer(['message' => 'Added to cart', 'line_id' => (int) $line->id]);
     }
 
     public function update(Request $request, CartItem $cartItem): JsonResponse
