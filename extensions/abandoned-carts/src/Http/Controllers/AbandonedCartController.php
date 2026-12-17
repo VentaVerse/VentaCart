@@ -53,11 +53,15 @@ class AbandonedCartController extends Controller
         $carts = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate($this->rows($request))->withQueryString();
 
         $totalAbandoned = Cart::whereHas('items')->where('updated_at', '<', now()->subHour())->count();
+        // What could still be bought: a line whose product is gone or
+        // switched off is worth nothing to win back.
         $totalValue = Cart::whereHas('items')
             ->where('updated_at', '<', now()->subHour())
-            ->with('items')
+            ->with('items.product')
             ->get()
-            ->sum(fn ($cart) => $cart->total);
+            ->sum(fn ($cart) => $cart->items
+                ->filter(fn ($item) => $item->product && $item->product->is_active)
+                ->sum(fn ($item) => $item->price * $item->quantity));
 
         return view('abandoned-carts::index', compact('carts', 'totalAbandoned', 'totalValue'));
     }
@@ -333,7 +337,7 @@ class AbandonedCartController extends Controller
                 continue;
             }
 
-            $cartProductIds = $cart->items->pluck('product_id')->unique()->toArray();
+            $cartProductIds = $cart->items->pluck('product_id')->filter()->unique()->values()->toArray();
 
             if (empty($cartProductIds)) {
                 continue;

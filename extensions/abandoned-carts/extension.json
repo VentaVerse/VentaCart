@@ -1,7 +1,7 @@
 {
     "name": "abandoned-carts",
     "title": "Abandoned Carts",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Cart recovery: rules, email templates, and the notify cron.",
     "provider": "Extensions\\AbandonedCarts\\AbandonedCartsServiceProvider",
     "icon": "cart",

@@ -43,6 +43,16 @@ class Cart extends Model
         return $this->belongsTo(Order::class, 'placed_order_id');
     }
 
+    /**
+     * Carts holding at least one line whose product is still for sale:
+     * the ones worth reminding a shopper of. A line whose product is gone
+     * stays in its cart but is never advertised.
+     */
+    public function scopeWithBuyableLines(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereHas('items', fn ($items) => $items->whereHas('product', fn ($product) => $product->where('is_active', true)));
+    }
+
     public function getTotalAttribute(): float
     {
         return $this->items->sum(fn($item) => $item->price * $item->quantity);

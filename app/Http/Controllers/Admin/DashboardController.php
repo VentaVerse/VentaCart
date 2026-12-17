@@ -108,7 +108,7 @@ class DashboardController extends Controller
 
         $scheduledTaskHealth = $this->scheduledTaskHealth();
 
-        $cartsRecoverable = Cart::whereHas('items')
+        $cartsRecoverable = Cart::withBuyableLines()
             ->where('updated_at', '<', $now->copy()->subHour())
             ->count();
 
@@ -719,7 +719,7 @@ class DashboardController extends Controller
 
         $cartDetail = null;
         if ($cartsRecoverable > 0) {
-            $idleAt = Cart::whereHas('items')
+            $idleAt = Cart::withBuyableLines()
                 ->where('updated_at', '<', $now->copy()->subHour())
                 ->max('updated_at');
             $cartDetail = $idleAt ? 'Newest went idle ' . Carbon::parse($idleAt)->diffForHumans() : null;

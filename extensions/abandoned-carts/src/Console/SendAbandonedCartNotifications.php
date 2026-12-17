@@ -7,6 +7,7 @@ use Extensions\AbandonedCarts\Models\AbandonedCartRule;
 use App\Models\Cart;
 use App\Models\OrderProduct;
 use App\Models\Setting;
+use App\Support\CartLineState;
 use App\Services\TemplateMailService;
 use Illuminate\Console\Command;
 
@@ -93,8 +94,17 @@ class SendAbandonedCartNotifications extends Command
                 continue;
             }
 
+            // Only lines that can still be bought are advertised (a short
+            // line can, at what is left). A cart with none gets no email.
+            $blocks = CartLineState::blocksOutOfStock();
+            $lines = $cart->items->filter(fn ($item) => in_array(CartLineState::of($item, $blocks), [CartLineState::OK, CartLineState::SHORT], true));
+            if ($lines->isEmpty()) {
+                $skippedOutOfStock++;
+                continue;
+            }
+
             // Check if recovered: customer ordered any of the same products after cart was last updated
-            $cartProductIds = $cart->items->pluck('product_id')->unique()->toArray();
+            $cartProductIds = $lines->pluck('product_id')->filter()->unique()->values()->toArray();
             $recovered = OrderProduct::whereHas('order', function ($q) use ($customer, $cart) {
                 $q->where('customer_id', $customer->id)
                   ->where('created_at', '>', $cart->updated_at);
@@ -107,7 +117,7 @@ class SendAbandonedCartNotifications extends Command
 
             // Skip if all cart items are out of stock
             if ($skipOutOfStock) {
-                $hasInStock = $cart->items->contains(function ($item) {
+                $hasInStock = $lines->contains(function ($item) {
                     if ($item->product_variant_id && $item->productVariant) {
                         return $item->productVariant->quantity > 0;
                     }
@@ -124,7 +134,7 @@ class SendAbandonedCartNotifications extends Command
             }
 
             // Build cart items HTML
-            $cartItemsHtml = $cart->items->map(function ($item) {
+            $cartItemsHtml = $lines->map(function ($item) {
                 $label = $item->name;
                 if ($item->variant_label) {
                     $label .= ' (' . $item->variant_label . ')';
@@ -135,7 +145,7 @@ class SendAbandonedCartNotifications extends Command
                     . '</p>';
             })->implode('');
 
-            $cartTotal = number_format($cart->total, 2);
+            $cartTotal = number_format($lines->sum(fn ($item) => $item->price * $item->quantity), 2);
 
             // Send email
             $success = TemplateMailService::send($matchedRule->emailTemplate->slug, $customer->email, [
