@@ -22,7 +22,7 @@
                 <a class="btn btn-primary" href="{{ route('home') }}">Start shopping <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
             </div>
         @else
-            <div class="cart" x-data="cartPage({{ Js::from($vItems) }}, {{ (float) $subtotal }}, {{ Js::from($outOfStockIds) }}, {{ Js::from($unavailableIds) }})">
+            <div class="cart" x-data="cartPage({{ Js::from($vItems) }}, {{ (float) $subtotal }}, {{ Js::from($outOfStockIds) }}, {{ Js::from($unavailableIds) }}@if ($cartGroups), {{ Js::from($cartGroups) }}@endif)">
                 <div class="cart-lines">
                     @if ($hasUnavailable)
                         <p class="notice notice-error"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg> Some items are no longer available. Please remove them before checking out.</p>
@@ -32,30 +32,34 @@
                     @endif
                     <p class="notice notice-error" x-cloak x-show="stockWarning" x-text="stockWarning" role="alert"></p>
 
-                    <ul class="cart-list">
-                        <template x-for="item in items" :key="item.id">
-                            <li class="cart-line" x-show="!item._removed">
-                                <a class="cart-thumb" :href="item.product ? '/product/' + item.product.slug : '#'" tabindex="-1" aria-hidden="true">
-                                    <template x-if="item.thumb"><img :src="item.thumb" alt="" loading="lazy"></template>
-                                    <template x-if="!item.thumb"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></template>
-                                </a>
-                                <div class="cart-info">
-                                    <a class="cart-name" :href="item.product ? '/product/' + item.product.slug : '#'" x-text="item.name"></a>
-                                    <p class="cart-variant" x-show="item.variant_label" x-text="item.variant_label"></p>
-                                    <p class="cart-unit"><span x-text="money(parseFloat(item.price))"></span> each</p>
-                                    <p class="cart-flag" x-show="outOfStockIds.includes(item.id)">Sold out or not enough left</p>
-                                    <p class="cart-flag" x-show="unavailableIds.includes(item.id)">No longer available</p>
-                                </div>
-                                <div class="qty qty-sm">
-                                    <button type="button" @click="decrement(item)" aria-label="Decrease quantity"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
-                                    <input type="number" min="1" inputmode="numeric" :value="item.quantity" @change="setQty(item, $event.target.value)" :aria-label="'Quantity of ' + item.name">
-                                    <button type="button" @click="increment(item)" aria-label="Increase quantity"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
-                                </div>
-                                <p class="cart-total" x-text="money(item.price * item.quantity)"></p>
-                                <button class="cart-remove" type="button" @click="removeItem(item)" :aria-label="'Remove ' + item.name"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
-                            </li>
+                    @if ($cartGroups)
+                        {{-- Lines grouped by an extension, each group under its own header. --}}
+                        <template x-for="group in shownGroups()" :key="group.key">
+                            <section class="cart-group" :aria-label="groupTitle(group) || 'Items'">
+                                <h2 class="cart-group-title" x-show="groupTitle(group)">
+                                    <template x-if="group.url"><a :href="group.url" x-text="groupTitle(group)"></a></template>
+                                    <template x-if="!group.url"><span x-text="groupTitle(group)"></span></template>
+                                </h2>
+                                <ul class="cart-list">
+                                    <template x-for="item in linesOf(group)" :key="item.id">
+                                        @include('cart.partials.line')
+                                    </template>
+                                </ul>
+                                <template x-if="group.shipping">
+                                    <div class="cart-group-ship">
+                                        <p><span x-text="group.shipping.label || 'Shipping'"></span> <b x-show="group.shipping.amount !== null" x-text="money(group.shipping.amount || 0)"></b></p>
+                                        <p class="cart-group-note" x-show="group.shipping.note" x-text="group.shipping.note"></p>
+                                    </div>
+                                </template>
+                            </section>
                         </template>
-                    </ul>
+                    @else
+                        <ul class="cart-list">
+                            <template x-for="item in items" :key="item.id">
+                                @include('cart.partials.line')
+                            </template>
+                        </ul>
+                    @endif
                     <a class="more cart-continue" href="{{ route('home') }}"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg> Continue shopping</a>
                 </div>
 

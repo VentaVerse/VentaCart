@@ -1,11 +1,43 @@
-// The cart page: quantities and removals.
+// The cart page: quantities, removals, and the groups an extension splits the lines into.
 export default function register(Alpine) {
-    Alpine.data('cartPage', (initialItems, initialSubtotal, initialOutOfStockIds, initialUnavailableIds) => ({
+    Alpine.data('cartPage', (initialItems, initialSubtotal, initialOutOfStockIds, initialUnavailableIds, initialGroups = null) => ({
         items: initialItems || [],
         subtotal: initialSubtotal || 0,
         outOfStockIds: initialOutOfStockIds || [],
         unavailableIds: initialUnavailableIds || [],
         stockWarning: '',
+        groups: initialGroups || [],
+        groupsTurn: 0,
+
+        linesOf(group) {
+            return this.items.filter(i => !i._removed && group.lines.includes(i.id));
+        },
+
+        shownGroups() {
+            return this.groups.filter(g => this.linesOf(g).length > 0);
+        },
+
+        // Lines no group took get a heading only beside other groups.
+        groupTitle(group) {
+            return group.label || (this.shownGroups().length > 1 ? 'Other items' : '');
+        },
+
+        // What a group says about shipping may depend on its lines, so it is
+        // read again after a change. Only the latest answer counts, and only
+        // one that still has a place for every line on the page.
+        async refreshGroups() {
+            if (!this.groups.length) return;
+            const turn = ++this.groupsTurn;
+            try {
+                const resp = await fetch('/cart/mini', { headers: { 'Accept': 'application/json' } });
+                const { groups } = await resp.json();
+                if (turn !== this.groupsTurn || !Array.isArray(groups)) return;
+                const placed = new Set(groups.flatMap(g => g.lines));
+                if (this.items.every(i => i._removed || placed.has(i.id))) this.groups = groups;
+            } catch {
+                // The groups already on the page stay.
+            }
+        },
     
         recalcSubtotal() {
             this.subtotal = this.items
@@ -57,6 +89,7 @@ export default function register(Alpine) {
                 window.dispatchEvent(new CustomEvent('cart-updated', {
                     detail: { count: data.count, subtotal: data.subtotal }
                 }));
+                await this.refreshGroups();
             }
         },
     
@@ -84,7 +117,9 @@ export default function register(Alpine) {
             // If all items removed, reload to show empty state
             if (this.items.every(i => i._removed)) {
                 window.location.reload();
+                return;
             }
+            if (data.success) await this.refreshGroups();
         }
     }));
 }

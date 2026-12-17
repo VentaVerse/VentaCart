@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### New Features
+
+- Extensions can add to the product page in two places: after the add to cart controls, and below the product's details. See "Product panels" in docs/theme-contract.md.
+- The default theme shows what extensions add: cart lines in groups with a heading and shipping note each, a line under the name on product cards, and the two places on the product page. A store with no such extension looks the same.
+
+### Fixes
+
+- An extension's view that fails to draw no longer breaks the order pages or the pages with product cards; it is reported and left out.
+
 ### Updates
 
 - Customers and customer groups use one shared module, so the same pages and rules work in every app that carries it. A store keeps exactly one default customer group, a group that anything still uses (customers, orders, discounts, products limited to it, coupons, shipping and payment rules) cannot be deleted, and every order records the customer group it was placed under.

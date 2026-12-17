@@ -68,6 +68,11 @@
 .pdp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 24px; }
 .pdp-tags span { padding: 4px 10px; border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--muted); }
 
+/* What extensions add to the product page. */
+.product__ext { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-wrap: anywhere; }
+.product__ext--buy { margin-top: 24px; }
+.product__ext--details { padding-top: 56px; }
+
 .tabs-sec { padding-top: 72px; }
 .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tabs button { position: relative; padding: 14px 0; border: 0; background: none; font-weight: 600; font-size: 16px; color: var(--muted); white-space: nowrap; }

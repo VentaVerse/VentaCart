@@ -1,5 +1,8 @@
 <x-store-layout title="Wishlist">
-    @php $badgeService = app(\App\Services\BadgeService::class); @endphp
+    @php
+        $badgeService = app(\App\Services\BadgeService::class);
+        $vCardLines = \App\Support\ProductCardLines::for($products);
+    @endphp
     @include('partials.crumbs', ['vCrumbs' => [['Wishlist', null]]])
 
     <section class="cat-hero">

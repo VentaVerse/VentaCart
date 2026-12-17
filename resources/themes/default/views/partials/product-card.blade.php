@@ -1,4 +1,5 @@
-{{-- A product in a grid or a row. Price and visibility come from core; the card only draws them. --}}
+{{-- A product in a grid or a row. Price and visibility come from core; the card only draws them.
+     The list around it may set $vCardLines: what extensions add to its cards, read once for the list. --}}
 @php
     $vImages = $product->images->sortBy('sort_order')->values();
     $vFirst = $product->image ?: $vImages->first()?->path;
@@ -54,6 +55,9 @@
             <p class="card-brand">{{ $product->brand->name }}</p>
         @endif
         <h3 class="card-title"><a href="{{ $vUrl }}">{{ $product->name }}</a></h3>
+        @if (! empty($vCardLines[$product->id]))
+            <div class="card__ext">{{ $vCardLines[$product->id] }}</div>
+        @endif
         @if ($vRating)
             <span class="rating" aria-label="Rated {{ $vRating }} out of 5, {{ $product->reviews_count }} {{ Str::plural('review', $product->reviews_count) }}">
                 <svg class="i" aria-hidden="true"><use href="#i-star"/></svg><b>{{ number_format($vRating, 1) }}</b><span>({{ $product->reviews_count }})</span>

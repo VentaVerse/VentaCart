@@ -182,7 +182,10 @@
         </div>
 
         @if ($products->isNotEmpty())
-            @php $badgeService = app(\App\Services\BadgeService::class); @endphp
+            @php
+                $badgeService = app(\App\Services\BadgeService::class);
+                $vCardLines = \App\Support\ProductCardLines::for($products);
+            @endphp
             <div class="plp-grid @if (! $vHasAny) cols-4 @endif">
                 @foreach ($products as $product)
                     @include('partials.product-card', ['product' => $product, 'badgeService' => $badgeService])

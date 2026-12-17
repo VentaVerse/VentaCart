@@ -1,5 +1,5 @@
 {{-- Product row: hand picked, best sellers, latest, specials or one category, chosen in core. --}}
-@php $vProducts = $section['products'] ?? collect(); $vId = 'h-sec-' . $section['id']; @endphp
+@php $vProducts = $section['products'] ?? collect(); $vId = 'h-sec-' . $section['id']; $vCardLines = \App\Support\ProductCardLines::for($vProducts); @endphp
 @if ($vProducts->isNotEmpty())
     <section class="sec" @if (! empty($section['heading'])) aria-labelledby="{{ $vId }}" @endif>
         <div class="wrap">

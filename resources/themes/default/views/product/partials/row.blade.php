@@ -1,4 +1,5 @@
 {{-- A row of products under the product page. --}}
+@php $vCardLines = \App\Support\ProductCardLines::for($vProducts); @endphp
 <section class="sec" aria-labelledby="h-{{ $vId }}">
     <div class="wrap">
         <div class="sec-head">

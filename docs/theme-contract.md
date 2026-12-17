@@ -399,7 +399,7 @@ OrderPanels::add(OrderPanels::DETAIL_ACTIONS, fn (\App\Models\Order $order) => v
 | `order.detail.summary` | inside the order summary of `account.order-detail` | the `Order` | one fragment |
 | `order.detail.actions` | with the actions of `account.order-detail` (back to orders, cancel) | the `Order` | one fragment |
 
-A fragment is an `Htmlable` (a rendered view, an `HtmlString`), printed as given, so the extension escapes every value it puts in one, as any Blade view does. A plain string is text: core escapes it, so `"Sold by {$shop->name}"` is safe, and markup comes only from an `Htmlable`. A fragment for an order not on the page, or anything that is neither, is dropped. A callable that throws is reported and left out; the page still draws. Fragments of one slot are joined in the order they were added. Unregistered, nothing is drawn.
+A fragment is an `Htmlable` (a rendered view, an `HtmlString`), printed as given, so the extension escapes every value it puts in one, as any Blade view does. A plain string is text: core escapes it, so `"Sold by {$shop->name}"` is safe, and markup comes only from an `Htmlable`. A fragment for an order not on the page, or anything that is neither, is dropped. A callable that throws, or a view that fails to draw, is reported and left out; the page still draws. Fragments of one slot are joined in the order they were added. Unregistered, nothing is drawn.
 
 A theme draws them with:
 
@@ -484,7 +484,7 @@ ProductCardLines::add('marketplace', fn (\Illuminate\Support\Collection $product
 ```
 
 - `add(string $name, callable $fn)`: the name is 1 to 40 lower case letters, digits or hyphens, starting with a letter, usually the extension's name. A name that breaks this, or one already taken, is refused and logged.
-- `$fn` receives the products of one list of cards at once (a page of a category, a product row, the wishlist), so it can read what it needs in one query, and answers fragments keyed by product id. A fragment is as in section 9.5: an `Htmlable` is printed as given, a plain string is text and core escapes it. A fragment for a product not in the list, an empty one or anything else is dropped. A callable that throws is reported and left out; the page still draws.
+- `$fn` receives the products of one list of cards at once (a page of a category, a product row, the wishlist), so it can read what it needs in one query, and answers fragments keyed by product id. A fragment is as in section 9.5: an `Htmlable` is printed as given, a plain string is text and core escapes it. A fragment for a product not in the list, an empty one or anything else is dropped. A callable that throws, or a view that fails to draw, is reported and left out; the page still draws.
 - `ProductCardLines::for($products)` returns `[product id => HtmlString]` for the products that have a line: each extension's fragment inside `<div class="card__ext-line" data-ext="{name}">`, joined in the order the lines were added. Each callable runs once per call. With nothing registered it returns `[]` without looking at the products.
 
 A theme calls `for()` once per list, where it has the list (a section's data, a listing page's paginator), never once per card, and draws a product's lines in one fixed place on its card: under the product name, before the price, inside `<div class="card__ext">`. Nothing is drawn for a product with no line. `ProductCardLines::has()` tells a theme whether any line is registered, so it can skip the call and any setting it reads for it.
@@ -521,3 +521,35 @@ SitemapUrls::add('marketplace', function (): iterable {
 The sitemap lists core's pages first, then these, in the order the sources were added. A file holds at most 50,000 addresses; past that, the entries go into `sitemap-1.xml`, `sitemap-2.xml`, … and `sitemap.xml` becomes their index. With no source registered, the sitemap is what it was.
 
 The storefront's `/sitemap` page (route `sitemap`) is a page for shoppers that the theme draws from named groups (categories, brands, pages, posts). Entries have no title to show there, so they reach the XML sitemap only.
+
+### 9.11 Product panels (API 1 addition)
+
+An extension adds fragments to the product page (who sells it, a delivery estimate, a size guide) from its provider's `boot()`:
+
+```php
+use App\Support\ProductPanels;
+
+ProductPanels::add(ProductPanels::BUY_AFTER, fn (\App\Models\Product $product) => "Ships from {$city}");
+ProductPanels::add(ProductPanels::DETAILS_AFTER, fn (\App\Models\Product $product) => view('marketplace::product.shop', compact('product')));
+```
+
+| slot | constant | where a theme draws it |
+|---|---|---|
+| `product.buy.after` | `BUY_AFTER` | in the buying column of `product.show`, after the add to cart controls |
+| `product.details.after` | `DETAILS_AFTER` | full width, below the description, specifications and reviews and before related products |
+
+- `add(string $slot, callable $fn)`: an unknown slot is refused and logged. `$fn` receives the `Product` the page shows and returns one fragment, or null for none.
+- A fragment is as in section 9.5: an `Htmlable` is printed as given, a plain string is text and core escapes it, anything else is dropped. A callable that throws, or a view that fails to draw, is reported and left out; the page still draws.
+- `render(string $slot, Product $product)` returns an `HtmlString`: the slot's fragments joined in the order they were added, with no element of core's around them. It is empty when nothing is registered or every fragment is. `has(string $slot)` tells whether anything is registered.
+- A view may push its styles and scripts to the page's `head` and `scripts` stacks.
+
+A theme draws a slot once, in a wrapper of its own, and no wrapper when there is nothing to draw:
+
+```blade
+@php $panel = \App\Support\ProductPanels::render('product.buy.after', $product); @endphp
+@if ($panel->isNotEmpty())
+    <div class="product__ext product__ext--buy">{{ $panel }}</div>
+@endif
+```
+
+The bundled theme wraps the first in `<div class="product__ext product__ext--buy">` and the second in `<div class="wrap product__ext product__ext--details">`, where `wrap` is its page width. These class names are published for API 1. A theme that ignores this hook still works.

@@ -489,6 +489,9 @@
                 </div>
                 @endif
 
+                {{-- What extensions add after the buying controls. --}}
+                {{ \App\Support\ProductPanels::render('product.buy.after', $product) }}
+
                 {{-- Tags --}}
                 @if ($product->tags->isNotEmpty())
                     <div class="flex flex-wrap gap-1.5 mb-4 mt-5">
@@ -534,6 +537,9 @@
                     @endif
                 </div>
             </div>
+
+        {{-- What extensions add below the product's details. --}}
+        {{ \App\Support\ProductPanels::render('product.details.after', $product) }}
 
         {{-- Related Products --}}
         @if (in_array('related', $belowModules) && $relatedProducts->isNotEmpty())

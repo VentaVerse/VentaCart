@@ -20,8 +20,8 @@ use Illuminate\Support\HtmlString;
  * rendered view, an HtmlString), printed as given, or a plain string, which
  * is text and is escaped. Markup comes only from an Htmlable, so a name a
  * seller typed that ends up in a string can never run as script on the
- * storefront. A callable that throws is reported and left out; the page
- * still draws.
+ * storefront. A callable that throws, or a view that fails to draw,
+ * is reported and left out; the page still draws.
  */
 final class ProductCardLines
 {
@@ -87,32 +87,18 @@ final class ProductCardLines
 
         $out = [];
         foreach (self::$lines as $name => $fn) {
-            try {
-                $answer = $fn($products);
-            } catch (\Throwable $e) {
-                report($e);
-                continue;
-            }
+            $answer = ExtensionFragment::guard(fn () => $fn($products));
             if (! is_array($answer)) {
                 continue;
             }
             foreach ($answer as $id => $fragment) {
-                $html = self::html($fragment);
-                if ($html !== '' && is_int($id) && isset($ids[$id])) {
+                $html = is_int($id) && isset($ids[$id]) ? ExtensionFragment::html($fragment) : '';
+                if ($html !== '') {
                     $out[$id] = ($out[$id] ?? '') . '<div class="card__ext-line" data-ext="' . e($name) . '">' . $html . '</div>';
                 }
             }
         }
 
         return array_map(fn (string $html) => new HtmlString($html), $out);
-    }
-
-    private static function html(mixed $fragment): string
-    {
-        return match (true) {
-            $fragment instanceof Htmlable => trim((string) $fragment->toHtml()),
-            is_string($fragment) => e(trim($fragment)),
-            default => '',
-        };
     }
 }

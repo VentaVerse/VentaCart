@@ -223,6 +223,11 @@
 
             <p class="buy-msg notice notice-error" role="alert" x-cloak x-show="message && messageType === 'error'" x-text="message"></p>
 
+            @php $vPanel = \App\Support\ProductPanels::render('product.buy.after', $product); @endphp
+            @if ($vPanel->isNotEmpty())
+                <div class="product__ext product__ext--buy">{{ $vPanel }}</div>
+            @endif
+
             @if ($product->tags->isNotEmpty())
                 <div class="pdp-tags">
                     @foreach ($product->tags as $vTag)<span>{{ $vTag->name }}</span>@endforeach
@@ -276,6 +281,11 @@
                 </div>
             @endif
         </section>
+    @endif
+
+    @php $vPanel = \App\Support\ProductPanels::render('product.details.after', $product); @endphp
+    @if ($vPanel->isNotEmpty())
+        <div class="wrap product__ext product__ext--details">{{ $vPanel }}</div>
     @endif
 
     @if (in_array('related', $belowModules ?? []) && $relatedProducts->isNotEmpty())

@@ -20,8 +20,8 @@ use Illuminate\Support\HtmlString;
  *
  * For the list, a callable receives the page's orders once, so it can read
  * what it needs in one query, and answers fragments keyed by order id. For
- * an order's page, it receives the order. A callable that throws is
- * reported and left out; the page still draws.
+ * an order's page, it receives the order. A callable that throws, or
+ * a view that fails to draw, is reported and left out; the page still draws.
  */
 final class OrderPanels
 {
@@ -88,18 +88,13 @@ final class OrderPanels
 
         $out = [];
         foreach (self::$panels[self::ROW_AFTER] as $fn) {
-            try {
-                $answer = $fn($orders);
-            } catch (\Throwable $e) {
-                report($e);
-                continue;
-            }
+            $answer = ExtensionFragment::guard(fn () => $fn($orders));
             if (! is_array($answer)) {
                 continue;
             }
             foreach ($answer as $id => $fragment) {
-                $html = self::html($fragment);
-                if ($html !== '' && is_int($id) && isset($ids[$id])) {
+                $html = is_int($id) && isset($ids[$id]) ? ExtensionFragment::html($fragment) : '';
+                if ($html !== '') {
                     $out[$id] = ($out[$id] ?? '') . $html;
                 }
             }
@@ -117,22 +112,9 @@ final class OrderPanels
 
         $html = '';
         foreach (self::$panels[$slot] as $fn) {
-            try {
-                $html .= self::html($fn($order));
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            $html .= ExtensionFragment::html(ExtensionFragment::guard(fn () => $fn($order)));
         }
 
         return new HtmlString($html);
-    }
-
-    private static function html(mixed $fragment): string
-    {
-        return match (true) {
-            $fragment instanceof Htmlable => (string) $fragment->toHtml(),
-            is_string($fragment) => e($fragment),
-            default => '',
-        };
     }
 }
