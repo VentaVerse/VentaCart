@@ -11,7 +11,7 @@
 VentaCart gives a store its catalog, cart, checkout, orders and customers in one Laravel application, with a fast storefront theme and an admin built to work on a phone. Philippine couriers, payment gateways and address lists (province, city, barangay) are built in, and everything else plugs in as an extension.
 
 <p align="center">
-  <img src="docs/readme/admin-dashboard.png" alt="The VentaCart admin dashboard: today's revenue and orders, the latest orders, inventory and scheduled tasks" width="900">
+  <img src="docs/readme/admin-dashboard.png" alt="The VentaCart admin dashboard: today's revenue and orders, parcels to pack, the latest orders and stock about to run out" width="900">
 </p>
 
 ## Features
@@ -38,6 +38,10 @@ VentaCart gives a store its catalog, cart, checkout, orders and customers in one
 - Further themes install beside it as packages
 - Responsive photos (WebP copies at several widths) and SEO tools: meta suggestions, redirects, a 404 log, sitemap and Search Console
 - A blog, menus and content pages
+
+<p align="center">
+  <img src="docs/readme/storefront.png" alt="The default theme's home page: a banner slider above the latest products" width="900">
+</p>
 
 **Running the store**
 - Staff accounts with user groups and permissions
