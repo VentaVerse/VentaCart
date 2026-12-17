@@ -19,6 +19,7 @@ Route::prefix('sales')->group(function () {
     // Orders
     Route::get('/orders/search-products', [OrderController::class, 'searchProducts'])->name('orders.search-products');
     Route::get('/orders/search-customers', [OrderController::class, 'searchCustomers'])->name('orders.search-customers');
+    Route::post('/orders/line-prices', [OrderController::class, 'linePrices'])->name('orders.line-prices');
     Route::post('/orders/available-shipping', [OrderController::class, 'availableShipping'])->name('orders.available-shipping');
     Route::post('/orders/available-payments', [OrderController::class, 'availablePayments'])->name('orders.available-payments');
     Route::post('/orders/{order}/history', [OrderController::class, 'addHistory'])->name('orders.history.store');

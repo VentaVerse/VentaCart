@@ -100,6 +100,7 @@
         'urls' => [
             'customers' => route('admin.orders.search-customers'),
             'products' => route('admin.orders.search-products'),
+            'prices' => route('admin.orders.line-prices'),
             'shipping' => route('admin.orders.available-shipping'),
             'payments' => route('admin.orders.available-payments'),
             'zones' => route('admin.address.zones'),

@@ -284,20 +284,12 @@ class OrderController extends Controller
                 ? ((float) ($variant?->price ?? $item->price))
                 : ((float) ($item->product?->price ?? $item->price));
 
-            $groupPrice = null;
-            $groupPriceMode = 'regular';
+            $priced = ['group_price' => $basePrice, 'group_price_mode' => 'regular', 'base_price' => $basePrice];
             $repriceable = $item->product && ($item->product_variant_id === null
                 || ($variant !== null && (int) $variant->product_id === (int) $item->product_id));
             if ($repriceable) {
                 $item->product->loadMissing(['specials', 'discounts']);
-                $resolved = app(PriceResolver::class)->resolve(
-                    $item->product,
-                    $variant,
-                    $customerGroupId ?? CustomerGroup::defaultId(),
-                    max(1, (int) $item->quantity),
-                );
-                $groupPrice = (float) $resolved->price;
-                $groupPriceMode = ($resolved->source !== null && $groupPrice < $basePrice) ? 'sale' : 'regular';
+                $priced = $this->linePrice($item->product, $variant, $customerGroupId ?? CustomerGroup::defaultId(), max(1, (int) $item->quantity));
             }
 
             return [
@@ -311,9 +303,9 @@ class OrderController extends Controller
                 'quantity' => $item->quantity,
                 'is_custom' => $item->is_custom,
                 'image' => $image,
-                'group_price' => $groupPrice ?? $basePrice,
-                'group_price_mode' => $groupPriceMode,
-                'base_price' => $basePrice,
+                'group_price' => $priced['group_price'],
+                'group_price_mode' => $priced['group_price_mode'],
+                'base_price' => $priced['base_price'],
             ];
         })->toArray();
 
@@ -625,10 +617,6 @@ class OrderController extends Controller
                     // photo. Only a variant with none of its own falls back to
                     // the parent picture.
                     $variantImage = $variant->image ? storage_url($variant->image) : $image;
-                    $basePrice = (float) $variant->price;
-
-                    $resolved = app(PriceResolver::class)->resolve($product, $variant, $pickerGroupId, 1);
-                    $resolvedPrice = (float) $resolved->price;
 
                     $results[] = [
                         'product_id' => $product->id,
@@ -636,36 +624,78 @@ class OrderController extends Controller
                         'name' => $product->name,
                         'sku' => $variant->sku,
                         'variant_label' => $variant->name,
-                        'price' => $resolvedPrice,
-                        'base_price' => $basePrice,
-                        'group_price' => $resolvedPrice,
-                        'group_price_mode' => $resolved->source !== null && $resolvedPrice < $basePrice ? 'sale' : 'regular',
                         'stock' => $variant->quantity,
                         'image' => $variantImage,
-                    ];
+                    ] + $this->linePrice($product, $variant, $pickerGroupId, 1);
                 }
             } else {
-                $basePrice = (float) $product->price;
-                $resolved = app(PriceResolver::class)->resolve($product, null, $pickerGroupId, 1);
-                $resolvedPrice = (float) $resolved->price;
-
                 $results[] = [
                     'product_id' => $product->id,
                     'product_variant_id' => null,
                     'name' => $product->name,
                     'sku' => $product->sku,
                     'variant_label' => null,
-                    'price' => $resolvedPrice,
-                    'base_price' => $basePrice,
-                    'group_price' => $resolvedPrice,
-                    'group_price_mode' => $resolved->source !== null && $resolvedPrice < $basePrice ? 'sale' : 'regular',
                     'stock' => $product->quantity,
                     'image' => $image,
-                ];
+                ] + $this->linePrice($product, null, $pickerGroupId, 1);
             }
         }
 
         return response()->json($results);
+    }
+
+    /**
+     * What each line of the order form costs the customer's group at its quantity, in the order
+     * asked. A line the catalog can no longer price answers null.
+     */
+    public function linePrices(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_group_id' => ['nullable', 'integer'],
+            'items' => ['present', 'array'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.product_variant_id' => ['nullable', 'integer'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $items = collect($validated['items']);
+        // As the save does, a product that is no longer on sale is still priced.
+        $products = Product::withoutGlobalScopes()->with(['specials', 'discounts'])
+            ->whereIn('id', $items->pluck('product_id')->unique())->get()->keyBy('id');
+        $variants = ProductVariant::whereIn('id', $items->pluck('product_variant_id')->filter()->unique())->get()->keyBy('id');
+        $groupId = ($validated['customer_group_id'] ?? null) ?: CustomerGroup::defaultId();
+
+        $prices = $items->map(function (array $item) use ($products, $variants, $groupId) {
+            $product = $products->get((int) $item['product_id']);
+            $variantId = (int) ($item['product_variant_id'] ?? 0);
+            $variant = $variantId === 0 ? null : $variants->get($variantId);
+            if ($product === null || ($variantId !== 0 && (int) $variant?->product_id !== (int) $product->id)) {
+                return null;
+            }
+
+            return $this->linePrice($product, $variant, $groupId === null ? null : (int) $groupId, (int) $item['quantity']);
+        });
+
+        return response()->json(['prices' => $prices->values()]);
+    }
+
+    /**
+     * One line's price for a customer group at a quantity, with the regular price beside it.
+     *
+     * @return array{price: float, base_price: float, group_price: float, group_price_mode: string}
+     */
+    private function linePrice(Product $product, ?ProductVariant $variant, ?int $groupId, int $qty): array
+    {
+        $basePrice = (float) ($variant ? $variant->price : $product->price);
+        $resolved = app(PriceResolver::class)->resolve($product, $variant, $groupId, $qty);
+        $price = (float) $resolved->price;
+
+        return [
+            'price' => $price,
+            'base_price' => $basePrice,
+            'group_price' => $price,
+            'group_price_mode' => $resolved->source !== null && $price < $basePrice ? 'sale' : 'regular',
+        ];
     }
 
     public function searchCustomers(Request $request)

@@ -10,15 +10,18 @@ globalThis.document = {
 };
 await import('../../../resources/js/pages/order-form.js');
 
-// The server: shipping is 50 a unit, and SAVE10 takes a tenth off.
+// The server: shipping is 50 a unit, SAVE10 takes a tenth off, and five or more of a product cost
+// 900 each instead of 1000. Product 404 has left the catalog.
 let sent = [];
 let refusal = null;
 let hold = null;
+let pricesFail = false;
 
 beforeEach(() => {
     sent = [];
     refusal = null;
     hold = null;
+    pricesFail = false;
     globalThis.fetch = async (url, options = {}) => {
         const body = options.body ? JSON.parse(options.body) : null;
         sent.push({ url, body });
@@ -26,6 +29,14 @@ beforeEach(() => {
         if (url === '/shipping') {
             const units = body.items.reduce((n, item) => n + item.quantity, 0);
             return { ok: true, json: async () => ({ methods: [{ key: 'flat', name: 'Flat', cost: units * 50 }] }) };
+        }
+        if (url === '/prices') {
+            if (pricesFail) return { ok: false, json: async () => ({ message: 'Server Error' }) };
+            return { ok: true, json: async () => ({ prices: body.items.map((item) => {
+                if (item.product_id === 404) return null;
+                const price = item.quantity >= 5 ? 900 : 1000;
+                return { price, base_price: 1000, group_price: price, group_price_mode: price < 1000 ? 'sale' : 'regular' };
+            }) }) };
         }
         if (url === '/coupon') {
             return { ok: true, json: async () => (refusal
@@ -37,18 +48,19 @@ beforeEach(() => {
 });
 
 const settled = () => new Promise((done) => setTimeout(done, 10));
+const pricings = () => sent.filter((request) => request.url === '/prices');
 const checks = () => sent.filter((request) => request.url === '/coupon');
 
 async function open(extra = {}) {
     pageData = {
         orderId: 7,
-        items: [{ product_id: 3, product_variant_id: null, price: '1000.00', quantity: 1 }],
+        items: [{ product_id: 3, product_variant_id: null, price: '1000.00', quantity: 1, group_price: 1000, base_price: 1000, group_price_mode: 'regular' }],
         customer: { id: '5', groupId: 2 },
         shipping: { country_id: '9' },
         shippingCost: 50,
         initialShippingMethod: 'Flat',
         coupon: { code: 'SAVE10', discount: 100 },
-        urls: { shipping: '/shipping', payments: '/payments', zones: '/zones', coupon: '/coupon' },
+        urls: { prices: '/prices', shipping: '/shipping', payments: '/payments', zones: '/zones', coupon: '/coupon' },
         ...extra,
     };
     const form = globalThis.orderForm();
@@ -126,17 +138,14 @@ test('of two checks under way the latest lines win', async () => {
     const form = await open();
     const waiting = [];
     hold = (url) => (url === '/coupon' ? new Promise((done) => waiting.push(done)) : null);
-    form.items[0].quantity = 2;
-    form.refreshMethods();
-    form.items[0].quantity = 5;
-    form.refreshMethods();
-    await settled();
+    await change(form, (f) => { f.items[0].quantity = 2; });
+    await change(form, (f) => { f.items[0].quantity = 5; });
     waiting[1]();
     await settled();
     waiting[0]();
     await settled();
 
-    assert.equal(form.couponDiscount, 500);
+    assert.equal(form.couponDiscount, 450);
 });
 
 test('the shipping cost follows the quote it came from', async () => {
@@ -199,4 +208,107 @@ test('a save stops once when its coupon is refused, so the message is seen', asy
 
     const second = await save(form);
     assert.equal(second.stopped, false);
+});
+
+test('the price follows the quantity, and the discount and shipping follow the price', async () => {
+    const form = await open();
+    await change(form, (f) => { f.items[0].quantity = 5; });
+
+    assert.deepEqual(pricings()[0].body, { customer_group_id: 2, items: [{ product_id: 3, product_variant_id: null, quantity: 5 }] });
+    assert.equal(form.items[0].price, 900);
+    assert.equal(form.items[0].group_price_mode, 'sale');
+    assert.equal(form.couponDiscount, 450);
+    assert.equal(checks().length, 1, 'The coupon is checked once, on the new price.');
+    assert.equal(sent.filter((request) => request.url === '/shipping').at(-1).body.items[0].price, 900);
+
+    await change(form, (f) => { f.items[0].quantity = 4; });
+    assert.equal(form.items[0].price, 1000);
+});
+
+test('a price that was typed stays, and its current price still follows', async () => {
+    const form = await open();
+    await change(form, (f) => { f.items[0].price = '950'; });
+    await change(form, (f) => { f.items[0].quantity = 5; });
+
+    assert.equal(form.items[0].price, '950');
+    assert.equal(form.items[0].group_price, 900);
+});
+
+test('opening a saved order asks for no price, and an older price stays when the quantity changes', async () => {
+    const form = await open({ items: [{ product_id: 3, product_variant_id: null, price: '820.00', quantity: 1, group_price: 1000, base_price: 1000 }] });
+    assert.equal(pricings().length, 0);
+
+    await change(form, (f) => { f.items[0].quantity = 5; });
+    assert.equal(form.items[0].price, '820.00');
+});
+
+test('a product just added is already priced, and then follows its quantity', async () => {
+    const form = await open({ items: [] });
+    form.addProduct({ product_id: 3, product_variant_id: 8, name: 'Demo Widget', price: 1000, base_price: 1000, group_price: 1000, group_price_mode: 'regular', stock: 9 });
+    await settled();
+    assert.equal(pricings().length, 0);
+
+    await change(form, (f) => { f.items[0].quantity = 6; });
+    assert.equal(form.items[0].price, 900);
+});
+
+test('custom lines, products gone from the catalog and empty quantities keep their price', async () => {
+    const form = await open({ items: [
+        { product_id: '', name: 'Engraving', is_custom: true, price: 40, quantity: 1 },
+        { product_id: 404, price: '70.00', quantity: 1, group_price: 70, base_price: 70 },
+    ] });
+    await change(form, (f) => { f.items[0].quantity = 5; f.items[1].quantity = 5; });
+    assert.equal(form.items[0].price, 40);
+    assert.equal(form.items[1].price, '70.00');
+
+    const asked = pricings().length;
+    await change(form, (f) => { f.items[1].quantity = ''; });
+    assert.equal(pricings().length, asked);
+});
+
+test('lines back from a refused save learn their current price and keep their own', async () => {
+    const form = await open({ items: [{ product_id: 3, product_variant_id: null, price: '820.00', quantity: 5, group_price: null }] });
+    assert.equal(form.items[0].group_price, 900);
+    assert.equal(form.items[0].price, '820.00');
+});
+
+test('of two prices under way the latest quantity wins', async () => {
+    const form = await open();
+    const waiting = [];
+    hold = (url) => (url === '/prices' ? new Promise((done) => waiting.push(done)) : null);
+    form.items[0].quantity = 5;
+    form.refreshMethods();
+    form.items[0].quantity = 2;
+    form.refreshMethods();
+    await settled();
+    waiting[1]();
+    await settled();
+    waiting[0]();
+    await settled();
+
+    assert.equal(form.items[0].price, 1000);
+});
+
+test('a save right after a quantity change waits for the price and what follows from it', async () => {
+    const form = await open();
+    form.items[0].quantity = 5;
+    const event = await save(form);
+
+    assert.ok(event.stopped && event.again);
+    assert.equal(form.items[0].price, 900);
+    assert.equal(form.couponDiscount, 450);
+    assert.equal(form.shippingCost, 250);
+    assert.equal((await save(form)).stopped, false);
+});
+
+test('a save stops once when the prices could not be read', async () => {
+    const form = await open();
+    pricesFail = true;
+    form.items[0].quantity = 5;
+
+    const first = await save(form);
+    assert.ok(first.stopped && !first.again);
+    assert.match(form.lookupMessage, /price/);
+    assert.equal(form.items[0].price, '1000.00');
+    assert.equal((await save(form)).stopped, false);
 });

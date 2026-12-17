@@ -7,9 +7,10 @@
 // then which payment methods the chosen shipping method allows. The coupon is checked by the
 // coupons extension's endpoint, when that extension is on.
 //
-// An amount the form worked out follows what it was worked out from: the coupon's discount follows
-// the lines and the customer, and the shipping cost follows its method's quote. An amount that was
-// typed, and every amount of a saved order nobody has changed yet, stays as it is.
+// An amount the form worked out follows what it was worked out from: a line's price follows its
+// quantity and the customer's group, the coupon's discount follows the lines and the customer, and
+// the shipping cost follows its method's quote. An amount that was typed, and every amount of a
+// saved order nobody has changed yet, stays as it is.
 
 import { withSaved } from '../admin/saved-place.js';
 
@@ -59,6 +60,13 @@ async function getPlaces(url) {
     }
 }
 
+const PRICES_FAILED = 'The prices could not be updated for the new quantity. Check them before you save.';
+
+// Two amounts are the same when they agree to the cent. A blank one is no amount.
+function sameAmount(a, b) {
+    return a != null && b != null && a !== '' && Math.round(parseFloat(a) * 100) === Math.round(parseFloat(b) * 100);
+}
+
 function orderForm() {
     const data = pageData();
     const customer = data.customer || {};
@@ -68,6 +76,9 @@ function orderForm() {
 
     // What the discount and the shipping quote were last worked out from, and the checks under way.
     // A check that a later one has overtaken is dropped when it answers.
+    let pricesTurn = 0;
+    let pricesUnderWay = false;
+    let pricesRun = Promise.resolve();
     let couponFor = null;
     let couponTurn = 0;
     let couponRun = Promise.resolve();
@@ -138,6 +149,51 @@ function orderForm() {
 
         money(value) {
             return symbol + amount.format(parseFloat(value || 0) || 0);
+        },
+
+        // What a line's price was last asked for: the group, the product and the quantity. Empty for
+        // a line nothing prices: a custom one, or one whose quantity is still being typed.
+        priceKey(item) {
+            if (item.is_custom || !item.product_id || !(item.quantity >= 1)) return '';
+            return JSON.stringify([this.customerGroupId, item.product_id, item.product_variant_id || null, item.quantity]);
+        },
+
+        unpricedLines() {
+            if (!urls.prices) return [];
+            return this.items.filter((item) => this.priceKey(item) !== '' && item.priced_for !== this.priceKey(item));
+        },
+
+        // Prices the lines whose quantity or customer group changed. A line still at the price its
+        // rules gave takes the new one; a price that was typed, or agreed on a saved order, stays.
+        async fetchPrices() {
+            const lines = this.unpricedLines();
+            const keys = lines.map((item) => this.priceKey(item));
+            const turn = ++pricesTurn;
+            lines.forEach((item, i) => { item.priced_for = keys[i]; });
+            pricesUnderWay = true;
+            let prices = null;
+            try {
+                prices = (await postJson(urls.prices, {
+                    customer_group_id: this.customerGroupId,
+                    items: lines.map((item) => ({ product_id: item.product_id, product_variant_id: item.product_variant_id || null, quantity: item.quantity })),
+                })).prices;
+            } catch (e) {
+                prices = null;
+            }
+            if (turn === pricesTurn) pricesUnderWay = false;
+            if (!Array.isArray(prices)) {
+                this.lookupMessage = PRICES_FAILED;
+                return;
+            }
+            if (this.lookupMessage === PRICES_FAILED) this.lookupMessage = '';
+            lines.forEach((item, i) => {
+                const priced = prices[i];
+                if (!priced || item.priced_for !== keys[i]) return;
+                if (sameAmount(item.price, item.group_price)) item.price = priced.price;
+                item.group_price = priced.group_price;
+                item.group_price_mode = priced.group_price_mode;
+                item.base_price = priced.base_price;
+            });
         },
 
         lineTotal(item) {
@@ -273,6 +329,9 @@ function orderForm() {
                 group_price_mode: p.group_price_mode || 'regular',
                 base_price: p.base_price || p.price,
             });
+            // The lookup priced it for this group, one piece.
+            const added = this.items[this.items.length - 1];
+            added.priced_for = this.priceKey(added);
             this.productSearch = '';
             this.productResults = [];
             this.productSearched = false;
@@ -417,7 +476,17 @@ function orderForm() {
             };
         },
 
+        // After a change: the prices first, then what is worked out from them.
         refreshMethods() {
+            if (this.unpricedLines().length === 0) {
+                if (!pricesUnderWay) this.refreshAmounts();
+                return;
+            }
+            const run = this.fetchPrices().then(() => { if (pricesRun === run) this.refreshAmounts(); });
+            pricesRun = run;
+        },
+
+        refreshAmounts() {
             if (this.items.length > 0 && this.shipping.country_id) {
                 shippingRun = this.fetchShippingMethods().then(() => this.fetchPaymentMethods());
             }
@@ -573,13 +642,13 @@ function orderForm() {
         },
 
         // Save, pressed before the page has opened fully or before a change has its new amounts,
-        // waits for them and then goes on. It stops when the coupon is refused on the way, so the
-        // message is seen; the next press saves.
+        // waits for them and then goes on. It stops when the prices could not be read or the coupon
+        // is refused on the way, so the message is seen; the next press saves.
         async holdSave(event) {
             if (event.target.id !== 'order-form') return;
             const shippingIsStale = () => shippingFor !== null && this.items.length > 0 && Boolean(this.shipping.country_id)
                 && JSON.stringify(this.shippingQuestion()) !== shippingFor;
-            if (!holding && opened && !this.couponLoading && !this.loadingShipping && !this.couponIsStale() && !shippingIsStale()) return;
+            if (!holding && opened && !pricesUnderWay && this.unpricedLines().length === 0 && !this.couponLoading && !this.loadingShipping && !this.couponIsStale() && !shippingIsStale()) return;
 
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -588,8 +657,11 @@ function orderForm() {
             const form = event.target;
             const button = event.submitter;
             const refusedBefore = this.couponError;
+            const failedBefore = this.lookupMessage === PRICES_FAILED;
             try {
                 await opening;
+                if (this.unpricedLines().length > 0) this.refreshMethods();
+                await pricesRun;
                 if (shippingIsStale()) shippingRun = this.fetchShippingMethods();
                 this.refreshCoupon();
                 await Promise.all([shippingRun, couponRun]);
@@ -597,18 +669,22 @@ function orderForm() {
             } finally {
                 holding = false;
             }
+            if (this.lookupMessage === PRICES_FAILED && !failedBefore) return;
             if (this.couponCode && this.couponError && this.couponError !== refusedBefore) return;
             form.requestSubmit(button || undefined);
         },
 
         // The saved address lists, then the methods that depend on them.
         init() {
+            // The page priced its lines, except the ones a refused save sent back.
+            this.items.forEach((item) => { if (item.group_price != null) item.priced_for = this.priceKey(item); });
             couponFor = JSON.stringify(this.couponQuestion());
             opening = this.open().finally(() => { opened = true; });
             return opening;
         },
 
         async open() {
+            if (this.unpricedLines().length > 0) await this.fetchPrices();
             if (this.shipping.country_id) await this._onCountryChange(this.shipping, this.shippingDropdowns, true);
             if (this.billing.country_id) await this._onCountryChange(this.billing, this.billingDropdowns, true);
             if (this.items.length > 0 && this.shipping.country_id) {
