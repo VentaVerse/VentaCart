@@ -50,6 +50,9 @@ Route::get('/product/{product:slug}/reviews', [StorefrontProductController::clas
 Route::get('/cart', [StorefrontCartController::class, 'index'])->middleware('noindex')->name('cart.index');
 Route::get('/cart/mini', [StorefrontCartController::class, 'mini'])->name('cart.mini');
 Route::post('/cart/add', [StorefrontCartController::class, 'add'])->name('cart.add');
+Route::patch('/cart/selection', [StorefrontCartController::class, 'select'])->name('cart.selection');
+Route::get('/cart/{cartItem}/variations', [StorefrontCartController::class, 'variations'])->name('cart.variations');
+Route::patch('/cart/{cartItem}/variation', [StorefrontCartController::class, 'changeVariation'])->name('cart.variation');
 Route::patch('/cart/{cartItem}', [StorefrontCartController::class, 'update'])->name('cart.update');
 Route::delete('/cart/{cartItem}', [StorefrontCartController::class, 'remove'])->name('cart.remove');
 Route::delete('/cart', [StorefrontCartController::class, 'clear'])->name('cart.clear');

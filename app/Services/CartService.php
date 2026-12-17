@@ -642,7 +642,7 @@ class CartService
     {
         return $variant?->image
             ?: $product->image
-            ?: $product->images()->value('path');
+            ?: ($product->relationLoaded('images') ? $product->images->first()?->path : $product->images()->value('path'));
     }
 
     /**

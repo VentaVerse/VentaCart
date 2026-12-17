@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers\Storefront;
 
-use App\Http\Requests\Storefront\ShippingEstimateRequest;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Storefront\CartSelectionRequest;
+use App\Http\Requests\Storefront\CartVariationRequest;
+use App\Http\Requests\Storefront\ShippingEstimateRequest;
 use App\Models\CartItem;
 use App\Services\CartService;
+use App\Support\CartGroups;
+use App\Support\CartLineState;
+use App\Support\CartLineVariations;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class CartController extends Controller
 {
@@ -15,46 +21,31 @@ class CartController extends Controller
         private CartService $cartService
     ) {}
 
+    /**
+     * The cart page. A theme that predates ticking still gets what it
+     * always did (items, subtotal, the out-of-stock and unavailable ids,
+     * the groups); cartLines carries each line's state and whether it is
+     * ticked, and subtotal is the chosen lines' subtotal.
+     */
     public function index()
     {
         $items = $this->cartService->getItems();
-        $subtotal = $items->sum(fn($item) => $item->price * $item->quantity);
+        $cartLines = CartService::presentLines($items);
+        $lineStates = array_column($cartLines, 'state', 'id');
 
-        $blockOutOfStock = \App\Models\Setting::where('group', 'checkout')
-            ->where('key', 'block_out_of_stock')
-            ->value('value') ?? '1';
+        $subtotal = (float) collect($cartLines)->where('selected', true)->sum('line_total');
 
-        $outOfStockIds = [];
-        if ($blockOutOfStock === '1') {
-            foreach ($items as $item) {
-                $product = $item->product;
-                if (!$product || !$product->track_stock) {
-                    continue;
-                }
-                if ($item->productVariant) {
-                    if ($item->productVariant->quantity < $item->quantity) {
-                        $outOfStockIds[] = $item->id;
-                    }
-                } elseif ($product->quantity < $item->quantity) {
-                    $outOfStockIds[] = $item->id;
-                }
-            }
-        }
-
-        // Lines that cannot be bought at all any more (product or variant
-        // switched off since they were added). Blocked whatever the
-        // out-of-stock setting says: there is nothing to sell.
-        $unavailableIds = $items->filter(fn ($item) => $item->isUnavailable())->pluck('id')->values()->all();
-        $outOfStockIds = array_values(array_diff($outOfStockIds, $unavailableIds));
+        $outOfStockIds = array_keys(array_filter($lineStates, fn ($state) => in_array($state, [CartLineState::SHORT, CartLineState::OUT], true)));
+        $unavailableIds = array_keys(array_filter($lineStates, fn ($state) => in_array($state, [CartLineState::VARIATION, CartLineState::GONE], true)));
 
         $hasOutOfStock = !empty($outOfStockIds);
         $hasUnavailable = !empty($unavailableIds);
 
         // Lines grouped by an extension (one group per seller, say), or
         // null for the plain list. Core checked the groups already.
-        $cartGroups = \App\Support\CartGroups::for($items);
+        $cartGroups = CartGroups::for($items);
 
-        return view('cart.index', compact('items', 'subtotal', 'hasOutOfStock', 'outOfStockIds', 'hasUnavailable', 'unavailableIds', 'cartGroups'));
+        return view('cart.index', compact('items', 'subtotal', 'hasOutOfStock', 'outOfStockIds', 'hasUnavailable', 'unavailableIds', 'cartGroups', 'cartLines', 'lineStates'));
     }
 
     public function add(Request $request): JsonResponse
@@ -65,117 +56,131 @@ class CartController extends Controller
             'variant_id' => 'nullable|integer|exists:product_variants,id',
         ]);
 
-        $item = $this->cartService->add(
+        $this->cartService->add(
             $request->integer('product_id'),
             $request->integer('quantity', 1),
             $request->integer('variant_id') ?: null,
         );
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Added to cart',
-            'count' => $this->cartService->getCount(),
-            'subtotal' => $this->cartService->getSubtotal(),
-        ]);
+        return $this->answer(['message' => 'Added to cart']);
     }
 
     public function update(Request $request, CartItem $cartItem): JsonResponse
     {
         $request->validate([
-            'quantity' => 'required|integer|min:0',
+            'quantity' => 'required|integer|min:0|max:100000',
         ]);
 
-        $cart = $this->cartService->findCart();
-        if (!$cart || $cartItem->cart_id !== $cart->id) {
-            abort(403);
-        }
+        $this->authorizeLine($cartItem);
 
         $newQty = $request->integer('quantity');
-        $blockOutOfStock = \App\Models\Setting::where('group', 'checkout')
-            ->where('key', 'block_out_of_stock')
-            ->value('value') ?? '1';
 
-        // Check stock if blocking is enabled
+        // Raising a quantity stops at what is left when the store blocks
+        // orders beyond stock; a line already over it can only come down.
         $stockWarning = null;
         $availableStock = null;
-        if ($blockOutOfStock === '1' && $newQty > 0) {
+        if ($newQty > 0) {
             $cartItem->loadMissing(['product', 'productVariant']);
-            $product = $cartItem->product;
+            $availableStock = CartLineState::stockFor($cartItem);
 
-            if ($product && $product->track_stock) {
-                $availableStock = $cartItem->productVariant
-                    ? $cartItem->productVariant->quantity
-                    : $product->quantity;
-
-                if ($newQty > $availableStock) {
-                    $stockWarning = "Only {$availableStock} available in stock.";
-                    $newQty = $availableStock > 0 ? $availableStock : 1;
-                }
+            if ($availableStock !== null && $newQty > $availableStock && $newQty > (int) $cartItem->quantity) {
+                $stockWarning = "Only {$availableStock} available in stock.";
+                $newQty = max((int) $cartItem->quantity, $availableStock);
             }
         }
 
         $updated = $this->cartService->update($cartItem->id, $newQty);
 
-        $response = [
-            'success' => true,
-            'count' => $this->cartService->getCount(),
-            'subtotal' => $this->cartService->getSubtotal(),
+        $extra = [
             'quantity' => $newQty,
             // Recomputed per-unit price (tier may have changed) so the line refreshes.
             'price' => $updated ? (float) $updated->price : null,
         ];
 
         if ($stockWarning) {
-            $response['stock_warning'] = $stockWarning;
-            $response['available_stock'] = $availableStock;
+            $extra['stock_warning'] = $stockWarning;
+            $extra['available_stock'] = $availableStock;
         }
 
-        return response()->json($response);
+        return $this->answer($extra);
     }
 
     public function remove(CartItem $cartItem): JsonResponse
     {
-        $cart = $this->cartService->findCart();
-        if (!$cart || $cartItem->cart_id !== $cart->id) {
-            abort(403);
-        }
+        $this->authorizeLine($cartItem);
 
         $this->cartService->remove($cartItem->id);
 
+        return $this->answer();
+    }
+
+    /** Tick or untick lines of the visitor's cart. Only a line that can be bought is ticked. */
+    public function select(CartSelectionRequest $request): JsonResponse
+    {
+        $cart = $this->cartService->findCart();
+        $ids = $request->lineIds();
+
+        if (! $cart || CartItem::where('cart_id', $cart->id)->whereIn('id', $ids)->count() !== count($ids)) {
+            abort(403);
+        }
+
+        $this->cartService->select($ids, $request->boolean('selected'));
+
+        return $this->answer();
+    }
+
+    /** What the variation window needs for one line. */
+    public function variations(CartItem $cartItem): JsonResponse
+    {
+        $this->authorizeLine($cartItem);
+
+        $cartItem->loadMissing(['product.variants', 'productVariant']);
+        $state = CartLineState::of($cartItem);
+
+        if (! CartLineState::canChangeVariation($cartItem, $state)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This product has no other variations to choose from.',
+                'data' => null,
+            ], 422);
+        }
+
         return response()->json([
             'success' => true,
-            'count' => $this->cartService->getCount(),
-            'subtotal' => $this->cartService->getSubtotal(),
+            'message' => '',
+            'data' => CartLineVariations::for($cartItem),
+        ]);
+    }
+
+    /** Give a line another variation of its product, merging it into a line that already has it. */
+    public function changeVariation(CartVariationRequest $request, CartItem $cartItem): JsonResponse
+    {
+        $this->authorizeLine($cartItem);
+
+        $line = $this->cartService->changeVariant($cartItem->id, (int) $request->validated('variant_id'));
+
+        return $this->answer([
+            'line_id' => (int) $line->id,
+            'merged' => (int) $line->id !== (int) $cartItem->id,
         ]);
     }
 
     public function mini(): JsonResponse
     {
         $items = $this->cartService->getItems();
+        $lines = CartService::presentLines($items);
 
         return response()->json([
-            'items' => $items->map(function ($item) {
-                return [
-                    'id' => $item->id,
-                    'name' => $item->name,
-                    'variant_label' => $item->variant_label,
-                    'quantity' => $item->quantity,
-                    'price' => $item->price,
-                    'line_total' => $item->price * $item->quantity,
-                    'image' => $item->image,
-                    'image_url' => $item->image ? \App\Support\Images\ImageCache::url($item->image, 'cart') : null,
-                ];
-            })->values(),
-            'subtotal' => $items->sum(fn($i) => $i->price * $i->quantity),
-            'count' => $items->sum('quantity'),
-            'groups' => \App\Support\CartGroups::for($items),
+            'items' => $lines,
+            'subtotal' => $this->chosenSubtotal($lines),
+            'count' => (int) $items->sum('quantity'),
+            'groups' => CartGroups::for($items),
         ]);
     }
 
     /** Rate limited (shipping-quotes): every estimate asks each shipping provider, some of them a courier's API. */
     public function estimateShipping(ShippingEstimateRequest $request)
     {
-
         // Quoted for the chosen lines: what the order would ship.
         $items = $this->cartService->checkoutItems();
         $subtotal = (float) $items->sum(fn ($item) => $item->price * $item->quantity);
@@ -196,5 +201,41 @@ class CartController extends Controller
         $this->cartService->clear();
 
         return redirect()->route('cart.index');
+    }
+
+    /** The line must be in the visitor's own cart. */
+    private function authorizeLine(CartItem $cartItem): void
+    {
+        $cart = $this->cartService->findCart();
+        if (! $cart || (int) $cartItem->cart_id !== (int) $cart->id) {
+            abort(403);
+        }
+    }
+
+    /**
+     * Every cart write answers the same way, so a page follows the server:
+     * the item count (every line), the chosen lines' subtotal, each line as
+     * the cart page draws it, and the groups.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function answer(array $extra = []): JsonResponse
+    {
+        $items = $this->cartService->getItems();
+        $lines = CartService::presentLines($items);
+
+        return response()->json(array_merge([
+            'success' => true,
+            'count' => (int) $items->sum('quantity'),
+            'subtotal' => $this->chosenSubtotal($lines),
+            'lines' => $lines,
+            'groups' => CartGroups::for($items),
+        ], $extra));
+    }
+
+    /** @param  list<array<string, mixed>>  $lines */
+    private function chosenSubtotal(array $lines): float
+    {
+        return round((float) collect($lines)->where('selected', true)->sum('line_total'), 2);
     }
 }
