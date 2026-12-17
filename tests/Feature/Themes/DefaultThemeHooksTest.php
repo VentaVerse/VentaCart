@@ -72,7 +72,7 @@ class DefaultThemeHooksTest extends TestCase
         $this->get(route('cart.index'))->assertOk()
             ->assertSee('class="cart-group"', false)
             ->assertSee('demo-store')
-            ->assertDontSee('x-for="item in items"', false);
+            ->assertDontSee('x-for="line in activeLines"', false);
     }
 
     public function test_the_cart_without_groups_is_the_plain_list(): void
@@ -80,8 +80,8 @@ class DefaultThemeHooksTest extends TestCase
         $this->signInWithCart();
 
         $this->get(route('cart.index'))->assertOk()
-            ->assertSee('x-for="item in items"', false)
-            ->assertDontSee('cart-group', false);
+            ->assertSee('x-for="line in activeLines"', false)
+            ->assertDontSee('x-for="group in shownGroups()"', false);
     }
 
     public function test_cards_draw_the_lines_read_once_for_the_list(): void

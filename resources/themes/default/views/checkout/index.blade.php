@@ -1,7 +1,15 @@
 @php
     $addressesJson = $addresses->toJson();
     $defaultAddressId = $defaultAddress?->id;
-    $itemsJson = $items->toJson();
+    // Only what the summary draws: the lines being ordered, never the product rows behind them.
+    $itemsJson = $items->map(fn ($item) => [
+        'id' => (int) $item->id,
+        'name' => $item->name,
+        'variant_label' => $item->variant_label,
+        'image' => $item->image,
+        'quantity' => (int) $item->quantity,
+        'price' => (float) $item->price,
+    ])->values()->toJson();
     $shippingMethodsJson = json_encode($shippingMethods);
     $paymentMethodsData = collect($paymentMethods)->map(function($m) {
         return [
