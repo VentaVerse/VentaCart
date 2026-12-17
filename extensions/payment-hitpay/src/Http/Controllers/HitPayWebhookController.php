@@ -137,11 +137,9 @@ class HitPayWebhookController extends Controller
             return;
         }
 
-        // Clear customer cart
-        $cart = $order->customer?->cart;
-        if ($cart && $cart->store_id === $order->store_id) {
-            $cart->items()->delete();
-        }
+        // The lines this order bought leave the cart; lines the shopper
+        // left unticked, or added while paying, stay.
+        app(\App\Services\CheckoutService::class)->clearPlacedLines($order);
 
         // Send confirmation + admin notification. apply() wrote the new
         // status onto $locked, a separate instance from $order, so $order's

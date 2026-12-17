@@ -16,6 +16,7 @@ use App\Services\PaymentMethods\PaymentMethodInterface;
 use App\Services\PaymentMethods\PaymentResult;
 use App\Services\ActivityLogger;
 use App\Services\PaymentRestrictionService;
+use App\Support\CartLineState;
 use App\Mail\OrderConfirmationMail;
 use App\Support\NotifyChoice;
 use App\Support\OrderEmail;
@@ -166,10 +167,11 @@ class CheckoutService
     }
 
     /**
-     * The order a submit for this now-empty cart repeats: one the cart
-     * became moments ago and that is placed. A cart is emptied once its
-     * order is placed, so a second Place order that arrives afterwards
-     * finds nothing to order and is sent to the order it already made.
+     * The order a submit for a cart with nothing ticked repeats: one the
+     * cart became moments ago and that is placed. The lines an order bought
+     * leave the cart once it is placed (the unticked ones stay), so a second
+     * Place order that arrives afterwards finds nothing to order and is sent
+     * to the order it already made.
      */
     public function recentlyPlacedOrder(Cart $cart): ?Order
     {
@@ -198,6 +200,39 @@ class CheckoutService
             'placed_lines_key' => null,
             'placed_request_key' => null,
         ]);
+
+        CartItem::where('placed_order_id', $order->id)->update(['placed_order_id' => null]);
+    }
+
+    /**
+     * Take the lines an order bought out of the cart, once the order is
+     * paid or placed. Only those lines go: a line the shopper left
+     * unticked, or added while paying, stays. Every way an order is
+     * confirmed (an immediate method, a payment page's return, its webhook)
+     * calls this, in any order and as often as it likes.
+     */
+    public function clearPlacedLines(Order $order): void
+    {
+        CartItem::where('placed_order_id', $order->id)->delete();
+    }
+
+    /**
+     * Untick lines that cannot be ordered as they are, so the next look at
+     * the checkout page shows the total without them.
+     *
+     * @param  Collection<int, CartItem>  $lines
+     */
+    private function untick(Cart $cart, Collection $lines): void
+    {
+        CartItem::where('cart_id', $cart->id)
+            ->whereIn('id', $lines->pluck('id')->all())
+            ->update(['is_selected' => false]);
+    }
+
+    /** A line's name as a refusal names it. */
+    private static function label(CartItem $item): string
+    {
+        return $item->name . ($item->variant_label ? ' (' . $item->variant_label . ')' : '');
     }
 
     /**
@@ -255,10 +290,12 @@ class CheckoutService
     ): array {
         // A repeat of a submit that already made an order is answered with
         // that order before anything else is checked: the first request may
-        // have emptied the cart, and "your cart is empty" would tell the
-        // shopper nothing about the order they just placed.
+        // have taken its lines out of the cart, and "choose the items you
+        // want to order" would tell the shopper nothing about the order they
+        // just placed. Only the ticked lines are ordered, so only they are
+        // compared.
         $current = Cart::find($cart->id) ?? $cart;
-        $lines = $current->items()->get();
+        $lines = $current->items()->where('is_selected', true)->get();
         $linesKey = $this->linesKey($lines);
         $requestKey = $this->requestKey(
             $linesKey, $current, $paymentMethodKey, $shippingMethodKey, $shippingAddress,
@@ -270,16 +307,19 @@ class CheckoutService
             return $previous;
         }
 
-        // A line switched off since it was added (its product or its
-        // variant) is not for sale, whatever stock it shows. Asked first:
-        // it is about the cart, whichever way the shopper pays.
-        $unavailable = $cart->items()->with(['product', 'productVariant'])->get()
-            ->filter(fn ($item) => $item->isUnavailable())
-            ->map(fn ($item) => $item->name . ($item->variant_label ? ' (' . $item->variant_label . ')' : ''));
+        // A ticked line switched off since the checkout page was drawn (its
+        // product or its variant) is not for sale, whatever stock it shows.
+        // Asked first: it is about the cart, whichever way the shopper pays.
+        // The order is refused by name rather than placed without the line,
+        // and the line is unticked so the page shows the new total.
+        $unavailable = $cart->items()->where('is_selected', true)->with(['product', 'productVariant'])->get()
+            ->filter(fn ($item) => $item->isUnavailable());
 
         if ($unavailable->isNotEmpty()) {
+            $this->untick($cart, $unavailable);
+
             throw new \InvalidArgumentException(
-                'These items are no longer available: ' . $unavailable->implode(', ') . '. Please remove them from your cart before checkout.'
+                'These items are no longer available: ' . $unavailable->map(fn ($item) => self::label($item))->implode(', ') . '. They are still in your cart, unticked. Please check your order again.'
             );
         }
 
@@ -300,9 +340,12 @@ class CheckoutService
             throw new \InvalidArgumentException('Invalid payment method.');
         }
 
-        $items = $cart->items()->with(['product.specials', 'product.discounts', 'productVariant'])->get();
+        $items = $cart->items()->where('is_selected', true)
+            ->with(['product.specials', 'product.discounts', 'productVariant'])
+            ->orderBy('id')
+            ->get();
         if ($items->isEmpty()) {
-            throw new \InvalidArgumentException('Cart is empty.');
+            throw new \InvalidArgumentException('Choose the items you want to order.');
         }
 
         // A line is charged what core prices it at now, never what it cost
@@ -317,34 +360,17 @@ class CheckoutService
             $this->refuseForPriceChanges($changes);
         }
 
-        // Block checkout if cart contains out-of-stock items
-        $blockOutOfStock = \App\Models\Setting::where('group', 'checkout')
-            ->where('key', 'block_out_of_stock')
-            ->value('value') ?? '1';
+        // A ticked line that ran out or short since the page was drawn
+        // refuses the order by name, and is unticked, never ordered short.
+        $blocks = CartLineState::blocksOutOfStock();
+        $outOfStock = $items->filter(fn ($item) => CartLineState::of($item, $blocks) !== CartLineState::OK);
 
-        if ($blockOutOfStock === '1') {
-            $outOfStock = [];
-            foreach ($items as $item) {
-                $product = $item->product;
-                if (!$product || !$product->track_stock) {
-                    continue;
-                }
+        if ($outOfStock->isNotEmpty()) {
+            $this->untick($cart, $outOfStock);
 
-                if ($item->productVariant) {
-                    if ($item->productVariant->quantity < $item->quantity) {
-                        $label = $item->name . ($item->variant_label ? ' (' . $item->variant_label . ')' : '');
-                        $outOfStock[] = $label;
-                    }
-                } elseif ($product->quantity < $item->quantity) {
-                    $outOfStock[] = $item->name;
-                }
-            }
-
-            if (!empty($outOfStock)) {
-                throw new \InvalidArgumentException(
-                    'The following items are out of stock or have insufficient quantity: ' . implode(', ', $outOfStock) . '. Please update your cart before checkout.'
-                );
-            }
+            throw new \InvalidArgumentException(
+                'The following items are out of stock or have insufficient quantity: ' . $outOfStock->map(fn ($item) => self::label($item))->implode(', ') . '. They are still in your cart, unticked. Please check your order again.'
+            );
         }
 
         $subtotal = $items->sum(function ($item) {
@@ -453,6 +479,12 @@ class CheckoutService
                     $comment, $totalsCtx, $couponLine, $courierComment
                 );
 
+                // The lines this order bought, and only those, leave the
+                // cart when it is paid.
+                CartItem::where('cart_id', $cart->id)
+                    ->whereIn('id', $items->pluck('id')->all())
+                    ->update(['placed_order_id' => $order->id]);
+
                 // Link the cart to its order, only if the link is still the
                 // one read under the lock. Zero rows means another request
                 // linked it first: everything above is rolled back.
@@ -495,8 +527,8 @@ class CheckoutService
             throw $e;
         }
 
-        // Failed API call (e.g. HitPay rejected): return without clearing
-        // cart, and unlinked from it, so placing again makes a new order.
+        // Failed API call (e.g. HitPay rejected): return with the lines still
+        // in the cart, unlinked from it, so placing again makes a new order.
         // The order is never paid, so its store credit goes back.
         if (!$paymentResult->success) {
             $this->abandonUnpaid($order);
@@ -511,9 +543,10 @@ class CheckoutService
             return ['order' => $order, 'payment' => $paymentResult, 'duplicate' => false];
         }
 
-        // Immediate payments (e.g. bank transfer, COD): confirm order now
+        // Immediate payments (e.g. bank transfer, COD): confirm order now.
+        // The lines it bought leave the cart; the unticked ones stay.
         $this->confirmOrder($order, $defaultStatus);
-        $cart->items()->delete();
+        $this->clearPlacedLines($order);
 
         return ['order' => $order, 'payment' => $paymentResult, 'duplicate' => false];
     }
@@ -686,16 +719,17 @@ class CheckoutService
 
     /**
      * Run inside the order transaction, with the cart locked: read its
-     * lines again and price them again. Returns the price changes found, empty
-     * when the order may be written. A cart whose lines or quantities
-     * moved since this request read them is refused outright, because the
-     * order copies the lines it read.
+     * ticked lines again and price them again. Returns the price changes
+     * found, empty when the order may be written. A cart whose ticked lines
+     * or quantities moved since this request read them is refused outright,
+     * because the order copies the lines it read.
      *
      * @return array<int, array{item_id: int, label: string, was: float, now: float}>
      */
     private function lateCartChanges(Cart $cart, Collection $items, ?int $customerGroupId): array
     {
-        $fresh = $cart->items()->with(['product.specials', 'product.discounts', 'productVariant'])->get()->keyBy('id');
+        $fresh = $cart->items()->where('is_selected', true)
+            ->with(['product.specials', 'product.discounts', 'productVariant'])->get()->keyBy('id');
 
         $sameLines = $fresh->count() === $items->count()
             && $items->every(fn ($item) => $fresh->has($item->id)
@@ -722,8 +756,9 @@ class CheckoutService
      * order, or null when this request should place one.
      *
      * - An order that is placed (it has a status) is repeated by any submit
-     *   while the cart still holds the lines it was made from, or is empty
-     *   because placing it emptied it. One cart's lines become one order.
+     *   while the cart's ticked lines are still the ones it was made from,
+     *   or none are ticked because placing it took them out of the cart.
+     *   One cart's lines become one order.
      * - An unpaid order waiting on its payment page is repeated only by the
      *   same submit (same lines, same choices): the shopper is sent back to
      *   that page. A shopper who went back and changed the address or the
@@ -737,7 +772,7 @@ class CheckoutService
      *
      * @return array{order: Order, payment: PaymentResult, duplicate: bool}|null
      */
-    private function repeatedPlacement(Cart $cart, string $linesKey, string $requestKey, bool $cartEmpty): ?array
+    private function repeatedPlacement(Cart $cart, string $linesKey, string $requestKey, bool $nothingTicked): ?array
     {
         if (! $cart->placed_order_id) {
             return null;
@@ -750,7 +785,7 @@ class CheckoutService
 
         if ($order->order_status_id !== null) {
             $repeats = $this->withinRepeatWindow($order)
-                && ($cartEmpty || hash_equals((string) $cart->placed_lines_key, $linesKey));
+                && ($nothingTicked || hash_equals((string) $cart->placed_lines_key, $linesKey));
 
             return $repeats
                 ? ['order' => $order, 'payment' => new PaymentResult(success: true), 'duplicate' => true]
@@ -768,7 +803,7 @@ class CheckoutService
             return null;
         }
 
-        $repeats = ! $cartEmpty
+        $repeats = ! $nothingTicked
             && $this->withinRepeatWindow($order)
             && hash_equals((string) $cart->placed_request_key, $requestKey);
 
@@ -793,8 +828,8 @@ class CheckoutService
     }
 
     /**
-     * A fingerprint of the cart's lines: which lines, how many of each and
-     * at what price. A line added, removed, changed or re-added afterwards
+     * A fingerprint of the cart's ticked lines: which lines, how many of
+     * each and at what price. A line added, removed, changed or re-added afterwards
      * gives a different fingerprint.
      */
     private function linesKey(Collection $lines): string

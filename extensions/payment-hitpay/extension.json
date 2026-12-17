@@ -1,7 +1,7 @@
 {
     "name": "payment-hitpay",
     "title": "HitPay (Card / GCash / GrabPay / Maya)",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Online payment gateway (credit card, e-wallets)",
     "provider": "Extensions\\PaymentHitpay\\PaymentHitpayServiceProvider",
     "icon": "payments",

@@ -197,9 +197,10 @@ class FreeShippingRuleProvider implements ShippingProviderInterface
         return true;
     }
 
+    /** The chosen lines: what the order would ship. */
     private function getCartItems()
     {
-        return app(\App\Services\CartService::class)->getItems();
+        return app(\App\Services\CartService::class)->checkoutItems();
     }
 
     private function resolveZoneId(array $address): ?int

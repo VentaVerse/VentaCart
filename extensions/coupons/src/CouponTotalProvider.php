@@ -31,7 +31,12 @@ class CouponTotalProvider implements OrderTotalProviderInterface
             return;
         }
 
-        $items = $cart->items()->with(['product.categories', 'productVariant'])->get();
+        // The lines being ordered, not the whole cart: a line the shopper
+        // left unticked neither counts towards a minimum nor is discounted.
+        $items = $ctx->items;
+        if ($items instanceof \Illuminate\Database\Eloquent\Collection) {
+            $items->loadMissing(['product.categories', 'productVariant']);
+        }
         $result = app(CouponService::class)->validate($cart->coupon_code, $ctx->customer, $items, $ctx->subtotal);
 
         if (! $result->success) {

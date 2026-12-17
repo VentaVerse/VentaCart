@@ -30,10 +30,19 @@ class CheckoutController extends Controller
         }
 
         $customer = Auth::guard('customer')->user();
-        $items = $this->cartService->getItems();
+        $allItems = $this->cartService->getItems();
+
+        if ($allItems->isEmpty()) {
+            return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
+        }
+
+        // The page shows the chosen lines only. A ticked line that cannot
+        // be bought any more is unticked here, because the shopper is about
+        // to see a total without it.
+        $items = $this->cartService->settleForCheckout($allItems);
 
         if ($items->isEmpty()) {
-            return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
+            return redirect()->route('cart.index')->with('error', 'Choose the items you want to order.');
         }
 
         $addresses = $customer->addresses()->latest()->get();
@@ -71,7 +80,7 @@ class CheckoutController extends Controller
         // inert without it.
         $cart = $this->cartService->findCart();
         if ($cart && $cart->coupon_code && Route::has('checkout.coupon.apply')) {
-            $cartItems = $cart->items()->with(['product.categories', 'productVariant'])->get();
+            $cartItems = $items->loadMissing(['product.categories', 'productVariant']);
             $couponResult = app(\Extensions\Coupons\Services\CouponService::class)->validate(
                 $cart->coupon_code,
                 $customer,
@@ -120,17 +129,20 @@ class CheckoutController extends Controller
     {
         $customer = Auth::guard('customer')->user();
         $cart = $this->cartService->findCart();
-        $items = $cart ? $cart->items()->with(['product', 'productVariant'])->get() : collect();
+        $ticked = $cart ? $cart->items()->where('is_selected', true)->exists() : false;
 
-        if (!$cart || $items->isEmpty()) {
-            // A second Place order arriving after the first emptied the
-            // cart is a repeat of that order: show it, not an empty cart.
+        if (!$ticked) {
+            // A second Place order arriving after the first took its lines
+            // out of the cart is a repeat of that order: show it, not an
+            // empty cart.
             $placed = $cart ? $this->checkoutService->recentlyPlacedOrder($cart) : null;
             if ($placed) {
                 return redirect()->route('checkout.confirmation', $placed);
             }
 
-            return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
+            return $cart && $cart->items()->exists()
+                ? redirect()->route('cart.index')->with('error', 'Choose the items you want to order.')
+                : redirect()->route('cart.index')->with('error', 'Your cart is empty.');
         }
 
         $validated = $request->validate([
@@ -208,7 +220,7 @@ class CheckoutController extends Controller
 
         $customer = Auth::guard('customer')->user();
         $address = $customer->addresses()->findOrFail($request->input('address_id'));
-        $items = $this->cartService->getItems();
+        $items = $this->cartService->checkoutItems();
         $subtotal = (float) $items->sum(fn ($item) => $item->price * $item->quantity);
 
         $quotes = $this->checkoutService->shippingQuotesFor($address, $items, $subtotal);
@@ -263,11 +275,9 @@ class CheckoutController extends Controller
                 ->with('success', 'Thank you. We are confirming your payment with HitPay, and this order updates as soon as it is confirmed.');
         }
 
-        // Payment confirmed by HitPay: clear cart (webhook may not have fired yet)
-        $cart = $customer->cart;
-        if ($cart) {
-            $cart->items()->delete();
-        }
+        // Payment confirmed by HitPay: the lines it bought leave the cart
+        // (the webhook may not have fired yet). Lines left unticked stay.
+        $this->checkoutService->clearPlacedLines($order);
 
         // If webhook hasn't processed yet, update status and send emails now.
         // This path and the webhook can both land here for the same order at

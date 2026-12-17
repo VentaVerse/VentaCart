@@ -176,8 +176,9 @@ class CartController extends Controller
     public function estimateShipping(ShippingEstimateRequest $request)
     {
 
-        $items = $this->cartService->getItems();
-        $subtotal = $this->cartService->getSubtotal();
+        // Quoted for the chosen lines: what the order would ship.
+        $items = $this->cartService->checkoutItems();
+        $subtotal = (float) $items->sum(fn ($item) => $item->price * $item->quantity);
 
         $quoteService = app(\App\Services\Shipping\ShippingQuoteService::class);
         $quotes = $quoteService->getQuotes([

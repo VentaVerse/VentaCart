@@ -1,7 +1,7 @@
 {
     "name": "shipping-free",
     "title": "Free Shipping",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Waives shipping cost automatically when a rule's conditions are met.",
     "provider": "Extensions\\ShippingFree\\ShippingFreeServiceProvider",
     "icon": "shipping",

@@ -278,6 +278,27 @@ class CartService
     }
 
     /**
+     * The chosen lines for the checkout page. A ticked line that cannot be
+     * bought now is unticked in the database first, because the shopper is
+     * about to see a page (and a total) without it.
+     */
+    public function settleForCheckout(?Collection $items = null): Collection
+    {
+        $items ??= $this->getItems();
+        $states = self::lineStates($items);
+
+        $stale = $items->filter(fn (CartItem $item) => $item->is_selected && $states[$item->id] !== CartLineState::OK);
+        if ($stale->isNotEmpty()) {
+            CartItem::whereIn('id', $stale->pluck('id')->all())
+                ->where('cart_id', $stale->first()->cart_id)
+                ->update(['is_selected' => false]);
+            $stale->each(fn (CartItem $item) => $item->is_selected = false);
+        }
+
+        return $this->checkoutItems($items);
+    }
+
+    /**
      * Each line's state, by line id.
      *
      * @return array<int, string>

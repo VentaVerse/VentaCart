@@ -24,15 +24,15 @@ class StorefrontCouponController extends Controller
 
         $customer = Auth::guard('customer')->user();
         $cart = $this->cartService->findCart();
-        // Lines at today's prices (an ended special or a changed price is
-        // saved on the cart first), so a minimum spend or a percentage is
-        // judged on the subtotal the order will be charged.
-        $items = $cart ? $this->cartService->getItems() : collect();
+        // The chosen lines at today's prices (an ended special or a changed
+        // price is saved on the cart first), so a minimum spend or a
+        // percentage is judged on the subtotal the order will be charged.
+        $items = $cart ? $this->cartService->checkoutItems() : collect();
 
         if (!$cart || $items->isEmpty()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Your cart is empty.',
+                'message' => $cart && $cart->items()->exists() ? 'Choose the items you want to order.' : 'Your cart is empty.',
             ], 422);
         }
 
