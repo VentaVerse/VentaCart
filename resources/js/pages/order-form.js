@@ -7,6 +7,8 @@
 // then which payment methods the chosen shipping method allows. The coupon is checked by the
 // coupons extension's endpoint, when that extension is on.
 
+import { withSaved } from '../admin/saved-place.js';
+
 function pageData() {
     const block = document.getElementById('order-form-data');
     if (!block) return {};
@@ -41,6 +43,16 @@ async function postJson(url, body) {
 async function getJson(url) {
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
     return res.json();
+}
+
+// One of the address lists: empty when it cannot be loaded, so the saved address still shows.
+async function getPlaces(url) {
+    try {
+        const places = await getJson(url);
+        return Array.isArray(places) ? places : [];
+    } catch (e) {
+        return [];
+    }
 }
 
 function orderForm() {
@@ -288,7 +300,8 @@ function orderForm() {
             obj[prop] = saved;
         },
 
-        // The address lists, the same for the shipping and the billing address.
+        // The address lists, the same for the shipping and the billing address. With preserve the
+        // address is a saved one: each saved place stays chosen, in its list or not.
         async _onCountryChange(addr, lists, preserve) {
             this.phoneCode = this.countriesPhoneCodes[addr.country_id] || '63';
             if (!preserve) { addr.state = ''; addr.city = ''; addr.district = ''; addr.barangay = ''; }
@@ -300,62 +313,61 @@ function orderForm() {
                 lists.hasProvider = true;
                 const rootField = provider.fields.find((f) => !f.paramFrom);
                 if (rootField) {
-                    lists.provinces = await getJson(rootField.endpoint);
-                    if (preserve && addr.state) {
+                    const provinces = await getPlaces(rootField.endpoint);
+                    lists.provinces = preserve ? withSaved(provinces, addr.state) : provinces;
+                    if (preserve) {
                         await this.$nextTick();
                         await this.syncSelect(addr, 'state');
                         await this._onProvinceChange(addr, lists, true);
                     }
                 }
             } else {
-                lists.zones = await getJson(`${urls.zones}?country_id=${addr.country_id}`);
+                // A country without zones takes its state as text, so only a real list is added to.
+                const zones = await getPlaces(`${urls.zones}?country_id=${addr.country_id}`);
+                lists.zones = preserve && zones.length > 0 ? withSaved(zones, addr.state) : zones;
                 if (preserve && addr.state) { await this.$nextTick(); await this.syncSelect(addr, 'state'); }
             }
+        },
+
+        // The places of one level under the parent chosen above it. A parent that is not chosen,
+        // or is a saved one its list does not have, has none.
+        async _placesUnder(addr, key, parents, parentName) {
+            const parent = (parents || []).find((place) => place.name === parentName);
+            const field = this.providers[addr.country_id]?.fields.find((f) => f.key === key);
+            if (!parent?.id || !field) return [];
+            return getPlaces(`${field.endpoint}?${field.paramName}=${parent.id}`);
         },
 
         async _onProvinceChange(addr, lists, preserve) {
             if (!preserve) { addr.city = ''; addr.district = ''; addr.barangay = ''; }
             Object.assign(lists, { cities: [], districts: [], barangays: [] });
-            const province = (lists.provinces || []).find((p) => p.name === addr.state);
-            if (!province) return;
-            const provider = this.providers[addr.country_id];
-            const cityField = provider?.fields.find((f) => f.key === 'city');
-            if (!cityField) return;
-            lists.cities = await getJson(`${cityField.endpoint}?${cityField.paramName}=${province.id}`);
-            if (preserve && addr.city) { await this.$nextTick(); await this.syncSelect(addr, 'city'); await this._onCityChange(addr, lists, true); }
+            const cities = await this._placesUnder(addr, 'city', lists.provinces, addr.state);
+            lists.cities = preserve ? withSaved(cities, addr.city) : cities;
+            if (preserve) { await this.$nextTick(); await this.syncSelect(addr, 'city'); await this._onCityChange(addr, lists, true); }
         },
 
         async _onCityChange(addr, lists, preserve) {
             if (!preserve) { addr.district = ''; addr.barangay = ''; }
             Object.assign(lists, { districts: [], barangays: [] });
-            const city = (lists.cities || []).find((c) => c.name === addr.city);
-            if (!city) return;
-            const provider = this.providers[addr.country_id];
-            const distField = provider?.fields.find((f) => f.key === 'district');
-            if (distField) {
-                lists.districts = await getJson(`${distField.endpoint}?${distField.paramName}=${city.id}`);
-                if (lists.districts.length > 0) {
-                    if (preserve && addr.district) { await this.$nextTick(); await this.syncSelect(addr, 'district'); await this._onDistrictChange(addr, lists, true); }
-                    return;
-                }
+            const districts = await this._placesUnder(addr, 'district', lists.cities, addr.city);
+            lists.districts = preserve ? withSaved(districts, addr.district) : districts;
+            if (lists.districts.length > 0) {
+                if (preserve) { await this.$nextTick(); await this.syncSelect(addr, 'district'); await this._onDistrictChange(addr, lists, true); }
+                return;
             }
-            const brgyField = provider?.fields.find((f) => f.key === 'barangay');
-            if (brgyField) {
-                lists.barangays = await getJson(`${brgyField.endpoint}?${brgyField.paramName}=${city.id}`);
-                if (preserve && addr.barangay) { await this.$nextTick(); await this.syncSelect(addr, 'barangay'); }
-            }
+            await this._loadBarangays(addr, lists, lists.cities, addr.city, preserve);
         },
 
         async _onDistrictChange(addr, lists, preserve) {
             if (!preserve) { addr.barangay = ''; }
             lists.barangays = [];
-            const district = (lists.districts || []).find((d) => d.name === addr.district);
-            if (!district) return;
-            const provider = this.providers[addr.country_id];
-            const brgyField = provider?.fields.find((f) => f.key === 'barangay');
-            if (!brgyField) return;
-            lists.barangays = await getJson(`${brgyField.endpoint}?${brgyField.paramName}=${district.id}`);
-            if (preserve && addr.barangay) { await this.$nextTick(); await this.syncSelect(addr, 'barangay'); }
+            await this._loadBarangays(addr, lists, lists.districts, addr.district, preserve);
+        },
+
+        async _loadBarangays(addr, lists, parents, parentName, preserve) {
+            const barangays = await this._placesUnder(addr, 'barangay', parents, parentName);
+            lists.barangays = preserve ? withSaved(barangays, addr.barangay) : barangays;
+            if (preserve) { await this.$nextTick(); await this.syncSelect(addr, 'barangay'); }
         },
 
         onShippingCountryChange(preserve) { this._onCountryChange(this.shipping, this.shippingDropdowns, preserve); this.$nextTick(() => this.refreshMethods()); },

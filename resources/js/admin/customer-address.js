@@ -6,7 +6,9 @@
 //
 // The page starts with the saved values; once their lists have loaded the saved choices are put
 // back, and the page's unsaved-changes check is told these values are the loaded ones (ui:rebase),
-// so opening an address never reads as an edit.
+// so opening an address never reads as an edit. A saved place its list does not have stays a choice.
+
+import { withSaved } from './saved-place.js';
 
 const LEVELS = ['state', 'city', 'district', 'barangay'];
 
@@ -49,11 +51,11 @@ export function customerAddress(setup) {
 
         async init() {
             const saved = { ...this.address };
-            await this.loadCountry(false);
+            await this.loadCountry(saved);
             if (this.lists.hasProvider) {
-                await this.loadProvince(false);
-                await this.loadCity(false);
-                await this.loadDistrict(false);
+                await this.loadProvince(saved);
+                await this.loadCity(saved);
+                await this.loadDistrict(saved);
             }
             // The lists are in; put the saved choices back, then count them as loaded.
             await this.$nextTick();
@@ -95,25 +97,26 @@ export function customerAddress(setup) {
 
         async countryChanged() {
             this.clear(LEVELS);
-            await this.loadCountry(true);
+            await this.loadCountry();
         },
 
         async provinceChanged() {
             this.clear(['city', 'district', 'barangay']);
-            await this.loadProvince(true);
+            await this.loadProvince();
         },
 
         async cityChanged() {
             this.clear(['district', 'barangay']);
-            await this.loadCity(true);
+            await this.loadCity();
         },
 
         async districtChanged() {
             this.clear(['barangay']);
-            await this.loadDistrict(true);
+            await this.loadDistrict();
         },
 
-        async loadCountry() {
+        // Each list, with the saved address while the page opens: its own place is kept in the list.
+        async loadCountry(saved = {}) {
             this.lists = emptyLists();
             const countryId = this.address.country_id;
             if (!countryId) return;
@@ -122,49 +125,45 @@ export function customerAddress(setup) {
             if (provider) {
                 this.lists.hasProvider = true;
                 const root = (provider.fields || []).find((f) => !f.paramFrom);
-                if (root) this.lists.provinces = await getJson(root.endpoint);
+                if (root) this.lists.provinces = withSaved(await getJson(root.endpoint), saved.state);
                 return;
             }
             if (this.zonesUrl) {
-                this.lists.zones = await getJson(withParam(this.zonesUrl, 'country_id', countryId));
+                // A country without zones takes its state as text, so only a real list is added to.
+                const zones = await getJson(withParam(this.zonesUrl, 'country_id', countryId));
+                this.lists.zones = zones.length > 0 ? withSaved(zones, saved.state) : zones;
             }
         },
 
-        async loadProvince() {
+        // The places of one level under the parent chosen above it. A parent that is not chosen,
+        // or is a saved one its list does not have, has none.
+        async placesUnder(key, parents, parentName) {
+            const parent = parents.find((place) => place.name === parentName);
+            const field = this.field(key);
+            if (!parent?.id || !field) return [];
+            return getJson(withParam(field.endpoint, field.paramName, parent.id));
+        },
+
+        async loadProvince(saved = {}) {
             this.lists.cities = [];
             this.lists.districts = [];
             this.lists.barangays = [];
-            const province = this.lists.provinces.find((p) => p.name === this.address.state);
-            const city = this.field('city');
-            if (!province || !city) return;
-            this.lists.cities = await getJson(withParam(city.endpoint, city.paramName, province.id));
+            this.lists.cities = withSaved(await this.placesUnder('city', this.lists.provinces, this.address.state), saved.city);
         },
 
-        async loadCity() {
+        async loadCity(saved = {}) {
             this.lists.districts = [];
             this.lists.barangays = [];
-            const city = this.lists.cities.find((c) => c.name === this.address.city);
-            if (!city) return;
-
-            const district = this.field('district');
-            if (district) {
-                this.lists.districts = await getJson(withParam(district.endpoint, district.paramName, city.id));
-                if (this.lists.districts.length > 0) return;
-            }
+            this.lists.districts = withSaved(await this.placesUnder('district', this.lists.cities, this.address.city), saved.district);
+            if (this.lists.districts.length > 0) return;
             // No districts: the barangays hang straight off the city.
-            const barangay = this.field('barangay');
-            if (barangay) {
-                this.lists.barangays = await getJson(withParam(barangay.endpoint, barangay.paramName, city.id));
-            }
+            this.lists.barangays = withSaved(await this.placesUnder('barangay', this.lists.cities, this.address.city), saved.barangay);
         },
 
-        async loadDistrict() {
-            const district = this.lists.districts.find((d) => d.name === this.address.district);
-            if (!district) return;
+        async loadDistrict(saved = {}) {
+            if (this.lists.districts.length === 0) return;
             this.lists.barangays = [];
-            const barangay = this.field('barangay');
-            if (!barangay) return;
-            this.lists.barangays = await getJson(withParam(barangay.endpoint, barangay.paramName, district.id));
+            this.lists.barangays = withSaved(await this.placesUnder('barangay', this.lists.districts, this.address.district), saved.barangay);
         },
     };
 }
