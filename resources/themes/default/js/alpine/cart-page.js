@@ -1,179 +1,30 @@
 // The cart page: ticking lines, quantities, removals, the variation window and
 // the groups an extension splits the lines into. Every line's state comes from
 // the server; each change is sent, and the page then draws the server's answer.
+// What it shares with the cart panel is in ../cart/lines.js.
 
-const OFF = ['out', 'variation', 'gone'];
-
-function csrf() {
-    return document.querySelector('meta[name="csrf-token"]')?.content || '';
-}
+import { cartLines, mix } from '../cart/lines.js';
 
 export default function register(Alpine) {
-    Alpine.data('cartPage', (config = {}) => ({
-        lines: config.lines || [],
-        subtotal: Number(config.subtotal) || 0,
-        groups: config.groups || null,
-        checkoutUrl: config.checkoutUrl || '/checkout',
-        stockWarning: '',
-        live: '',
+    Alpine.data('cartPage', (config = {}) => mix(cartLines(config), {
         flashId: null,
         sheet: null,
         sheetReturn: null,
-        // Writes go out one after another, so answers arrive in the order
-        // the shopper acted and the last answer is the cart as it stands.
-        queue: Promise.resolve(),
-        // Kept from init: a method may finish after the element that called
-        // it is gone (the window's Confirm button), and magics like $root
-        // are worked out from that element.
-        rootEl: null,
 
         init() {
-            this.rootEl = this.$el;
+            this.initLines();
+            // Brought back from the browser's history: the page may be older than the cart.
+            if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') this.resync();
+            window.addEventListener('pageshow', (e) => { if (e.persisted) this.resync(); });
         },
 
         sheetDialog() {
             return this.rootEl?.querySelector('[data-cart-sheet]') || null;
         },
 
-        // ---------- what the page shows ----------
-
-        isOff(line) {
-            return OFF.includes(line.state);
-        },
-
-        get activeLines() {
-            return this.lines.filter((l) => !this.isOff(l));
-        },
-
-        get offLines() {
-            return this.lines.filter((l) => this.isOff(l));
-        },
-
-        get tickable() {
-            return this.lines.filter((l) => l.selectable);
-        },
-
-        get count() {
-            return this.lines.filter((l) => l.selected).length;
-        },
-
-        get allChecked() {
-            return this.tickable.length > 0 && this.tickable.every((l) => l.selected);
-        },
-
-        get allMixed() {
-            return this.count > 0 && !this.allChecked;
-        },
-
-        get canCheckout() {
-            return this.count > 0;
-        },
-
-        // A group's lines in the cart's order, those that cannot be bought last.
-        linesOf(group) {
-            const byId = new Map(this.lines.map((l) => [l.id, l]));
-            const lines = group.lines.map((id) => byId.get(id)).filter(Boolean);
-
-            return lines.filter((l) => !this.isOff(l)).concat(lines.filter((l) => this.isOff(l)));
-        },
-
-        shownGroups() {
-            return (this.groups || []).filter((g) => this.linesOf(g).length > 0);
-        },
-
-        // Lines no group took get a heading only beside other groups.
-        groupTitle(group) {
-            return group.label || (this.shownGroups().length > 1 ? 'Other items' : '');
-        },
-
-        groupTickable(group) {
-            return this.linesOf(group).filter((l) => l.selectable);
-        },
-
-        groupChecked(group) {
-            const lines = this.groupTickable(group);
-            return lines.length > 0 && lines.every((l) => l.selected);
-        },
-
-        groupMixed(group) {
-            const lines = this.groupTickable(group);
-            return lines.some((l) => l.selected) && !this.groupChecked(group);
-        },
-
-        // Every line in the order it is read, for moving focus after a removal.
-        readingOrder() {
-            if (this.groups && this.groups.length) {
-                return this.shownGroups().flatMap((g) => this.linesOf(g));
-            }
-            return this.activeLines.concat(this.offLines);
-        },
-
-        plusDisabled(line) {
-            return line.max !== null && line.max !== undefined && line.quantity >= line.max;
-        },
-
-        // ---------- talking to the server ----------
-
-        enqueue(task) {
-            const run = this.queue.then(task, task);
-            this.queue = run.catch(() => {});
-            return run;
-        },
-
-        async send(url, method, body) {
-            const resp = await fetch(url, {
-                method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrf(),
-                },
-                body: body === undefined ? undefined : JSON.stringify(body),
-            });
-            let data = {};
-            try {
-                data = await resp.json();
-            } catch {
-                data = {};
-            }
-            return { ok: resp.ok, status: resp.status, data };
-        },
-
-        apply(data) {
-            const lines = Array.isArray(data.lines) ? data.lines : (Array.isArray(data.items) ? data.items : null);
-            if (lines) this.lines = lines;
-            if (data.subtotal !== undefined) this.subtotal = Number(data.subtotal) || 0;
-            if (data.groups !== undefined) this.groups = data.groups;
-            if (data.count !== undefined) {
-                window.dispatchEvent(new CustomEvent('cart-updated', { detail: { count: data.count, subtotal: data.subtotal } }));
-            }
-        },
-
-        // When a write fails the page draws the cart as the server has it.
-        async resync() {
-            try {
-                const resp = await fetch('/cart/mini', { headers: { 'Accept': 'application/json' } });
-                this.apply(await resp.json());
-            } catch {
-                // What is on the page stays.
-            }
-        },
-
-        announce(message) {
-            this.live = '';
-            setTimeout(() => { this.live = message; }, 30);
-        },
-
-        focusKey(key) {
-            this.$nextTick(() => {
-                const el = this.rootEl?.querySelector(`[data-fk="${key}"]`);
-                if (el && !el.disabled) {
-                    el.focus();
-                } else if (el && key.startsWith('plus-')) {
-                    // The plus button at the stock limit hands focus to its row's minus.
-                    this.rootEl?.querySelector(`[data-fk="${key.replace(/^plus-/, 'minus-')}"]`)?.focus();
-                }
-            });
+        // The page's empty cart is drawn by the server.
+        emptied() {
+            window.location.reload();
         },
 
         flash(id) {
@@ -186,96 +37,6 @@ export default function register(Alpine) {
                 }
             });
             setTimeout(() => { if (this.flashId === id) this.flashId = null; }, 1400);
-        },
-
-        // ---------- ticking ----------
-
-        select(ids, selected) {
-            if (!ids.length) return Promise.resolve();
-            this.lines.forEach((l) => { if (ids.includes(l.id) && l.selectable) l.selected = selected; });
-
-            return this.enqueue(async () => {
-                const { ok, data } = await this.send('/cart/selection', 'PATCH', { items: ids, selected });
-                if (ok && data.success) this.apply(data);
-                else await this.resync();
-            });
-        },
-
-        tick(line, checked) {
-            return this.select([line.id], checked);
-        },
-
-        toggleAll() {
-            return this.select(this.tickable.map((l) => l.id), !this.allChecked);
-        },
-
-        toggleGroup(group) {
-            return this.select(this.groupTickable(group).map((l) => l.id), !this.groupChecked(group));
-        },
-
-        // ---------- quantities ----------
-
-        setQty(line, value) {
-            let qty = Math.floor(Number(value));
-            if (!Number.isFinite(qty) || qty < 1) qty = 1;
-            // Raising stops at what is left; a line already over it can only come down.
-            if (line.max !== null && line.max !== undefined && qty > line.max && qty > line.quantity) {
-                qty = Math.max(line.quantity, line.max);
-            }
-            line.quantity = qty;
-            line.line_total = Math.round(line.price * qty * 100) / 100;
-
-            return this.enqueue(async () => {
-                this.stockWarning = '';
-                const { ok, data } = await this.send(`/cart/${line.id}`, 'PATCH', { quantity: qty });
-                if (!ok || !data.success) {
-                    await this.resync();
-                    return;
-                }
-                this.apply(data);
-                if (data.stock_warning) {
-                    this.stockWarning = data.stock_warning;
-                    setTimeout(() => { this.stockWarning = ''; }, 5000);
-                }
-            });
-        },
-
-        step(line, delta) {
-            if (delta < 0 && line.quantity <= 1) return Promise.resolve();
-            if (delta > 0 && this.plusDisabled(line)) return Promise.resolve();
-            return this.setQty(line, line.quantity + delta);
-        },
-
-        // ---------- removing ----------
-
-        remove(line) {
-            const order = this.readingOrder().map((l) => l.id);
-            const at = order.indexOf(line.id);
-            const next = order[at + 1] ?? order[at - 1] ?? null;
-            const name = line.name;
-
-            return this.enqueue(async () => {
-                const { ok, data } = await this.send(`/cart/${line.id}`, 'DELETE');
-                if (!ok || !data.success) {
-                    await this.resync();
-                    return;
-                }
-                this.apply(data);
-                if (!this.lines.length) {
-                    window.location.reload();
-                    return;
-                }
-                this.announce(`Removed ${name}`);
-                if (next !== null) this.focusKey(`remove-${next}`);
-            });
-        },
-
-        // ---------- checkout ----------
-
-        async checkout() {
-            if (!this.canCheckout) return;
-            await this.queue;
-            if (this.canCheckout) window.location.href = this.checkoutUrl;
         },
 
         // ---------- the variation window ----------

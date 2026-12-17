@@ -1,64 +1,128 @@
-import { $, $$, send } from './util.js';
+import { $, $$ } from './util.js';
+import { add, added, notify, refresh } from '../cart/store.js';
 
-let toastTimer;
+const MESSAGE_MS = 5000;
 
-/** The small note in the corner after something is added. */
-export function toast({ title, text = '', image = '', error = false }) {
-  const el = $('[data-toast]');
-  if (!el) return;
-  const img = $('img', el);
-  img.hidden = !image;
-  if (image) img.src = image;
-  $('[data-toast-title]', el).textContent = title;
-  $('[data-toast-text]', el).textContent = text;
-  $('[data-toast-link]', el).hidden = error;
-  el.classList.toggle('is-error', error);
-  el.classList.add('is-on');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-on'), error ? 4000 : 2800);
-}
-
-function setCount(selector, count) {
+function setCount(selector, count, bump = true) {
+  const n = Math.max(0, parseInt(count, 10) || 0);
   $$(selector).forEach((c) => {
-    const n = Math.max(0, parseInt(count, 10) || 0);
+    const before = c.textContent.trim();
     c.textContent = n;
     c.hidden = n < 1;
+    if (!bump || before === String(n)) return;
     c.classList.remove('bump');
     void c.offsetWidth;
     c.classList.add('bump');
   });
 }
 
+/** The small box under the cart icon: errors and short notes about the cart. */
+function initMessage() {
+  const box = $('[data-cart-pop]');
+  const alert = $('[data-cart-alert]');
+  if (!box) return;
+  let timer = 0;
+  let held = false;
+  let returnTo = null;
+
+  const arm = () => {
+    clearTimeout(timer);
+    if (!held) timer = setTimeout(hide, MESSAGE_MS);
+  };
+
+  function hide() {
+    clearTimeout(timer);
+    if (!box.classList.contains('is-on')) return;
+    const hadFocus = box.contains(document.activeElement);
+    box.classList.remove('is-on');
+    setTimeout(() => { if (!box.classList.contains('is-on')) box.hidden = true; }, 200);
+    if (hadFocus) {
+      const back = returnTo && document.contains(returnTo) ? returnTo : $('[data-cart-icon]');
+      back?.focus();
+    }
+    returnTo = null;
+  }
+
+  addEventListener('cart-message', (e) => {
+    const { title = '', text = '', opener = null } = e.detail || {};
+    $('[data-cart-pop-title]', box).textContent = title;
+    const small = $('[data-cart-pop-text]', box);
+    small.textContent = text;
+    small.hidden = !text;
+    returnTo = opener;
+    box.hidden = false;
+    void box.offsetWidth;
+    box.classList.add('is-on');
+    held = box.matches(':hover') || box.contains(document.activeElement);
+    arm();
+    if (alert) {
+      alert.textContent = '';
+      setTimeout(() => { alert.textContent = text ? `${title} ${text}` : title; }, 60);
+    }
+  });
+
+  box.addEventListener('mouseenter', () => { held = true; clearTimeout(timer); });
+  box.addEventListener('mouseleave', () => { held = box.contains(document.activeElement); arm(); });
+  box.addEventListener('focusin', () => { held = true; clearTimeout(timer); });
+  box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget)) { held = box.matches(':hover'); arm(); } });
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-cart-pop-close]')) hide(); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); hide(); } });
+  document.addEventListener('pointerdown', (e) => {
+    if (box.classList.contains('is-on') && !box.contains(e.target) && !e.target.closest('[data-add], .btn-buy')) hide();
+  });
+  addEventListener('cart-panel-open', hide);
+  addEventListener('cart-added', hide);
+}
+
+/** A button that is waiting for one or more answers. */
+function busy(btn, on) {
+  const n = Math.max(0, (Number(btn.dataset.pending) || 0) + (on ? 1 : -1));
+  btn.dataset.pending = String(n);
+  btn.classList.toggle('is-busy', n > 0);
+  if (n > 0) btn.setAttribute('aria-busy', 'true');
+  else btn.removeAttribute('aria-busy');
+}
+
 /** Header counts follow every change, wherever it was made. */
 export function initCart() {
   addEventListener('cart-updated', (e) => {
-    if (e.detail && e.detail.count !== undefined) setCount('[data-cart-count]', e.detail.count);
+    if (e.detail && e.detail.count !== undefined) setCount('[data-cart-count]', e.detail.count, !e.detail.silent);
   });
   addEventListener('wishlist-updated', (e) => {
     if (e.detail && e.detail.count !== undefined) setCount('[data-wish-count]', e.detail.count);
   });
-  // The product page's own buying panel shows the toast too.
-  addEventListener('cart-added', (e) => toast({ title: 'Added to cart', text: e.detail?.name || '', image: e.detail?.image || '' }));
+  initMessage();
 
-  // Quick add from a product card: products without variants only.
+  // The cart icon opens the cart panel where the page has one; it stays a
+  // link on the cart and checkout pages, without script, and for a new tab.
+  document.addEventListener('click', (e) => {
+    const icon = e.target.closest('[data-cart-icon]');
+    if (!icon || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!$('[data-cart-panel][data-ready]')) return;
+    e.preventDefault();
+    window.dispatchEvent(new CustomEvent('cart-panel-open', { detail: { opener: icon } }));
+  });
+
+  // Quick add from a product card: products without variants only. Two
+  // quick presses add two.
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-add]');
     if (!btn || btn.disabled) return;
-    btn.disabled = true;
-    try {
-      const { ok, data } = await send('/cart/add', 'POST', { product_id: Number(btn.dataset.add), quantity: 1 });
-      if (ok && data.success) {
-        window.dispatchEvent(new CustomEvent('cart-updated', { detail: { count: data.count, subtotal: data.subtotal } }));
-        btn.classList.add('is-added');
-        setTimeout(() => btn.classList.remove('is-added'), 1400);
-        toast({ title: 'Added to cart', text: btn.dataset.name || '', image: btn.dataset.img || '' });
-      } else {
-        toast({ title: 'Could not add it', text: data.message || 'Please try again.', error: true });
-      }
-    } catch {
-      toast({ title: 'Could not add it', text: 'Please check your connection and try again.', error: true });
-    } finally {
-      btn.disabled = false;
+    busy(btn, true);
+    const result = await add({ productId: btn.dataset.add, quantity: 1 });
+    busy(btn, false);
+    if (result.ok) {
+      btn.classList.add('is-added');
+      clearTimeout(Number(btn.dataset.addedTimer));
+      btn.dataset.addedTimer = String(setTimeout(() => btn.classList.remove('is-added'), 1400));
+      added(result.data, btn);
+    } else {
+      notify(result.message, btn.dataset.name || '', btn);
     }
   });
+
+  // A page brought back from the browser's history, whole or from its
+  // cache, shows the cart as it is now.
+  addEventListener('pageshow', (e) => { if (e.persisted) refresh('history'); });
+  if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') refresh('history');
 }

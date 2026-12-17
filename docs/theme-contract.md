@@ -368,6 +368,7 @@ Menus are core data, edited at Content > Menus (`nav_menus`, nested `nav_menu_it
 - Prices come from `App\Support\Pricing::display()` (section 5.2); the theme never computes a price.
 - Add-to-cart, variant selection, quantity, ticking and a line's variation post to core's `cart.add`, `cart.update`, `cart.remove`, `cart.selection` and `cart.variation`; a theme never changes a cart any other way.
 - A cart page or drawer draws each line's state and note from core (section 5.5) and draws the server's answer after every change.
+- Checkout from a cart page or drawer waits until every cart write still being saved is answered, then goes on only if a line is still ticked, so the checkout page never shows a line the order will not contain.
 - A cart page or drawer draws the groups `CartGroups::for()` returns when they are not null (section 9.2), each line once, under its group.
 - The reviews block renders only when `\App\Support\Reviews::enabled()`.
 - SKU and model are internal and never shown.

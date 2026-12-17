@@ -10,7 +10,6 @@
         $vShowBrand = ($settings['show_brand'] ?? '1') !== '0' && $product->brand;
         $vReviews = \App\Support\Reviews::enabled();
         $vNotify = \Illuminate\Support\Facades\Route::has('notify-stock.store');
-        $vThumb = \App\Support\Images\ImageCache::url($vImages->first(), 'product_thumb');
         $vTiers = collect($priceTiers ?? [])->where('qty', '>', 1)->values();
         $vIntro = trim(strip_tags((string) $product->description)) !== '';
         $badgeService = app(\App\Services\BadgeService::class);
@@ -65,7 +64,6 @@
             trackStock: {{ $product->track_stock ? 'true' : 'false' }},
             productQuantity: {{ (int) $product->quantity }},
             name: {{ Js::from($product->name) }},
-            image: {{ Js::from((string) $vThumb) }},
             customerName: {{ Js::from((string) ($vCustomer?->first_name ?? '')) }},
             customerEmail: {{ Js::from((string) ($vCustomer?->email ?? '')) }}
         })">
@@ -186,9 +184,9 @@
                     <input type="number" min="1" max="999" inputmode="numeric" x-model.number="quantity" @change="quantity = Math.max(1, Math.min(999, parseInt(quantity) || 1))" :disabled="isOutOfStock" aria-label="Quantity">
                     <button type="button" @click="if (quantity < 999) quantity++" :disabled="isOutOfStock" aria-label="Increase quantity"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
                 </div>
-                <button class="btn btn-primary btn-buy" type="button" @click="submit()" :disabled="loading || isOutOfStock">
+                <button class="btn btn-primary btn-buy" type="button" @click="submit()" :disabled="isOutOfStock" :class="pending > 0 && 'is-busy'" :aria-busy="pending > 0 ? 'true' : null">
                     <svg class="i" aria-hidden="true"><use href="#i-bag"/></svg>
-                    <span x-text="isOutOfStock ? 'Sold out' : (loading ? 'Adding…' : 'Add to cart')">Add to cart</span>
+                    <span x-text="isOutOfStock ? 'Sold out' : 'Add to cart'">Add to cart</span>
                 </button>
                 <button class="icon-btn wish-lg" type="button" data-wish="{{ $product->id }}" aria-pressed="{{ in_array($product->id, $wishlistIds ?? [], true) ? 'true' : 'false' }}" aria-label="Save to wishlist">
                     <svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>

@@ -78,10 +78,16 @@
                 <svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>
                 <span class="count" data-wish-count @if (($wishlistCount ?? 0) < 1) hidden @endif>{{ $wishlistCount ?? 0 }}</span>
             </a>
-            <a class="act act-cart" href="{{ route('cart.index') }}" aria-label="Cart">
+            <a class="act act-cart" href="{{ route('cart.index') }}" aria-label="Cart" data-cart-icon @if ($vCartPanel ?? false) aria-haspopup="dialog" aria-controls="cart-panel" @endif>
                 <svg class="i" aria-hidden="true"><use href="#i-bag"/></svg>
                 <span class="count" data-cart-count @if (($cartCount ?? 0) < 1) hidden @endif>{{ $cartCount ?? 0 }}</span>
             </a>
+            <div class="cart-pop" role="region" aria-labelledby="cart-pop-title" data-cart-pop hidden>
+                <svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>
+                <p><b id="cart-pop-title" data-cart-pop-title></b><span data-cart-pop-text></span></p>
+                <button class="icon-btn" type="button" aria-label="Close" data-cart-pop-close><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+            </div>
+            <p class="sr" role="alert" data-cart-alert></p>
         </div>
     </div>
     <div class="wrap hdr-search-m">

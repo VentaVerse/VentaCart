@@ -15,6 +15,10 @@
     $vLinear = fn ($c) => $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
     $vLuminance = 0.2126 * $vLinear($vR) + 0.7152 * $vLinear($vG) + 0.0722 * $vLinear($vB);
     $vAccentInk = $vLuminance > 0.45 ? '#0d1220' : '#ffffff';
+
+    // The cart panel opens over every page but the cart and the checkout,
+    // which show the cart themselves; there the cart icon is a plain link.
+    $vCartPanel = ! request()->routeIs('cart.index', 'checkout.index');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" style="--accent: {{ $vAccent }}; --accent-ink: {{ $vAccentInk }}"@if ($vPageType) data-page-type="{{ $vPageType }}"@endif>
@@ -121,14 +125,9 @@
 
     @include('partials.footer')
 
-    <div class="toast" role="status" aria-live="polite" data-toast>
-        <img alt="" hidden>
-        <span>
-            <b data-toast-title></b>
-            <small data-toast-text></small>
-        </span>
-        <a href="{{ route('cart.index') }}" data-toast-link>View cart</a>
-    </div>
+    @if ($vCartPanel)
+        @include('partials.cart-panel')
+    @endif
 
     @stack('scripts')
 </body>

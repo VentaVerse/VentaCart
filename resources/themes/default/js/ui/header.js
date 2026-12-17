@@ -36,6 +36,8 @@ export function initHeader() {
       burger.focus();
     };
     burger.addEventListener('click', open);
+    // Another window (the cart panel) is opening.
+    addEventListener('menu-close', close);
     $$('[data-close-menu]', drawer).forEach((b) => b.addEventListener('click', close));
     addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   }

@@ -1,4 +1,6 @@
 // Product page buying: variants, quantity tiers, add to cart, back in stock requests.
+import { add, added, notify } from '../cart/store.js';
+
 export default function register(Alpine) {
     Alpine.data('addToCart', (config = {}) => ({
         productId: config.productId,
@@ -9,7 +11,7 @@ export default function register(Alpine) {
         productPrice: config.productPrice || config.basePrice || 0,
         selectedValues: {},
         quantity: 1,
-        loading: false,
+        pending: 0,
         activeVariant: null,
         message: '',
         messageType: '',
@@ -76,6 +78,7 @@ export default function register(Alpine) {
     
         selectValue(typeId, valueId) {
             this.selectedValues[typeId] = valueId;
+            this.message = '';
             this.resolveVariant();
         },
     
@@ -94,6 +97,7 @@ export default function register(Alpine) {
             this.activeVariant = this.variantMatrix[key] || null;
         },
     
+        // Two quick presses add two: each is sent, one after the other.
         async submit() {
             if (this.isOutOfStock) return;
             if (this.hasVariants && Object.keys(this.variantMatrix || {}).length === 0) {
@@ -101,7 +105,7 @@ export default function register(Alpine) {
                 this.messageType = 'error';
                 return;
             }
-    
+
             if (this.hasVariants && !this.activeVariant) {
                 this.message = Object.values(this.selectedValues).every(v => v !== '')
                     ? 'This combination is not available.'
@@ -109,50 +113,22 @@ export default function register(Alpine) {
                 this.messageType = 'error';
                 return;
             }
-    
-            this.loading = true;
+
+            const opener = this.$el;
+            const name = [config.name || '', this.activeVariant?.label || ''].filter(Boolean).join(', ');
             this.message = '';
-    
-            try {
-                const resp = await fetch('/cart/add', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        product_id: this.productId,
-                        quantity: this.quantity,
-                        variant_id: this.activeVariant?.variant_id || null,
-                    }),
-                });
-    
-                const data = await resp.json();
-    
-                if (data.success) {
-                    this.message = data.message;
-                    this.messageType = 'success';
-                    // Dispatch event to update cart badge in header
-                    window.dispatchEvent(new CustomEvent('cart-updated', {
-                        detail: { count: data.count, subtotal: data.subtotal }
-                    }));
-                    window.dispatchEvent(new CustomEvent('cart-added', {
-                        detail: { name: config.name || '', image: config.image || '' }
-                    }));
-                } else {
-                    this.message = data.message || 'Failed to add to cart';
-                    this.messageType = 'error';
-                }
-            } catch (e) {
-                this.message = 'Something went wrong';
-                this.messageType = 'error';
-            } finally {
-                this.loading = false;
-                setTimeout(() => { this.message = ''; }, 3000);
-            }
+            this.pending += 1;
+            const result = await add({
+                productId: this.productId,
+                quantity: this.quantity,
+                variantId: this.activeVariant?.variant_id || null,
+            });
+            this.pending -= 1;
+
+            if (result.ok) added(result.data, opener);
+            else notify(result.message, name, opener);
         },
-    
+
         async submitNotify() {
             this.notifyLoading = true;
             this.notifyMessage = '';

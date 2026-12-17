@@ -1,12 +1,13 @@
 /*
  * The default theme's script. Alpine draws the account, cart and checkout
- * forms and the product page's buying panel; the rest is plain JavaScript on
- * data attributes in the markup.
+ * forms, the cart panel and the product page's buying panel; the rest is
+ * plain JavaScript on data attributes in the markup.
  */
 import Alpine from 'alpinejs';
 import countdown from './alpine/countdown.js';
 import addToCart from './alpine/add-to-cart.js';
 import cartPage from './alpine/cart-page.js';
+import cartPanel from './alpine/cart-panel.js';
 import addressForm from './alpine/address-form.js';
 import checkout from './alpine/checkout.js';
 import { initHeader } from './ui/header.js';
@@ -18,7 +19,7 @@ import { initListing } from './ui/listing.js';
 import { initProduct } from './ui/product.js';
 
 window.Alpine = Alpine;
-[countdown, addToCart, cartPage, addressForm, checkout].forEach((register) => register(Alpine));
+[countdown, addToCart, cartPage, cartPanel, addressForm, checkout].forEach((register) => register(Alpine));
 
 function boot() {
   initHeader();

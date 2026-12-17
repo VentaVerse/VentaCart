@@ -62,6 +62,7 @@
 .btn-buy { flex: 1; min-height: 52px; font-size: 16px; }
 .btn-buy .i { width: 20px; height: 20px; }
 .btn-buy:hover .i { transform: none; }
+.btn-buy.is-busy { cursor: progress; }
 .wish-lg { width: 52px; height: 52px; }
 .wish-lg .i { width: 20px; height: 20px; }
 .buy-msg { margin-top: 12px; }
@@ -142,5 +143,4 @@
   .sticky-buy b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 52vw; }
   .sticky-buy span { font-weight: 700; }
   .sticky-buy .btn { flex: none; padding: 0 28px; }
-  .page-product .toast { bottom: 84px; }
 }

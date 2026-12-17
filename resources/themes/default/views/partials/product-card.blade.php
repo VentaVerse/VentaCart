@@ -11,7 +11,6 @@
     $vBadges = isset($badgeService) ? $badgeService->getBadgesForProduct($product) : [];
     $vIsNew = collect($vBadges)->contains('type', 'new');
     $vRating = ($product->reviews_count ?? 0) > 0 ? round((float) ($product->reviews_avg_rating ?? 0), 1) : null;
-    $vThumb = \App\Support\Images\ImageCache::url($vFirst, 'product_thumb');
 @endphp
 <article class="card">
     <div class="card-media">
@@ -41,7 +40,7 @@
             <svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>
         </button>
         @if ($vQuickAdd)
-            <button class="card-add" type="button" data-add="{{ $product->id }}" data-name="{{ $product->name }}" data-img="{{ $vThumb }}" aria-label="Add {{ $product->name }} to cart">
+            <button class="card-add" type="button" data-add="{{ $product->id }}" data-name="{{ $product->name }}" aria-label="Add {{ $product->name }} to cart">
                 <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Add</span>
             </button>
         @elseif (! $vSoldOut)

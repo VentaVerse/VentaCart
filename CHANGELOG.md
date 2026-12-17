@@ -9,10 +9,13 @@
 - A line's variation can be changed in the cart, in a window that offers only what is in stock. Choosing one already in the cart merges the two lines.
 - A guest's cart is kept for 30 days, and moves into their account when they sign in or register.
 - Extensions can add to the product page in two places: after the add to cart controls, and below the product's details. See "Product panels" in docs/theme-contract.md.
+- In the default theme, adding a product opens the cart panel from the right: the product just added first, each line with its checkbox, picture, variation, quantity, price and remove, lines that cannot be bought last with their note, the subtotal, View cart and Checkout. The cart icon opens it too; on the cart and checkout pages it stays a link to the cart. Messages such as "Only 3 available" show in a small box under the cart icon, and the message in the bottom corner is gone.
 - The default theme shows what extensions add: cart lines in groups with a heading and shipping note each, a line under the name on product cards, and the two places on the product page. A store with no such extension looks the same.
 
 ### Fixes
 
+- Pressing Checkout right after ticking or changing a quantity waits for the change to be saved, so the checkout shows exactly what will be ordered.
+- Pressing Add to cart twice quickly adds two, and a page brought back with the browser's Back button shows the cart as it is now.
 - Deleting a product or a variation no longer silently empties it from shoppers' carts.
 - Paying for an order removes from the cart only the lines that order bought; a line added while paying stays.
 - An extension's view that fails to draw no longer breaks the order pages or the pages with product cards; it is reported and left out.
@@ -35,6 +38,7 @@
 
 ### Theme contract
 
+- `cart.add` answers `line_id`, the line it made or grew. A checkout button in a cart page or drawer waits for cart writes still being saved (section 7).
 - The cart page gets each line's state, note and tick (`cartLines`, `lineStates`), and `subtotal` is the chosen lines'. New routes `cart.selection`, `cart.variations` and `cart.variation`; every cart write answers the cart's lines and groups; `cart.mini` lines carry `state`, `note`, `selected` and `url`. Checkout and payment extensions order `CartService::checkoutItems()` and clear an order's lines with `CheckoutService::clearPlacedLines()`. See sections 5.5 and 5.6 of docs/theme-contract.md.
 - A special's dates are now `starts_at` and `ends_at`, and a discount's minimum quantity is `min_quantity`. Ask `isRunningAt()` or the `runningAt()` scope instead of `isActiveAt()` and `activeAt()`. `App\Support\Pricing::tierQuantities()` and `tiers()` replace the store's own price resolver. See docs/theme-contract.md.
 - `extension.address` hands a theme a `CustomerAddress` whose number is `telephone`, with `telephone_display` (the number with its dialling code) in place of `phone` and `phone_display`. A theme's address form posts the number as `telephone`. See docs/theme-contract.md.
