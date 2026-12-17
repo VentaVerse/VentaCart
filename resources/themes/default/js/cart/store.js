@@ -124,12 +124,17 @@ export function publish(data, source = '') {
     }));
 }
 
-/** The cart as the server has it, published. Null when it could not be read. */
-export async function refresh(source = '') {
-    const { ok, data } = await send('/cart/mini');
-    if (!ok || data.count === undefined) return null;
-    publish(data, source);
-    return data;
+/**
+ * The cart as the server has it, published. Null when it could not be read.
+ * Read in its turn, so an answer from before a write is never drawn after it.
+ */
+export function refresh(source = '') {
+    return enqueue(async () => {
+        const { ok, data } = await send('/cart/mini');
+        if (!ok || data.count === undefined) return null;
+        publish(data, source);
+        return data;
+    });
 }
 
 /** Why core refused, in its own words when it gave them. */

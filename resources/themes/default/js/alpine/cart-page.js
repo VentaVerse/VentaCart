@@ -14,8 +14,8 @@ export default function register(Alpine) {
         init() {
             this.initLines();
             // Brought back from the browser's history: the page may be older than the cart.
-            if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') this.resync();
-            window.addEventListener('pageshow', (e) => { if (e.persisted) this.resync(); });
+            if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') this.enqueue(() => this.resync());
+            window.addEventListener('pageshow', (e) => { if (e.persisted) this.enqueue(() => this.resync()); });
         },
 
         sheetDialog() {

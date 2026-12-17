@@ -270,3 +270,24 @@ test('an answer the panel asked for is not drawn twice; others\' answers are', {
   window.dispatchEvent(new CustomEvent('cart-updated', { detail: { count: 3, source: 'checkout' } }));
   assert.equal(p.lines.length, 2, 'A count alone leaves the lines as they are.');
 });
+
+test('a read asked for before a change is answered before it, so an old cart is never drawn last', { skip }, async () => {
+  const order = [];
+  page(async (url, init) => {
+    if (url === '/cart/mini') {
+      await later(30);
+      order.push('read');
+      return { items: [line(1)], subtotal: 100, count: 1, groups: null };
+    }
+    order.push(init.method);
+    return { success: true, count: 1, subtotal: 0, groups: null, lines: [line(1, { selected: false })] };
+  });
+  const { p } = await panel({ lines: [line(1)], subtotal: 100, count: 1 });
+  p.open(null, true, true);
+  await p.tick(p.lines[0], false);
+  await later(60);
+
+  assert.deepEqual(order, ['read', 'PATCH']);
+  assert.equal(p.lines[0].selected, false);
+  assert.equal(p.subtotal, 0);
+});

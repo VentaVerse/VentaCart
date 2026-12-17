@@ -82,7 +82,7 @@ export default function register(Alpine) {
             if (!dialog) return;
             if (opener) this.opener = opener;
             clearTimeout(this.closing);
-            if (fetchCart || !this.loaded) this.resync();
+            if (fetchCart || !this.loaded) this.enqueue(() => this.resync());
 
             if (!dialog.open) {
                 // The menu drawer closes first, so only one window is open.

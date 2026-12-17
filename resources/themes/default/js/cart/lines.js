@@ -141,7 +141,8 @@ export function cartLines(config = {}) {
             cart.publish(data, this.uid);
         },
 
-        // When a write fails the cart is drawn as the server has it.
+        // The cart drawn as the server has it. Run inside the queue: after a
+        // write that failed, or as a turn of its own.
         async resync() {
             const { ok, data } = await cart.send('/cart/mini');
             if (ok && data.count !== undefined) this.apply(data);
