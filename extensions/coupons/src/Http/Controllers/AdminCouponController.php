@@ -17,20 +17,42 @@ class AdminCouponController extends Controller
      * it serves; route name admin.orders.validate-coupon is frozen).
      * Validated WITHOUT the shipping cost for the same reason as the
      * storefront path: free shipping zeroes the shipping line, it is
-     * not part of the discount amount.
+     * not part of the discount amount. The order's lines decide a coupon
+     * limited to some products; a custom line has no product, so it counts
+     * only in the sub-total.
      */
     public function validateForOrder(Request $request)
     {
-        $request->validate(['code' => 'required|string', 'subtotal' => 'required|numeric']);
+        $request->validate([
+            'code' => 'required|string',
+            'subtotal' => 'required|numeric',
+            'order_id' => 'nullable|integer',
+            'items' => 'nullable|array',
+            'items.*.product_id' => 'nullable|integer',
+            'items.*.price' => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|integer|min:1',
+        ]);
 
         $customerId = $request->input('customer_id');
         $customer = $customerId ? \App\Models\Customer::find($customerId) : null;
 
+        $lines = collect($request->input('items', []));
+        $products = \App\Models\Product::withoutGlobalScopes()->with('categories')
+            ->whereIn('id', $lines->pluck('product_id')->filter()->unique())->get()->keyBy('id');
+        $items = $lines->map(fn (array $line) => (object) [
+            'product' => $products->get($line['product_id'] ?? null),
+            'price' => (float) $line['price'],
+            'quantity' => (int) $line['quantity'],
+        ]);
+
+        $orderId = $request->input('order_id');
+
         $result = app(\Extensions\Coupons\Services\CouponService::class)->validate(
             $request->input('code'),
             $customer,
-            collect(),
-            (float) $request->input('subtotal')
+            $items,
+            (float) $request->input('subtotal'),
+            order: $orderId ? \App\Models\Order::find($orderId) : null,
         );
 
         if ($result->success) {

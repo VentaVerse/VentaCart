@@ -6,6 +6,10 @@
 // asks the server which shipping methods reach the address for these lines and this group, and
 // then which payment methods the chosen shipping method allows. The coupon is checked by the
 // coupons extension's endpoint, when that extension is on.
+//
+// An amount the form worked out follows what it was worked out from: the coupon's discount follows
+// the lines and the customer, and the shipping cost follows its method's quote. An amount that was
+// typed, and every amount of a saved order nobody has changed yet, stays as it is.
 
 import { withSaved } from '../admin/saved-place.js';
 
@@ -61,6 +65,19 @@ function orderForm() {
     const urls = data.urls || {};
     const symbol = data.storeSymbol || '';
     const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // What the discount and the shipping quote were last worked out from, and the checks under way.
+    // A check that a later one has overtaken is dropped when it answers.
+    let couponFor = null;
+    let couponTurn = 0;
+    let couponRun = Promise.resolve();
+    let shippingFor = null;
+    let shippingTurn = 0;
+    let shippingRun = Promise.resolve();
+    let quotedCost = null;
+    let opened = false;
+    let opening = Promise.resolve();
+    let holding = false;
 
     return {
         storeId: '1',
@@ -383,13 +400,28 @@ function orderForm() {
         onShippingMethodChange() {
             const selected = this.availableShippingMethods.find((sm) => sm.name === this.shippingMethod);
             if (selected) this.shippingCost = parseFloat(selected.cost) || 0;
+            quotedCost = selected ? this.shippingCost : null;
             this.fetchPaymentMethods();
+        },
+
+        // What the shipping methods are quoted from.
+        shippingQuestion() {
+            return {
+                country_id: this.shipping.country_id,
+                state: this.shipping.state,
+                city: this.shipping.city,
+                barangay: this.shipping.barangay,
+                postcode: this.shipping.postcode,
+                items: this.items.map((i) => ({ product_id: i.product_id, product_variant_id: i.product_variant_id, quantity: i.quantity, price: i.price })),
+                customer_group_id: this.customerGroupId,
+            };
         },
 
         refreshMethods() {
             if (this.items.length > 0 && this.shipping.country_id) {
-                this.fetchShippingMethods().then(() => this.fetchPaymentMethods());
+                shippingRun = this.fetchShippingMethods().then(() => this.fetchPaymentMethods());
             }
+            this.refreshCoupon();
         },
 
         async fetchShippingMethods() {
@@ -397,28 +429,37 @@ function orderForm() {
                 this.availableShippingMethods = [];
                 return;
             }
+            const question = this.shippingQuestion();
+            const turn = ++shippingTurn;
+            shippingFor = JSON.stringify(question);
             this.loadingShipping = true;
+            let methods = [];
             try {
-                const answer = await postJson(urls.shipping, {
-                    country_id: this.shipping.country_id,
-                    state: this.shipping.state,
-                    city: this.shipping.city,
-                    barangay: this.shipping.barangay,
-                    postcode: this.shipping.postcode,
-                    items: this.items.map((i) => ({ product_id: i.product_id, product_variant_id: i.product_variant_id, quantity: i.quantity, price: i.price })),
-                    customer_group_id: this.customerGroupId,
-                });
-                this.availableShippingMethods = answer.methods || [];
-                if (this.initialShippingMethod) {
-                    const saved = this.initialShippingMethod;
-                    this.initialShippingMethod = '';
-                    const match = this.availableShippingMethods.find((sm) => sm.name === saved);
-                    this.$nextTick(() => { this.shippingMethod = match ? match.name : saved; });
-                }
+                methods = (await postJson(urls.shipping, question)).methods || [];
             } catch (e) {
-                this.availableShippingMethods = [];
+                methods = [];
+            }
+            if (turn !== shippingTurn) return;
+            this.availableShippingMethods = methods;
+            if (this.initialShippingMethod) {
+                const saved = this.initialShippingMethod;
+                this.initialShippingMethod = '';
+                const match = methods.find((sm) => sm.name === saved);
+                // A saved cost is the quote's own only when the two agree.
+                if (match && parseFloat(match.cost) === this.shippingCost) quotedCost = this.shippingCost;
+                this.$nextTick(() => { this.shippingMethod = match ? match.name : saved; });
+            } else {
+                this.followQuote();
             }
             this.loadingShipping = false;
+        },
+
+        // The cost still is what the method was quoted at, so it takes the new quote. A typed one is left.
+        followQuote() {
+            const selected = this.availableShippingMethods.find((sm) => sm.name === this.shippingMethod);
+            if (!selected || quotedCost === null || this.shippingCost !== quotedCost) return;
+            this.shippingCost = parseFloat(selected.cost) || 0;
+            quotedCost = this.shippingCost;
         },
 
         async fetchPaymentMethods() {
@@ -455,33 +496,75 @@ function orderForm() {
             this.loadingPayments = false;
         },
 
+        // What a coupon is judged on: the lines, their sub-total and the customer.
+        couponQuestion() {
+            return {
+                subtotal: this.subtotal,
+                customer_id: this.customerId || null,
+                order_id: data.orderId || null,
+                items: this.items.map((i) => ({ product_id: i.product_id || null, price: parseFloat(i.price) || 0, quantity: parseInt(i.quantity, 10) || 1 })),
+            };
+        },
+
+        couponIsStale() {
+            return Boolean(this.couponCode && urls.coupon) && JSON.stringify(this.couponQuestion()) !== couponFor;
+        },
+
+        // Asks about a code. Nothing comes back when a later check, or Remove, has overtaken it.
+        async checkCoupon(code) {
+            const question = this.couponQuestion();
+            const turn = ++couponTurn;
+            couponFor = JSON.stringify(question);
+            this.couponLoading = true;
+            let answer;
+            try {
+                answer = await postJson(urls.coupon, { code, ...question });
+            } catch (e) {
+                answer = { success: false, message: 'The coupon could not be checked. Try again.' };
+            }
+            if (turn !== couponTurn) return null;
+            this.couponLoading = false;
+            return answer;
+        },
+
         async applyCoupon() {
             const code = this.couponInput.trim();
             if (!code || !urls.coupon) return;
-            this.couponLoading = true;
             this.couponError = '';
-            try {
-                const answer = await postJson(urls.coupon, {
-                    code,
-                    subtotal: this.subtotal,
-                    shipping_cost: this.shippingCost || 0,
-                    customer_id: this.customerId || null,
-                });
-                if (answer.success) {
-                    this.couponCode = answer.coupon_code;
-                    this.couponDiscount = answer.discount;
-                    this.couponInput = '';
-                    this.touch();
-                } else {
-                    this.couponError = answer.message || 'This coupon cannot be used.';
-                }
-            } catch (e) {
-                this.couponError = 'The coupon could not be checked. Try again.';
+            const answer = await this.checkCoupon(code);
+            if (!answer) return;
+            if (answer.success) {
+                this.couponCode = answer.coupon_code;
+                this.couponDiscount = answer.discount;
+                this.couponInput = '';
+                this.touch();
+            } else {
+                this.couponError = answer.message || 'This coupon cannot be used.';
             }
-            this.couponLoading = false;
+        },
+
+        // The order changed, so its coupon is worked out again. One that no longer applies keeps
+        // the discount it gave and says so; keeping or removing it is the admin's choice.
+        refreshCoupon() {
+            if (this.couponIsStale()) couponRun = this.recheckCoupon();
+            return couponRun;
+        },
+
+        async recheckCoupon() {
+            const answer = await this.checkCoupon(this.couponCode);
+            if (!answer) return;
+            if (answer.success) {
+                this.couponDiscount = answer.discount;
+                this.couponError = '';
+                this.touch();
+            } else {
+                this.couponError = `${answer.message || 'This coupon cannot be used.'} The discount was not updated.`;
+            }
         },
 
         removeCoupon() {
+            couponTurn += 1;
+            this.couponLoading = false;
             this.couponCode = '';
             this.couponDiscount = 0;
             this.couponInput = '';
@@ -489,8 +572,43 @@ function orderForm() {
             this.touch();
         },
 
+        // Save, pressed before the page has opened fully or before a change has its new amounts,
+        // waits for them and then goes on. It stops when the coupon is refused on the way, so the
+        // message is seen; the next press saves.
+        async holdSave(event) {
+            if (event.target.id !== 'order-form') return;
+            const shippingIsStale = () => shippingFor !== null && this.items.length > 0 && Boolean(this.shipping.country_id)
+                && JSON.stringify(this.shippingQuestion()) !== shippingFor;
+            if (!holding && opened && !this.couponLoading && !this.loadingShipping && !this.couponIsStale() && !shippingIsStale()) return;
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (holding) return;
+            holding = true;
+            const form = event.target;
+            const button = event.submitter;
+            const refusedBefore = this.couponError;
+            try {
+                await opening;
+                if (shippingIsStale()) shippingRun = this.fetchShippingMethods();
+                this.refreshCoupon();
+                await Promise.all([shippingRun, couponRun]);
+                await this.$nextTick();
+            } finally {
+                holding = false;
+            }
+            if (this.couponCode && this.couponError && this.couponError !== refusedBefore) return;
+            form.requestSubmit(button || undefined);
+        },
+
         // The saved address lists, then the methods that depend on them.
-        async init() {
+        init() {
+            couponFor = JSON.stringify(this.couponQuestion());
+            opening = this.open().finally(() => { opened = true; });
+            return opening;
+        },
+
+        async open() {
             if (this.shipping.country_id) await this._onCountryChange(this.shipping, this.shippingDropdowns, true);
             if (this.billing.country_id) await this._onCountryChange(this.billing, this.billingDropdowns, true);
             if (this.items.length > 0 && this.shipping.country_id) {

@@ -15,8 +15,11 @@ class CouponService
 {
     /**
      * Validate and calculate a coupon against the current cart context.
+     *
+     * $order is the placed order being edited, if any: its own use of the coupon does not count
+     * towards the usage limits.
      */
-    public function validate(string $code, ?Customer $customer, Collection $cartItems, float $subtotal, float $shippingCost = 0): CouponResult
+    public function validate(string $code, ?Customer $customer, Collection $cartItems, float $subtotal, float $shippingCost = 0, ?Order $order = null): CouponResult
     {
         $coupon = Coupon::where('code', strtoupper(trim($code)))->first();
 
@@ -59,7 +62,10 @@ class CouponService
         }
 
         // Global usage limit
-        if ($coupon->usage_limit !== null && $coupon->times_used >= $coupon->usage_limit) {
+        $ownUses = $order
+            ? CouponUsage::where('coupon_id', $coupon->id)->where('order_id', $order->id)->count()
+            : 0;
+        if ($coupon->usage_limit !== null && $coupon->times_used - $ownUses >= $coupon->usage_limit) {
             return CouponResult::fail('This coupon has reached its usage limit.');
         }
 
@@ -67,6 +73,9 @@ class CouponService
         if ($customer && $coupon->usage_per_customer !== null) {
             $customerUsage = CouponUsage::where('coupon_id', $coupon->id)
                 ->where('customer_id', $customer->id)
+                ->when($order, fn ($usages) => $usages->where(
+                    fn ($others) => $others->whereNull('order_id')->orWhere('order_id', '!=', $order->id)
+                ))
                 ->count();
             if ($customerUsage >= $coupon->usage_per_customer) {
                 return CouponResult::fail('You have already used this coupon.');

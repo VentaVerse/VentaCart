@@ -68,6 +68,7 @@
     $value = fn (string $field, $default = '') => old($field, $order?->{$field} ?? $default);
 
     $pageData = [
+        'orderId' => $order?->id,
         'storeSymbol' => $storeSymbol,
         'items' => $formItems,
         'shippingCost' => (float) old('shipping_cost', $order?->shipping_cost ?? 0),
@@ -150,7 +151,7 @@
         @endunless
         <input type="hidden" name="store_id" value="1">
 
-        <div x-data="orderForm()">
+        <div x-data="orderForm()" @submit.window.capture="holdSave($event)">
             @include('admin.sales.orders.form.customer')
             @include('admin.sales.orders.form.addresses')
             @include('admin.sales.orders.form.lines')
