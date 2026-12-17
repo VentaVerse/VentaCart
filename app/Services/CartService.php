@@ -13,6 +13,7 @@ use App\Support\Pricing\PriceResolver;
 use App\Support\Pricing\ResolvedPrice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -44,10 +45,10 @@ class CartService
                 ->where('store_id', $this->storeId)
                 ->first();
         } else {
-            $this->cart = Cart::where('session_id', session()->getId())
-                ->where('store_id', $this->storeId)
-                ->whereNull('customer_id')
-                ->first();
+            $this->cart = $this->guestCart();
+            if ($this->cart) {
+                $this->rememberGuestCart($this->cart);
+            }
         }
 
         return $this->cart;
@@ -75,9 +76,76 @@ class CartService
             $this->cart = Cart::firstOrCreate(
                 ['session_id' => $sessionId, 'store_id' => $this->storeId, 'customer_id' => null],
             );
+            $this->rememberGuestCart($this->cart);
         }
 
         return $this->cart;
+    }
+
+    /**
+     * The name of the cookie that keeps a guest's cart for longer than a
+     * session lasts. Derived from the session cookie's name, so two stores
+     * on one host keep their carts apart.
+     */
+    public static function guestCookieName(): string
+    {
+        return config('session.cookie') . '_cart';
+    }
+
+    /**
+     * A guest's cart: the one the long-lived cookie names, else the one
+     * made in this session (carts from before the cookie existed). A cookie
+     * that names no guest cart of this store finds nothing; a customer's
+     * cart is never found this way.
+     */
+    private function guestCart(): ?Cart
+    {
+        $token = request()->cookie(self::guestCookieName());
+
+        if (is_string($token) && $token !== '' && strlen($token) <= 255) {
+            $cart = Cart::where('session_id', $token)
+                ->where('store_id', $this->storeId)
+                ->whereNull('customer_id')
+                ->first();
+
+            if ($cart) {
+                return $cart;
+            }
+        }
+
+        return Cart::where('session_id', session()->getId())
+            ->where('store_id', $this->storeId)
+            ->whereNull('customer_id')
+            ->first();
+    }
+
+    /**
+     * Set or renew the guest cart cookie: encrypted (as every cookie is),
+     * readable by the server only, and sent the way the session cookie is.
+     */
+    private function rememberGuestCart(Cart $cart): void
+    {
+        if (! $cart->session_id || $cart->customer_id !== null) {
+            return;
+        }
+
+        Cookie::queue(Cookie::make(
+            self::guestCookieName(),
+            $cart->session_id,
+            max(1, (int) config('cart.guest_days', 30)) * 24 * 60,
+            config('session.path', '/'),
+            config('session.domain'),
+            config('session.secure'),
+            true,
+            false,
+            config('session.same_site', 'lax'),
+        ));
+    }
+
+    /** Drop the guest cart cookie (on signing in or out). */
+    public static function forgetGuestCookie(): void
+    {
+        Cookie::queue(Cookie::forget(self::guestCookieName(), config('session.path', '/'), config('session.domain')));
     }
 
     public function add(int $productId, int $quantity = 1, ?int $variantId = null): CartItem
@@ -579,19 +647,29 @@ class CartService
 
     /**
      * Move a guest's cart into the customer's, on signing in or
-     * registering: the guest cart is the one of the session that signed
-     * in. Lines of the same product and
+     * registering. The guest cart is the one the guest cookie names, else
+     * the one of the session that signed in. Lines of the same product and
      * variation are added together; any other line is copied as it is, a
      * line whose product is gone included. Nothing is capped here: a line
-     * that now asks for more than is left shows as short.
+     * that now asks for more than is left shows as short. The guest cookie
+     * is dropped.
      */
     public function migrateGuestCart(string $guestSessionId, Customer $customer): void
     {
-        $guestCart = Cart::where('session_id', $guestSessionId)
+        $token = request()->cookie(self::guestCookieName());
+        $guestCart = null;
+        if (is_string($token) && $token !== '' && strlen($token) <= 255) {
+            $guestCart = Cart::where('session_id', $token)
+                ->where('store_id', $this->storeId)
+                ->whereNull('customer_id')
+                ->first();
+        }
+        $guestCart ??= Cart::where('session_id', $guestSessionId)
             ->where('store_id', $this->storeId)
             ->whereNull('customer_id')
             ->first();
 
+        self::forgetGuestCookie();
         $this->cart = null;
 
         if (!$guestCart) {

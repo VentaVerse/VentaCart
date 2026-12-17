@@ -142,6 +142,10 @@ class CustomerAuthController extends Controller
         Auth::guard('customer')->logout();
         $request->session()->regenerateToken();
 
+        // A signed-out browser shows no cart: the customer's stays in their
+        // account, and no guest cart is carried over.
+        CartService::forgetGuestCookie();
+
         return redirect()->route('home');
     }
 }
