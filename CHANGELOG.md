@@ -4,11 +4,17 @@
 
 ### New Features
 
+- The cart keeps every line until the shopper removes it or buys it. A line whose product is deleted, switched off or out of stock, or whose variation is gone, stays in the cart greyed with a short note (Product unavailable, Out of stock, Variation unavailable) and can be removed; one with fewer left than asked for says how many are left. A product that is gone is no longer linked.
+- Shoppers tick the lines they want to order, with Select all, and only those are ordered. The rest stay in the cart, unticked, after the order is placed.
+- A line's variation can be changed in the cart, in a window that offers only what is in stock. Choosing one already in the cart merges the two lines.
+- A guest's cart is kept for 30 days, and moves into their account when they sign in or register.
 - Extensions can add to the product page in two places: after the add to cart controls, and below the product's details. See "Product panels" in docs/theme-contract.md.
 - The default theme shows what extensions add: cart lines in groups with a heading and shipping note each, a line under the name on product cards, and the two places on the product page. A store with no such extension looks the same.
 
 ### Fixes
 
+- Deleting a product or a variation no longer silently empties it from shoppers' carts.
+- Paying for an order removes from the cart only the lines that order bought; a line added while paying stays.
 - An extension's view that fails to draw no longer breaks the order pages or the pages with product cards; it is reported and left out.
 
 ### Updates
@@ -29,6 +35,7 @@
 
 ### Theme contract
 
+- The cart page gets each line's state, note and tick (`cartLines`, `lineStates`), and `subtotal` is the chosen lines'. New routes `cart.selection`, `cart.variations` and `cart.variation`; every cart write answers the cart's lines and groups; `cart.mini` lines carry `state`, `note`, `selected` and `url`. Checkout and payment extensions order `CartService::checkoutItems()` and clear an order's lines with `CheckoutService::clearPlacedLines()`. See sections 5.5 and 5.6 of docs/theme-contract.md.
 - A special's dates are now `starts_at` and `ends_at`, and a discount's minimum quantity is `min_quantity`. Ask `isRunningAt()` or the `runningAt()` scope instead of `isActiveAt()` and `activeAt()`. `App\Support\Pricing::tierQuantities()` and `tiers()` replace the store's own price resolver. See docs/theme-contract.md.
 - `extension.address` hands a theme a `CustomerAddress` whose number is `telephone`, with `telephone_display` (the number with its dialling code) in place of `phone` and `phone_display`. A theme's address form posts the number as `telephone`. See docs/theme-contract.md.
 

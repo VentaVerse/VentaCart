@@ -286,6 +286,78 @@ A theme that lists products outside a category, brand or search page (a carousel
 
 Only active products are listed, through the customer-group visibility scope: a product kept for a group never reaches a guest or another group. The products carry `images`, `specials`, `brand` and the card attributes, plus `reviews_avg_rating` and `reviews_count` while reviews are enabled. Prices still come from `Pricing::display()` (section 5.2).
 
+### 5.5 The cart
+
+A cart keeps every line until the shopper removes it or buys it, whatever happens to its product, and the shopper ticks the lines to order. Core answers each line's state in one place (`App\Support\CartLineState`); a theme reads it and never works it out:
+
+| `state` | when | `note` | can be ticked | links to its product | variation can be changed |
+|---|---|---|---|---|---|
+| `ok` | can be ordered | none | yes | yes | yes, when the product has variations |
+| `short` | stock is tracked, the store blocks orders beyond stock, and fewer are left than the line asks for | `Only N left` | no | yes | yes |
+| `out` | as `short`, with none left | `Out of stock` | no | yes | yes |
+| `variation` | the product is for sale but the line's variation is not (deleted, switched off, or the product now needs one) | `Variation unavailable` | no | yes | yes |
+| `gone` | the product is deleted, switched off or hidden from this shopper | `Product unavailable` | no | no | no |
+
+The chosen lines are those ticked and `ok`. They alone are ordered and priced: the subtotal, the shipping estimate, the checkout page, shipping rates, coupons, free shipping rules and payment rules all work on them. The item count in the header counts every line. A `short` line that is brought down to what is left is ticked again; adding a product already in the cart ticks its line.
+
+Each line reaches a theme in one shape (`CartService::presentLine()`), on the cart page, in the mini cart and in every cart write's answer:
+
+| key | |
+|---|---|
+| `id`, `name`, `variant_label`, `quantity` | the line |
+| `price`, `line_total` | the unit price for this shopper and the line's total, as floats |
+| `image`, `image_url` | the picture's path, and its cart-sized copy (null when none). A gone product keeps the picture the line was added with. |
+| `url` | the product page, or null for `gone` |
+| `state`, `note` | as above; `note` is null for `ok` |
+| `selected` | the checkbox is ticked (always false unless `ok`) |
+| `selectable` | the checkbox can be ticked |
+| `can_change_variation` | the line offers the variation window |
+| `max` | how many can be had, given only for a `short` line or when five or fewer are left; null otherwise |
+
+The `cart.index` view receives `cartLines` (the presented lines, in cart order), `lineStates` (state by line id) and `subtotal` (the chosen lines'), beside what older themes read: `items` (the `CartItem` models), `outOfStockIds` (`short` and `out` lines), `unavailableIds` (`variation` and `gone`), `hasOutOfStock`, `hasUnavailable` and `cartGroups`. A theme that knows nothing of ticking still works: every line starts ticked, and checkout orders what can be bought.
+
+Routes (storefront, CSRF; a line must be in the visitor's own cart, else 403):
+
+| route | name | body | |
+|---|---|---|---|
+| `PATCH /cart/selection` | `cart.selection` | `{items: [ids], selected: bool}` | ticks or unticks lines; only buyable lines are ticked |
+| `GET /cart/{line}/variations` | `cart.variations` | | what a variation window needs (below); 422 when the line has no variation to change to |
+| `PATCH /cart/{line}/variation` | `cart.variation` | `{variant_id}` | changes the line's variation; answers `line_id` and `merged` too |
+| `PATCH /cart/{line}` | `cart.update` | `{quantity}` | raising stops at the stock (`stock_warning`, `available_stock`); a line over it can come down |
+| `DELETE /cart/{line}` | `cart.remove` | | |
+| `GET /cart/mini` | `cart.mini` | | `{items, subtotal, count, groups}`, `items` as presented lines |
+
+Every cart write (`cart.add` included) answers `{success, count, subtotal, lines, groups}`, plus what the route adds, so a page draws the server's answer rather than working the cart out itself.
+
+`cart.variations` answers `{success, message, data}`, where `data` is:
+
+```json
+{
+  "line": { "id": 41, "variant_id": 7, "quantity": 1 },
+  "name": "Demo Shirt",
+  "image_url": "https://example.com/img/cache/cart/shirt.webp",
+  "types": [ { "id": 3, "name": "Size", "values": [ { "id": 11, "name": "S" }, { "id": 12, "name": "M" } ] } ],
+  "variants": [
+    { "id": 7, "values": [11], "label": "S", "price": 300.0, "stock": "in", "left": null, "image_url": "..." },
+    { "id": 8, "values": [12], "label": "M", "price": 310.0, "stock": "low", "left": 3, "image_url": "..." }
+  ],
+  "current": [11]
+}
+```
+
+Only switched-on variations are listed, with the values they use. `stock` is `in`, `low` or `out` (`in` whenever stock is not counted); `left` is given only for `low`. Costs and stock counts above five are never sent. Choosing a variation the cart already holds merges the two lines, their quantities added and capped at the stock.
+
+The window is the theme's: a native dialog with focus moved into it, kept inside it and returned to the line afterwards, closed with Escape. With groups (section 9.2), a line that cannot be bought stays in its own group, at its end.
+
+A guest's cart is kept for 30 days (`cart.guest_days`) by an encrypted, server-only cookie named after the session cookie with `_cart` added. Signing in or registering moves it into the account; signing out drops the cookie.
+
+### 5.6 Orders from the cart (checkout and payment extensions)
+
+- An order is made from `CartService::checkoutItems()`, the chosen lines. Never read `$cart->items` to price or place an order.
+- The lines an order bought carry its id (`cart_items.placed_order_id`). When an order is paid or placed, call `CheckoutService::clearPlacedLines($order)`; never delete a cart's lines wholesale, which would remove what the shopper left unticked or added while paying. It may be called from both a return page and a webhook, in any order.
+- An order given up on goes through `UnpaidOrderAbandonment::abandon()`, which lets go of its lines too.
+- An order total provider works on `TotalsContext::$items`, the lines being ordered.
+
 ## 6. Menus
 
 Menus are core data, edited at Content > Menus (`nav_menus`, nested `nav_menu_items` with ten item kinds and mega menu options). The theme draws the main menu from `$navTree` (`App\Support\NavTree::for('main')`), a list of resolved nodes with `label`, `url`, `children`, `accent`, `mega`, `banner`, `html`, and any other menu from `NavTree::for($key)`, for example the `footer` menu. A theme links its "Edit menus" button to `route('admin.menus')` behind `Route::has()`.
@@ -293,7 +365,8 @@ Menus are core data, edited at Content > Menus (`nav_menus`, nested `nav_menu_it
 ## 7. Behavior the theme must keep
 
 - Prices come from `App\Support\Pricing::display()` (section 5.2); the theme never computes a price.
-- Add-to-cart, variant selection and quantity post to core's `cart.add`, `cart.update` and `cart.remove`; a theme never changes a cart any other way.
+- Add-to-cart, variant selection, quantity, ticking and a line's variation post to core's `cart.add`, `cart.update`, `cart.remove`, `cart.selection` and `cart.variation`; a theme never changes a cart any other way.
+- A cart page or drawer draws each line's state and note from core (section 5.5) and draws the server's answer after every change.
 - A cart page or drawer draws the groups `CartGroups::for()` returns when they are not null (section 9.2), each line once, under its group.
 - The reviews block renders only when `\App\Support\Reviews::enabled()`.
 - SKU and model are internal and never shown.
@@ -346,7 +419,7 @@ One grouper per store: a second, different one is refused and logged. The groupe
 - `label` is plain text up to 80 characters, `note` up to 160; `url` is a link `SafeInput::link` keeps, else null; `amount` is a non-negative number or null; `shipping` is null when it says nothing.
 - Shipping in a group is information for the shopper. What the order costs is still worked out by core's checkout.
 
-Where it reaches a theme: the `cart.index` view receives `$cartGroups`, and `GET /cart/mini` (`cart.mini`) answers `groups` beside `items`. A theme that draws a cart draws a header per group when `groups` is not null (section 7); the totals, the coupon and the checkout button are unchanged.
+Where it reaches a theme: the `cart.index` view receives `$cartGroups`, `GET /cart/mini` (`cart.mini`) answers `groups` beside `items`, and every cart write answers `groups` too. A theme that draws a cart draws a header per group when `groups` is not null (section 7); the totals, the coupon and the checkout button are unchanged. A line that cannot be bought stays in its own group, drawn at the group's end, never in a shared "Unavailable" block; a group with a title may have its own checkbox for its lines.
 
 ### 9.3 Account menu
 
@@ -371,7 +444,7 @@ One extension may draw the checkout page itself (a checkout split by seller, say
 
 While it is registered, the `checkout.index` route calls that controller: its `__invoke()`, else its public `index()`, with method injection. The controller's own middleware (from `HasMiddleware::middleware()`, or `getMiddleware()` for one registered in its constructor) runs first, after the route's, as it would on a route of its own; `only` and `except` are read against the method called. Only that page changes hands. The route, its middleware (signed-in customers only, not indexed) and every other checkout route (`checkout.place`, `checkout.address.save`, `checkout.shipping-rates`, `checkout.confirmation`, the payment returns) stay core's, so the order is placed, priced and paid through core's checks, CSRF included. The extension's page posts to them as core's page does.
 
-The controller handles every state the page can be opened in, an empty cart included: core's page sends a shopper with an empty cart back to `cart.index` before anything else, and the extension's page must do the same (or draw its own empty state), since core's check does not run for it.
+The controller handles every state the page can be opened in, an empty cart included: core's page sends a shopper with an empty cart, or with nothing chosen, back to `cart.index` before anything else, and the extension's page must do the same (or draw its own empty state), since core's check does not run for it. It draws `CartService::settleForCheckout()`, the chosen lines after unticking any that can no longer be bought (section 5.6).
 
 When the class is missing, or is neither invokable nor has a public `index()`, core draws its own checkout and logs the problem. One registration per store: a second, different one is refused and logged. Unregistered, nothing changes.
 
