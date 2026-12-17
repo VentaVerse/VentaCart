@@ -328,6 +328,8 @@ Routes (storefront, CSRF; a line must be in the visitor's own cart, else 403):
 | `POST /cart/add` | `cart.add` | `{product_id, quantity, variant_id}` | answers `line_id` too; refused with 422 and core's reason in `message` |
 | `GET /cart/mini` | `cart.mini` | | `{items, subtotal, count, groups}`, `items` as presented lines |
 
+The cart page, `cart.mini` and `cart.variations` are sent with `Cache-Control: no-store`, so a browser never shows a kept copy of a cart. A page brought back from the browser's history reads `cart.mini` again for its header count.
+
 Every cart write (`cart.add` included) answers `{success, count, subtotal, lines, groups}`, plus what the route adds, so a page draws the server's answer rather than working the cart out itself. `cart.add` adds `line_id`, the line it made or grew, so a page can show the product just added first.
 
 `cart.variations` answers `{success, message, data}`, where `data` is:

@@ -85,6 +85,8 @@ export async function send(url, method = 'GET', body) {
             },
             body: body === undefined || body === null ? undefined : JSON.stringify(body),
             credentials: 'same-origin',
+            // Never a copy the browser kept: going back would show an old cart.
+            cache: 'no-store',
         });
         let data = {};
         try {

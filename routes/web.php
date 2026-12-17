@@ -47,11 +47,13 @@ Route::get('/product/{product:slug}/reviews', [StorefrontProductController::clas
 // (extensions/reviews/routes/web.php).
 
 // Cart
-Route::get('/cart', [StorefrontCartController::class, 'index'])->middleware('noindex')->name('cart.index');
-Route::get('/cart/mini', [StorefrontCartController::class, 'mini'])->name('cart.mini');
+// A browser never keeps a copy of a cart: going back would show an old one,
+// or on a shared computer someone else's.
+Route::get('/cart', [StorefrontCartController::class, 'index'])->middleware(['noindex', 'cache.headers:no_store'])->name('cart.index');
+Route::get('/cart/mini', [StorefrontCartController::class, 'mini'])->middleware('cache.headers:no_store')->name('cart.mini');
 Route::post('/cart/add', [StorefrontCartController::class, 'add'])->name('cart.add');
 Route::patch('/cart/selection', [StorefrontCartController::class, 'select'])->name('cart.selection');
-Route::get('/cart/{cartItem}/variations', [StorefrontCartController::class, 'variations'])->name('cart.variations');
+Route::get('/cart/{cartItem}/variations', [StorefrontCartController::class, 'variations'])->middleware('cache.headers:no_store')->name('cart.variations');
 Route::patch('/cart/{cartItem}/variation', [StorefrontCartController::class, 'changeVariation'])->name('cart.variation');
 Route::patch('/cart/{cartItem}', [StorefrontCartController::class, 'update'])->name('cart.update');
 Route::delete('/cart/{cartItem}', [StorefrontCartController::class, 'remove'])->name('cart.remove');

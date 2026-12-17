@@ -260,4 +260,14 @@ class CartRoutesTest extends TestCase
         $this->assertSame('ok', $page->viewData('lineStates')[$ok->id]);
         $this->assertCount(4, $page->viewData('cartLines'));
     }
+
+    public function test_a_browser_is_told_never_to_keep_a_copy_of_the_cart(): void
+    {
+        $line = $this->line($this->shirt, $this->sizes['S']);
+
+        foreach (['/cart', '/cart/mini', "/cart/{$line->id}/variations"] as $url) {
+            $response = $this->actingAs($this->customer, 'customer')->get($url)->assertOk();
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $url);
+        }
+    }
 }
