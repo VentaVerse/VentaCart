@@ -48,10 +48,9 @@
 [data-order-form] .oform__msg { margin-top: var(--space-2); font-size: var(--text-small); }
 [data-order-form] .oform__msg:empty { display: none; }
 
-/* Totals: the coupon box takes the code and its Apply button in the amount column. */
-.mrows > .field.ocoupon { grid-template-columns: minmax(0, 1fr) auto; }
-.ocoupon__row { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-.ocoupon__row .input { width: 11rem; }
+/* Shipping and totals: the coupon code with its button, then the figures at the end of the card. */
+.ocoupon__row { display: flex; align-items: center; gap: var(--space-2); }
+.ocoupon__row .input { flex: 1 1 auto; min-width: 0; }
 .ocoupon__code { font-weight: var(--w-label); }
 .ofigs-preview { max-width: 26rem; margin: var(--space-4) 0 0 auto; padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .ofigs-preview [data-total="total"] { padding-top: var(--space-2); border-top: 1px solid var(--line-2); font-weight: var(--w-title); }
@@ -62,13 +61,9 @@
 .ocustomer__new { margin-top: var(--space-2); }
 .opick__name .orow__sub { font-weight: var(--w-text); }
 
-/* Shipping and Billing: names, postcode and phone two to a row; the lists, the address and the
-   choice of a saved address across the card. Then the shipping method under a rule. */
-[data-order-form] .oaddr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--field-gap) var(--space-3); }
-[data-order-form] .oaddr > .field:has(> .select), [data-order-form] .oaddr > div:has(.select), [data-order-form] .oaddr > div:has(input[type="text"][name$="_state"]), [data-order-form] .oaddr > .field:has(.affix) { grid-column: 1 / -1; }
-[data-order-form] .oaddr__pick, [data-order-form] .checkline + .oaddr { margin-bottom: var(--space-4); }
-[data-order-form] .checkline + .oaddr { margin-top: var(--space-3); }
-[data-order-form] .omethod { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+/* The addresses: the choice of a saved one above the fields, and the billing fields under their box. */
+[data-order-form] .oform__pick { margin-bottom: var(--field-gap); }
+[data-order-form] .checkline + .oform__address { margin-top: var(--field-gap); }
 [data-order-form] .textarea { min-height: 5rem; }
 .oload { display: flex; align-items: center; gap: var(--space-2); height: var(--control-h); }
 .oload__spin { width: 14px; height: 14px; animation: spin 700ms linear infinite; }
@@ -77,9 +72,6 @@
 .obanner__list { margin: var(--space-1) 0 0; padding-left: 1.2em; }
 
 @media (max-width: 719px) {
-  .mrows > .field.ocoupon { grid-template-columns: minmax(0, 1fr); }
-  .ocoupon__row { justify-content: stretch; }
-  .ocoupon__row .input { width: auto; flex: 1 1 auto; min-width: 0; }
   .ofigs-preview { max-width: none; }
   .ocustom .input--row, .ocustom .input--row.mono { width: 100%; }
 }

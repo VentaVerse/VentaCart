@@ -9,58 +9,38 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Order entry is ONE page in the record shape: the lines and their totals in the main column,
- * and who, where and how at the side.
+ * Order entry is ONE page, one column read from top to bottom: who, where, what they buy, then how
+ * it ships and is paid.
  *
  * A wizard was considered and rejected: this same view is the edit page, where stepping through
  * customer details to change one quantity is hostile, and stepwise saves would split one record
- * across several. The shipping method is quoted from the lines and the shipping address, so it
- * sits in the Shipping card under that address, after the lines.
+ * across several. The customer comes before the lines, which their group prices; the shipping
+ * method is quoted from the lines and the address, so it follows both.
  */
 class OrderEntryOneStepTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const MAIN = [
-        'Products', // priced from the customer's group
-        'Totals',  // the shipping charge and the coupon, under the lines they add to
-    ];
-
-    private const SIDE = [
+    private const SECTIONS = [
         'Customer',
-        'Shipping',        // where it goes, and the shipping method quoted for it
-        'Billing',         // the same as shipping unless the order bills elsewhere
-        'Payment method',  // offered for the shipping method picked
-        'Status',
+        'Shipping address',
+        'Billing address',     // the same as shipping unless the order bills elsewhere
+        'Products',            // priced from the customer's group
+        'Shipping and totals', // the method quoted from the address and the lines, and the coupon
+        'Payment and status',  // the payment methods the shipping method allows
     ];
 
     /**
      * The section titles in DOM order, read off the rendered headings rather than by searching
      * for each label: "Shipping" is a substring of several titles and many field names, so a
      * plain strpos finds the wrong occurrence and passes for the wrong reason.
-     *
-     * @return array{main: list<string>, side: list<string>}
      */
-    private function sections(string $html): array
-    {
-        $this->assertSame(1, preg_match('~<div class="pform__main">(.*)<aside class="pform__side"[^>]*>(.*)</aside>~s', $html, $m),
-            'The form has a main column and a side.');
-
-        $titles = function (string $part): array {
-            preg_match_all('~<h2 class="sheet__title" id="order-form-[a-z-]+-title">([^<]+)</h2>~', $part, $t);
-
-            return array_map('trim', $t[1]);
-        };
-
-        return ['main' => $titles($m[1]), 'side' => $titles($m[2])];
-    }
-
     private function assertShape(string $html): void
     {
-        $sections = $this->sections($html);
+        preg_match_all('~<h2 class="sheet__title" id="order-form-[a-z-]+-title">([^<]+)</h2>~', $html, $t);
 
-        $this->assertSame(self::MAIN, $sections['main'], 'The main column is not in the agreed order.');
-        $this->assertSame(self::SIDE, $sections['side'], 'The side cards are not in the agreed order.');
+        $this->assertSame(self::SECTIONS, array_map('trim', $t[1]), 'The cards are not in the agreed order.');
+        $this->assertStringNotContainsString('pform__side', $html, 'The form has no side column.');
     }
 
     public function test_the_create_page_is_one_step_in_the_agreed_shape(): void

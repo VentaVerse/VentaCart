@@ -1,16 +1,9 @@
-{{-- The order form's side: Customer, Shipping, Billing, Payment method, and Status with the
-     customer's note.
+{{-- The order form's Customer card.
 
      The customer is picked from the store's customers or started as a new one, whose account is
      created on save. The customer's group prices the lines and decides which shipping and
-     payment methods apply; it comes with the customer and is shown, not chosen. The payment
-     methods offered are those the shipping method allows.
-
-     The two notification ticks act only when an order is created, so an edit does not show them. --}}
-@php
-    $statusValue = (string) old('order_status_id', $order?->order_status_id);
-@endphp
-<section class="sheet card" aria-labelledby="order-form-customer-title" data-panel="customer">
+     payment methods apply; it comes with the customer and is shown, not chosen. --}}
+<section class="sheet" aria-labelledby="order-form-customer-title" data-panel="customer">
     <div class="sheet__head"><h2 class="sheet__title" id="order-form-customer-title">Customer</h2></div>
     <div class="stack">
         <input type="hidden" name="customer_id" :value="customerId">
@@ -53,7 +46,7 @@
             <x-ui.button variant="ghost" size="row" icon="plus" class="ocustomer__new" x-on:click="isNewCustomer = true">New customer</x-ui.button>
         </div>
 
-        <div class="stack" x-show="customerId || isNewCustomer">
+        <div class="grid grid--2" x-show="customerId || isNewCustomer">
             <x-ui.field for="f-first-name" label="First name" required :error="$errors->first('first_name') ?: null" error-id="f-first-name-error">
                 <input class="input" type="text" id="f-first-name" name="first_name" required maxlength="255" x-model="customerFirstName" autocomplete="off">
             </x-ui.field>
@@ -71,53 +64,5 @@
                 <p class="note" x-text="customerGroupName"></p>
             </div>
         </div>
-    </div>
-</section>
-
-@include('admin.sales.orders.form.addresses')
-
-<section class="sheet card" aria-labelledby="order-form-payment-title" data-panel="payment">
-    <div class="sheet__head"><h2 class="sheet__title" id="order-form-payment-title">Payment method</h2></div>
-    <input type="hidden" name="payment_method" :value="paymentMethod === 'custom' ? paymentMethodCustom : paymentMethod">
-    <div class="stack">
-        <x-ui.field for="f-payment-method" label="Payment method" :error="$errors->first('payment_method') ?: null" error-id="f-payment-method-error">
-            <p class="note oload" x-show="loadingPayments"><x-ui.icon name="loader" class="icon oload__spin" />Loading</p>
-            <select class="select" id="f-payment-method" x-show="!loadingPayments" x-model="paymentMethod">
-                <option value="">Choose a method</option>
-                <template x-for="pm in availablePaymentMethods" :key="pm.key">
-                    <option :value="pm.key" x-text="pm.name"></option>
-                </template>
-                <option value="custom">Other (type it below)</option>
-            </select>
-        </x-ui.field>
-        <input class="input" type="text" x-show="paymentMethod === 'custom'" x-model="paymentMethodCustom" placeholder="Payment method" aria-label="Other payment method" autocomplete="off">
-    </div>
-</section>
-
-<section class="sheet card" aria-labelledby="order-form-status-title" data-panel="status">
-    <div class="sheet__head"><h2 class="sheet__title" id="order-form-status-title">Status</h2></div>
-    <div class="stack">
-        <x-ui.field for="f-order-status" label="Status" required :error="$errors->first('order_status_id') ?: null" error-id="f-order-status-error">
-            <select class="select" id="f-order-status" name="order_status_id" required>
-                @foreach ($statuses as $status)
-                    <option value="{{ $status->id }}" @selected($statusValue === (string) $status->id)>{{ $status->name }}</option>
-                @endforeach
-            </select>
-        </x-ui.field>
-        <x-ui.field for="f-comment" label="Customer note" :error="$errors->first('comment') ?: null" error-id="f-comment-error">
-            <textarea class="input textarea" id="f-comment" name="comment" rows="3">{{ old('comment', $order?->comment) }}</textarea>
-        </x-ui.field>
-        @if ($creating)
-            <div class="checks">
-                <label class="checkline">
-                    <input class="check" type="checkbox" name="notify_customer" value="1">
-                    <span>Email the customer the order confirmation</span>
-                </label>
-                <label class="checkline">
-                    <input class="check" type="checkbox" name="notify_admin" value="1">
-                    <span>Email the store the new order notice</span>
-                </label>
-            </div>
-        @endif
     </div>
 </section>

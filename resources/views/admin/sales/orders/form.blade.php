@@ -150,14 +150,12 @@
         @endunless
         <input type="hidden" name="store_id" value="1">
 
-        <div class="pform pform--record pform--main-first pform--order" x-data="orderForm()">
-            <div class="pform__main">
-                @include('admin.sales.orders.form.lines')
-                @include('admin.sales.orders.form.totals')
-            </div>
-            <aside class="pform__side" aria-label="Order details">
-                @include('admin.sales.orders.form.side')
-            </aside>
+        <div x-data="orderForm()">
+            @include('admin.sales.orders.form.customer')
+            @include('admin.sales.orders.form.addresses')
+            @include('admin.sales.orders.form.lines')
+            @include('admin.sales.orders.form.totals')
+            @include('admin.sales.orders.form.payment')
         </div>
     </form>
 </x-admin.page>
