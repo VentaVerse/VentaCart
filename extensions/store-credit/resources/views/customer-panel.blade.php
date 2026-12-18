@@ -1,6 +1,6 @@
 {{-- The customer's store credit on the customer page, while this extension is on: the balance, a
-     form to grant or take credit (for an admin who may change customers), and the latest entries
-     with a link to the full ledger. Its own form, beside the page's, so applying credit never
+     form to grant or take credit (shown to every reader; applying it without Read/Write on
+     customers is refused), and the latest entries with a link to the full ledger. Its own form, beside the page's, so applying credit never
      saves or discards the customer's details. --}}
 @php
     $creditBalance = \Extensions\StoreCredit\CreditService::balance($customer->id);
@@ -9,7 +9,7 @@
         ->latest('created_at')->latest('id')
         ->limit(10)
         ->get();
-    $mayAdjust = ($mayEdit ?? false) && Route::has('admin.store-credit.adjust');
+    $mayAdjust = Route::has('admin.store-credit.adjust');
 @endphp
 <section class="sheet" aria-labelledby="customer-credit-title" data-store-credit>
     <div class="sheet__head">

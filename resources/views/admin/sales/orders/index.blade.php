@@ -1,7 +1,8 @@
 {{-- The order list: search, the status filter, the table with each row's menu, and the pager.
      Shows no email or telephone. Under each order number sits where the order came from: the
-     storefront, or Manual for an order staff added here. Edit and Delete show only to an admin
-     who may use them, and Delete asks first through the kit's confirm. --}}
+     storefront, or Manual for an order staff added here. New order, Edit and Delete show to every
+     reader (a change without Read/Write is refused), and Delete asks first through the kit's
+     confirm. --}}
 @php
     $list = route('admin.orders.index');
     $status = (string) request('order_status_id', '');
@@ -9,17 +10,12 @@
     $total = $orders->total();
     $firstUse = $total === 0 && ! $filtered;
     $line = $filtered || $total === 0 ? null : ($total === 1 ? '1 order.' : number_format($total).' orders.');
-    $mayCreate = \Illuminate\Support\Facades\Gate::allows('orders.edit');
-    $mayEdit = \Illuminate\Support\Facades\Gate::allows('orders.edit');
-    $mayDelete = \Illuminate\Support\Facades\Gate::allows('orders.edit');
     $tones = \App\Support\OrderStatusTone::class;
 @endphp
 <x-admin.page title="Orders" :line="$line" :styles="['resources/css/pages/orders.css']">
-    @if ($mayCreate)
-        <x-slot:actions>
-            <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create')">New order</x-ui.button>
-        </x-slot:actions>
-    @endif
+    <x-slot:actions>
+        <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create')">New order</x-ui.button>
+    </x-slot:actions>
 
     @unless ($firstUse)
         <div class="ltools">
@@ -57,7 +53,7 @@
             <x-ui.empty icon="receipt" title="No orders" :line="$filtered ? 'Nothing matches these filters.' : null">
                 @if ($filtered)
                     <x-ui.button :href="$list">Clear filters</x-ui.button>
-                @elseif ($mayCreate)
+                @else
                     <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create')">New order</x-ui.button>
                 @endif
             </x-ui.empty>
@@ -95,20 +91,16 @@
                     <td class="col-menu">
                         <x-ui.row-menu :label="'Actions for order #'.$id" :id="'order-menu-'.$id">
                             <x-ui.menu-item icon="eye" :href="$view">View</x-ui.menu-item>
-                            @if ($mayEdit)
-                                <x-ui.menu-item icon="pencil" :href="route('admin.orders.edit', $order)">Edit</x-ui.menu-item>
-                            @endif
-                            @if ($mayDelete)
-                                <hr class="menu__sep">
-                                <form method="POST" action="{{ route('admin.orders.destroy', $order) }}">
-                                    @csrf
-                                    @method('DELETE')
-                                    <x-ui.menu-item icon="trash" type="submit" danger
-                                        :data-confirm="'Delete order #'.$id.'?'"
-                                        data-confirm-text="Its history goes with it. This cannot be undone."
-                                        data-confirm-label="Delete">Delete</x-ui.menu-item>
-                                </form>
-                            @endif
+                            <x-ui.menu-item icon="pencil" :href="route('admin.orders.edit', $order)">Edit</x-ui.menu-item>
+                            <hr class="menu__sep">
+                            <form method="POST" action="{{ route('admin.orders.destroy', $order) }}">
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.menu-item icon="trash" type="submit" danger
+                                    :data-confirm="'Delete order #'.$id.'?'"
+                                    data-confirm-text="Its history goes with it. This cannot be undone."
+                                    data-confirm-label="Delete">Delete</x-ui.menu-item>
+                            </form>
                         </x-ui.row-menu>
                     </td>
                 </tr>

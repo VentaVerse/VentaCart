@@ -150,7 +150,7 @@ class OrderListTest extends TestCase
         $this->assertStringNotContainsString('onclick', $html);
     }
 
-    public function test_an_admin_who_may_only_view_orders_gets_no_new_edit_or_delete(): void
+    public function test_a_reader_sees_new_edit_and_delete_and_the_delete_is_refused(): void
     {
         $order = $this->order();
         $this->actingWith(['orders.view']);
@@ -158,9 +158,14 @@ class OrderListTest extends TestCase
         $html = $this->get(route('admin.orders.index'))->assertOk()->getContent();
 
         $this->assertStringContainsString('<tr data-order="' . $order->id . '">', $html);
-        $this->assertStringNotContainsString('New order', $html);
-        $this->assertStringNotContainsString(route('admin.orders.edit', $order), $html);
-        $this->assertStringNotContainsString('Delete order #', $html);
+        $this->assertStringContainsString('New order', $html);
+        $this->assertStringContainsString(route('admin.orders.edit', $order), $html);
+        $this->assertStringContainsString('Delete order #', $html);
+
+        $this->get(route('admin.orders.create'))->assertOk();
+        $this->from(route('admin.orders.index'))->delete(route('admin.orders.destroy', $order))
+            ->assertRedirect(route('admin.orders.index'))->assertRefused();
+        $this->assertNotNull($order->fresh());
     }
 
     public function test_the_search_finds_by_number_name_email_and_tracking(): void
@@ -271,19 +276,28 @@ class OrderListTest extends TestCase
             . preg_quote(route('admin.orders.review.clear', $order), '/') . '"/s', $html);
     }
 
-    public function test_an_admin_who_may_only_view_orders_sees_the_status_but_cannot_change_it(): void
+    public function test_a_reader_sees_the_status_form_and_a_change_is_refused_with_what_was_typed(): void
     {
         $order = $this->order(['order_status_name' => 'Pending']);
         OrderHistory::create(['order_id' => $order->id, 'order_status_id' => $this->pending->id]);
         $this->actingWith(['orders.view']);
+        $page = route('admin.orders.show', $order);
 
-        $html = $this->get(route('admin.orders.show', $order))->assertOk()->getContent();
+        $html = $this->get($page)->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('/<span class="badge badge--warn" data-status-now(="data-status-now")?>Pending<\/span>/', $html);
-        $this->assertStringNotContainsString('data-status-form', $html);
-        $this->assertStringNotContainsString(route('admin.orders.edit', $order), $html);
-        $this->assertStringNotContainsString('Delete this history entry', $html);
-        $this->assertStringNotContainsString('Delete order #', $html);
+        $this->assertStringContainsString('data-status-form', $html);
+        $this->assertStringContainsString(route('admin.orders.edit', $order), $html);
+        $this->assertStringContainsString('Delete this history entry', $html);
+        $this->assertStringContainsString('Delete order #', $html);
+
+        $this->from($page)->post(route('admin.orders.history.store', $order), [
+            'order_status_id' => $this->pending->id,
+            'comment' => 'Packed by Juan Dela Cruz',
+        ])->assertRedirect($page)->assertRefused()->assertSessionHasInput('comment', 'Packed by Juan Dela Cruz');
+        $this->assertSame(1, OrderHistory::where('order_id', $order->id)->count());
+
+        $this->get($page)->assertOk()->assertSee('Packed by Juan Dela Cruz')->assertSee("You don't have permission to change this.");
     }
 
     public function test_the_order_form_shows_no_cost_and_its_notices_only_on_create(): void

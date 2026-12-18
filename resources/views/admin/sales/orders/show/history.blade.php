@@ -13,16 +13,14 @@
                         <strong>{{ $history->order_status_name ?? 'No status' }}</strong>
                         @if ($history->notify_customer)<x-ui.badge data-told>Told</x-ui.badge>@endif
                         <span class="mono hist__date">{{ $history->created_at?->format('Y-m-d H:i') }}</span>
-                        @if ($mayEdit)
-                            <form method="POST" action="{{ route('admin.orders.history.destroy', [$order, $history->id]) }}" class="hist__del">
-                                @csrf
-                                @method('DELETE')
-                                <x-ui.button variant="ghost" size="row" icon="trash" type="submit" label="Delete this history entry"
-                                    data-confirm="Delete this history entry?"
-                                    data-confirm-text="This removes the status change from the order's history. This cannot be undone."
-                                    data-confirm-label="Delete" />
-                            </form>
-                        @endif
+                        <form method="POST" action="{{ route('admin.orders.history.destroy', [$order, $history->id]) }}" class="hist__del">
+                            @csrf
+                            @method('DELETE')
+                            <x-ui.button variant="ghost" size="row" icon="trash" type="submit" label="Delete this history entry"
+                                data-confirm="Delete this history entry?"
+                                data-confirm-text="This removes the status change from the order's history. This cannot be undone."
+                                data-confirm-label="Delete" />
+                        </form>
                     </div>
                     @if ($history->comment)<p class="prewrap hist__note">{{ strip_tags($history->comment) }}</p>@endif
                     @if ($history->created_by_name)<span class="note">by {{ $history->created_by_name }}</span>@endif

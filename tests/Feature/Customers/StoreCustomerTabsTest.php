@@ -70,4 +70,22 @@ class StoreCustomerTabsTest extends TestCase
             ->assertSee('data-store-credit', false)
             ->assertSee('action="'.route('admin.store-credit.adjust').'"', false);
     }
+
+    public function test_a_customer_reader_sees_the_store_credit_form_and_applying_it_is_refused(): void
+    {
+        $customer = $this->customer();
+        app(ExtensionManager::class)->install('store-credit');
+        app(ExtensionManager::class)->bootEnabled();
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->actingAs(User::factory()->role('staff')->create());
+        $page = route('admin.customers.edit', $customer);
+
+        $this->get($page)->assertOk()
+            ->assertSee('data-store-credit', false)
+            ->assertSee('action="'.route('admin.store-credit.adjust').'"', false);
+
+        $this->from($page)->post(route('admin.store-credit.adjust'), [
+            'customer_id' => $customer->getKey(), 'description' => 'Goodwill', 'amount' => '50',
+        ])->assertRedirect($page)->assertRefused();
+    }
 }

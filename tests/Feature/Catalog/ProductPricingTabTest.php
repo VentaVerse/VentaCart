@@ -59,15 +59,15 @@ class ProductPricingTabTest extends TestCase
         return $row + ['customer_group_id' => '', 'min_quantity' => '1', 'price_type' => 'fixed', 'value' => '900'];
     }
 
-    public function test_a_viewer_sees_the_tab_read_only(): void
+    public function test_a_reader_sees_the_tab_as_fields(): void
     {
         ProductDiscount::create(['product_id' => $this->product->id, 'min_quantity' => 1, 'price_type' => 'fixed', 'value' => 900]);
 
         $html = $this->actingAs(PricingUser::with([]))->get(route('admin.products.edit', $this->product))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<fieldset class="pform-lock"\s+disabled/', $html);
-        $this->assertStringContainsString('Read only', $html);
-        $this->assertStringNotContainsString('name="_pricing"', $html);
+        // Read shows every control; the save is refused (below).
+        $this->assertDoesNotMatchRegularExpression('/<fieldset class="pform-lock"\s+disabled/', $html);
+        $this->assertStringContainsString('name="_pricing"', $html);
     }
 
     public function test_a_post_from_an_admin_who_may_not_edit_is_refused_whole(): void
@@ -75,7 +75,7 @@ class ProductPricingTabTest extends TestCase
         $viewer = PricingUser::with([]);
 
         // The route asks products.edit before the page's own check does.
-        $this->save(['discounts' => [$this->discountRow()]], $viewer)->assertForbidden();
+        $this->save(['discounts' => [$this->discountRow()]], $viewer)->assertRefused();
 
         $this->assertSame(0, ProductDiscount::count());
     }

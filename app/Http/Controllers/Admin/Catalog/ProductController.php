@@ -431,13 +431,14 @@ class ProductController extends Controller
 
     /**
      * What the Specials & Discounts tab draws: its rows (as posted when the form came back, else
-     * as stored), whether this admin may change them, and the currency symbol.
+     * as stored), whether its fields can be changed, and the currency symbol. Every reader sees
+     * them as fields; a save without Read/Write on products is refused.
      *
      * @return array{pricing: array<string, mixed>, pricingEditable: bool, pricingCameBack: bool, pricingSymbol: string}
      */
     private function pricingView(?Product $product): array
     {
-        $editable = PricingForm::mayEdit(request()->user(), $product === null);
+        $editable = request()->user() !== null;
         $cameBack = session()->hasOldInput();
 
         return [

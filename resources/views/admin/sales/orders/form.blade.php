@@ -115,18 +115,16 @@
     <x-slot:actions>
         @unless ($creating)
             <x-ui.button icon="eye" :href="route('admin.orders.show', $order)">View order</x-ui.button>
-            @can('orders.edit')
-                <x-ui.row-menu :label="'More actions for order #'.$order->id" id="order-more">
-                    <form method="POST" action="{{ route('admin.orders.destroy', $order) }}">
-                        @csrf
-                        @method('DELETE')
-                        <x-ui.menu-item icon="trash" type="submit" danger
-                            :data-confirm="'Delete order #'.$order->id.'?'"
-                            data-confirm-text="Its history goes with it. This cannot be undone."
-                            data-confirm-label="Delete">Delete</x-ui.menu-item>
-                    </form>
-                </x-ui.row-menu>
-            @endcan
+            <x-ui.row-menu :label="'More actions for order #'.$order->id" id="order-more">
+                <form method="POST" action="{{ route('admin.orders.destroy', $order) }}">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.menu-item icon="trash" type="submit" danger
+                        :data-confirm="'Delete order #'.$order->id.'?'"
+                        data-confirm-text="Its history goes with it. This cannot be undone."
+                        data-confirm-label="Delete">Delete</x-ui.menu-item>
+                </form>
+            </x-ui.row-menu>
         @endunless
         <x-ui.save-actions :form="$formId" :save-label="$saveLabel" />
     </x-slot:actions>
