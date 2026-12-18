@@ -75,8 +75,11 @@ return [
         // Customers
         'admin.customers.*' => 'customers',
         'admin.customers.impersonate' => 'customers.impersonate',
-        // The address page and doors change the customer, whatever the method.
+        // Saving, making default and removing an address change the customer, so they need edit.
         'admin.customers.addresses.*' => 'customers.edit',
+        // The address forms open for anyone who may view customers; saving them still needs edit.
+        'admin.customers.addresses.create' => 'customers.view',
+        'admin.customers.addresses.edit' => 'customers.view',
         'admin.customer-groups.*' => 'customer-groups',
         'admin.store-credit.*' => 'customers',
 
