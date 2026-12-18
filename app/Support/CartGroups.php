@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Core checks the grouper's answer before any theme sees it: every line is
  * in exactly one group, keys are well formed and unique, text is plain and
- * capped, links are safe. A grouper that fails or answers nonsense gives
+ * capped, links and pictures are safe. A grouper that fails or answers nonsense gives
  * the plain cart. A group's shipping is information for the shopper; what
  * the order costs is still worked out by core's checkout.
  */
@@ -66,7 +66,7 @@ final class CartGroups
      * grouper, a grouper that failed, or no lines.
      *
      * @param  Collection<int, \App\Models\CartItem>  $items
-     * @return list<array{key: string, label: string, url: ?string, lines: list<int>, shipping: ?array{label: string, amount: ?float, note: ?string}}>|null
+     * @return list<array{key: string, label: string, url: ?string, image: ?string, lines: list<int>, shipping: ?array{label: string, amount: ?float, note: ?string}}>|null
      */
     public static function for(Collection $items): ?array
     {
@@ -101,7 +101,7 @@ final class CartGroups
     /**
      * @param  array<mixed>  $answer  what the grouper returned
      * @param  list<int>  $lineIds  the cart's lines, in cart order
-     * @return list<array{key: string, label: string, url: ?string, lines: list<int>, shipping: ?array{label: string, amount: ?float, note: ?string}}>
+     * @return list<array{key: string, label: string, url: ?string, image: ?string, lines: list<int>, shipping: ?array{label: string, amount: ?float, note: ?string}}>
      */
     public static function clean(array $answer, array $lineIds): array
     {
@@ -143,6 +143,7 @@ final class CartGroups
                 'key' => $key,
                 'label' => trim(SafeInput::text($group['label'] ?? '', 80)),
                 'url' => $url !== '' ? $url : null,
+                'image' => self::image($group['image'] ?? null),
                 'lines' => $lines,
                 'shipping' => self::shipping($group['shipping'] ?? null),
             ];
@@ -152,10 +153,25 @@ final class CartGroups
         // under (and as if part of) the last named group.
         $rest = array_values(array_filter($lineIds, fn (int $id) => ! isset($placed[$id])));
         if ($rest !== []) {
-            array_unshift($groups, ['key' => self::REST, 'label' => '', 'url' => null, 'lines' => $rest, 'shipping' => null]);
+            array_unshift($groups, ['key' => self::REST, 'label' => '', 'url' => null, 'image' => null, 'lines' => $rest, 'shipping' => null]);
         }
 
         return $groups;
+    }
+
+    /**
+     * A small picture for the group's header (a seller's logo, say): an
+     * http(s) address or a path from the site's root, else null. Nothing
+     * else belongs in an img src.
+     */
+    private static function image(mixed $image): ?string
+    {
+        $image = SafeInput::link($image);
+        if (preg_match('#^(https?://|/(?!/))#i', $image) !== 1) {
+            return null;
+        }
+
+        return $image;
     }
 
     /** @return array{label: string, amount: ?float, note: ?string}|null */

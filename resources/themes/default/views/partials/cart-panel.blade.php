@@ -33,6 +33,7 @@
                         <section class="cart-panel-group" :aria-label="groupTitle(group) || 'Items'">
                             <template x-if="groupTitle(group)">
                                 <h3 class="cart-panel-group-title">
+                                    <template x-if="group.image"><img class="cart-panel-group-logo" :src="group.image" alt="" x-on:error="$el.hidden = true" width="28" height="28" loading="lazy"></template>
                                     <template x-if="group.url"><a :href="group.url" x-text="groupTitle(group)"></a></template>
                                     <template x-if="!group.url"><span x-text="groupTitle(group)"></span></template>
                                 </h3>

@@ -14,7 +14,7 @@ interface CartLineGrouper
 {
     /**
      * @param  Collection<int, \App\Models\CartItem>  $items  the cart's lines, as the cart page loaded them
-     * @return list<array{key: string, label: string, url?: ?string, lines: list<int>, shipping?: ?array{label: string, amount: int|float|null, note?: ?string}}>
+     * @return list<array{key: string, label: string, url?: ?string, image?: ?string, lines: list<int>, shipping?: ?array{label: string, amount: int|float|null, note?: ?string}}>
      */
     public function group(Collection $items): array;
 }

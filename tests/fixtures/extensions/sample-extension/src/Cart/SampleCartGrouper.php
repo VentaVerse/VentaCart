@@ -19,6 +19,7 @@ class SampleCartGrouper implements CartLineGrouper
             'key' => 'demo-store',
             'label' => 'Demo Store',
             'url' => 'https://example.com/shops/demo-store',
+            'image' => 'https://example.com/shops/demo-store/logo.png',
             'lines' => $demo->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
             'shipping' => ['label' => 'Shipping from this shop', 'amount' => 120, 'note' => 'Ships in 2 days'],
         ]];

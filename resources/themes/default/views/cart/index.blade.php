@@ -44,6 +44,7 @@
                                                 <span class="sr" x-text="'Select ' + groupTitle(group)"></span>
                                             </label>
                                         </template>
+                                        <template x-if="group.image"><img class="cart-group-logo" :src="group.image" alt="" x-on:error="$el.hidden = true" width="32" height="32" loading="lazy"></template>
                                         <template x-if="group.url"><a :href="group.url" x-text="groupTitle(group)"></a></template>
                                         <template x-if="!group.url"><span x-text="groupTitle(group)"></span></template>
                                     </h2>

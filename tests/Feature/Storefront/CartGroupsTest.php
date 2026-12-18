@@ -64,9 +64,10 @@ class CartGroupsTest extends TestCase
         [$mug, $plain, $cup] = $this->fillCart();
 
         $this->getJson(route('cart.mini'))->assertOk()->assertJsonPath('groups', [
-            ['key' => 'other', 'label' => '', 'url' => null, 'lines' => [$plain], 'shipping' => null],
+            ['key' => 'other', 'label' => '', 'url' => null, 'image' => null, 'lines' => [$plain], 'shipping' => null],
             [
                 'key' => 'demo-store', 'label' => 'Demo Store', 'url' => 'https://example.com/shops/demo-store',
+                'image' => 'https://example.com/shops/demo-store/logo.png',
                 'lines' => [$mug, $cup],
                 // JSON writes 120.0 as 120.
                 'shipping' => ['label' => 'Shipping from this shop', 'amount' => 120, 'note' => 'Ships in 2 days'],
@@ -85,6 +86,17 @@ class CartGroupsTest extends TestCase
         $this->getJson(route('cart.mini'))->assertJsonPath('groups', null);
     }
 
+    public function test_a_group_picture_is_an_address_a_page_can_load_or_nothing(): void
+    {
+        $image = fn (mixed $value) => CartGroups::clean([['key' => 'shop-1', 'label' => 'Demo Store', 'image' => $value, 'lines' => [1]]], [1])[0]['image'];
+
+        $this->assertSame('https://example.com/logo.png', $image('https://example.com/logo.png'));
+        $this->assertSame('/storage/shops/logo.png', $image(' /storage/shops/logo.png '));
+        foreach (['javascript:alert(1)', 'data:image/png;base64,AAAA', '//example.com/logo.png', 'shops/logo.png', 'mailto:juan@example.com', '#top', '/logo.png" onerror="x', '', null, 12, ['x']] as $refused) {
+            $this->assertNull($image($refused));
+        }
+    }
+
     public function test_the_answer_is_checked(): void
     {
         $groups = CartGroups::clean([
@@ -98,8 +110,8 @@ class CartGroupsTest extends TestCase
         ], [1, 2, 3]);
 
         $this->assertSame([
-            ['key' => 'other', 'label' => '', 'url' => null, 'lines' => [2], 'shipping' => null],
-            ['key' => 'shop-1', 'label' => 'Demo  Store', 'url' => null, 'lines' => [1, 3],
+            ['key' => 'other', 'label' => '', 'url' => null, 'image' => null, 'lines' => [2], 'shipping' => null],
+            ['key' => 'shop-1', 'label' => 'Demo  Store', 'url' => null, 'image' => null, 'lines' => [1, 3],
                 'shipping' => ['label' => 'Ships', 'amount' => null, 'note' => str_repeat('n', 160)]],
         ], $groups);
     }
