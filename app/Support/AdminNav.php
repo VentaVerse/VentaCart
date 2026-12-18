@@ -16,7 +16,10 @@ class AdminNav
      * entry names its 'group' (an EXISTING group label; extensions never
      * create groups, the menu-discipline rule) and optionally 'after'
      * (the item key to sit behind). Core wins key collisions; entries
-     * for unknown groups are dropped. Deliberately NOT memoized: the
+     * for unknown groups are dropped. Installed themes may declare entries
+     * the same way (theme.json "admin_nav"). An entry marked 'optional' is
+     * left out until the store owner switches it on (AdminMenuSwitch).
+     * Deliberately NOT memoized: the
      * manager's own caches make this cheap, and a memo would go stale
      * across test cases and lifecycle flips.
      */
@@ -36,6 +39,10 @@ class AdminNav
             unset($entry['group'], $entry['after']);
 
             if (! isset($entry['key'], $entry['label'], $entry['route'])) {
+                continue;
+            }
+
+            if (($entry['optional'] ?? false) === true && ! AdminMenuSwitch::shown((string) $entry['key'])) {
                 continue;
             }
 
@@ -118,7 +125,6 @@ class AdminNav
             ->all();
     }
 
-
     /**
      * Whether a nav item's page would open for this user. Asks the same map
      * the route middleware enforces (App\Support\AdminPermissions), so a
@@ -193,7 +199,7 @@ class AdminNav
             return true;
         }
 
-        return ($settings[$declared['group'] . '.' . $declared['key']] ?? null) !== '0';
+        return ($settings[$declared['group'].'.'.$declared['key']] ?? null) !== '0';
     }
 
     /**
@@ -210,7 +216,7 @@ class AdminNav
             foreach ($group['items'] as $item) {
                 $setting = $item['enabled_setting'] ?? null;
                 if (is_array($setting) && isset($setting['group'], $setting['key'])) {
-                    $declared[$setting['group'] . '.' . $setting['key']] = $setting;
+                    $declared[$setting['group'].'.'.$setting['key']] = $setting;
                 }
             }
         }
@@ -239,7 +245,7 @@ class AdminNav
         }
 
         return $rows
-            ->mapWithKeys(fn (Setting $row) => [$row->group . '.' . $row->key => $row->value])
+            ->mapWithKeys(fn (Setting $row) => [$row->group.'.'.$row->key => $row->value])
             ->all();
     }
 
@@ -361,7 +367,7 @@ class AdminNav
             return null;
         }
 
-        $current = '/' . implode('/', $segments) . '/';
+        $current = '/'.implode('/', $segments).'/';
         $best = null;
         $bestLength = -1;
 
@@ -370,16 +376,22 @@ class AdminNav
                 continue;
             }
             foreach ($group['items'] as $item) {
-                if (($item['extension'] ?? null) !== $segments[1]) {
+                $ofTheme = isset($item['theme']);
+                if (! $ofTheme && ($item['extension'] ?? null) !== $segments[1]) {
                     continue;
                 }
                 $length = 0;
                 try {
-                    $own = '/' . implode('/', Breadcrumbs::segments((string) parse_url(route($item['route']), PHP_URL_PATH))) . '/';
+                    $own = '/'.implode('/', Breadcrumbs::segments((string) parse_url(route($item['route']), PHP_URL_PATH))).'/';
                     $length = str_starts_with($current, $own) ? strlen($own) : 0;
                 } catch (\Throwable) {
                     // A route that is not registered (extension switched off)
                     // still names its group; it just cannot win on address.
+                }
+                // A theme's entry claims only the pages under its own address
+                // (its editor), wherever the theme put its routes.
+                if ($ofTheme && $length === 0) {
+                    continue;
                 }
                 // An entry core itself puts outside every group (Themes)
                 // claims the pages under its own address; an extension's
@@ -420,7 +432,7 @@ class AdminNav
                     continue;
                 }
                 if (($item['extension'] ?? null) === $extension) {
-                    return $group['label'] === null ? $item['label'] : $group['label'] . ' > ' . $item['label'];
+                    return $group['label'] === null ? $item['label'] : $group['label'].' > '.$item['label'];
                 }
             }
         }

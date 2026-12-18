@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\ExtensionManager;
 use App\Services\ThemeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\UsesSampleTheme;
 use Tests\TestCase;
 
 /**
@@ -20,6 +21,7 @@ use Tests\TestCase;
 class ThemeDirectoryTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSampleTheme;
 
     protected function setUp(): void
     {
@@ -85,6 +87,34 @@ class ThemeDirectoryTest extends TestCase
         $this->assertMatchesRegularExpression('/id="theme-menu-'.preg_quote($slug, '/').'".*?action="'.preg_quote(route('admin.theme.package.uninstall'), '/').'".*?data-confirm="Uninstall /s', $html);
         $this->assertStringNotContainsString('v-head', $html);
         $this->assertStringNotContainsString('confirm(', $html);
+    }
+
+    /**
+     * A theme that is installed but not live can be edited before it goes
+     * live: Edit is a button in its row, beside the main "Use this theme",
+     * not hidden in the row menu.
+     */
+    public function test_an_installed_theme_that_is_not_live_has_an_edit_button(): void
+    {
+        $this->installSampleTheme();
+        $editor = route('admin.dashboard');
+
+        $html = $this->get(route('admin.theme.index'))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<tr data-theme="'.$this->sampleTheme.'".*?<\/tr>/s', $html, $row));
+
+        $this->assertMatchesRegularExpression('/<a href="'.preg_quote($editor, '/').'"[^>]*data-theme-edit[^>]*>.*?Edit\s*<\/a>.*?data-theme-main="activate"/s', $row[0]);
+        $this->assertDoesNotMatchRegularExpression('/id="theme-menu-'.$this->sampleTheme.'".*?href="'.preg_quote($editor, '/').'"/s', $row[0]);
+
+        // Once live, Edit is the row's main action and the extra button goes.
+        app(ThemeService::class)->activateTheme($this->sampleTheme);
+        app(ThemeService::class)->clearCache();
+        $this->withoutVite();
+
+        $html = $this->get(route('admin.theme.index'))->assertOk()->getContent();
+        preg_match('/<tr data-theme="'.$this->sampleTheme.'".*?<\/tr>/s', $html, $row);
+        $this->assertMatchesRegularExpression('/href="'.preg_quote($editor, '/').'"[^>]*data-theme-main="edit"/s', $row[0]);
+        $this->assertStringNotContainsString('data-theme-edit', $row[0]);
+        $this->assertStringNotContainsString('data-theme-main="activate"', $row[0]);
     }
 
     public function test_the_upload_page_is_a_kit_page(): void

@@ -1,7 +1,9 @@
 {{-- The Themes list: every theme package on disk, the live one marked. Each with its name, its
      state (Live, Installed, Not installed, Update available, with what an update means), its
-     version, one main action (Update, Install, Edit for the live theme, or Use this theme) and
-     its row menu (Edit, and Uninstall behind the kit's confirm). Upload a theme sits in the
+     version, one main action (Update, Install, Edit for the live theme, or Use this theme, with
+     Edit beside it for an installed theme that has an editor, so a theme can be edited before
+     it goes live) and its row menu (the theme's further pages, and Uninstall behind the kit's
+     confirm). Upload a theme sits in the
      header for a super admin. On a phone each theme is a card. --}}
 @php
     $mayUpload = auth()->user()?->isSuperAdmin() && \Illuminate\Support\Facades\Route::has('admin.extensions.upload');
@@ -70,6 +72,9 @@
                     <td data-label="Version"><span class="mono">{{ $version }}</span></td>
                     <td class="col-acts" data-label="">
                         <div class="ex-acts">
+                            @if ($editor && $installed && ! $isLive)
+                                <x-ui.button variant="ghost" size="row" icon="pencil" :href="$editor" data-theme-edit>Edit</x-ui.button>
+                            @endif
                             @if ($update)
                                 <form method="POST" action="{{ route('admin.theme.package.install') }}">
                                     @csrf
@@ -96,13 +101,10 @@
 
                             @if ($installed)
                                 <x-ui.row-menu :label="'More for '.$meta['name']" :id="'theme-menu-'.$slug">
-                                    @if ($editor && ! $isLive)
-                                        <x-ui.menu-item icon="pencil" :href="$editor">Edit</x-ui.menu-item>
-                                    @endif
                                     @foreach ($links as [$linkLabel, $linkUrl])
                                         <x-ui.menu-item icon="layers" :href="$linkUrl">{{ $linkLabel }}</x-ui.menu-item>
                                     @endforeach
-                                    @if (($editor && ! $isLive) || $links->isNotEmpty())
+                                    @if ($links->isNotEmpty())
                                         <hr class="menu__sep">
                                     @endif
                                     <form method="POST" action="{{ route('admin.theme.package.uninstall') }}">

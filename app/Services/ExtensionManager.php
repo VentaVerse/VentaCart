@@ -65,7 +65,7 @@ class ExtensionManager
         $root = $this->path();
 
         $manifests = File::isDirectory($root)
-            ? collect(File::glob($root . '/*/extension.json'))
+            ? collect(File::glob($root.'/*/extension.json'))
                 ->map(function (string $manifestPath) {
                     $manifest = json_decode(File::get($manifestPath), true);
 
@@ -107,6 +107,8 @@ class ExtensionManager
                     'icon' => 'tags',
                     'path' => dirname($json),
                     'default_enabled' => $slug === ThemeService::bundled(),
+                    // Admin menu entries, the same shape as an extension's.
+                    'admin_nav' => is_array($meta['admin_nav'] ?? null) ? $meta['admin_nav'] : null,
                 ];
             })
             ->filter();
@@ -281,7 +283,7 @@ class ExtensionManager
      */
     protected function hydrateRegistryRows(iterable $rows): Collection
     {
-        $prototype = new Extension();
+        $prototype = new Extension;
 
         return collect($rows)
             ->map(fn ($row) => $prototype->newFromBuilder((array) $row))
@@ -366,11 +368,13 @@ class ExtensionManager
         try {
             return $this->discovered()
                 ->filter(fn (array $m) => is_array($m['admin_nav'] ?? null)
-                    && $this->state($m['name']) === 'enabled')
+                    && $this->contributesNav($m))
                 ->flatMap(fn (array $m) => array_values(array_map(
-                    // Each entry remembers its extension, so the extension's
-                    // own pages light it and trail back to it.
-                    fn (array $entry) => $entry + ['extension' => $m['name']],
+                    // Each entry remembers its package, so the package's own
+                    // pages light it and trail back to it.
+                    fn (array $entry) => $entry + (($m['type'] ?? null) === 'theme' && isset($m['theme'])
+                        ? ['theme' => $m['theme']]
+                        : ['extension' => $m['name']]),
                     array_filter($m['admin_nav'], fn ($entry) => is_array($entry)),
                 )))
                 ->values()
@@ -378,6 +382,23 @@ class ExtensionManager
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * Whether a package's menu entries count: an extension while enabled; a
+     * theme while installed, live or not, including while it awaits an
+     * update (its provider, and so its editor, still boots then).
+     */
+    private function contributesNav(array $manifest): bool
+    {
+        $state = $this->state($manifest['name']);
+
+        if (($manifest['type'] ?? null) === 'theme' && isset($manifest['theme'])) {
+            return in_array($state, ['enabled', 'needs_migration'], true)
+                && (bool) $this->registry()->get($manifest['name'])?->enabled;
+        }
+
+        return $state === 'enabled';
     }
 
     public function state(string $name): string
@@ -421,7 +442,7 @@ class ExtensionManager
 
             if ($problems !== []) {
                 throw new \RuntimeException(
-                    ($manifest['title'] ?? $name) . ' does not keep the theme contract: ' . implode(' ', $problems)
+                    ($manifest['title'] ?? $name).' does not keep the theme contract: '.implode(' ', $problems)
                 );
             }
         }
@@ -599,8 +620,8 @@ class ExtensionManager
     {
         $segments = explode('\\', $providerClass);
         array_pop($segments); // drop the class name itself
-        $namespace = implode('\\', $segments) . '\\';
-        $srcPath = rtrim($extensionPath, '/') . '/src/';
+        $namespace = implode('\\', $segments).'\\';
+        $srcPath = rtrim($extensionPath, '/').'/src/';
 
         spl_autoload_register(function (string $class) use ($namespace, $srcPath) {
             if (! str_starts_with($class, $namespace)) {
@@ -608,7 +629,7 @@ class ExtensionManager
             }
 
             $relative = substr($class, strlen($namespace));
-            $file = $srcPath . str_replace('\\', '/', $relative) . '.php';
+            $file = $srcPath.str_replace('\\', '/', $relative).'.php';
 
             if (is_file($file)) {
                 require $file;
@@ -645,7 +666,7 @@ class ExtensionManager
     public function rollBackMigrationsAfter(int $batch, array $packagePaths): void
     {
         $paths = array_values(array_filter(
-            array_map(fn (string $path) => rtrim($path, '/') . '/database/migrations', $packagePaths),
+            array_map(fn (string $path) => rtrim($path, '/').'/database/migrations', $packagePaths),
             fn (string $path) => File::isDirectory($path),
         ));
 
@@ -670,7 +691,7 @@ class ExtensionManager
 
     protected function runMigrations(string $extensionPath, string $command): void
     {
-        $migrationsPath = rtrim($extensionPath, '/') . '/database/migrations';
+        $migrationsPath = rtrim($extensionPath, '/').'/database/migrations';
 
         if (! File::isDirectory($migrationsPath)) {
             return;

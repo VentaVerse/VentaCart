@@ -89,7 +89,7 @@ Required: `name` and `version`; every theme carries its own version, the bundled
 
 ### 2.1 Colors and fonts
 
-A theme's colors and fonts are its own. It sets them in its stylesheet (as CSS custom properties on `:root` in `css/theme.css`, for example) and loads its fonts itself. Core neither stores nor prints them. A theme that lets the merchant change them does so in an editor of its own (section 2.5), keeping the values in its own storage.
+A theme's colors and fonts are its own. It sets them in its stylesheet (as CSS custom properties on `:root` in `css/theme.css`, for example) and loads its fonts itself. Core neither stores nor prints them. A theme that lets the merchant change them does so in an editor of its own (section 2.4), keeping the values in its own storage.
 
 ### 2.2 Settings
 
@@ -138,6 +138,45 @@ A theme or extension adds its own extras with `DemoContentService::afterProduct(
 A theme that declares `"storage": "own"` keeps its settings and page designs in tables of its own (from its `database/migrations`, named with its own prefix) and only reads core. Switching to it sets `identity.active_theme` and nothing else. Uninstalling it rolls its migrations back, so its tables go with it.
 
 `editor` names the route of the theme's own editor; the Themes page links to it. A theme that brings code of its own (an editor, routes, listeners) names its `provider`; its `src/` is autoloaded at runtime by the extension kernel, not by Composer, and the provider boots whenever the theme is installed, live or not, so it must act only while the theme is live and never write data as it boots. A theme with its own editor, such as Xelga (installed beside core from its own repository), is the worked example of all three.
+
+### 2.5 An entry in the admin menu
+
+An extension (in `extension.json`) and a theme (in `theme.json`) may add entries to the admin side menu with `admin_nav`, a list of entries:
+
+```json
+"admin_nav": [
+  {
+    "group": "Storefront",
+    "after": "themes",
+    "key": "demo",
+    "label": "Demo Theme",
+    "route": "admin.demo.panel.index",
+    "icon": "layers",
+    "permission": null,
+    "keywords": ["demo", "theme editor"],
+    "optional": true
+  }
+]
+```
+
+- `group` names a group the menu already has (Sales, Catalog, Storefront, Marketing and so on); a package never creates a group, and an entry for a group that does not exist is dropped. With no `group`, `after` may name a group's segment (`sales`) to stand on its own directly below that group.
+- `after` is the `key` of the entry to sit behind; otherwise the entry goes last in its group.
+- `key`, `label` and `route` are required. Core's own entries win a key collision, so pick a key of your own (the package's slug). An entry whose route is not registered is left out.
+- `icon` is one of the menu's icon names (`layers`, `monitor`, `modules` and so on; `modules` when left out). `permission`, when set, is a permission the admin must also hold; the route's own permission (see `docs/admin-permissions.md`) is always checked.
+- `keywords` are extra words the command palette finds the entry by.
+
+An extension's entries count while it is enabled. A theme's count while it is installed, live or not, so a theme's editor can be reached before the theme goes live. Pages under the entry's own address (its route and the pages below it) light the entry in the menu and the breadcrumbs.
+
+**Optional entries.** An entry marked `"optional": true` is a second way into a page that is already reachable elsewhere (a theme's editor, which the Themes page opens). The admin otherwise avoids two ways into one page, so an optional entry is off by default, and only the store owner's own "Show in menu" switch turns it on. The package draws that switch on its own settings page and reads and saves it through core:
+
+```php
+use App\Support\AdminMenuSwitch;
+
+AdminMenuSwitch::shown('demo');       // false until switched on
+AdminMenuSwitch::set('demo', true);   // show the entry
+```
+
+Core keeps the switch in its `settings` table, group `admin_menu`, keyed by the entry's `key` (`'1'` shown), because core owns the menu: the value is not part of the theme's own settings, and a theme's export, import or reset must leave it alone. `set()` refuses a key that no installed package declares as an optional entry. A package that may run on an older core without the class checks `class_exists(AdminMenuSwitch::class)` first and leaves the switch out when it is missing. Core never draws a screen for these switches.
 
 ## 3. Page types
 
