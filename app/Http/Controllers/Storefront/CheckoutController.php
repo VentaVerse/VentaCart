@@ -55,9 +55,11 @@ class CheckoutController extends Controller
         // page, its shipping quotes and its coupon all use current prices.
         $subtotal = (float) $items->sum(fn ($item) => $item->price * $item->quantity);
 
-        $shippingMethods = $defaultAddress
-            ? $this->checkoutService->shippingQuotesFor($defaultAddress, $items, $subtotal)
-            : [];
+        $shipping = $defaultAddress
+            ? $this->checkoutService->shippingOptionsFor($defaultAddress, $items, $subtotal)
+            : ['methods' => [], 'message' => null];
+        $shippingMethods = $shipping['methods'];
+        $shippingMessage = $shipping['message'];
 
         $addressData = $defaultAddress ? [
             'state' => $defaultAddress->state,
@@ -101,7 +103,7 @@ class CheckoutController extends Controller
 
         return view('checkout.index', compact(
             'customer', 'items', 'addresses', 'defaultAddress', 'countries',
-            'subtotal', 'shippingMethods', 'paymentMethods',
+            'subtotal', 'shippingMethods', 'shippingMessage', 'paymentMethods',
             'couponCode', 'couponDiscount', 'couponFreeShipping', 'couponError'
         ));
     }
@@ -223,9 +225,9 @@ class CheckoutController extends Controller
         $items = $this->cartService->checkoutItems();
         $subtotal = (float) $items->sum(fn ($item) => $item->price * $item->quantity);
 
-        $quotes = $this->checkoutService->shippingQuotesFor($address, $items, $subtotal);
-
-        return response()->json(['methods' => $quotes]);
+        // methods is empty when nothing can deliver to this address; message then says
+        // why, so the page can stop the shopper before payment.
+        return response()->json($this->checkoutService->shippingOptionsFor($address, $items, $subtotal));
     }
 
     public function hitpayReturn(Request $request)

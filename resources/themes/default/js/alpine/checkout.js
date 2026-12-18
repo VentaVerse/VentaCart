@@ -1,6 +1,6 @@
 // Checkout: address, shipping, payment and review, through core's checkout endpoints.
 export default function register(Alpine) {
-    Alpine.data('checkoutWizard', (addresses, defaultAddressId, items, subtotal, shippingMethods, paymentMethods, countries, customerName = {}) => ({
+    Alpine.data('checkoutWizard', (addresses, defaultAddressId, items, subtotal, shippingMethods, paymentMethods, countries, customerName = {}, shippingMessage = '') => ({
         step: 1,
         addresses,
         items,
@@ -10,7 +10,11 @@ export default function register(Alpine) {
         countries,
         customerName,
         selectedAddressId: defaultAddressId,
-        selectedShipping: shippingMethods[0]?.key || 'flat_rate',
+        // Only a key the server quoted: with no delivery option there is nothing to choose.
+        selectedShipping: shippingMethods[0]?.key || '',
+        // Why there is no delivery option for the chosen address, as the server words it.
+        shippingMessage: shippingMessage || '',
+        shippingAsked: 0,
         selectedPayment: paymentMethods[0]?.key || '',
         differentBilling: false,
         showNewAddressForm: addresses.length === 0,
@@ -82,8 +86,17 @@ export default function register(Alpine) {
             return Math.max(0, this.total - this.creditApplied);
         },
     
+        // An address with no delivery option cannot go on to payment: the order could not be placed.
+        get noDeliveryOption() {
+            return !!this.selectedAddressId && !this.loadingShipping && !this.selectedShippingMethod;
+        },
+
+        get canContinue() {
+            return !!this.selectedAddressId && !this.loadingShipping && !!this.selectedShippingMethod;
+        },
+
         goToStep(n) {
-            if (n === 2 && !this.selectedAddressId) return;
+            if (n === 2 && !this.canContinue) return;
             this.step = n;
             window.scrollTo({ top: 0, behavior: 'smooth' });
         },
@@ -97,9 +110,14 @@ export default function register(Alpine) {
             }
         },
     
+        // Only the latest request counts, so a slow answer for an address the shopper
+        // already left cannot replace the options for the one now chosen.
         async refreshShippingRates() {
             if (!this.selectedAddressId) return;
+            const asked = ++this.shippingAsked;
             this.loadingShipping = true;
+            let methods = [];
+            let message = '';
             try {
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
                 const res = await fetch('/checkout/shipping-rates', {
@@ -111,17 +129,25 @@ export default function register(Alpine) {
                     },
                     body: JSON.stringify({ address_id: this.selectedAddressId })
                 });
-                const data = await res.json();
-                if (data.methods) {
-                    this.shippingMethods = data.methods;
-                    if (data.methods.length > 0) {
-                        this.selectedShipping = data.methods[0].key;
-                    }
+                const data = await res.json().catch(() => ({}));
+                // A refused request (asked too often, say) offers nothing, with the try-again wording below.
+                if (res.ok && Array.isArray(data.methods)) {
+                    methods = data.methods;
+                    message = data.message || '';
                 }
             } catch (e) {
                 console.error('Failed to fetch shipping rates', e);
             }
+            if (asked !== this.shippingAsked) return;
+
+            this.shippingMethods = methods;
+            if (!methods.some((m) => m.key === this.selectedShipping)) {
+                this.selectedShipping = methods[0]?.key || '';
+            }
+            this.shippingMessage = methods.length ? '' : (message || 'We could not get delivery options for this address right now. Please try again in a few minutes.');
             this.loadingShipping = false;
+            // Options can disappear on the payment step (a quantity change, say): back to the address.
+            if (!methods.length && this.step === 2) this.goToStep(1);
         },
     
         openNewAddressForm() {
@@ -373,7 +399,7 @@ export default function register(Alpine) {
     
         submitOrder() {
             // A quantity still being saved could change what the order holds.
-            if (this.placing || this.qtySaving > 0 || !this.selectedAddressId || !this.selectedPayment) return;
+            if (this.placing || this.qtySaving > 0 || !this.canContinue || !this.selectedPayment) return;
             this.showConfirmModal = true;
         },
     

@@ -28,6 +28,12 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
+    /** No shipping method the store offers covers the address and cart. */
+    public const NO_DELIVERY_OPTION = 'No delivery option is available for this address. Check the address, or contact the store for help.';
+
+    /** A rate provider failed, so there may be options once it answers again. */
+    public const DELIVERY_UNREACHABLE = 'We could not get delivery options for this address right now. Please try again in a few minutes.';
+
     private int $storeId;
 
     public function __construct()
@@ -81,13 +87,41 @@ class CheckoutService
      */
     public function shippingQuotesFor(CustomerAddress $address, Collection $items, float $subtotal): array
     {
-        return app(\App\Services\Shipping\ShippingQuoteService::class)->getQuotes([
+        return $this->quoteShipping($address, $items, $subtotal)[0];
+    }
+
+    /**
+     * The delivery options for an address, and what to tell the shopper when there are
+     * none: an outage asks them to try again, otherwise no method the store offers
+     * covers this address and cart. The message is null while there are options.
+     *
+     * @return array{methods: array, message: ?string}
+     */
+    public function shippingOptionsFor(CustomerAddress $address, Collection $items, float $subtotal): array
+    {
+        [$quotes, $failed] = $this->quoteShipping($address, $items, $subtotal);
+
+        return ['methods' => $quotes, 'message' => $quotes === [] ? self::noDeliveryText($failed) : null];
+    }
+
+    private static function noDeliveryText(bool $providerFailed): string
+    {
+        return $providerFailed ? self::DELIVERY_UNREACHABLE : self::NO_DELIVERY_OPTION;
+    }
+
+    /** @return array{0: array, 1: bool} the quotes, and whether a rate provider failed */
+    private function quoteShipping(CustomerAddress $address, Collection $items, float $subtotal): array
+    {
+        $service = app(\App\Services\Shipping\ShippingQuoteService::class);
+        $quotes = $service->getQuotes([
             'province' => $address->state,
             'city' => $address->city,
             'barangay' => $address->barangay,
             'country_id' => $address->country_id ?? null,
             'postcode' => $address->postcode ?? '',
         ], $items, $subtotal);
+
+        return [$quotes, $service->providerFailed()];
     }
 
     /**
@@ -101,11 +135,11 @@ class CheckoutService
      */
     private function resolveShippingQuote(CustomerAddress $address, Collection $items, float $subtotal, string $key): array
     {
-        $quotes = $this->shippingQuotesFor($address, $items, $subtotal);
+        [$quotes, $failed] = $this->quoteShipping($address, $items, $subtotal);
 
         if ($quotes === []) {
             throw ValidationException::withMessages([
-                'shipping_method' => 'We could not get delivery options for this address right now. Please try again in a few minutes.',
+                'shipping_method' => self::noDeliveryText($failed),
             ]);
         }
 

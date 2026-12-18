@@ -13,9 +13,11 @@ use App\Models\PaymentMethodRestriction;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Store;
+use App\Services\CheckoutService;
 use App\Services\ExtensionManager;
 use App\Services\OrderTotals\OrderTotals;
 use App\Services\PaymentManager;
+use App\Services\Shipping\ShippingProviderInterface;
 use App\Services\Shipping\ShippingQuoteService;
 use Extensions\ShippingFlatRate\Models\FlatShippingRate;
 use Extensions\ShippingFree\Models\FreeShippingRule;
@@ -163,19 +165,84 @@ class CheckoutShippingQuoteTest extends TestCase
         $this->assertSame(0, Order::count());
     }
 
-    public function test_no_quotes_at_all_is_refused_with_a_try_again_message(): void
+    public function test_no_delivery_option_for_the_address_is_refused_by_name(): void
     {
-        // Every rate source is quiet: a rate service that cannot be reached
-        // looks exactly like this, and the order waits rather than trusting
-        // a figure from the browser.
+        // No method covers this address: the order waits rather than trusting
+        // a figure from the browser, and the shopper is told what to do.
         $this->standard->update(['is_active' => false]);
 
         $this->place(['shipping_method' => 'flat_rate_' . $this->standard->id, 'shipping_cost' => '150'])
-            ->assertSessionHasErrors([
-                'shipping_method' => 'We could not get delivery options for this address right now. Please try again in a few minutes.',
-            ]);
+            ->assertSessionHasErrors(['shipping_method' => CheckoutService::NO_DELIVERY_OPTION]);
 
         $this->assertSame(0, Order::count());
+        $this->assertSame(1, Cart::sole()->items()->count(), 'The cart is kept for the next try.');
+    }
+
+    public function test_no_delivery_option_is_refused_without_a_method_key_too(): void
+    {
+        $this->standard->update(['is_active' => false]);
+
+        $this->place([])->assertSessionHasErrors('shipping_method');
+
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_a_json_order_with_no_delivery_option_gets_422_on_the_shipping_method_field(): void
+    {
+        $this->standard->update(['is_active' => false]);
+
+        $this->actingAs($this->customer, 'customer')->postJson(route('checkout.place'), [
+            'shipping_address_id' => $this->address->id,
+            'payment_method' => 'cod',
+            'shipping_method' => 'flat_rate_' . $this->standard->id,
+        ])->assertStatus(422)->assertJsonPath('errors.shipping_method.0', CheckoutService::NO_DELIVERY_OPTION);
+
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_a_failing_rate_provider_asks_the_shopper_to_try_again(): void
+    {
+        $this->standard->update(['is_active' => false]);
+        ShippingQuoteService::register(FailingShippingProvider::class, 50);
+
+        $this->place(['shipping_method' => 'flat_rate_' . $this->standard->id])
+            ->assertSessionHasErrors(['shipping_method' => CheckoutService::DELIVERY_UNREACHABLE]);
+
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_shipping_rates_say_why_there_is_no_option(): void
+    {
+        $this->actingAs($this->customer, 'customer')
+            ->postJson(route('checkout.shipping-rates'), ['address_id' => $this->address->id])
+            ->assertOk()
+            ->assertJsonPath('methods.0.key', 'flat_rate_' . $this->standard->id)
+            ->assertJsonPath('message', null);
+
+        $this->standard->update(['is_active' => false]);
+
+        $this->actingAs($this->customer, 'customer')
+            ->postJson(route('checkout.shipping-rates'), ['address_id' => $this->address->id])
+            ->assertOk()
+            ->assertExactJson(['methods' => [], 'message' => CheckoutService::NO_DELIVERY_OPTION]);
+    }
+
+    public function test_the_checkout_page_says_there_is_no_option_and_does_not_guess_one(): void
+    {
+        $this->standard->update(['is_active' => false]);
+
+        $page = $this->actingAs($this->customer, 'customer')->get(route('checkout.index'))->assertOk();
+
+        $this->assertSame([], $page->viewData('shippingMethods'));
+        $this->assertSame(CheckoutService::NO_DELIVERY_OPTION, $page->viewData('shippingMessage'));
+    }
+
+    public function test_the_checkout_page_has_no_message_while_there_are_options(): void
+    {
+        $page = $this->actingAs($this->customer, 'customer')->get(route('checkout.index'))->assertOk();
+
+        $this->assertNull($page->viewData('shippingMessage'));
+        $this->assertSame('flat_rate_' . $this->standard->id, $page->viewData('shippingMethods')[0]['key']);
     }
 
     public function test_the_form_fields_for_name_and_cost_are_gone_from_the_checkout_page(): void
@@ -349,5 +416,34 @@ class CheckoutShippingQuoteTest extends TestCase
         $this->assertSame(1150.0, (float) $order->total);
         Http::assertSent(fn ($request) => ($request['amount'] ?? null) === '1150.00');
         $this->assertSame(1, Cart::sole()->items()->count(), 'The cart waits for the payment to be confirmed.');
+    }
+}
+
+/** A rate provider whose service cannot be reached. */
+class FailingShippingProvider implements ShippingProviderInterface
+{
+    public function getKey(): string
+    {
+        return 'failing';
+    }
+
+    public function getName(): string
+    {
+        return 'Failing Courier';
+    }
+
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
+    public function getRates(array $address, array $dimensions, float $weight, float $subtotal): array
+    {
+        throw new \RuntimeException('The rate service did not answer.');
+    }
+
+    public function buildShippingMeta(string $quoteKey, array $quoteData): ?array
+    {
+        return null;
     }
 }

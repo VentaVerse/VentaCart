@@ -37,7 +37,8 @@
             {{ $shippingMethodsJson }},
             {{ $paymentMethodsData }},
             {{ $countriesJson }},
-            { firstName: {{ json_encode($customer->first_name) }}, lastName: {{ json_encode($customer->last_name) }} }
+            { firstName: {{ json_encode($customer->first_name) }}, lastName: {{ json_encode($customer->last_name) }} },
+            {{ json_encode($shippingMessage ?? '') }}
          )"
          x-init="couponCode = {{ $couponCodeJson }}; couponDiscount = {{ $couponDiscountVal }}; couponFreeShipping = {{ $couponFreeShippingJson }}; creditBalance = {{ (float) ($creditBalance ?? 0) }}">
 
@@ -121,6 +122,11 @@
                                 <span class="text-sm text-[var(--color-text)] font-heading-wide">Add new address</span>
                             </div>
                         </div>
+                    </div>
+
+                    {{-- No delivery option for the chosen address: said here, where the address is chosen --}}
+                    <div class="account-flash-error mb-6" role="alert" x-show="!showNewAddressForm && noDeliveryOption" x-cloak>
+                        <p x-text="shippingMessage"></p>
                     </div>
 
                     {{-- Inline Address Form (new or edit): x-if destroys/recreates addressForm on toggle so edit values load fresh --}}
@@ -555,8 +561,7 @@
                         </template>
                         <template x-if="!loadingShipping && shippingMethods.length === 0">
                             <div class="bg-[var(--color-danger-bg)] border border-[var(--color-danger-border)] rounded-lg px-4 py-3">
-                                <p class="text-sm text-[var(--color-danger-text)]">No shipping options available for this location.</p>
-                                <p class="text-xs text-[var(--color-danger-accent)] mt-1">Please update your delivery address or contact us for assistance.</p>
+                                <p class="text-sm text-[var(--color-danger-text)]" x-text="selectedAddressId ? shippingMessage : 'Choose a delivery address to see delivery options.'"></p>
                             </div>
                         </template>
                     </div>
@@ -629,8 +634,8 @@
                             <a href="{{ route('cart.index') }}" class="account-btn-secondary">Cancel</a>
                             <button @click="goToStep(2)"
                                     class="btn-checkout checkout-action-main"
-                                    :disabled="!selectedAddressId"
-                                    :class="{ 'opacity-50 cursor-not-allowed': !selectedAddressId }">
+                                    :disabled="!canContinue"
+                                    :class="{ 'opacity-50 cursor-not-allowed': !canContinue }">
                                 Continue to payment
                             </button>
                         </div>
@@ -638,8 +643,8 @@
                             <button @click="goToStep(1)" class="account-btn-secondary">Back</button>
                             <button @click="submitOrder()"
                                     class="btn-checkout checkout-action-main"
-                                    :disabled="!selectedPayment || !selectedShipping || placing || qtySaving > 0"
-                                    :class="{ 'opacity-50 cursor-not-allowed': !selectedPayment || !selectedShipping || placing || qtySaving > 0 }">
+                                    :disabled="!selectedPayment || !canContinue || placing || qtySaving > 0"
+                                    :class="{ 'opacity-50 cursor-not-allowed': !selectedPayment || !canContinue || placing || qtySaving > 0 }">
                                 <span x-show="!placing">Place order</span>
                                 <span x-show="placing">Processing…</span>
                             </button>

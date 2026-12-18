@@ -95,7 +95,7 @@ class DefaultThemeButtonFeedbackTest extends TestCase
 
         $this->assertStringContainsString('class="order-summary-box" :class="{ \'is-updating\': qtySaving > 0 }"', $html);
         $this->assertStringContainsString(':class="{ \'is-updating\': isItemUpdating(item), \'is-removing\': isRemovingItem(item) }"', $html);
-        $this->assertStringContainsString(':disabled="!selectedPayment || !selectedShipping || placing || qtySaving > 0"', $html);
+        $this->assertStringContainsString(':disabled="!selectedPayment || !canContinue || placing || qtySaving > 0"', $html);
     }
 
     public function test_the_sign_in_form_posts_without_a_script_of_its_own(): void

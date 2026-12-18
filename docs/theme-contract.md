@@ -400,6 +400,19 @@ A guest's cart is kept for 30 days (`cart.guest_days`) by an encrypted, server-o
 - An order given up on goes through `UnpaidOrderAbandonment::abandon()`, which lets go of its lines too.
 - An order total provider works on `TotalsContext::$items`, the lines being ordered.
 
+### 5.7 Delivery options at checkout
+
+Every order needs a delivery method: core has no "no shipping needed" product or setting, so a cart with no delivery option for its address cannot be ordered. The options come from the enabled shipping extensions, quoted on the server for the chosen lines and the address.
+
+- The `checkout.index` view receives `$shippingMethods` (the quotes for the default address: `key`, `name`, `cost`, and `estimated_days` when known) and `$shippingMessage`, which is null while there are options and otherwise the sentence to show.
+- `POST /checkout/shipping-rates` (`checkout.shipping-rates`, body `{"address_id": …}`) answers status 200 with `{"methods": [...], "message": null}`. With no option it answers status 200 with `"methods": []` and one of these in `message`:
+  - `No delivery option is available for this address. Check the address, or contact the store for help.` when no method the store offers covers the address and lines.
+  - `We could not get delivery options for this address right now. Please try again in a few minutes.` when a rate provider failed while quoting.
+
+  It is rate limited (status 429 when asked too often).
+- `POST /checkout/place` (`checkout.place`) refuses an order whose delivery method is not one quoted now, and makes no order. A form post is redirected back with the error under the field `shipping_method` (`$errors->first('shipping_method')`); a request that asks for JSON gets status 422 with `{"message": …, "errors": {"shipping_method": [ … ]}}`. The message is one of the two above when there is no option at all, `That delivery option is no longer available. Choose one again.` when the key sent is not among the quotes, and Laravel's required message when no key is sent.
+- A theme says the message where the shopper chooses the address, and does not let them go on to payment or place the order while there is no option. The default theme also returns to the address step if the options disappear on the payment step (after a quantity change, say).
+
 ## 6. Menus
 
 Menus are core data, edited at Content > Menus (`nav_menus`, nested `nav_menu_items` with ten item kinds and mega menu options). The theme draws the main menu from `$navTree` (`App\Support\NavTree::for('main')`), a list of resolved nodes with `label`, `url`, `children`, `accent`, `mega`, `banner`, `html`, and any other menu from `NavTree::for($key)`, for example the `footer` menu. A theme links its "Edit menus" button to `route('admin.menus')` behind `Route::has()`.

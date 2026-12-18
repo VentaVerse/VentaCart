@@ -9,6 +9,7 @@ use App\Support\Costs\ProductCost;
 use App\Support\Pricing\PriceMath;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * The shop a fresh install opens on.
@@ -55,6 +56,11 @@ class DemoCatalogSeeder extends Seeder
         'hero' => 'media/hero',
     ];
 
+    /** The demo's delivery option: a flat rate in the default currency, US dollars. */
+    public const DELIVERY_NAME = 'Standard Delivery';
+
+    public const DELIVERY_COST = 5.00;
+
     public function run(): void
     {
         $empty = ! Product::withoutGlobalScopes()->exists() && ! Category::query()->exists();
@@ -83,6 +89,7 @@ class DemoCatalogSeeder extends Seeder
             $categories = $this->categories();
             $this->products($brands, $categories);
             $this->menu($categories);
+            $this->deliveryOption();
         });
 
         $this->command?->info(sprintf(
@@ -204,6 +211,31 @@ class DemoCatalogSeeder extends Seeder
         Category::whereIn('id', $ids)->update(['show_in_menu' => true]);
 
         \App\Support\NavTree::forget();
+    }
+
+    /**
+     * One flat delivery rate, so the demo store can take a test order from its first
+     * day: with no rate at all, checkout has no delivery option to offer and stops.
+     * It goes to every address and customer group, and the merchant edits or deletes
+     * it under the flat rate shipping settings.
+     *
+     * Only when flat rate shipping is installed (its table exists) and has no rate
+     * yet, so a store's own rates are never added to.
+     */
+    private function deliveryOption(): void
+    {
+        if (! Schema::hasTable('flat_shipping_rates') || DB::table('flat_shipping_rates')->exists()) {
+            return;
+        }
+
+        DB::table('flat_shipping_rates')->insert([
+            'name' => self::DELIVERY_NAME,
+            'cost' => self::DELIVERY_COST,
+            'is_active' => true,
+            'sort_order' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     /**

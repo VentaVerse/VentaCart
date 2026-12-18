@@ -25,6 +25,18 @@ class ShippingQuoteService
      */
     private static array $registered = [];
 
+    /**
+     * Whether a provider failed during the last getQuotes() on this instance. No quotes
+     * with a failure may be a passing outage; no quotes without one means no method
+     * applies to the address and cart.
+     */
+    private bool $providerFailed = false;
+
+    public function providerFailed(): bool
+    {
+        return $this->providerFailed;
+    }
+
     public static function getContext(): array
     {
         return static::$context;
@@ -59,6 +71,7 @@ class ShippingQuoteService
     public function getQuotes(array $deliveryAddress, Collection $cartItems, float $subtotal, array $context = []): array
     {
         static::$context = $context;
+        $this->providerFailed = false;
         $dimensions = $this->aggregateDimensions($cartItems);
         $quotes = [];
 
@@ -76,6 +89,7 @@ class ShippingQuoteService
                 );
                 $quotes = array_merge($quotes, $providerRates);
             } catch (\Throwable $e) {
+                $this->providerFailed = true;
                 Log::error("ShippingQuoteService: {$provider->getKey()} provider failed", [
                     'error' => $e->getMessage(),
                 ]);
