@@ -26,6 +26,12 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
+        // A reset link goes to this address, so changing it is as good as changing the
+        // password: it needs Change own password at Read/Write too.
+        if ($request->validated('email') !== $request->user()->email && ! $request->user()->mayChangeOwnPassword()) {
+            throw new \Illuminate\Auth\Access\AuthorizationException;
+        }
+
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {

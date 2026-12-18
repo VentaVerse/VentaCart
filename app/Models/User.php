@@ -85,6 +85,15 @@ class User extends Authenticatable
             && in_array(substr($slug, 0, -strlen('.view')) . '.edit', $this->permissionSlugs, true);
     }
 
+    /**
+     * Whether this admin may change their own password, or anything that leads to it: the
+     * Change own password root at Read/Write. Their email counts, since a reset link goes there.
+     */
+    public function mayChangeOwnPassword(): bool
+    {
+        return $this->hasPermission('own-password.edit');
+    }
+
     /** Forget the cached permissions, after the role or its permissions change. */
     public function refreshPermissions(): static
     {

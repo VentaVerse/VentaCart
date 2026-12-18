@@ -36,6 +36,15 @@ class NewPasswordController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        // An admin whose group may not change their own password cannot set one through a reset
+        // link either (a link sent before their group changed, say). The answer is the one a
+        // stale link gets.
+        $user = User::where('email', (string) $request->input('email'))->first();
+        if ($user !== null && ! $user->mayChangeOwnPassword()) {
+            return back()->withInput($request->only('email'))
+                ->withErrors(['email' => __(Password::INVALID_TOKEN)]);
+        }
+
         // Here we will attempt to reset the user's password. If it is successful we
         // will update the password on an actual user model and persist it to the
         // database. Otherwise we will parse the error and return the response.
