@@ -280,6 +280,8 @@ class UiKitTest extends TestCase
             'menu-item' => ['<x-ui.menu-item>Edit</x-ui.menu-item>'],
             'modal' => ['<x-ui.modal id="m" title="Title">Body</x-ui.modal>'],
             'page-size-kept' => ['<x-ui.page-size-kept :default="20" />'],
+            'permission-matrix' => ['<x-ui.permission-matrix :sections="[[\'id\' => \'sales\', \'label\' => \'Sales\', \'rows\' => [[\'key\' => \'orders\', \'label\' => \'Orders\', \'level\' => \'read\', \'writable\' => true, \'allow\' => [\'view\', \'manage\']]]]]" />'],
+            'permission-set-all' => ['<x-ui.permission-set-all target="ug-all" />'],
             'row-menu' => ['<x-ui.row-menu label="Actions" />'],
             'save-actions' => ['<x-ui.save-actions form="f" />'],
             'select' => ['<x-ui.select name="s" />'],

@@ -1,55 +1,43 @@
-// The user group page's permission marks and its guard against locking yourself out.
+// The user group page's guard against locking yourself out. The grid itself (levels, set-alls,
+// tallies) is the kit's permission matrix (resources/js/ui/permission-matrix.js).
 //
-// Marks: a button with data-mark="on" or "off" ticks or clears every permission box in its
-// nearest [data-mark-scope], or in the whole form (Grant all and Clear all, in the sheet's head).
-// Each changed box fires change, so the dirty check and the counts follow.
-//
-// Guard: on the group the admin is in themselves (data-own-group), a save that clears any
-// permission the group holds now stops and asks first, through the kit's confirm, opened by the
+// On the group the admin is in themselves (data-own-group), a save that lowers any area below
+// the level the group holds now stops and asks first, through the kit's confirm, opened by the
 // hidden [data-group-guard-ask] button. Confirming saves; Cancel leaves the form as it is.
 
-function boxesIn(scope) {
-    return Array.from(scope.querySelectorAll('input[type="checkbox"][name="permissions[]"]:not(:disabled)'));
-}
+const RANK = { none: 0, read: 1, rw: 2 };
 
-function mark(scope, on) {
-    boxesIn(scope).forEach((box) => {
-        if (box.checked !== on) {
-            box.checked = on;
-            box.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+function levelsIn(form) {
+    const out = {};
+    form.querySelectorAll('.ug-seg__input:checked').forEach((input) => {
+        const key = input.name.replace(/^perm\[(.*)\]$/, '$1');
+        out[key] = input.value;
     });
+    return out;
 }
 
 function setUp(form) {
-    form.addEventListener('click', (ev) => {
-        const button = ev.target.closest('[data-mark]');
-        if (!button) return;
-        ev.preventDefault();
-        mark(button.closest('[data-mark-scope]') ?? form, button.dataset.mark === 'on');
-    });
-
     if (!form.hasAttribute('data-own-group')) return;
     const ask = document.querySelector(`[data-group-guard-ask][form="${form.id}"]`);
     if (!ask) return;
 
-    let held = [];
+    let held = {};
     try {
-        held = JSON.parse(form.dataset.held || '[]').map(String);
+        held = JSON.parse(form.dataset.held || '{}') || {};
     } catch (e) {
-        held = [];
+        held = {};
     }
     let confirmed = false;
     const sentence = ask.getAttribute('data-confirm-text');
 
     form.addEventListener('submit', (ev) => {
         if (confirmed) return;
-        const now = new Set(boxesIn(form).filter((box) => box.checked).map((box) => box.value));
-        const removed = held.filter((id) => !now.has(id)).length;
-        if (removed === 0) return;
+        const now = levelsIn(form);
+        const lowered = Object.keys(held).filter((key) => key in now && RANK[now[key]] < RANK[held[key]]).length;
+        if (lowered === 0) return;
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        ask.setAttribute('data-confirm-text', sentence.replace('removes permissions', `removes ${removed} ${removed === 1 ? 'permission' : 'permissions'}`));
+        ask.setAttribute('data-confirm-text', sentence.replace('lowers access to areas', `lowers access to ${lowered} ${lowered === 1 ? 'area' : 'areas'}`));
         ask.click();
     }, true);
 

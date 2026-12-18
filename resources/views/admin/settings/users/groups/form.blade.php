@@ -1,40 +1,37 @@
 {{-- A user group's page, for adding a group ($group null) or for one group, in the settings pane.
-     One page form: the name and description, then the permissions, by the admin's sections and,
-     inside each, by what they gate. Save sits in the header; Duplicate and
-     Delete sit in the header's overflow menu (Delete only for a group no one is in, and never for
-     Super Admin). Super Admin always holds every permission, so its boxes are read only.
+     One page form: the name and description, then each area of the admin at None, Read or
+     Read/Write, by the admin's sections (the kit's permission matrix, with a set-all for every
+     section and for the whole grid). Save sits in the header; Duplicate and Delete sit in the
+     header's overflow menu (Delete only for a group no one is in, and never for the
+     Administrator). The Administrator has every permission, so it shows no rows.
 
-     Saving fewer permissions for the group you are in yourself asks first, since you may lose
-     this page (resources/js/admin/user-group.js). --}}
+     Saving less access for the group you are in yourself asks first, since you may lose this
+     page (resources/js/admin/user-group.js). --}}
 @php
     $creating = $group === null;
     $formId = 'group-form';
     $list = route('admin.user-groups.index');
     $title = $creating ? 'New user group' : $group->name;
     $saveLabel = $creating ? 'Create user group' : 'Save';
-    $locked = ($group?->slug ?? null) === 'super-admin';
+    $locked = ($group?->slug ?? null) === \App\Models\Role::SUPER_ADMIN;
     $users = $creating ? 0 : (int) $group->users_count;
     $line = $creating ? '' : ($locked ? 'Full access. ' : '').match ($users) {
         0 => 'No users hold this access yet.',
         1 => '1 user holds this access.',
         default => number_format($users).' users hold this access.',
     };
-    $savedIds = $group?->permissions?->pluck('id')->all() ?? [];
-    // old() may only speak when a validation round-trip actually happened; otherwise it would
-    // put the stored ticks back over an edit that cleared every box (no permissions[] posted).
-    $checked = $errors->any() ? array_map('intval', (array) old('permissions', [])) : $savedIds;
-    $ownGroup = ! $creating && (int) auth()->user()->role_id === (int) $group->getKey() && ! $locked;
-    $permissionError = $errors->first('permissions') ?: ($errors->first('permissions.*') ?: null);
-    $total = 0;
-    $on = 0;
-    $sectionCounts = [];
-    foreach ($permissionSections as $section => $groupsOfSection) {
-        $all = $groupsOfSection->flatten(1);
-        $held = $locked ? $all->count() : $all->filter(fn ($p) => in_array($p->id, $checked))->count();
-        $sectionCounts[$section] = [$held, $all->count()];
-        $total += $all->count();
-        $on += $held;
+    // After a refused or failed save the levels come back as they were posted.
+    $posted = session()->hasOldInput('perm') ? (array) old('perm', []) : [];
+    $held = [];
+    foreach ($sections as $i => $section) {
+        foreach ($section['rows'] as $j => $row) {
+            $held[$row['key']] = $row['level'];
+            if (isset($posted[$row['key']]) && in_array($posted[$row['key']], ['none', 'read', 'rw'], true)) {
+                $sections[$i]['rows'][$j]['level'] = $posted[$row['key']];
+            }
+        }
     }
+    $ownGroup = ! $creating && (int) auth()->user()->role_id === (int) $group->getKey() && ! $locked;
 @endphp
 <x-admin.settings-shell :title="$title" active="user-groups" :heading="$title" :line="$line" :back="['User groups', $list]">
     <x-slot:actions>
@@ -67,7 +64,7 @@
 
     <x-ui.form :id="$formId" mode="page" autocomplete="off" :method="$creating ? 'POST' : 'PUT'"
         :action="$creating ? route('admin.user-groups.store') : route('admin.user-groups.update', $group)"
-        data-group-guard :data-own-group="$ownGroup ? 'true' : null" :data-held="json_encode(array_values($savedIds))">
+        class="ug-form" data-group-guard :data-own-group="$ownGroup ? 'true' : null" :data-held="json_encode($held)">
         <x-ui.settings-sheet title="Group" id="group-details-title">
             <x-ui.input name="name" label="Name" :value="$group?->name" maxlength="255" autocomplete="off" required />
             <x-ui.input name="description" label="Description" :value="$group?->description" maxlength="1000" autocomplete="off" />
@@ -79,68 +76,18 @@
             @endif
         </x-ui.settings-sheet>
 
-        <x-ui.settings-sheet title="Permissions" id="group-permissions-title"
-            :line="$locked ? 'Super Admin always holds every permission, including ones added later.' : null">
-            @unless ($locked)
-                <x-slot:tools>
-                    <x-ui.button size="row" variant="ghost" data-mark="on" aria-label="Grant every permission">Grant all</x-ui.button>
-                    <x-ui.button size="row" variant="ghost" data-mark="off" aria-label="Clear every permission">Clear all</x-ui.button>
-                </x-slot:tools>
-            @endunless
-            <div class="set-sheet__pad" data-mark-scope>
-                <p class="matrix__lead"><span class="mono" data-matrix-count>{{ $on }} of {{ $total }}</span> granted</p>
-                @if ($permissionError)
-                    <p class="field__error" id="group-permissions-error"><x-ui.icon name="alert" />{{ $permissionError }}</p>
-                @endif
-                <div class="matrix" data-matrix>
-                    @foreach ($permissionSections as $section => $groupsOfSection)
-                        <fieldset class="matrix__section">
-                            <legend class="sheet__title">{{ $section }}</legend>
-                            <span class="matrix__count mono" data-section-count aria-hidden="true">{{ $sectionCounts[$section][0] }} of {{ $sectionCounts[$section][1] }}</span>
-                            <ul class="matrix__list">
-                                @foreach ($groupsOfSection as $groupKey => $perms)
-                                    @php $groupLabel = \Illuminate\Support\Str::headline($groupKey); @endphp
-                                    <li class="matrix__area" data-mark-scope>
-                                        <span class="matrix__group">{{ $groupLabel }}</span>
-                                        @unless ($locked)
-                                            <span class="matrix__marks">
-                                                <button type="button" class="link" data-mark="on" aria-label="All {{ $groupLabel }} permissions">All</button>
-                                                <button type="button" class="link" data-mark="off" aria-label="No {{ $groupLabel }} permissions">None</button>
-                                            </span>
-                                        @endunless
-                                        <ul class="matrix__list matrix__list--inline">
-                                            @foreach ($perms as $permission)
-                                                <li class="matrix__item">
-                                                    <div class="matrix__row">
-                                                        <x-ui.checkbox name="permissions[]" :value="$permission->id"
-                                                            :label="ucfirst(\Illuminate\Support\Str::afterLast($permission->slug, '.'))"
-                                                            :checked="$locked || in_array($permission->id, $checked)" :disabled="$locked"
-                                                            :aria-label="$groupLabel.': '.ucfirst(\Illuminate\Support\Str::afterLast($permission->slug, '.'))" />
-                                                        @if ($permission->slug === 'extensions.upload')
-                                                            <x-ui.badge state="warn">Sensitive</x-ui.badge>
-                                                        @endif
-                                                    </div>
-                                                    @if ($permission->slug === 'extensions.upload')
-                                                        <p class="note matrix__note">Installs a package's PHP code on the server; grant it only to people you would trust with the server itself.</p>
-                                                    @endif
-                                                </li>
-                                            @endforeach
-                                        </ul>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </fieldset>
-                    @endforeach
-                </div>
-            </div>
-        </x-ui.settings-sheet>
+        @if ($locked)
+            <x-ui.settings-sheet title="Permissions" id="group-permissions-title" line="Administrator has every permission, including ones added later." />
+        @else
+            <x-ui.permission-matrix :sections="$sections" title="Permissions" />
+        @endif
     </x-ui.form>
 
     @if ($ownGroup)
         {{-- Opened through the kit's confirm by user-group.js, with the number filled in. --}}
         <button type="button" hidden data-group-guard-ask form="{{ $formId }}"
             data-confirm="Reduce your own access?"
-            data-confirm-text="You are in this group. Saving removes permissions from your own account, and you may not be able to return to this page."
+            data-confirm-text="You are in this group. Saving lowers access to areas, and you may not be able to return to this page."
             data-confirm-label="Save anyway"></button>
     @endif
 </x-admin.settings-shell>

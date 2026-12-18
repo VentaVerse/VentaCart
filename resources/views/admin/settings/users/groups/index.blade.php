@@ -1,6 +1,6 @@
 {{-- The user groups, in the settings pane: each group with its description under its name, how
-     many users are in it (a link to them) and how many permissions it holds, and the row menu.
-     The Super Admin group, and a group anyone is still in, cannot be deleted, so their menus
+     many users are in it (a link to them) and how many areas it may open, and the row menu.
+     The Administrator group, and a group anyone is still in, cannot be deleted, so their menus
      have no Delete. --}}
 @php
     $create = route('admin.user-groups.create');
@@ -24,7 +24,7 @@
                 <tr>
                     <th>Group</th>
                     <th class="num col-count">Users</th>
-                    <th class="num col-count hide-phone">Permissions</th>
+                    <th class="num col-count hide-phone">Areas</th>
                     <th class="col-menu"><span class="sr-only">Actions</span></th>
                 </tr>
             </x-slot:head>
@@ -53,7 +53,7 @@
                             <span class="mono ink-3">0</span>
                         @endif
                     </td>
-                    <td class="num hide-phone"><span class="mono">{{ number_format((int) $group->permissions_count) }}</span> <span class="mono ink-3">of {{ number_format($permissionTotal) }}</span></td>
+                    <td class="num hide-phone"><span class="mono">{{ number_format((int) ($areas[$id] ?? 0)) }}</span> <span class="mono ink-3">of {{ number_format($areaTotal) }}</span></td>
                     <td class="col-menu">
                         <x-ui.row-menu :label="'Actions for '.$group->name" :id="'group-menu-'.$id">
                             <x-ui.menu-item icon="pencil" :href="$edit">Edit</x-ui.menu-item>

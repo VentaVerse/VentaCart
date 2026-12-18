@@ -3,48 +3,55 @@
 namespace App\Http\Controllers\Admin\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UserGroupRequest;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Support\AdminPermissions;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class UserGroupController extends Controller
 {
+    /** The posted levels and what each grants. */
+    private const LEVELS = ['none' => [], 'read' => [AdminPermissions::VIEW], 'rw' => [AdminPermissions::VIEW, AdminPermissions::EDIT]];
+
     public function index()
     {
-        $groups = Role::withCount(['users', 'permissions'])->orderBy('name')->get();
-        $permissionTotal = Permission::count();
+        $groups = Role::withCount('users')->with('permissions:id,slug')->orderBy('name')->get();
+        $catalog = app(AdminPermissions::class)->catalog();
+        $areas = [];
+        foreach ($groups as $group) {
+            $held = $group->permissions->pluck('slug')->all();
+            $areas[$group->getKey()] = $group->slug === Role::SUPER_ADMIN
+                ? count($catalog)
+                : count(array_filter($this->levels($held, $catalog), fn (string $level) => $level !== 'none'));
+        }
 
-        return view('admin.settings.users.groups.index', compact('groups', 'permissionTotal'));
+        return view('admin.settings.users.groups.index', [
+            'groups' => $groups,
+            'areas' => $areas,
+            'areaTotal' => count($catalog),
+        ]);
     }
 
     public function create()
     {
         return view('admin.settings.users.groups.form', [
             'group' => null,
-            'permissionSections' => $this->permissionSections(),
+            'sections' => $this->sections([]),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(UserGroupRequest $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:roles,name',
-            'description' => 'nullable|string|max:1000',
-            'permissions' => 'array',
-            'permissions.*' => 'integer|exists:permissions,id',
-        ]);
-
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($request) {
             $group = Role::create([
-                'name' => $validated['name'],
-                'slug' => $this->uniqueSlug($validated['name']),
-                'description' => $validated['description'] ?? null,
+                'name' => $request->validated('name'),
+                'slug' => $this->uniqueSlug($request->validated('name')),
+                'description' => $request->validated('description'),
             ]);
 
-            $group->permissions()->sync($validated['permissions'] ?? []);
+            $group->permissions()->sync($this->granted($request->levels(), []));
         });
 
         return redirect()->route('admin.user-groups.index')->with('success', 'User group created.');
@@ -56,7 +63,7 @@ class UserGroupController extends Controller
 
         return view('admin.settings.users.groups.form', [
             'group' => $userGroup,
-            'permissionSections' => $this->permissionSections(),
+            'sections' => $userGroup->slug === Role::SUPER_ADMIN ? [] : $this->sections($userGroup->permissions->pluck('slug')->all()),
         ]);
     }
 
@@ -78,29 +85,22 @@ class UserGroupController extends Controller
             ->with('success', 'Group duplicated. This copy has no users yet.');
     }
 
-    public function update(Request $request, Role $userGroup)
+    public function update(UserGroupRequest $request, Role $userGroup)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:roles,name,' . $userGroup->id,
-            'description' => 'nullable|string|max:1000',
-            'permissions' => 'array',
-            'permissions.*' => 'integer|exists:permissions,id',
-        ]);
-
-        DB::transaction(function () use ($validated, $userGroup) {
+        DB::transaction(function () use ($request, $userGroup) {
             // The slug is the group's stable programmatic anchor
             // (super-admin guards key on it), so a rename never moves it.
             $userGroup->update([
-                'name' => $validated['name'],
-                'description' => $validated['description'] ?? null,
+                'name' => $request->validated('name'),
+                'description' => $request->validated('description'),
             ]);
 
-            // Super Admin always holds every permission; a saved form
-            // can never strip the group that administers this page.
+            // The Administrator always holds everything; a saved form never strips the group
+            // that administers this page.
             $userGroup->permissions()->sync(
-                $userGroup->slug === 'super-admin'
-                    ? Permission::pluck('id')
-                    : ($validated['permissions'] ?? [])
+                $userGroup->slug === Role::SUPER_ADMIN
+                    ? Permission::pluck('id')->all()
+                    : $this->granted($request->levels(), $userGroup->permissions()->pluck('slug')->all())
             );
         });
 
@@ -109,7 +109,7 @@ class UserGroupController extends Controller
 
     public function destroy(Role $userGroup)
     {
-        if ($userGroup->slug === 'super-admin') {
+        if ($userGroup->slug === Role::SUPER_ADMIN) {
             return back()->with('error', 'The Administrator group cannot be deleted.');
         }
 
@@ -125,35 +125,99 @@ class UserGroupController extends Controller
         return redirect()->route('admin.user-groups.index')->with('success', 'User group deleted.');
     }
 
-    private function permissionSections(): array
+    /**
+     * The permission grid's sections, in the shape the kit's x-ui.permission-matrix takes: each
+     * root a row with its level, whether it writes, and the tiers it offers.
+     *
+     * @param  list<string>  $held  the group's permission slugs
+     * @return list<array{id: string, label: string, solo: bool, rows: list<array<string, mixed>>}>
+     */
+    private function sections(array $held): array
     {
-        // toBase(): Eloquent's except() keys by model, this map keys by
-        // group name.
-        $byGroup = Permission::orderBy('id')->get()->groupBy('group')->toBase();
-        $layout = [];
-        foreach (AdminPermissions::roots() as $root => $definition) {
-            $layout[AdminPermissions::SECTIONS[$definition['section']] ?? 'Extensions'][] = $root;
-        }
-        $mapped = collect($layout)->flatten()->all();
+        $catalog = app(AdminPermissions::class)->catalog();
+        $levels = $this->levels($held, $catalog);
 
         $sections = [];
-        foreach ($layout as $section => $keys) {
-            $groups = collect($keys)
-                ->filter(fn ($key) => $byGroup->has($key))
-                ->mapWithKeys(fn ($key) => [$key => $byGroup->get($key)]);
-
-            if ($section === 'Extensions') {
-                // Extensions owns every group no section claims, so
-                // extension-registered permissions need no mapping here.
-                $groups = $groups->merge($byGroup->except($mapped)->sortKeys());
+        foreach (AdminPermissions::sections() as $id => $label) {
+            $rows = [];
+            foreach ($catalog as $key => $root) {
+                if ($root['section'] !== $id) {
+                    continue;
+                }
+                $writable = in_array(AdminPermissions::EDIT, $root['levels'], true);
+                $rows[] = [
+                    'key' => $key,
+                    'label' => $root['label'],
+                    'group' => $root['group'] ?? null,
+                    'level' => $levels[$key],
+                    'writable' => $writable,
+                    'allow' => $writable ? ['view', 'manage'] : ['view'],
+                ];
             }
-
-            if ($groups->isNotEmpty()) {
-                $sections[$section] = $groups;
+            if ($rows !== []) {
+                $sections[] = ['id' => $id, 'label' => $label, 'solo' => false, 'rows' => $rows];
             }
         }
 
         return $sections;
+    }
+
+    /**
+     * Each catalog root's level for a group holding these slugs: Read/Write when it holds edit,
+     * Read when it holds view.
+     *
+     * @param  list<string>  $held
+     * @param  array<string, array<string, mixed>>  $catalog
+     * @return array<string, string>  root => none|read|rw
+     */
+    private function levels(array $held, array $catalog): array
+    {
+        $held = array_flip($held);
+        $out = [];
+        foreach ($catalog as $key => $root) {
+            $out[$key] = match (true) {
+                isset($held["{$key}.edit"]) && in_array(AdminPermissions::EDIT, $root['levels'], true) => 'rw',
+                isset($held["{$key}.view"]) || isset($held["{$key}.edit"]) => 'read',
+                default => 'none',
+            };
+        }
+
+        return $out;
+    }
+
+    /**
+     * The permission ids a group holds after a save: the posted level of every root the screen
+     * shows, and, untouched, whatever it holds outside them (an area of a package that is off).
+     * A root the post leaves out keeps the level it had.
+     *
+     * @param  array<string, string>  $posted  root => none|read|rw
+     * @param  list<string>  $held
+     * @return list<int>
+     */
+    private function granted(array $posted, array $held): array
+    {
+        $catalog = app(AdminPermissions::class)->catalog();
+        $current = $this->levels($held, $catalog);
+
+        $slugs = array_values(array_filter($held, fn (string $slug) => ! isset($catalog[AdminPermissions::split($slug)[0]])));
+        foreach ($catalog as $key => $root) {
+            $level = $posted[$key] ?? $current[$key];
+            foreach (self::LEVELS[$level] ?? [] as $tier) {
+                if (in_array($tier, $root['levels'], true)) {
+                    $slugs[] = "{$key}.{$tier}";
+                }
+            }
+        }
+
+        $ids = [];
+        foreach (array_unique($slugs) as $slug) {
+            [$root] = AdminPermissions::split($slug);
+            $ids[] = isset($catalog[$root])
+                ? Permission::firstOrCreate(['slug' => $slug], ['name' => AdminPermissions::label($slug), 'group' => $root])->id
+                : Permission::where('slug', $slug)->value('id');
+        }
+
+        return array_values(array_filter($ids));
     }
 
     private function uniqueName(string $name): string

@@ -892,44 +892,47 @@ class ReskinWaveTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $viewOrders = Permission::create(['name' => 'View Orders', 'slug' => 'orders.view', 'group' => 'orders']);
-        $editOrders = Permission::create(['name' => 'Edit Orders', 'slug' => 'orders.edit', 'group' => 'orders']);
-        $viewProducts = Permission::create(['name' => 'View Products', 'slug' => 'products.view', 'group' => 'products']);
-
-        // Create: the group arrives with its own permission set and a
-        // generated slug.
+        // Create: the group arrives with the levels posted and a generated slug.
         $this->post(route('admin.user-groups.store'), [
             'name' => 'Support',
             'description' => 'Order desk',
-            'permissions' => [$viewOrders->id, $viewProducts->id],
+            'perm' => ['orders' => 'read', 'products' => 'read', 'customers' => 'none'],
         ])->assertRedirect(route('admin.user-groups.index'));
 
         $support = Role::where('slug', 'support')->firstOrFail();
-        $this->assertEquals(2, $support->permissions()->count());
+        $this->assertEqualsCanonicalizing(['orders.view', 'products.view'], $support->permissions()->pluck('slug')->all());
 
-        // Update replaces the full set: the unsubmitted product grant drops.
+        // Update sets each posted level: Read/Write stores view and edit, None drops the area.
         $this->put(route('admin.user-groups.update', $support), [
             'name' => 'Support',
-            'permissions' => [$viewOrders->id, $editOrders->id],
+            'perm' => ['orders' => 'rw', 'products' => 'none'],
         ])->assertRedirect(route('admin.user-groups.index'));
+        $this->assertEqualsCanonicalizing(['orders.view', 'orders.edit'], $support->permissions()->pluck('slug')->all());
 
-        $this->assertDatabaseHas('role_permission', ['role_id' => $support->id, 'permission_id' => $editOrders->id]);
-        $this->assertDatabaseMissing('role_permission', ['role_id' => $support->id, 'permission_id' => $viewProducts->id]);
+        // A level a root does not have is never stored, and an unknown key is ignored.
+        $this->put(route('admin.user-groups.update', $support), [
+            'name' => 'Support',
+            'perm' => ['dashboard' => 'rw', 'nothing-like-this' => 'rw', 'orders' => 'read'],
+        ]);
+        $this->assertEqualsCanonicalizing(['dashboard.view', 'orders.view'], $support->permissions()->pluck('slug')->all());
+
+        // A level outside the three is refused.
+        $this->put(route('admin.user-groups.update', $support), ['name' => 'Support', 'perm' => ['orders' => 'all']])
+            ->assertSessionHasErrors('perm.orders');
 
         // A rename keeps the slug anchor stable.
         $this->put(route('admin.user-groups.update', $support), [
             'name' => 'Order Desk',
-            'permissions' => [$viewOrders->id],
+            'perm' => ['orders' => 'read'],
         ]);
         $this->assertEquals('support', $support->fresh()->slug);
 
-        // Super Admin can never be stripped: a save with no permissions
-        // still holds the full set afterward.
-        // The acting factory user already sits in Super Admin.
-        $superAdmin = Role::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Admin']);
+        // The Administrator can never be stripped: a save with every level at None still holds
+        // the full set afterward. The acting factory user already sits in it.
+        $superAdmin = Role::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Administrator']);
         $this->put(route('admin.user-groups.update', $superAdmin), [
-            'name' => 'Super Admin',
-            'permissions' => [],
+            'name' => 'Administrator',
+            'perm' => ['orders' => 'none'],
         ])->assertRedirect(route('admin.user-groups.index'));
         $this->assertEquals(Permission::count(), $superAdmin->permissions()->count());
 
