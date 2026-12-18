@@ -55,22 +55,21 @@ class CustomerGatesTest extends TestCase
         $this->assertSame(array_fill_keys(self::ABILITIES, true), $this->abilities($this->userWithRole(Role::SUPER_ADMIN)));
     }
 
-    public function test_any_write_permission_of_an_area_is_its_edit(): void
+    public function test_read_write_is_the_edit_ability_and_includes_read(): void
     {
-        foreach (['customers.create', 'customers.edit', 'customers.delete'] as $permission) {
-            $user = \Tests\Feature\Customers\Fixtures\CustomerUser::with([$permission]);
-            $this->assertTrue(Gate::forUser($user)->allows('customers.edit'), $permission);
-            $this->assertFalse(Gate::forUser($user)->allows('customers.view'), $permission);
-            $this->assertFalse(Gate::forUser($user)->allows('customer-groups.edit'), $permission);
-        }
+        $writer = \Tests\Feature\Customers\Fixtures\CustomerUser::with(['customers.edit']);
+        $this->assertTrue(Gate::forUser($writer)->allows('customers.edit'));
+        $this->assertTrue(Gate::forUser($writer)->allows('customers.view'));
+        $this->assertFalse(Gate::forUser($writer)->allows('customer-groups.edit'));
 
-        foreach (['customer-groups.create', 'customer-groups.edit', 'customer-groups.delete'] as $permission) {
-            $user = \Tests\Feature\Customers\Fixtures\CustomerUser::with([$permission]);
-            $this->assertTrue(Gate::forUser($user)->allows('customer-groups.edit'), $permission);
-            $this->assertFalse(Gate::forUser($user)->allows('customers.edit'), $permission);
-        }
+        $groups = \Tests\Feature\Customers\Fixtures\CustomerUser::with(['customer-groups.edit']);
+        $this->assertTrue(Gate::forUser($groups)->allows('customer-groups.edit'));
+        $this->assertFalse(Gate::forUser($groups)->allows('customers.edit'));
 
-        $this->assertFalse(Gate::forUser(\Tests\Feature\Customers\Fixtures\CustomerUser::with(['customers.impersonate']))->allows('customers.edit'));
+        // Permissions of the earlier, finer catalog grant nothing once folded away.
+        foreach (['customers.create', 'customers.delete', 'customers.impersonate'] as $permission) {
+            $this->assertFalse(Gate::forUser(\Tests\Feature\Customers\Fixtures\CustomerUser::with([$permission]))->allows('customers.edit'), $permission);
+        }
     }
 
     public function test_a_customer_signed_in_on_the_storefront_holds_none(): void

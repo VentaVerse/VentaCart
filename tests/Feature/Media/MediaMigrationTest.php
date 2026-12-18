@@ -158,10 +158,10 @@ class MediaMigrationTest extends TestCase
     {
         $this->seed(RolePermissionSeeder::class);
 
-        $this->assertContains('media.upload', $this->slugsOf('store-manager'));
+        $this->assertContains('media.view', $this->slugsOf('store-manager'));
         $this->assertContains('media.edit', $this->slugsOf('store-manager'));
         $this->assertNotContains('media.create', $this->slugsOf('store-manager'));
-        $this->assertNotContains('media.upload', $this->slugsOf('staff'));
+        $this->assertNotContains('media.edit', $this->slugsOf('staff'));
     }
 
     /** @return list<string> */

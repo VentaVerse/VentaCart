@@ -146,16 +146,17 @@ class CategoryTreeTest extends TestCase
         $this->assertSame($guitars->id, $bronze->fresh()->parent_id);
     }
 
-    public function test_bulk_delete_needs_the_right_to_delete(): void
+    public function test_bulk_changes_need_read_write(): void
     {
         [$guitars] = $this->guitars();
-        $role = Role::create(['name' => 'Catalog editor', 'slug' => 'catalog-editor']);
-        $role->permissions()->sync(Permission::whereIn('slug', ['categories.view', 'categories.edit'])->pluck('id'));
-        $this->actingAs(User::factory()->role('catalog-editor')->create());
+        $role = Role::create(['name' => 'Catalog reader', 'slug' => 'catalog-reader']);
+        $role->permissions()->sync(Permission::whereIn('slug', ['categories.view'])->pluck('id'));
+        $this->actingAs(User::factory()->role('catalog-reader')->create());
 
-        $this->post(route('admin.categories.bulk-status'), ['active' => '0', 'ids' => [$guitars->id]])->assertRedirect();
+        $this->post(route('admin.categories.bulk-status'), ['active' => '0', 'ids' => [$guitars->id]])->assertRefused();
         $this->post(route('admin.categories.bulk-delete'), ['ids' => [$guitars->id]])->assertRefused();
         $this->assertNotNull($guitars->fresh());
+        $this->assertTrue((bool) $guitars->fresh()->is_active);
     }
 
     public function test_a_loop_in_the_data_does_not_hang_the_tree(): void

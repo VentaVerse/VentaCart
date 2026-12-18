@@ -1,11 +1,11 @@
 <?php
 
-// Which permission each admin route needs. Read by
-// App\Support\AdminPermissions, which explains the value forms; in short:
+// Which root each admin route belongs to. Read by App\Support\AdminPermissions,
+// which explains the value forms; in short:
 //
-//   'group'         GET needs group.view, a write needs group.create, edit
-//                   or delete, picked from the route name and the method;
-//   'group.action'  that one permission for every method;
+//   'root'          GET needs root.view (Read), any other method root.edit
+//                   (Read/Write);
+//   'root.view'     that one permission for every method;
 //   '@admin'        any signed-in admin;
 //   '@super-admin'  super admin only.
 //
@@ -15,16 +15,17 @@
 // gets a decision rather than a default.
 //
 // Bundled extensions are mapped here so a fresh install is complete; a
-// third-party extension declares its own routes (extension.json
-// "admin_permissions", or AdminPermissions::map() from its provider).
+// third-party extension or theme declares its own routes (a "permissions"
+// block in extension.json or theme.json, see docs/extensions.md).
 
 $any = '@admin';
 
 return [
     'routes' => [
-        // Open to every admin: their own account, the search box (which
-        // filters its own results by permission), address lookups that
-        // forms use, and old URLs that only redirect.
+        // Open to every admin: their own profile (changing their own
+        // password is the own-password root, set on that route), the search
+        // box (which filters its own results by permission), address
+        // lookups that forms use, and old URLs that only redirect.
         'admin.' => $any,
         'admin.legacy-*' => $any,
         'admin.profile.*' => $any,
@@ -39,7 +40,6 @@ return [
 
         // Sales
         'admin.orders.*' => 'orders',
-        'admin.orders.history.*' => 'orders.edit',
         'admin.orders.validate-coupon' => 'orders.edit',
         'admin.shipping-couriers.*' => 'couriers',
         'admin.fulfillment.*' => 'orders',
@@ -49,7 +49,7 @@ return [
         'admin.fulfillment.test-connection' => 'extensions.edit',
         'admin.reviews.*' => 'reviews',
         'admin.reviews.settings' => 'extensions',
-        'admin.abandoned-carts.*' => 'marketing',
+        'admin.abandoned-carts.*' => 'abandoned-carts',
         'admin.abandoned-carts.settings' => 'extensions',
         'admin.abandoned-carts.settings.*' => 'extensions',
 
@@ -65,16 +65,17 @@ return [
         'media.browse' => 'media.view',
         'media.tree' => 'media.view',
         'media.usage' => 'media.view',
-        'media.upload' => 'media.upload',
-        'media.import' => 'media.upload',
+        'media.upload' => 'media.edit',
+        'media.import' => 'media.edit',
         'media.folders' => 'media.edit',
         'media.rename' => 'media.edit',
         'media.move' => 'media.edit',
-        'media.delete' => 'media.delete',
+        'media.delete' => 'media.edit',
 
         // Customers
         'admin.customers.*' => 'customers',
-        'admin.customers.impersonate' => 'customers.impersonate',
+        // Signing in as a customer acts for them, so it needs Read/Write.
+        'admin.customers.impersonate' => 'customers.edit',
         // Saving, making default and removing an address change the customer, so they need edit.
         'admin.customers.addresses.*' => 'customers.edit',
         // The address forms open for anyone who may view customers; saving them still needs edit.
@@ -83,12 +84,12 @@ return [
         'admin.customer-groups.*' => 'customer-groups',
         'admin.store-credit.*' => 'customers',
 
-        // Marketing
-        'admin.coupons.*' => 'marketing',
+        // Marketing: one root per page.
+        'admin.coupons.*' => 'coupons',
         'admin.coupons.settings' => 'extensions',
-        'admin.email-campaigns.*' => 'marketing',
-        'admin.stock-notifications.*' => 'marketing',
-        'admin.extensions.seo.*' => 'marketing',
+        'admin.email-campaigns.*' => 'email-campaigns',
+        'admin.stock-notifications.*' => 'stock-alerts',
+        'admin.extensions.seo.*' => 'seo',
         'admin.extensions.seo.settings' => 'extensions',
         'admin.extensions.seo.save-settings' => 'extensions.edit',
         'admin.extensions.seo.test-claude' => 'extensions.edit',
@@ -104,18 +105,17 @@ return [
         'admin.home-page.*' => 'home-page',
 
         // Themes. A theme that brings its own editor maps that editor's
-        // routes itself (AdminPermissions::map() from its provider, or
-        // "admin_permissions" in its manifest).
+        // routes itself (a "permissions" block in its theme.json).
         'admin.theme.*' => 'themes',
         'admin.theme.currencies.*' => 'settings',
 
         // Extensions: the directory, modules, and each module's own
         // configuration pages.
         'admin.extensions.*' => 'extensions',
-        // Uploading a package installs code that runs on the server: its
-        // own permission, which no shipped role holds but Super Admin.
-        'admin.extensions.upload' => 'extensions.upload',
-        'admin.extensions.upload.*' => 'extensions.upload',
+        // Uploading a package installs code that runs on the server: super
+        // admin only, never offered on the user group screen.
+        'admin.extensions.upload' => '@super-admin',
+        'admin.extensions.upload.*' => '@super-admin',
         'admin.payment-settings.*' => 'extensions',
         'admin.payment-restrictions.*' => 'extensions',
         'admin.bank-accounts.*' => 'extensions',
@@ -134,7 +134,7 @@ return [
         'admin.api-sync-logs.*' => 'settings',
 
         // Users and user groups. Reading needs users.view; every write is
-        // super admin only (see below).
+        // super admin only (see below), so Users offers Read alone.
         'admin.users.*' => 'users',
         'admin.user-groups.*' => 'users',
     ],

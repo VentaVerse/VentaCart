@@ -37,7 +37,7 @@ class UserFactory extends Factory
             // stated here rather than left to a missing role: most tests are
             // about what a screen does, not who may open it. Tests about
             // access use role() or withoutRole().
-            'role_id' => fn () => static::roleId(Role::SUPER_ADMIN, 'Super Admin'),
+            'role_id' => fn () => static::roleId(Role::SUPER_ADMIN, 'Administrator'),
         ];
     }
 

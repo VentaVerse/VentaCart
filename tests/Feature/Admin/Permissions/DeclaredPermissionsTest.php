@@ -49,7 +49,7 @@ class DeclaredPermissionsTest extends TestCase
 
     public function test_a_provider_maps_its_routes_to_a_permission_group(): void
     {
-        AdminPermissions::map(['admin.demo-module.*' => 'marketing']);
+        AdminPermissions::map(['admin.demo-module.*' => 'coupons']);
 
         $this->actingAs(User::factory()->role('store-manager')->create());
         $this->get('/admin/demo-module')->assertOk();
@@ -122,7 +122,7 @@ class DeclaredPermissionsTest extends TestCase
 
         $this->assertSame('themes.edit', $permissions->requirementFor('admin.sample.panel', 'GET'));
         $this->assertSame('customers.view', $permissions->requirementFor('admin.sample.messages.index', 'GET'));
-        $this->assertSame('customers.delete', $permissions->requirementFor('admin.sample.messages.destroy', 'DELETE'));
+        $this->assertSame('customers.edit', $permissions->requirementFor('admin.sample.messages.destroy', 'DELETE'));
     }
 
     public function test_a_declaration_cannot_relax_the_super_admin_only_list(): void
@@ -156,20 +156,49 @@ class DeclaredPermissionsTest extends TestCase
         $this->get('/admin/demo-module')->assertForbidden();
     }
 
-    public function test_the_action_follows_the_method_and_the_route_name(): void
+    public function test_reading_needs_read_and_any_write_needs_read_write(): void
     {
         $permissions = app(AdminPermissions::class);
 
         $this->assertSame('products.view', $permissions->requirementFor('admin.products.index', 'GET'));
-        $this->assertSame('products.create', $permissions->requirementFor('admin.products.store', 'POST'));
+        $this->assertSame('products.view', $permissions->requirementFor('admin.products.create', 'GET'));
+        $this->assertSame('products.edit', $permissions->requirementFor('admin.products.store', 'POST'));
         $this->assertSame('products.edit', $permissions->requirementFor('admin.products.update', 'PUT'));
-        $this->assertSame('products.delete', $permissions->requirementFor('admin.products.destroy', 'DELETE'));
-        $this->assertSame('categories.edit', $permissions->requirementFor('admin.categories.bulk-status', 'POST'));
-        $this->assertSame('categories.delete', $permissions->requirementFor('admin.categories.bulk-delete', 'POST'));
-        // Settings has no create or delete: any write is an edit.
+        $this->assertSame('products.edit', $permissions->requirementFor('admin.products.destroy', 'DELETE'));
+        $this->assertSame('categories.edit', $permissions->requirementFor('admin.categories.bulk-delete', 'POST'));
         $this->assertSame('settings.edit', $permissions->requirementFor('admin.settings.identity.destroy', 'DELETE'));
+        $this->assertSame('coupons.edit', $permissions->requirementFor('admin.coupons.store', 'POST'));
+        $this->assertSame('customers.edit', $permissions->requirementFor('admin.customers.impersonate', 'POST'));
+        $this->assertSame('media.edit', $permissions->requirementFor('media.upload', 'POST'));
         $this->assertSame(AdminPermissions::SUPER_ADMIN, $permissions->requirementFor('admin.users.update', 'PUT'));
+        $this->assertSame(AdminPermissions::SUPER_ADMIN, $permissions->requirementFor('admin.extensions.upload.store', 'POST'));
         $this->assertSame('users.view', $permissions->requirementFor('admin.users.index', 'GET'));
+        $this->assertSame('own-password.edit', $permissions->requirementFor('password.update', 'PUT'));
         $this->assertNull($permissions->requirementFor('admin.nothing-maps-this', 'GET'));
+    }
+
+    public function test_an_earlier_finer_permission_is_read_as_its_level(): void
+    {
+        AdminPermissions::map([
+            'admin.sample.create-only' => 'products.create',
+            'admin.sample.delete-only' => 'products.delete',
+            'admin.sample.upload' => 'media.upload',
+            'admin.sample.code' => 'storefront.code',
+        ]);
+        $permissions = app(AdminPermissions::class);
+
+        $this->assertSame('products.edit', $permissions->requirementFor('admin.sample.create-only', 'GET'));
+        $this->assertSame('products.edit', $permissions->requirementFor('admin.sample.delete-only', 'POST'));
+        $this->assertSame('media.edit', $permissions->requirementFor('admin.sample.upload', 'POST'));
+        $this->assertSame(AdminPermissions::SUPER_ADMIN, $permissions->requirementFor('admin.sample.code', 'POST'));
+    }
+
+    public function test_a_read_only_root_refuses_writes_to_everyone_but_the_top_role(): void
+    {
+        AdminPermissions::map(['admin.sample.report' => 'reports']);
+        $permissions = app(AdminPermissions::class);
+
+        $this->assertSame('reports.view', $permissions->requirementFor('admin.sample.report', 'GET'));
+        $this->assertNull($permissions->requirementFor('admin.sample.report', 'POST'));
     }
 }

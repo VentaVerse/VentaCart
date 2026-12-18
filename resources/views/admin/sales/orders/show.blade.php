@@ -10,7 +10,7 @@
     $id = (int) $order->id;
     $list = route('admin.orders.index');
     $mayEdit = \Illuminate\Support\Facades\Gate::allows('orders.edit');
-    $mayDelete = \Illuminate\Support\Facades\Gate::allows('orders.delete');
+    $mayDelete = \Illuminate\Support\Facades\Gate::allows('orders.edit');
     $stamp = $order->created_at === null ? null : new \Illuminate\Support\HtmlString(
         '<span>Placed <span class="mono">'.e($order->created_at->format('Y-m-d H:i')).'</span></span>'
     );

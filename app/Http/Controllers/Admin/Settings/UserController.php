@@ -92,7 +92,7 @@ class UserController extends Controller
         if ($superAdminRole && $user->role_id === $superAdminRole->id) {
             $superAdminCount = User::where('role_id', $superAdminRole->id)->count();
             if ($superAdminCount <= 1) {
-                return back()->with('error', 'Cannot delete the last Super Admin.');
+                return back()->with('error', 'Cannot delete the last Administrator.');
             }
         }
 

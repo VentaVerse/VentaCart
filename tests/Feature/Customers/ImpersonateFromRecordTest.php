@@ -48,14 +48,14 @@ class ImpersonateFromRecordTest extends TestCase
         );
     }
 
-    public function test_an_admin_who_may_not_sign_in_as_customers_sees_no_button(): void
+    public function test_a_reader_sees_the_button_and_signing_in_is_refused(): void
     {
         $customer = $this->customer();
 
-        $this->actingAs($this->admin(['customers.view', 'customers.edit']))
+        $this->actingAs($this->admin(['customers.view']))
             ->get(route('admin.customers.edit', $customer))->assertOk()
-            ->assertDontSee('data-sign-in-as', false)
-            ->assertDontSee(route('admin.customers.impersonate', $customer), false);
+            ->assertSee('data-sign-in-as', false)
+            ->assertSee(route('admin.customers.impersonate', $customer), false);
 
         $this->get(route('admin.customers.impersonate', $customer))->assertForbidden();
         $this->assertGuest('customer');
@@ -64,7 +64,7 @@ class ImpersonateFromRecordTest extends TestCase
     public function test_signing_in_opens_the_store_as_the_customer_and_stopping_comes_back(): void
     {
         $customer = $this->customer();
-        $this->actingAs($this->admin(['customers.view', 'customers.impersonate']));
+        $this->actingAs($this->admin(['customers.view', 'customers.edit']));
 
         $this->get(route('admin.customers.impersonate', $customer))->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($customer, 'customer');

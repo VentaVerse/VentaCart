@@ -76,7 +76,13 @@ class User extends Authenticatable
 
         $this->permissionSlugs ??= $this->role->permissions()->pluck('slug')->all();
 
-        return in_array($slug, $this->permissionSlugs, true);
+        if (in_array($slug, $this->permissionSlugs, true)) {
+            return true;
+        }
+
+        // Read/Write includes Read, so a group saved with only "{root}.edit" still opens pages.
+        return str_ends_with($slug, '.view')
+            && in_array(substr($slug, 0, -strlen('.view')) . '.edit', $this->permissionSlugs, true);
     }
 
     /** Forget the cached permissions, after the role or its permissions change. */

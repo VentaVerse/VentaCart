@@ -29,8 +29,8 @@ Route::prefix('extensions')->group(function () {
     // uninstall Sub-Total and break every checkout; Venta does not.
     Route::get('/order-totals', [ExtensionsController::class, 'orderTotals'])->name('extensions.order-totals');
     // Upload a theme or extension as a .zip ('upload' is reserved the same
-    // way). Needs extensions.upload (config/admin-permissions.php), which
-    // only Super Admin holds unless a super admin grants it.
+    // way). Super admin only (config/admin-permissions.php): a package runs
+    // code on the server.
     Route::get('/upload', [PackageUploadController::class, 'show'])
         ->name('extensions.upload');
     Route::post('/upload', [PackageUploadController::class, 'store'])

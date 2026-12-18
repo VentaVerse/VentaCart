@@ -47,9 +47,9 @@ class ProductImagePickerTest extends TestCase
         $this->assertFalse($config['standalone']);
     }
 
-    public function test_an_uploader_gets_upload_and_import(): void
+    public function test_a_media_writer_gets_upload_and_import(): void
     {
-        $html = $this->page(['media.view', 'media.upload']);
+        $html = $this->page(['media.view', 'media.edit']);
         $config = $this->mediaConfigIn($html);
 
         $this->assertSame(route('media.upload'), $config['urls']['upload']);

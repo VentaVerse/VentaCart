@@ -10,7 +10,7 @@ use App\Models\User;
  * mediaUser(array $abilities, string $name = 'Maria Santos'): Authenticatable
  *   A signed-in admin who holds exactly these media abilities, by their short names: any of
  *   'view', 'upload', 'edit' and 'delete' (an empty list holds none). The app grants them its
- *   own way (here, a role with the media.* admin permissions).
+ *   own way (here, see MediaUser::with()).
  */
 trait BuildsMediaAccess
 {
@@ -23,6 +23,6 @@ trait BuildsMediaAccess
     /** Admin permission slugs as they are, for the store's own tests. @param  list<string>  $keys */
     protected function userWithKeys(array $keys, string $name = 'Maria Santos', ?string $group = null): User
     {
-        return MediaUser::with($keys, $name);
+        return MediaUser::withPermissions($keys, $name);
     }
 }

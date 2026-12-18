@@ -126,7 +126,7 @@ final class RichText
         }
 
         if ($removed && request()->hasSession()) {
-            request()->session()->flash('warning', 'Some HTML was removed: scripts, embeds and similar code can only be added by a super admin.');
+            request()->session()->flash('warning', 'Some HTML was removed: scripts, embeds and similar code can only be added by an Administrator.');
         }
     }
 

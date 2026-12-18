@@ -7,7 +7,8 @@
      On a phone the category, version and status sit under the name. --}}
 @php
     $tones = ['success' => 'good', 'warning' => 'warn', 'danger' => 'bad', 'neutral' => 'neutral'];
-    $mayUpload = auth()->user()?->isSuperAdmin() || auth()->user()?->hasPermission('extensions.upload');
+    // Uploading a package is the Administrator's alone, so its button is too.
+    $mayUpload = auth()->user()?->isSuperAdmin() === true;
 @endphp
 <x-admin.page :title="$heading" :line="$standing">
     @if ($mayUpload)

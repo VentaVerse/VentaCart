@@ -80,10 +80,8 @@ class PricingWriter
     protected function replace(string $kind, Model $product, array $rows, PriceListScope $scope, ?Authenticatable $by): PriceRulesChange
     {
         // A special or discount is a selling price, so the user it is written by needs the right
-        // to write the product: edit it, or, for a product created in this same save (its tab
-        // posts on the add page), create it.
-        $writeKey = $product->wasRecentlyCreated ? 'products.create' : 'products.edit';
-        if (! $this->allows($by, $writeKey)) {
+        // to write the product.
+        if (! $this->allows($by, 'products.edit')) {
             throw ValidationException::withMessages([$kind => [self::REFUSED]]);
         }
 

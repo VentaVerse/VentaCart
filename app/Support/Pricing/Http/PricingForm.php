@@ -526,12 +526,12 @@ final class PricingForm
     }
 
     /**
-     * Whether the user may write the tab: the right to create the product on the add page, or
-     * to edit it on a stored one.
+     * Whether the user may write the tab: Read/Write on products, on the add page as on a stored
+     * product. $creating is kept for callers that pass it.
      */
     public static function mayEdit(?Authenticatable $user, bool $creating): bool
     {
-        return $user !== null && \Illuminate\Support\Facades\Gate::forUser($user)->allows($creating ? 'products.create' : 'products.edit');
+        return $user !== null && \Illuminate\Support\Facades\Gate::forUser($user)->allows('products.edit');
     }
 
     /**

@@ -4,46 +4,51 @@ namespace App\Support;
 
 use App\Models\User;
 use App\Services\ExtensionManager;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
  * The admin permission catalog and the route map that enforces it.
  *
- * Every admin route is checked by App\Http\Middleware\EnforceAdminPermission,
- * which asks requirementFor() what a route name needs. The answer comes from
- * config/admin-permissions.php ('routes'), topped up by whatever enabled
- * extensions and themes declare for their own route names. A route nothing
- * maps is super-admin only, so a new screen is closed until someone decides
- * who may use it.
+ * A root is one admin area (Products, Orders, Coupons...). A user group holds each root at one
+ * of three levels: None, Read or Read/Write. Read is the permission "{root}.view"; Read/Write is
+ * "{root}.edit" (stored together with view). Opening a page (GET, HEAD) needs Read; any other
+ * method needs Read/Write. A root that only shows things (the dashboard, reports) has Read only.
+ *
+ * Every admin route is checked by App\Http\Middleware\EnforceAdminPermission, which asks
+ * requirementFor() what a route needs. The answer comes from, in order:
+ *
+ *   1. config/admin-permissions.php 'super_admin_only': writes no group may make;
+ *   2. the route's own default 'permission_key' (->defaults('permission_key', 'own-password'));
+ *   3. config/admin-permissions.php 'routes', core's own map;
+ *   4. what enabled extensions and themes declare for their own route names.
+ *
+ * A route nothing maps is super admin only, so a new screen is closed until someone decides who
+ * may use it.
  *
  * A map value is one of:
  *
- *   'products'       a permission group. The action comes from the request:
- *                    GET and HEAD need view; a write needs create, edit or
- *                    delete by the route name's last segment (store, destroy,
- *                    and so on, see ACTION_SUFFIXES) and the HTTP method.
- *                    A group without that action (settings has no create)
- *                    falls back to its edit permission.
- *   'products.edit'  one exact permission, whatever the method.
- *   '@admin'         any signed-in admin, whatever their role (profile,
- *                    sign-out of an impersonation, legacy redirects).
+ *   'products'       a root: GET and HEAD need products.view, anything else products.edit.
+ *   'products.view'  one exact permission, whatever the method.
+ *   '@admin'         any signed-in admin, whatever their group (the search box, address
+ *                    lookups, old URLs that only redirect, their own profile).
  *   '@super-admin'   super admin only, said on purpose.
  *
- * Patterns use Str::is() wildcards. The most specific pattern wins: an exact
- * name first, then the longest pattern.
+ * Patterns use Str::is() wildcards. The most specific pattern wins: an exact name first, then
+ * the longest pattern.
  *
  * Extensions and themes declare their own entries in one of two ways:
  *
- *   - extension.json: "admin_permissions": {"admin.my-module.*": "marketing"}
+ *   - extension.json: "admin_permissions": {"admin.my-module.*": "coupons"}
  *     (read while the extension is enabled);
  *   - from a service provider: AdminPermissions::map(['admin.my-theme.*' => 'themes.edit']).
  *
- * Core's own entries always win a collision, and the 'super_admin_only' list
- * can never be relaxed by a declaration: a module can say who may use its
- * screens, not loosen core's. A declared pattern must also name its own
- * route prefix ("admin.{slug}" or "admin.{slug}.*"); one as broad as
- * "admin.*" is ignored, so a package cannot open screens that are not its
- * own, including any core screen that is unmapped and so super admin only.
+ * Core's own entries always win a collision, and the 'super_admin_only' list can never be
+ * relaxed by a declaration: a module can say who may use its screens, not loosen core's. A
+ * declared pattern must also name its own route prefix ("admin.{slug}" or "admin.{slug}.*");
+ * one as broad as "admin.*" is ignored, so a package cannot open screens that are not its own,
+ * including any core screen that is unmapped and so super admin only.
  */
 class AdminPermissions
 {
@@ -51,62 +56,100 @@ class AdminPermissions
 
     public const SUPER_ADMIN = '@super-admin';
 
-    /** The gate for writing raw HTML, CSS or script that the storefront prints. */
+    /** The gate for writing raw HTML, CSS or script that the storefront prints. Super admin only. */
     public const STOREFRONT_CODE = 'storefront.code';
 
-    private const CRUD = ['view', 'create', 'edit', 'delete'];
+    /** The route default that puts one route under a root (or an exact permission). */
+    public const ROUTE_KEY = 'permission_key';
+
+    public const VIEW = 'view';
+
+    public const EDIT = 'edit';
+
+    /** The words the user group screen shows for each level. */
+    public const LEVEL_LABELS = ['none' => 'None', 'read' => 'Read', 'rw' => 'Read/Write'];
 
     /**
-     * Every permission group and its actions, in the order the user group
-     * editor shows them. A slug is "{group}.{action}". Group names match
-     * the admin screens they open.
+     * The sections the user group screen groups roots under, in order, named as the admin menu
+     * names them.
      *
-     * @var array<string, list<string>>
+     * @var array<string, string>
      */
-    public const GROUPS = [
-        'dashboard' => ['view'],
-        'reports' => ['view'],
-        'orders' => self::CRUD,
-        'couriers' => self::CRUD,
-        'reviews' => ['view', 'edit', 'delete'],
-        'products' => self::CRUD,
-        'categories' => self::CRUD,
-        'brands' => self::CRUD,
-        'tags' => self::CRUD,
-        'attributes' => self::CRUD,
-        // Adding files is upload; folders, renames and moves are edit.
-        'media' => ['view', 'upload', 'edit', 'delete'],
-        'customers' => ['view', 'create', 'edit', 'delete', 'impersonate'],
-        'customer-groups' => self::CRUD,
-        'marketing' => self::CRUD,
-        'pages' => self::CRUD,
-        'blog' => self::CRUD,
-        'home-page' => self::CRUD,
-        'themes' => ['view', 'edit'],
-        'extensions' => ['view', 'edit', 'upload'],
-        'settings' => ['view', 'edit'],
-        'users' => self::CRUD,
+    public const SECTIONS = [
+        'overview' => 'Overview',
+        'sales' => 'Sales',
+        'catalog' => 'Catalog',
+        'customers' => 'Customers',
+        'marketing' => 'Marketing',
+        'content' => 'Content',
+        'storefront' => 'Storefront',
+        'extensions' => 'Extensions',
+        'settings' => 'Settings',
     ];
 
     /**
-     * What the shipped roles start with. Super Admin is not listed: it is
-     * granted every permission and bypasses every check anyway.
+     * Core's roots, in the order the user group screen shows them. levels is ['view'] for a root
+     * that never writes, else ['view', 'edit']; group is an optional subheading in its section.
      *
-     * Store Manager runs the shop (orders, catalog, customers, marketing,
-     * content) and is kept out of the store's configuration: settings,
-     * users, extensions and themes. Staff works orders and can look
-     * products and customers up.
+     * @var array<string, array{label: string, section: string, levels: list<string>, group?: string}>
+     */
+    public const ROOTS = [
+        'dashboard' => ['label' => 'Dashboard', 'section' => 'overview', 'levels' => ['view']],
+        'reports' => ['label' => 'Reports', 'section' => 'overview', 'levels' => ['view']],
+
+        'orders' => ['label' => 'Orders', 'section' => 'sales', 'levels' => ['view', 'edit']],
+        'couriers' => ['label' => 'Couriers', 'section' => 'sales', 'levels' => ['view', 'edit']],
+        'abandoned-carts' => ['label' => 'Abandoned carts', 'section' => 'sales', 'levels' => ['view', 'edit']],
+        'reviews' => ['label' => 'Reviews', 'section' => 'sales', 'levels' => ['view', 'edit']],
+
+        'products' => ['label' => 'Products', 'section' => 'catalog', 'levels' => ['view', 'edit']],
+        'categories' => ['label' => 'Categories', 'section' => 'catalog', 'levels' => ['view', 'edit']],
+        'brands' => ['label' => 'Brands', 'section' => 'catalog', 'levels' => ['view', 'edit']],
+        'media' => ['label' => 'Media', 'section' => 'catalog', 'levels' => ['view', 'edit']],
+        'tags' => ['label' => 'Tags', 'section' => 'catalog', 'levels' => ['view', 'edit']],
+        'attributes' => ['label' => 'Attributes', 'section' => 'catalog', 'levels' => ['view', 'edit']],
+
+        'customers' => ['label' => 'Customers', 'section' => 'customers', 'levels' => ['view', 'edit']],
+        'customer-groups' => ['label' => 'Customer groups', 'section' => 'customers', 'levels' => ['view', 'edit']],
+
+        'coupons' => ['label' => 'Coupons', 'section' => 'marketing', 'levels' => ['view', 'edit']],
+        'email-campaigns' => ['label' => 'Email campaigns', 'section' => 'marketing', 'levels' => ['view', 'edit']],
+        'stock-alerts' => ['label' => 'Stock alerts', 'section' => 'marketing', 'levels' => ['view', 'edit']],
+        'seo' => ['label' => 'SEO', 'section' => 'marketing', 'levels' => ['view', 'edit']],
+
+        'pages' => ['label' => 'Pages', 'section' => 'content', 'levels' => ['view', 'edit']],
+        'blog' => ['label' => 'Blog', 'section' => 'content', 'levels' => ['view', 'edit']],
+
+        'home-page' => ['label' => 'Home page', 'section' => 'storefront', 'levels' => ['view', 'edit']],
+        'themes' => ['label' => 'Themes', 'section' => 'storefront', 'levels' => ['view', 'edit']],
+
+        'extensions' => ['label' => 'Extensions', 'section' => 'extensions', 'levels' => ['view', 'edit']],
+
+        'settings' => ['label' => 'Settings', 'section' => 'settings', 'levels' => ['view', 'edit'], 'group' => 'Store'],
+        // Adding, changing and removing users and groups is super admin only (config
+        // 'super_admin_only'), so Users offers Read alone.
+        'users' => ['label' => 'Users', 'section' => 'settings', 'levels' => ['view'], 'group' => 'Access'],
+        'own-password' => ['label' => 'Change own password', 'section' => 'settings', 'levels' => ['view', 'edit'], 'group' => 'Access'],
+    ];
+
+    /**
+     * What the shipped roles start with. Super Admin is not listed: it bypasses every check.
      *
-     * @var array<string, list<string>>  role slug => groups or exact slugs
+     * Store Manager runs the shop (orders, catalog, customers, marketing, content) and is kept
+     * out of the store's configuration: settings, users, extensions and themes. Staff works
+     * orders and can look products and customers up.
+     *
+     * @var array<string, list<string>>  role slug => roots (every level) or exact slugs
      */
     public const ROLE_DEFAULTS = [
         'store-manager' => [
             'dashboard', 'reports',
-            'orders', 'couriers', 'reviews',
-            'products', 'categories', 'brands', 'tags', 'attributes', 'media',
+            'orders', 'couriers', 'abandoned-carts', 'reviews',
+            'products', 'categories', 'brands', 'media', 'tags', 'attributes',
             'customers', 'customer-groups',
-            'marketing',
+            'coupons', 'email-campaigns', 'stock-alerts', 'seo',
             'pages', 'blog', 'home-page',
+            'own-password',
         ],
         'staff' => [
             'dashboard.view',
@@ -114,23 +157,21 @@ class AdminPermissions
             'couriers.view',
             'products.view',
             'customers.view',
+            'own-password',
         ],
     ];
 
     /**
-     * Route name endings that say which write a request is. Anything else
-     * that writes is an edit; DELETE is always a delete.
+     * Permissions of the earlier, finer catalog, read as the level that replaced them, for any
+     * declaration or check that still names one.
+     *
+     * @var array<string, string>
      */
-    private const ACTION_SUFFIXES = [
-        'store' => 'create',
-        'quick-create' => 'create',
-        'duplicate' => 'create',
-        'upload' => 'create',
-        'destroy' => 'delete',
-        'delete' => 'delete',
-        'destroy-all' => 'delete',
-        'mass-delete' => 'delete',
-        'bulk-delete' => 'delete',
+    private const REPLACED = [
+        'media.upload' => 'media.edit',
+        'customers.impersonate' => 'customers.edit',
+        'extensions.upload' => self::SUPER_ADMIN,
+        self::STOREFRONT_CODE => self::SUPER_ADMIN,
     ];
 
     /** @var array<string, string> entries registered from service providers */
@@ -185,25 +226,48 @@ class AdminPermissions
         static::$registered = [];
     }
 
+    /**
+     * Every root: core's.
+     *
+     * @return array<string, array{label: string, section: string, levels: list<string>, group?: string}>
+     */
+    public static function roots(): array
+    {
+        return self::ROOTS;
+    }
+
     /** Every permission slug the catalog defines. @return list<string> */
     public static function slugs(): array
     {
         $slugs = [];
-        foreach (self::GROUPS as $group => $actions) {
-            foreach ($actions as $action) {
-                $slugs[] = "{$group}.{$action}";
+        foreach (static::roots() as $root => $definition) {
+            foreach ($definition['levels'] as $level) {
+                $slugs[] = "{$root}.{$level}";
             }
         }
 
         return $slugs;
     }
 
-    /** The label the user group editor shows, e.g. "View Customer Groups". */
+    /** The name a permission row carries, e.g. "Customer groups: Read/Write". */
     public static function label(string $slug): string
     {
-        [$group, $action] = explode('.', $slug, 2);
+        [$root, $level] = static::split($slug);
+        $name = static::roots()[$root]['label'] ?? Str::headline($root);
 
-        return ucfirst($action) . ' ' . Str::headline($group);
+        return $name . ': ' . ($level === self::EDIT ? self::LEVEL_LABELS['rw'] : self::LEVEL_LABELS['read']);
+    }
+
+    /**
+     * A slug's root and level: "settings/extension.edit" is ["settings/extension", "edit"].
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function split(string $slug): array
+    {
+        $dot = strrpos($slug, '.');
+
+        return $dot === false ? [$slug, ''] : [substr($slug, 0, $dot), substr($slug, $dot + 1)];
     }
 
     /**
@@ -213,6 +277,7 @@ class AdminPermissions
      */
     public static function defaultsFor(string $roleSlug): array
     {
+        $roots = static::roots();
         $out = [];
         foreach (self::ROLE_DEFAULTS[$roleSlug] ?? [] as $entry) {
             if (str_contains($entry, '.')) {
@@ -220,8 +285,8 @@ class AdminPermissions
 
                 continue;
             }
-            foreach (self::GROUPS[$entry] ?? [] as $action) {
-                $out[] = "{$entry}.{$action}";
+            foreach ($roots[$entry]['levels'] ?? [] as $level) {
+                $out[] = "{$entry}.{$level}";
             }
         }
 
@@ -269,7 +334,8 @@ class AdminPermissions
     /** True when some map entry covers this route name. */
     public function isMapped(string $routeName): bool
     {
-        return $this->match($this->coreMap(), $routeName) !== null
+        return $this->routeKey($routeName) !== null
+            || $this->match($this->coreMap(), $routeName) !== null
             || $this->match($this->declaredMap(), $routeName) !== null;
     }
 
@@ -289,53 +355,80 @@ class AdminPermissions
         return false;
     }
 
+    /** True when the route carries a permission_key of its own, so it is an admin route. */
+    public static function routeDeclaresKey(RoutingRoute $route): bool
+    {
+        return is_string($route->defaults[self::ROUTE_KEY] ?? null) && $route->defaults[self::ROUTE_KEY] !== '';
+    }
+
     private function resolve(string $routeName, string $method): ?string
     {
         if ($this->isSuperAdminOnly($routeName, $method)) {
             return self::SUPER_ADMIN;
         }
 
-        $value = $this->match($this->coreMap(), $routeName)
+        $value = $this->routeKey($routeName)
+            ?? $this->match($this->coreMap(), $routeName)
             ?? $this->match($this->declaredMap(), $routeName);
 
-        if ($value === null) {
-            return null;
-        }
+        return $value === null ? null : $this->requirementOf($value, $method);
+    }
 
-        if ($value === self::ANY_ADMIN || $value === self::SUPER_ADMIN || str_contains($value, '.')) {
+    /** A map value turned into what a request with this method needs. */
+    private function requirementOf(string $value, string $method): ?string
+    {
+        if ($value === self::ANY_ADMIN || $value === self::SUPER_ADMIN) {
             return $value;
         }
 
-        return $this->groupPermission($value, $routeName, $method);
+        if (isset(self::REPLACED[$value])) {
+            return self::REPLACED[$value];
+        }
+
+        $roots = static::roots();
+
+        if (isset($roots[$value])) {
+            return $this->levelOf($value, $roots[$value]['levels'], $method);
+        }
+
+        [$root, $level] = static::split($value);
+
+        if (isset($roots[$root])) {
+            // An exact slug. A level the earlier catalog had (create, delete) is Read/Write now.
+            $level = $level === self::VIEW ? self::VIEW : self::EDIT;
+
+            return in_array($level, $roots[$root]['levels'], true) ? "{$root}.{$level}" : null;
+        }
+
+        if ($level === self::VIEW || $level === self::EDIT) {
+            return $value;
+        }
+
+        // A root the catalog does not know (an extension's own, from an earlier manifest): the
+        // two levels, checked against whatever the table holds.
+        return $this->levelOf($value, [self::VIEW, self::EDIT], $method);
     }
 
-    /** A group value turned into the slug this request needs. */
-    private function groupPermission(string $group, string $routeName, string $method): ?string
+    /** @param  list<string>  $levels */
+    private function levelOf(string $root, array $levels, string $method): ?string
     {
-        $actions = self::GROUPS[$group] ?? null;
+        $level = in_array($method, ['GET', 'HEAD', 'OPTIONS'], true) ? self::VIEW : self::EDIT;
 
-        if ($actions === null) {
-            // A group the catalog does not know (an extension's own): the
-            // conventional actions, checked against whatever the table holds.
-            $actions = self::CRUD;
+        return in_array($level, $levels, true) ? "{$root}.{$level}" : null;
+    }
+
+    /** The permission_key the named route carries, if any. */
+    private function routeKey(string $routeName): ?string
+    {
+        try {
+            $route = Route::getRoutes()->getByName($routeName);
+        } catch (\Throwable) {
+            return null;
         }
 
-        if (in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
-            $action = 'view';
-        } elseif ($method === 'DELETE') {
-            $action = 'delete';
-        } else {
-            $action = self::ACTION_SUFFIXES[Str::afterLast($routeName, '.')] ?? 'edit';
-        }
-
-        if (! in_array($action, $actions, true)) {
-            if ($action === 'view' || ! in_array('edit', $actions, true)) {
-                return null;
-            }
-            $action = 'edit';
-        }
-
-        return "{$group}.{$action}";
+        return $route instanceof RoutingRoute && static::routeDeclaresKey($route)
+            ? (string) $route->defaults[self::ROUTE_KEY]
+            : null;
     }
 
     /** The best entry for a name: exact first, then the longest pattern. */

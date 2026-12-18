@@ -78,7 +78,9 @@ class AdminShell
             'logo' => StoreIdentity::adminLogoUrl(),
             'user' => $user,
             'accountUrl' => Route::has('admin.profile.edit') ? route('admin.profile.edit') : null,
-            'passwordUrl' => Route::has('password.update') ? route('password.update') : null,
+            // Change password shows unless the user's group sets Change own password to None.
+            'passwordUrl' => Route::has('password.update') && (! $user instanceof User || $user->hasPermission('own-password.view'))
+                ? route('password.update') : null,
             'logoutUrl' => Route::has('logout') ? route('logout') : null,
             'theme' => 'light',
             'themeKey' => self::THEME_KEY,

@@ -45,7 +45,10 @@ Route::prefix($adminPrefix)->group(function () {
 
         Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
 
-        Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+        // Changing your own password is a root of its own (Change own password), so a group
+        // can be kept from it, a demo group for one.
+        Route::put('password', [PasswordController::class, 'update'])->name('password.update')
+            ->defaults(\App\Support\AdminPermissions::ROUTE_KEY, 'own-password');
 
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
             ->name('logout');

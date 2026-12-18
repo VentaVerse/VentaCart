@@ -175,15 +175,15 @@ class PricingWriterTest extends TestCase
         $errors = $this->errors(fn () => $this->writer()->replaceDiscounts($this->productModel($this->product), [$this->discountRow()], PriceListScope::product(), $viewer));
         $this->assertSame([PricingWriter::REFUSED], $errors['discounts']);
 
-        // A product made in the same save asks for the right to create it.
-        $creator = $this->pricingUser(['products.create']);
+        // Reading the product is not enough, on a stored product or one made in the same save.
+        $reader = $this->pricingUser(['products.view']);
         $fresh = $this->productModel($this->product);
         $fresh->wasRecentlyCreated = true;
-        $this->writer()->replaceDiscounts($fresh, [$this->discountRow()], PriceListScope::product(), $creator);
-        $this->assertCount(1, $this->rows('discounts'));
-
-        $errors = $this->errors(fn () => $this->writer()->replaceDiscounts($this->productModel($this->product), [], PriceListScope::product(), $creator));
+        $errors = $this->errors(fn () => $this->writer()->replaceDiscounts($fresh, [$this->discountRow()], PriceListScope::product(), $reader));
         $this->assertSame([PricingWriter::REFUSED], $errors['discounts']);
+
+        $this->writer()->replaceDiscounts($fresh, [$this->discountRow()], PriceListScope::product(), $this->pricingUser(['products.edit']));
+        $this->assertCount(1, $this->rows('discounts'));
 
         $this->writer()->replaceDiscounts($this->productModel($this->product), [], PriceListScope::product(), $this->pricingUser(['products.edit']));
         $this->assertSame([], $this->rows('discounts'));

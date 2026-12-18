@@ -19,8 +19,18 @@ use Illuminate\Support\ServiceProvider;
  */
 class MediaServiceProvider extends ServiceProvider
 {
-    /** The library's abilities, each granted by the admin permission of the same slug. */
-    public const ABILITIES = ['media.view', 'media.upload', 'media.edit', 'media.delete'];
+    /**
+     * The library's abilities and the Media level that grants each: viewing is Read, and
+     * adding, arranging and deleting files is Read/Write.
+     *
+     * @var array<string, string>
+     */
+    public const ABILITIES = [
+        'media.view' => 'media.view',
+        'media.upload' => 'media.edit',
+        'media.edit' => 'media.edit',
+        'media.delete' => 'media.edit',
+    ];
 
     public function register(): void
     {
@@ -59,8 +69,8 @@ class MediaServiceProvider extends ServiceProvider
         $this->followAdminPrefix();
 
         // A super admin passes every ability before these are asked (AdminPermissionServiceProvider).
-        foreach (self::ABILITIES as $ability) {
-            Gate::define($ability, fn ($user): bool => $user instanceof User && $user->hasPermission($ability));
+        foreach (self::ABILITIES as $ability => $permission) {
+            Gate::define($ability, fn ($user): bool => $user instanceof User && $user->hasPermission($permission));
         }
 
         Event::listen(MediaMoved::class, [KeepStorefrontSettingsInStep::class, 'moved']);

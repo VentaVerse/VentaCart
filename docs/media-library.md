@@ -286,26 +286,20 @@ stored exactly as an upload is.
 
 ## Permissions
 
-The shared code authorizes only through four Gate abilities. This store defines
-each from the admin permission of the same slug (`MediaServiceProvider`), and a
-super admin passes every one:
+The shared code authorizes only through four Gate abilities. This store grants
+each from a level of its Media root (`MediaServiceProvider::ABILITIES`), and the
+Administrator passes every one:
 
-| Ability | Allows |
-|---|---|
-| `media.view` | browsing, searching, the folder tree and where a file is used |
-| `media.upload` | uploading and importing from a web address |
-| `media.edit` | making folders, renaming and moving |
-| `media.delete` | deleting files and empty folders |
+| Ability | Allows | Granted by |
+|---|---|---|
+| `media.view` | browsing, searching, the folder tree and where a file is used | Media: Read |
+| `media.upload` | uploading and importing from a web address | Media: Read/Write |
+| `media.edit` | making folders, renaming and moving | Media: Read/Write |
+| `media.delete` | deleting files and empty folders | Media: Read/Write |
 
-On **Settings > User Groups** they show as Media: View, Upload, Edit and Delete.
-Making a folder needs `media.edit`, not `media.upload`, on purpose: a folder arranges the
-library and uploads nothing, so a role that may only add files cannot reshape where
-everyone's files live.
-A migration renamed the earlier `media.create` permission to `media.upload`, so
-every role that could add images can still upload; making a folder now needs
-`media.edit`. The admin permission map (`config/admin-permissions.php`) names
-the same permission for each route, so a request is refused before it reaches
-the library too.
+On **Settings > User Groups** Media shows as one row: None, Read or Read/Write.
+The admin permission map (`config/admin-permissions.php`) asks the same level
+for each route, so a request is refused before it reaches the library too.
 
 ## Routes
 

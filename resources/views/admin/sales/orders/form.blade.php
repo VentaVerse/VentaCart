@@ -115,7 +115,7 @@
     <x-slot:actions>
         @unless ($creating)
             <x-ui.button icon="eye" :href="route('admin.orders.show', $order)">View order</x-ui.button>
-            @can('orders.delete')
+            @can('orders.edit')
                 <x-ui.row-menu :label="'More actions for order #'.$order->id" id="order-more">
                     <form method="POST" action="{{ route('admin.orders.destroy', $order) }}">
                         @csrf

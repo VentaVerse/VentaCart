@@ -15,8 +15,8 @@ use Illuminate\View\View;
 
 /**
  * Extensions > Upload: install a theme or an extension from a .zip, or
- * update one an earlier upload installed. Needs the extensions.upload
- * permission, which only Super Admin holds unless it is granted.
+ * update one an earlier upload installed. Super admin only: a package runs
+ * code on the server.
  */
 class PackageUploadController extends Controller
 {

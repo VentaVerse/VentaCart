@@ -8,8 +8,9 @@ use App\Support\AdminPermissions;
 use Illuminate\Database\Seeder;
 
 /**
- * The permission catalog (App\Support\AdminPermissions::GROUPS) and the three
- * shipped roles.
+ * The permission catalog (App\Support\AdminPermissions::ROOTS, a Read and a
+ * Read/Write row per root) and the three shipped roles. The top role's slug is
+ * super-admin; its visible name is Administrator.
  *
  * Fills gaps and never overrules the store: a permission or role that
  * already exists is left as it is (an admin may have renamed it), and a
@@ -27,7 +28,7 @@ class RolePermissionSeeder extends Seeder
         foreach (AdminPermissions::slugs() as $slug) {
             $permission = Permission::firstOrCreate(
                 ['slug' => $slug],
-                ['name' => AdminPermissions::label($slug), 'group' => strtok($slug, '.')]
+                ['name' => AdminPermissions::label($slug), 'group' => AdminPermissions::split($slug)[0]]
             );
             $all[$slug] = $permission->id;
             if ($permission->wasRecentlyCreated) {
@@ -36,7 +37,7 @@ class RolePermissionSeeder extends Seeder
         }
 
         $roles = [
-            Role::SUPER_ADMIN => ['Super Admin', 'Full access to everything'],
+            Role::SUPER_ADMIN => ['Administrator', 'Full access to everything'],
             'store-manager' => ['Store Manager', 'Runs the shop: orders, catalog, customers, marketing and content'],
             'staff' => ['Staff', 'Works orders; can look up products and customers'],
         ];
@@ -44,8 +45,8 @@ class RolePermissionSeeder extends Seeder
         foreach ($roles as $slug => [$name, $description]) {
             $role = Role::firstOrCreate(['slug' => $slug], ['name' => $name, 'description' => $description]);
 
-            // Super Admin passes every check whatever it holds; it is given
-            // the whole set anyway so the user group screen reads true.
+            // The top role passes every check whatever it holds; it is
+            // given the whole set anyway, so the rows read true.
             if ($slug === Role::SUPER_ADMIN) {
                 $role->permissions()->syncWithoutDetaching(Permission::pluck('id'));
 

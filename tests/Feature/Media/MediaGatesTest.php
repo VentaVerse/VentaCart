@@ -22,7 +22,8 @@ class MediaGatesTest extends TestCase
     public function test_media_abilities_follow_the_admin_permissions(): void
     {
         $nobody = $this->userWithKeys([], 'Pedro Reyes');
-        $staff = $this->userWithKeys(['media.view', 'media.upload']);
+        $reader = $this->userWithKeys(['media.view']);
+        $staff = $this->userWithKeys(['media.view', 'media.edit']);
         $super = MediaUser::make();
 
         foreach (self::KEYS as $key) {
@@ -32,10 +33,12 @@ class MediaGatesTest extends TestCase
             $this->assertTrue(Gate::forUser($super)->allows($key), $key.' for a super admin');
         }
 
-        $this->assertTrue(Gate::forUser($staff)->allows('media.view'));
-        $this->assertTrue(Gate::forUser($staff)->allows('media.upload'));
-        $this->assertFalse(Gate::forUser($staff)->allows('media.edit'));
-        $this->assertFalse(Gate::forUser($staff)->allows('media.delete'));
+        // Read opens the library; Read/Write adds, arranges and deletes files.
+        $this->assertTrue(Gate::forUser($reader)->allows('media.view'));
+        foreach (['media.upload', 'media.edit', 'media.delete'] as $key) {
+            $this->assertFalse(Gate::forUser($reader)->allows($key), $key);
+            $this->assertTrue(Gate::forUser($staff)->allows($key), $key);
+        }
     }
 
     public function test_the_old_create_permission_grants_nothing(): void
@@ -52,7 +55,7 @@ class MediaGatesTest extends TestCase
 
         foreach (MediaLibraryConfig::ENDPOINTS as $endpoint => [$name, $ability]) {
             $route = Route::getRoutes()->getByName($name);
-            $this->assertSame($ability, $permissions->requirementFor($name, $route->methods()[0]), $endpoint);
+            $this->assertSame(\App\Providers\MediaServiceProvider::ABILITIES[$ability], $permissions->requirementFor($name, $route->methods()[0]), $endpoint);
         }
         $this->assertSame('media.view', $permissions->requirementFor('media.index', 'GET'));
         $this->assertContains('admin.session.cap', Route::getRoutes()->getByName('media.import')->gatherMiddleware());

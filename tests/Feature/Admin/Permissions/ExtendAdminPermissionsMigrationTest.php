@@ -36,6 +36,69 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
     /** Slugs this migration adds that a later migration renames: media.create became media.upload, menus.* became home-page.*. */
     private const RENAMED = ['media.create', 'menus.view', 'menus.create', 'menus.edit', 'menus.delete'];
 
+    /** The catalog as it stood when this migration shipped, before the three levels. */
+    private const EARLIER_CATALOG = [
+        'dashboard' => ['view'],
+        'reports' => ['view'],
+        'orders' => ['view', 'create', 'edit', 'delete'],
+        'couriers' => ['view', 'create', 'edit', 'delete'],
+        'reviews' => ['view', 'edit', 'delete'],
+        'products' => ['view', 'create', 'edit', 'delete'],
+        'categories' => ['view', 'create', 'edit', 'delete'],
+        'brands' => ['view', 'create', 'edit', 'delete'],
+        'tags' => ['view', 'create', 'edit', 'delete'],
+        'attributes' => ['view', 'create', 'edit', 'delete'],
+        'media' => ['view', 'upload', 'edit', 'delete'],
+        'customers' => ['view', 'create', 'edit', 'delete', 'impersonate'],
+        'customer-groups' => ['view', 'create', 'edit', 'delete'],
+        'marketing' => ['view', 'create', 'edit', 'delete'],
+        'pages' => ['view', 'create', 'edit', 'delete'],
+        'blog' => ['view', 'create', 'edit', 'delete'],
+        'home-page' => ['view', 'create', 'edit', 'delete'],
+        'themes' => ['view', 'edit'],
+        'extensions' => ['view', 'edit', 'upload'],
+        'settings' => ['view', 'edit'],
+        'users' => ['view', 'create', 'edit', 'delete'],
+    ];
+
+    /** What the shipped roles started with then. */
+    private const EARLIER_DEFAULTS = [
+        'store-manager' => ['dashboard', 'reports', 'orders', 'couriers', 'reviews', 'products', 'categories', 'brands', 'tags',
+            'attributes', 'media', 'customers', 'customer-groups', 'marketing', 'pages', 'blog', 'home-page'],
+        'staff' => ['dashboard.view', 'orders', 'couriers.view', 'products.view', 'customers.view'],
+    ];
+
+    /** @return list<string> */
+    private function earlierSlugs(): array
+    {
+        $slugs = [];
+        foreach (self::EARLIER_CATALOG as $group => $actions) {
+            foreach ($actions as $action) {
+                $slugs[] = "{$group}.{$action}";
+            }
+        }
+
+        return $slugs;
+    }
+
+    /** @return list<string> */
+    private function earlierDefaults(string $role): array
+    {
+        $out = [];
+        foreach (self::EARLIER_DEFAULTS[$role] as $entry) {
+            if (str_contains($entry, '.')) {
+                $out[] = $entry;
+
+                continue;
+            }
+            foreach (self::EARLIER_CATALOG[$entry] as $action) {
+                $out[] = "{$entry}.{$action}";
+            }
+        }
+
+        return $out;
+    }
+
     private function migrate(): void
     {
         (require database_path('migrations/2026_10_25_230000_extend_admin_permissions.php'))->up();
@@ -78,13 +141,13 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
         // The migration keeps the catalog as it was then, Layout's two
         // permissions included; a later migration takes those away.
         // Slugs from later migrations are not here yet.
-        $this->assertEqualsCanonicalizing([...array_diff(AdminPermissions::slugs(), self::LATER), ...self::RENAMED, 'layout.view', 'layout.edit'], Permission::pluck('slug')->all());
+        $this->assertEqualsCanonicalizing([...array_diff($this->earlierSlugs(), self::LATER), ...self::RENAMED, 'layout.view', 'layout.edit'], Permission::pluck('slug')->all());
         $this->assertSame(Permission::count(), Role::where('slug', 'super-admin')->first()->permissions()->count());
 
         $manager = $this->slugsOf('store-manager');
-        $this->assertEqualsCanonicalizing([...array_values(array_diff(AdminPermissions::defaultsFor('store-manager'), self::LATER)), ...self::RENAMED], $manager);
+        $this->assertEqualsCanonicalizing([...array_values(array_diff($this->earlierDefaults('store-manager'), self::LATER)), ...self::RENAMED], $manager);
 
-        $this->assertEqualsCanonicalizing(AdminPermissions::defaultsFor('staff'), $this->slugsOf('staff'));
+        $this->assertEqualsCanonicalizing($this->earlierDefaults('staff'), $this->slugsOf('staff'));
     }
 
     public function test_a_custom_role_keeps_what_its_old_permissions_covered(): void
@@ -135,10 +198,13 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
         $count = Permission::count();
 
         $this->migrate();
+        $this->assertSame($count, Permission::count());
+
+        $missing = array_diff(AdminPermissions::slugs(), Permission::pluck('slug')->all());
         $this->seed(RolePermissionSeeder::class);
 
-        // The seeder only fills in what later migrations add.
-        $this->assertSame($count + count(self::LATER), Permission::count());
+        // The seeder only fills in what the store lacks.
+        $this->assertSame($count + count($missing), Permission::count());
         $this->assertNotContains('brands.delete', $this->slugsOf('store-manager'));
     }
 
@@ -155,7 +221,7 @@ class ExtendAdminPermissionsMigrationTest extends TestCase
         $this->assertContains('home-page.delete', $this->slugsOf('super-admin'));
         $this->assertNotContains('home-page.view', $this->slugsOf('staff'));
         $this->assertSame(0, Permission::where('slug', 'like', 'menus.%')->count());
-        $this->assertSame(AdminPermissions::label('home-page.view'), Permission::where('slug', 'home-page.view')->value('name'));
+        $this->assertSame('View Home Page', Permission::where('slug', 'home-page.view')->value('name'));
     }
 
     public function test_on_a_fresh_install_the_seeder_grants_the_shipped_roles(): void

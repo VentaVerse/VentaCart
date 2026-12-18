@@ -5,29 +5,13 @@ namespace App\Http\Controllers\Admin\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\AdminPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class UserGroupController extends Controller
 {
-    /**
-     * Permission groups arranged under the sidebar sections they gate,
-     * so the matrix reads like the nav. Unmapped groups (extensions
-     * registering their own permissions later) fall under Extensions.
-     */
-    private const SECTIONS = [
-        'Overview' => ['dashboard', 'reports'],
-        'Sales' => ['orders', 'couriers', 'reviews'],
-        'Catalog' => ['products', 'categories', 'brands', 'tags', 'attributes', 'media'],
-        'Customers' => ['customers', 'customer-groups'],
-        'Marketing' => ['marketing'],
-        'Content' => ['pages', 'blog'],
-        'Themes' => ['themes'],
-        'Extensions' => ['extensions'],
-        'System' => ['users', 'settings'],
-    ];
-
     public function index()
     {
         $groups = Role::withCount(['users', 'permissions'])->orderBy('name')->get();
@@ -126,7 +110,7 @@ class UserGroupController extends Controller
     public function destroy(Role $userGroup)
     {
         if ($userGroup->slug === 'super-admin') {
-            return back()->with('error', 'The Super Admin group cannot be deleted.');
+            return back()->with('error', 'The Administrator group cannot be deleted.');
         }
 
         if ($userGroup->users()->exists()) {
@@ -146,10 +130,14 @@ class UserGroupController extends Controller
         // toBase(): Eloquent's except() keys by model, this map keys by
         // group name.
         $byGroup = Permission::orderBy('id')->get()->groupBy('group')->toBase();
-        $mapped = collect(self::SECTIONS)->flatten()->all();
+        $layout = [];
+        foreach (AdminPermissions::roots() as $root => $definition) {
+            $layout[AdminPermissions::SECTIONS[$definition['section']] ?? 'Extensions'][] = $root;
+        }
+        $mapped = collect($layout)->flatten()->all();
 
         $sections = [];
-        foreach (self::SECTIONS as $section => $keys) {
+        foreach ($layout as $section => $keys) {
             $groups = collect($keys)
                 ->filter(fn ($key) => $byGroup->has($key))
                 ->mapWithKeys(fn ($key) => [$key => $byGroup->get($key)]);

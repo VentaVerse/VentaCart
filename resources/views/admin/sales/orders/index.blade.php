@@ -9,9 +9,9 @@
     $total = $orders->total();
     $firstUse = $total === 0 && ! $filtered;
     $line = $filtered || $total === 0 ? null : ($total === 1 ? '1 order.' : number_format($total).' orders.');
-    $mayCreate = \Illuminate\Support\Facades\Gate::allows('orders.create');
+    $mayCreate = \Illuminate\Support\Facades\Gate::allows('orders.edit');
     $mayEdit = \Illuminate\Support\Facades\Gate::allows('orders.edit');
-    $mayDelete = \Illuminate\Support\Facades\Gate::allows('orders.delete');
+    $mayDelete = \Illuminate\Support\Facades\Gate::allows('orders.edit');
     $tones = \App\Support\OrderStatusTone::class;
 @endphp
 <x-admin.page title="Orders" :line="$line" :styles="['resources/css/pages/orders.css']">

@@ -8,123 +8,157 @@ screens.
 The screen where roles are edited is **Settings > User Groups**. A "user
 group" there is a role in the code (`roles` table, `App\Models\Role`).
 
-## Permissions
+## Roots and levels
 
-A permission slug is `{group}.{action}`. Group names match the admin screens.
+A root is one admin area (Products, Orders, Coupons...). A user group holds
+each root at one of three levels:
 
-| Section | Group | Actions |
+| Level | Stored as | Allows |
 |---|---|---|
-| Overview | `dashboard` | view |
-| Overview | `reports` | view |
-| Sales | `orders` | view, create, edit, delete |
-| Sales | `couriers` | view, create, edit, delete |
-| Sales | `reviews` | view, edit, delete |
-| Catalog | `products` | view, create, edit, delete |
-| Catalog | `categories` | view, create, edit, delete |
-| Catalog | `brands` | view, create, edit, delete |
-| Catalog | `tags` | view, create, edit, delete |
-| Catalog | `attributes` | view, create, edit, delete |
-| Catalog | `media` | view, create (upload, import, new folder), edit (rename, move), delete (images not in use, empty folders); see `docs/media-library.md` |
-| Customers | `customers` | view, create, edit, delete, impersonate |
-| Customers | `customer-groups` | view, create, edit, delete |
-| Marketing | `marketing` | view, create, edit, delete (coupons, email campaigns, abandoned carts, stock alerts, SEO work) |
-| Content | `pages` | view, create, edit, delete |
-| Content | `blog` | view, create, edit, delete (posts and blog categories) |
-| Content | `menus` | view, create, edit, delete |
-| Themes | `themes` | view, edit (also every theme's own editor) |
-| Extensions | `extensions` | view, edit (the directory, modules, payments, shipping, and each module's settings page), upload (Extensions > Upload: installs a package's PHP code on the server, so no shipped role but Super Admin holds it) |
-| System | `settings` | view, edit |
-| System | `users` | view, create, edit, delete |
+| None | nothing | the root's pages and menu items are hidden and answer 403 |
+| Read | `{root}.view` | opening every page of the root (GET, HEAD) |
+| Read/Write | `{root}.view` and `{root}.edit` | also every change (any other method) |
 
-The catalog lives in `App\Support\AdminPermissions::GROUPS`.
+Read shows every page, button and form, the same as Read/Write; a change
+made with Read is refused (see "Refusals" below). A root that never writes
+offers None and Read only.
+
+| Section | Root | Label | Levels |
+|---|---|---|---|
+| Overview | `dashboard` | Dashboard | Read |
+| Overview | `reports` | Reports | Read |
+| Sales | `orders` | Orders | Read, Read/Write |
+| Sales | `couriers` | Couriers | Read, Read/Write |
+| Sales | `abandoned-carts` | Abandoned carts | Read, Read/Write |
+| Sales | `reviews` | Reviews | Read, Read/Write |
+| Catalog | `products` | Products | Read, Read/Write |
+| Catalog | `categories` | Categories | Read, Read/Write |
+| Catalog | `brands` | Brands | Read, Read/Write |
+| Catalog | `media` | Media | Read, Read/Write (upload, import, folders, rename, move, delete); see `docs/media-library.md` |
+| Catalog | `tags` | Tags | Read, Read/Write |
+| Catalog | `attributes` | Attributes | Read, Read/Write |
+| Customers | `customers` | Customers | Read, Read/Write (signing in as a customer included) |
+| Customers | `customer-groups` | Customer groups | Read, Read/Write |
+| Marketing | `coupons` | Coupons | Read, Read/Write |
+| Marketing | `email-campaigns` | Email campaigns | Read, Read/Write |
+| Marketing | `stock-alerts` | Stock alerts | Read, Read/Write |
+| Marketing | `seo` | SEO | Read, Read/Write |
+| Content | `pages` | Pages | Read, Read/Write |
+| Content | `blog` | Blog | Read, Read/Write (posts and blog categories) |
+| Storefront | `home-page` | Home page | Read, Read/Write |
+| Storefront | `themes` | Themes | Read, Read/Write |
+| Extensions | `extensions` | Extensions | Read, Read/Write (the directory, modules, payments, shipping, and each module's settings page) |
+| Settings | `settings` | Settings | Read, Read/Write |
+| Settings | `users` | Users | Read (changing users and groups is the Administrator's alone) |
+| Settings | `own-password` | Change own password | Read, Read/Write |
+
+The catalog lives in `App\Support\AdminPermissions::ROOTS`; extensions and
+themes add roots of their own (below).
 
 ## Shipped roles
 
-| Group | Super Admin | Store Manager | Staff |
+| Root | Administrator | Store Manager | Staff |
 |---|---|---|---|
-| dashboard, reports | all | all | dashboard.view |
-| orders | all | all | all |
-| couriers | all | all | view |
-| reviews | all | all | none |
-| products | all | all | view |
-| categories, brands, tags, attributes, media | all | all | none |
-| customers | all | all, including impersonate | view |
-| customer-groups | all | all | none |
-| marketing | all | all | none |
-| pages, blog, menus | all | all | none |
-| themes | all | none | none |
-| extensions | all | none | none |
-| settings | all | none | none |
-| users | all | none | none |
+| dashboard, reports | all | Read | dashboard Read |
+| orders | all | Read/Write | Read/Write |
+| couriers | all | Read/Write | Read |
+| abandoned-carts, reviews | all | Read/Write | None |
+| products | all | Read/Write | Read |
+| categories, brands, media, tags, attributes | all | Read/Write | None |
+| customers | all | Read/Write | Read |
+| customer-groups | all | Read/Write | None |
+| coupons, email-campaigns, stock-alerts, seo | all | Read/Write | None |
+| pages, blog, home-page | all | Read/Write | None |
+| themes, extensions, settings, users | all | None | None |
+| own-password | all | Read/Write | Read/Write |
 
-**Super Admin** (role slug `super-admin`) passes every check, including
-routes nobody mapped and permissions added later. It cannot be deleted, and
-its permissions cannot be reduced.
+**Administrator** (role slug `super-admin`, `User::isSuperAdmin()`) passes
+every check, including routes nobody mapped and roots added later. The user
+group screen shows it with no rows. It cannot be deleted.
 
 **A user with no role** can open only the screens every admin can: their own
 profile, the search box, and old URLs that redirect. The first-run setup
-creates a Super Admin, and the users screen requires a role, so this only
+creates an Administrator, and the users screen requires a role, so this only
 happens when a role is taken away on purpose.
 
-## Actions only a super admin can take
+## Actions only the Administrator can take
 
-These stay with Super Admin whatever a role holds:
+These stay with the Administrator whatever a group holds, and are never
+offered on the user group screen:
 
-- creating, changing or deleting users and user groups (`users.view` still
-  lets a role read the lists);
-- installing and uninstalling extensions, and installing or removing theme
-  packages;
+- creating, changing or deleting users and user groups (Users at Read still
+  lets a group read the lists);
+- uploading a theme or extension package (Extensions > Upload), installing
+  and uninstalling extensions, and installing or removing theme packages:
+  each runs code on the server;
 - revealing a stored secret, and issuing or revoking API keys;
 - writing raw HTML, CSS or script that the storefront prints: a custom
   HTML menu item, and any theme's custom code field.
   This is the `storefront.code` gate.
 
 Rich text (a product's or category's description, a page's body, a blog
-post's content) is edited by whoever holds those groups, a Store Manager
-included. A change saved without `storefront.code` passes through an
-allow-list (`App\Support\RichText`): headings, paragraphs, lists, links,
-images, tables, quotes, code, video and audio, and inline styles for text
-and box formatting stay; script, event handlers, forms, `javascript:` links
-and styles that load anything are removed, and the admin is told so. Frames
-are kept only from the hosts in `RICH_TEXT_EMBED_HOSTS`. Content nobody
-changes is left as written, and commands and queued jobs are trusted. A
-model opts in with `App\Models\Concerns\HasRichText`.
+post's content) is edited by whoever holds those roots at Read/Write. A
+change saved without `storefront.code` passes through an allow-list
+(`App\Support\RichText`): headings, paragraphs, lists, links, images,
+tables, quotes, code, video and audio, and inline styles for text and box
+formatting stay; script, event handlers, forms, `javascript:` links and
+styles that load anything are removed, and the admin is told so. Frames are
+kept only from the hosts in `RICH_TEXT_EMBED_HOSTS`. Content nobody changes
+is left as written, and commands and queued jobs are trusted. A model opts
+in with `App\Models\Concerns\HasRichText`.
 
 The route list is `super_admin_only` in `config/admin-permissions.php`. It
-applies to writes; reading a reserved screen still follows the role.
+applies to writes; reading a reserved screen still follows the group.
 
 ## How a route is mapped
 
 `config/admin-permissions.php` maps route name patterns to a requirement:
 
 ```php
-'admin.products.*' => 'products',        // a group: the action follows the request
-'admin.products.images.*' => 'products.edit', // one exact permission
-'admin.profile.*' => '@admin',           // any signed-in admin
-'admin.something' => '@super-admin',     // super admin only, said on purpose
+'admin.products.*' => 'products',              // a root: GET needs Read, anything else Read/Write
+'admin.orders.validate-coupon' => 'orders.edit', // one exact permission, whatever the method
+'admin.profile.*' => '@admin',                 // any signed-in admin
+'admin.extensions.upload' => '@super-admin',   // the Administrator only, said on purpose
 ```
 
-For a group value, GET and HEAD need `view`. A write needs `create` when the
-route name ends in `store`, `quick-create`, `duplicate`, `upload` and
-similar, `delete` for `destroy`, `delete` or a DELETE request, and `edit`
-otherwise. A group without that action (settings has no create) uses its
-`edit` permission. The most specific pattern wins: an exact name, then the
-longest pattern.
+A single route can also name its root itself with the route default
+`permission_key`:
 
-**A route that nothing maps is super admin only.** The test
+```php
+Route::put('password', ...)->name('password.update')->defaults('permission_key', 'own-password');
+```
+
+The most specific pattern wins: an exact name, then the longest pattern.
+Earlier, finer slugs a declaration may still name are read as their level:
+`{root}.create` and `{root}.delete` as `{root}.edit`, `media.upload` as
+`media.edit`, `customers.impersonate` as `customers.edit`, and
+`extensions.upload` and `storefront.code` as the Administrator only.
+
+**A route that nothing maps is the Administrator's only.** The test
 `tests/Feature/Admin/Permissions/EveryAdminRouteIsMappedTest.php` walks every
 core and bundled-extension admin route and fails on one nobody mapped.
 
-A refused request answers 403: the normal error page, or for a JSON request
-
-```json
-{"success": false, "message": "You do not have permission to do this. Ask a super admin for access.", "data": null}
-```
-
 The middleware (`App\Http\Middleware\EnforceAdminPermission`) runs in the
-`web` group for every route named `admin.*` or carrying the
-`admin.session.cap` middleware, so extension and theme routes are checked
-without registering anything.
+`web` group for every route named `admin.*`, carrying the `admin.session.cap`
+middleware or a `permission_key` default, so extension and theme routes are
+checked without registering anything.
+
+## Refusals
+
+A refused request gets one of three answers, with the words "You don't have
+permission to change this." (`App\Support\PermissionRefusal`):
+
+| Request | Answer |
+|---|---|
+| fetch, JSON or ajax | 403 `{"success": false, "error": "permission_denied", "message": "...", "data": null}` |
+| form write (POST, PUT, PATCH, DELETE) | back to the same-site Referer (else the user's first admin page) with the typed input, never a password field, and the message as the session `error`, shown as a toast |
+| opening a page (GET, HEAD) | 403 |
+
+An authorization error raised inside an admin controller, policy or form
+request (`$this->authorize()`, `Gate::authorize()`, a form request's
+`authorize()`) answers the same way. The UI kit shows a JSON refusal once as
+a toast for every `fetch`; a page script only stops, and can tell a refusal
+apart with `resources/js/ui/permission-denied.js`.
 
 ## Declaring permissions in an extension or theme
 
@@ -166,7 +200,7 @@ so an editor whose package declares nothing stays super admin only.
 
 ## Checking permissions in code
 
-Every permission slug is a gate ability, and Super Admin passes every gate:
+Every permission slug is a gate ability, and the Administrator passes every gate:
 
 ```php
 Gate::allows('orders.edit');

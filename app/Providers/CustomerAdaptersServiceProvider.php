@@ -27,17 +27,16 @@ use Illuminate\Support\ServiceProvider;
 class CustomerAdaptersServiceProvider extends ServiceProvider
 {
     /**
-     * Each ability of the customers module, granted by any of these admin permissions. A view
-     * is the view permission; an edit is any write permission of the area. The admin routes
-     * still ask the exact permission of each request.
+     * Each ability of the customers module, granted by any of these admin permissions: a view
+     * by Read, an edit by Read/Write.
      *
      * @var array<string, list<string>>
      */
     public const ABILITIES = [
         'customers.view' => ['customers.view'],
-        'customers.edit' => ['customers.create', 'customers.edit', 'customers.delete'],
+        'customers.edit' => ['customers.edit'],
         'customer-groups.view' => ['customer-groups.view'],
-        'customer-groups.edit' => ['customer-groups.create', 'customer-groups.edit', 'customer-groups.delete'],
+        'customer-groups.edit' => ['customer-groups.edit'],
     ];
 
     public function register(): void

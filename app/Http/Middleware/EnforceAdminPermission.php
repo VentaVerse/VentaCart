@@ -18,7 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
  * because extensions and themes register admin routes of their own outside
  * that group; every one of them must be checked, and one nobody mapped is
  * super admin only. A route counts as an admin route when its name starts
- * with "admin." or it carries the admin session middleware.
+ * with "admin.", it carries the admin session middleware, or it names its
+ * own root with the route default permission_key.
  *
  * A refusal answers as every admin refusal does (App\Support\PermissionRefusal): JSON
  * for a script, back to the form for a form write, 403 for a page.
@@ -53,7 +54,7 @@ class EnforceAdminPermission
 
     private function isAdminRoute(Route $route): bool
     {
-        if (str_starts_with((string) $route->getName(), 'admin.')) {
+        if (str_starts_with((string) $route->getName(), 'admin.') || AdminPermissions::routeDeclaresKey($route)) {
             return true;
         }
 
