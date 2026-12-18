@@ -10,6 +10,8 @@ export default function register(Alpine) {
         flashId: null,
         sheet: null,
         sheetReturn: null,
+        // The line whose variation window is being fetched; its button shows it is working.
+        opening: null,
 
         init() {
             this.initLines();
@@ -42,14 +44,19 @@ export default function register(Alpine) {
         // ---------- the variation window ----------
 
         async openVariations(line, trigger) {
+            if (this.opening !== null || this.sheet) return;
             this.sheetReturn = trigger?.getAttribute('data-fk') || null;
+            this.opening = line.id;
             let resp;
+            let body;
             try {
                 resp = await fetch(`/cart/${line.id}/variations`, { headers: { 'Accept': 'application/json' } });
+                body = await resp.json().catch(() => ({}));
             } catch {
                 return;
+            } finally {
+                this.opening = null;
             }
-            const body = await resp.json().catch(() => ({}));
             if (!resp.ok || !body.success) {
                 await this.resync();
                 return;

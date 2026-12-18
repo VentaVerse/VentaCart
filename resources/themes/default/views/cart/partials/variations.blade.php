@@ -38,7 +38,7 @@
                 <p class="notice notice-error cart-sheet-error" role="alert" x-show="sheet.error" x-text="sheet.error"></p>
             </div>
             <div class="cart-sheet-foot">
-                <button class="btn btn-primary btn-block" type="button" :disabled="!canConfirm" @click="confirmSheet()">Confirm</button>
+                <button class="btn btn-primary btn-block" type="button" :disabled="!canConfirm" :class="{ 'is-busy': sheet.saving }" :aria-busy="sheet.saving ? 'true' : null" @click="confirmSheet()">Confirm</button>
             </div>
         </div>
     </template>

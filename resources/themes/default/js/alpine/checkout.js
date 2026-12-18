@@ -27,8 +27,18 @@ export default function register(Alpine) {
         couponFreeShipping: false,
         couponInput: '',
         couponLoading: false,
+        couponRemoving: false,
         couponError: '',
         creditBalance: 0,
+        // Quantity changes in the summary: how many are on their way, the
+        // quantity last asked for per line, the quantity the server last
+        // confirmed per line, and the lines being removed.
+        qtySaving: 0,
+        qtyWant: {},
+        qtyKnown: {},
+        qtyChanged: false,
+        qtyQueue: Promise.resolve(),
+        removingItems: [],
         qrOpen: false,
         qrSrc: '',
         qrName: '',
@@ -196,52 +206,108 @@ export default function register(Alpine) {
             this.savingAddress = false;
         },
     
-        async updateItemQty(item, newQty) {
+        isItemUpdating(item) {
+            return Object.prototype.hasOwnProperty.call(this.qtyWant, item.id);
+        },
+
+        isRemovingItem(item) {
+            return this.removingItems.includes(item.id);
+        },
+
+        // A press counts from the quantity last asked for, which the line
+        // shows at once, so two quick presses on + add two. Writes are sent
+        // one after another and a line's older wish is skipped once a newer
+        // one waits, so the server ends on the last quantity asked for.
+        updateItemQty(item, newQty) {
+            if (this.isRemovingItem(item)) return Promise.resolve();
             newQty = parseInt(newQty) || 0;
             if (newQty < 1) {
-                if (!confirm('Remove this item from cart?')) return;
+                if (!confirm('Remove this item from cart?')) return Promise.resolve();
                 newQty = 0;
             }
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            if (!Object.prototype.hasOwnProperty.call(this.qtyKnown, item.id)) this.qtyKnown[item.id] = item.quantity;
+            if (newQty === 0) this.removingItems = [...this.removingItems, item.id];
+            else item.quantity = newQty;
+            this.qtyWant[item.id] = newQty;
+            this.qtySaving += 1;
+
+            const run = this.qtyQueue
+                .then(() => this.sendItemQty(item, newQty))
+                .catch((e) => console.error('Failed to update quantity', e))
+                .finally(() => {
+                    this.qtySaving -= 1;
+                    if (this.qtySaving === 0 && this.qtyChanged) {
+                        this.qtyChanged = false;
+                        this.refreshShippingRates();
+                    }
+                });
+            this.qtyQueue = run;
+            return run;
+        },
+
+        async sendItemQty(item, qty) {
+            const latest = () => this.qtyWant[item.id] === qty;
+            if (!latest()) return;
+            const settle = () => { if (latest()) delete this.qtyWant[item.id]; };
+            let data = {};
             try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
                 const res = await fetch(`/cart/${item.id}`, {
                     method: 'PATCH',
                     headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ quantity: newQty })
+                    body: JSON.stringify({ quantity: qty })
                 });
-                const data = await res.json();
-                if (data.success) {
-                    if (data.stock_warning) {
-                        this.stockWarning = data.stock_warning;
-                        newQty = data.quantity;
-                        setTimeout(() => { this.stockWarning = ''; }, 5000);
-                    }
-                    if (newQty === 0) {
-                        this.items = this.items.filter(function(i) { return i.id !== item.id; });
-                        if (this.items.length === 0) {
-                            window.location.href = '/cart';
-                            return;
-                        }
-                    } else {
-                        item.quantity = newQty;
-                        if (data.price != null) item.price = parseFloat(data.price);
-                    }
-                    this.subtotal = parseFloat(data.subtotal);
-                    window.dispatchEvent(new CustomEvent('cart-updated', { detail: { count: data.count, subtotal: data.subtotal, silent: true } }));
-                    this.refreshShippingRates();
-                }
+                data = await res.json().catch(() => ({}));
             } catch (e) {
-                console.error('Failed to update quantity', e);
+                data = {};
             }
+
+            if (!data.success) {
+                // The line goes back to what the server still has.
+                if (latest()) {
+                    if (qty === 0) this.removingItems = this.removingItems.filter((id) => id !== item.id);
+                    item.quantity = this.qtyKnown[item.id];
+                    this.showStockWarning(data.message || 'The quantity could not be changed. Please try again.');
+                }
+                settle();
+                return;
+            }
+
+            this.qtyChanged = true;
+            if (qty === 0) {
+                this.items = this.items.filter((i) => i.id !== item.id);
+                this.removingItems = this.removingItems.filter((id) => id !== item.id);
+                if (this.items.length === 0) {
+                    window.location.href = '/cart';
+                    return;
+                }
+            } else {
+                this.qtyKnown[item.id] = data.stock_warning && data.quantity != null ? Number(data.quantity) : qty;
+                if (latest()) {
+                    if (data.stock_warning) {
+                        this.showStockWarning(data.stock_warning);
+                        item.quantity = this.qtyKnown[item.id];
+                    }
+                    if (data.price != null) item.price = parseFloat(data.price);
+                }
+            }
+            settle();
+            this.subtotal = parseFloat(data.subtotal);
+            window.dispatchEvent(new CustomEvent('cart-updated', { detail: { count: data.count, subtotal: data.subtotal, silent: true } }));
         },
-    
+
+        showStockWarning(message) {
+            this.stockWarning = message;
+            setTimeout(() => { if (this.stockWarning === message) this.stockWarning = ''; }, 5000);
+        },
+
         async removeCheckoutItem(item) {
             await this.updateItemQty(item, 0);
         },
-    
+
         async applyCoupon() {
             const code = this.couponInput.trim();
-            if (!code) return;
+            if (!code || this.couponLoading) return;
             this.couponLoading = true;
             this.couponError = '';
             try {
@@ -273,6 +339,8 @@ export default function register(Alpine) {
         },
     
         async removeCoupon() {
+            if (this.couponRemoving) return;
+            this.couponRemoving = true;
             try {
                 await fetch('/checkout/coupon/remove', {
                     method: 'DELETE',
@@ -284,6 +352,7 @@ export default function register(Alpine) {
             } catch (e) {
                 console.error('Remove coupon failed:', e);
             }
+            this.couponRemoving = false;
             this.couponCode = '';
             this.couponDiscount = 0;
             this.couponFreeShipping = false;
@@ -303,7 +372,8 @@ export default function register(Alpine) {
         },
     
         submitOrder() {
-            if (this.placing || !this.selectedAddressId || !this.selectedPayment) return;
+            // A quantity still being saved could change what the order holds.
+            if (this.placing || this.qtySaving > 0 || !this.selectedAddressId || !this.selectedPayment) return;
             this.showConfirmModal = true;
         },
     

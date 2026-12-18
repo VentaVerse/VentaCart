@@ -4,6 +4,7 @@
 // answer that another part of the page asked for is drawn too.
 
 import * as cart from './store.js';
+import { busy } from '../ui/busy.js';
 
 let made = 0;
 
@@ -28,6 +29,10 @@ export function cartLines(config = {}) {
         checkoutUrl: config.checkoutUrl || '/checkout',
         live: '',
         stockWarning: '',
+        // Lines whose removal is on its way: shown dimmed, a second press does nothing.
+        removing: [],
+        // Checkout was pressed and the page is about to leave.
+        leaving: false,
         // Kept from init: a method may finish after the element that called
         // it is gone, and magics like $root are worked out from that element.
         rootEl: null,
@@ -38,6 +43,8 @@ export function cartLines(config = {}) {
                 const d = e.detail || {};
                 if (d.source !== this.uid && Array.isArray(d.lines)) this.take(d);
             });
+            // A page brought back from the browser's history can be pressed again.
+            window.addEventListener('pageshow', (e) => { if (e.persisted) this.leaving = false; });
         },
 
         // ---------- what is shown ----------
@@ -201,6 +208,7 @@ export function cartLines(config = {}) {
         },
 
         setQty(line, value) {
+            if (this.isRemoving(line)) return Promise.resolve();
             const qty = cart.clampQty(line, value);
             line.quantity = qty;
 
@@ -231,13 +239,24 @@ export function cartLines(config = {}) {
          * Goes to the checkout once every change still being saved is
          * answered, so the checkout page never shows a line the order will
          * not contain. A click with a modifier key is left to the browser.
+         * The pressed button shows it is working from the press until the
+         * page leaves, and a second press does nothing.
          */
         async checkout(event = null) {
             if (event && (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
             event?.preventDefault();
-            if (!this.canCheckout) return;
+            if (!this.canCheckout || this.leaving) return;
+            // Read now: an event's currentTarget is gone once the handler has awaited.
+            const button = event?.currentTarget || null;
+            this.leaving = true;
+            busy(button, true);
             await cart.idle();
-            if (this.canCheckout) window.location.href = this.checkoutUrl;
+            if (this.canCheckout) {
+                window.location.href = this.checkoutUrl;
+                return;
+            }
+            this.leaving = false;
+            busy(button, false);
         },
 
         // ---------- removing ----------
@@ -247,21 +266,32 @@ export function cartLines(config = {}) {
             return this.readingOrder();
         },
 
+        isRemoving(line) {
+            return this.removing.includes(line.id);
+        },
+
         remove(line) {
+            if (this.isRemoving(line)) return Promise.resolve();
+            this.removing = [...this.removing, line.id];
             const order = this.shownOrder().map((l) => l.id);
             const at = order.indexOf(line.id);
             const next = order[at + 1] ?? order[at - 1] ?? null;
             const name = line.name;
 
             return this.enqueue(async () => {
-                const { ok, data } = await this.send(`/cart/${line.id}`, 'DELETE');
-                if (!ok || !data.success) {
-                    await this.resync();
-                    return;
+                try {
+                    const { ok, data } = await this.send(`/cart/${line.id}`, 'DELETE');
+                    if (!ok || !data.success) {
+                        // The line comes back as the server still has it.
+                        await this.resync();
+                        return;
+                    }
+                    this.apply(data);
+                    this.announce(`Removed ${name}`);
+                    if (this.lines.length && next !== null) this.focusKey(`remove-${next}`);
+                } finally {
+                    this.removing = this.removing.filter((id) => id !== line.id);
                 }
-                this.apply(data);
-                this.announce(`Removed ${name}`);
-                if (this.lines.length && next !== null) this.focusKey(`remove-${next}`);
             });
         },
     };

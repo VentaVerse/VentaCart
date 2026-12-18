@@ -18,7 +18,7 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('customer.login.submit') }}" @submit.prevent="submitLogin($event)">
+            <form method="POST" action="{{ route('customer.login.submit') }}">
                 @csrf
                 @if (!empty($redirect))
                     <input type="hidden" name="redirect" value="{{ $redirect }}">
@@ -109,10 +109,6 @@
             resetSent: false,
             resetLoading: false,
             resetError: '',
-
-            submitLogin(e) {
-                e.target.submit();
-            },
 
             async sendResetLink() {
                 this.resetLoading = true;

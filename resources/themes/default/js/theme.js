@@ -17,8 +17,10 @@ import { initWishlist } from './ui/wishlist.js';
 import { initHome } from './ui/home.js';
 import { initListing } from './ui/listing.js';
 import { initProduct } from './ui/product.js';
+import { initBusy } from './ui/busy.js';
 
 window.Alpine = Alpine;
+initBusy();
 [countdown, addToCart, cartPage, cartPanel, addressForm, checkout].forEach((register) => register(Alpine));
 
 function boot() {

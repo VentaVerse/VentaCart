@@ -291,3 +291,102 @@ test('a read asked for before a change is answered before it, so an old cart is 
   assert.equal(p.lines[0].selected, false);
   assert.equal(p.subtotal, 0);
 });
+
+// A stand-in for the pressed button: what the busy helper reads and writes.
+function pressed() {
+  const classes = new Set();
+  const attributes = {};
+  return {
+    dataset: {},
+    attributes,
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+    setAttribute: (k, v) => { attributes[k] = String(v); },
+    removeAttribute: (k) => { delete attributes[k]; },
+  };
+}
+
+test('checkout shows the pressed button busy from the press until the page leaves, and a second press does nothing', { skip }, async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  page(async (url) => {
+    if (url === '/cart/1') {
+      await gate;
+      return { success: true, count: 1, subtotal: 200, lines: [line(1, { quantity: 2, line_total: 200 })], groups: null };
+    }
+    return null;
+  });
+  const { p } = await panel();
+  p.take({ count: 1, subtotal: 100, lines: [line(1)], groups: null });
+  const button = pressed();
+
+  const qty = p.setLineQty(p.lines[0], 2);
+  const going = p.checkout(click({ currentTarget: button }));
+  await later();
+  assert.equal(button.attributes['aria-busy'], 'true', 'Busy while the saved quantity is still on its way.');
+  assert.ok(button.classList.contains('is-busy'));
+  assert.equal(window.location.href, '');
+
+  const again = click({ currentTarget: button });
+  await p.checkout(again);
+  assert.equal(again.prevented, true, 'The link is still not followed by the browser.');
+  assert.equal(button.dataset.busyCount, '1', 'The second press adds nothing.');
+
+  release();
+  await Promise.all([qty, going]);
+  assert.equal(window.location.href, '/checkout');
+  assert.equal(button.attributes['aria-busy'], 'true', 'Still busy while the next page loads.');
+
+  window.dispatchEvent(Object.assign(new CustomEvent('pageshow'), { persisted: true }));
+  assert.equal(p.leaving, false, 'Brought back from history, Checkout can be pressed again.');
+});
+
+test('checkout that stops with nothing ticked takes the busy state back', { skip }, async () => {
+  page(async () => ({ success: true, count: 1, subtotal: 0, lines: [line(1, { selected: false })], groups: null }));
+  const { p } = await panel();
+  p.take({ count: 1, subtotal: 100, lines: [line(1)], groups: null });
+  const button = pressed();
+
+  const qty = p.setLineQty(p.lines[0], 2);
+  await Promise.all([qty, p.checkout(click({ currentTarget: button }))]);
+
+  assert.equal(window.location.href, '');
+  assert.equal(button.attributes['aria-busy'], undefined);
+  assert.equal(p.leaving, false);
+});
+
+test('a second press on Remove sends nothing while the first is on its way', { skip }, async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { asked } = page(async (url, init) => {
+    if (init.method === 'DELETE') await gate;
+    return { success: true, count: 1, subtotal: 100, lines: [line(2)], groups: null };
+  });
+  const { p } = await panel();
+  p.take({ count: 2, subtotal: 200, lines: [line(1), line(2)], groups: null });
+  const first = p.lines[0];
+
+  const removing = p.remove(first);
+  assert.ok(p.isRemoving(first), 'The line shows it is being removed at once.');
+  await p.remove(first);
+  await p.setQty(first, 3);
+  release();
+  await removing;
+
+  assert.deepEqual(asked.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.url}`), ['DELETE /cart/1']);
+  assert.deepEqual(p.lines.map((l) => l.id), [2]);
+  assert.deepEqual(p.removing, []);
+});
+
+test('a removal that fails brings the line back as it was', { skip }, async () => {
+  page(async (url, init) => {
+    if (init.method === 'DELETE') return { status: 500, success: false };
+    return { items: [line(1), line(2)], subtotal: 200, count: 2, groups: null };
+  });
+  const { p } = await panel();
+  p.take({ count: 2, subtotal: 200, lines: [line(1), line(2)], groups: null });
+
+  await p.remove(p.lines[0]);
+
+  assert.deepEqual(p.lines.map((l) => l.id), [1, 2]);
+  assert.equal(p.isRemoving(p.lines[0]), false);
+});

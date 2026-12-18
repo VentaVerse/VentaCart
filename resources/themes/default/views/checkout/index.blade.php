@@ -466,7 +466,7 @@
                  ORDER SUMMARY SIDEBAR
                  ======================== --}}
             <div>
-                <div class="order-summary-box">
+                <div class="order-summary-box" :class="{ 'is-updating': qtySaving > 0 }" :aria-busy="qtySaving > 0 ? 'true' : null">
                     <h3 class="text-xl font-bold mb-6 text-[var(--color-text-heading)]">Order summary</h3>
 
                     {{-- Stock Warning --}}
@@ -475,7 +475,7 @@
                     {{-- Items --}}
                     <div class="checkout-items-scroll space-y-4 mb-4">
                         <template x-for="item in items" :key="item.id">
-                            <div class="flex items-start gap-3">
+                            <div class="checkout-line flex items-start gap-3" :class="{ 'is-updating': isItemUpdating(item), 'is-removing': isRemovingItem(item) }">
                                 <div class="w-16 h-16 flex-shrink-0 rounded-lg overflow-hidden bg-[var(--color-search-bg)]">
                                     {{-- Same one resolution as the cart and the mini cart:
                                          variant photo, product primary, first gallery image. --}}
@@ -502,10 +502,10 @@
                                     </div>
                                 </div>
                                 <div class="flex-shrink-0 text-right">
-                                    <div class="text-sm text-[var(--color-text-heading)] font-medium">
+                                    <div class="checkout-line-total text-sm text-[var(--color-text-heading)] font-medium">
                                         <span x-text="money((item.price * item.quantity))"></span>
                                     </div>
-                                    <button type="button" @click="removeCheckoutItem(item)"
+                                    <button type="button" @click="removeCheckoutItem(item)" :class="{ 'is-busy': isRemovingItem(item) }" :aria-busy="isRemovingItem(item) ? 'true' : null"
                                         class="text-[10px] text-[var(--color-text-muted)] hover:text-[var(--color-danger-accent)] mt-1 transition-colors">Remove</button>
                                 </div>
                             </div>
@@ -517,7 +517,7 @@
                     {{-- Subtotal --}}
                     <div class="flex justify-between text-sm mb-3">
                         <span class="text-[var(--color-text-muted)]">Subtotal</span>
-                        <span class="text-[var(--color-text-heading)] font-heading"><span x-text="money(subtotal)"></span></span>
+                        <span class="checkout-figure text-[var(--color-text-heading)] font-heading"><span x-text="money(subtotal)"></span></span>
                     </div>
 
                     {{-- Shipping Methods --}}
@@ -573,11 +573,11 @@
                                     <input type="text" x-model="couponInput" placeholder="Coupon code"
                                            class="account-input flex-1 text-sm py-1.5"
                                            @keydown.enter.prevent="applyCoupon()">
-                                    <button @click="applyCoupon()"
-                                            :disabled="couponLoading || !couponInput.trim()"
+                                    <button type="button" @click="applyCoupon()"
+                                            :disabled="!couponInput.trim()"
+                                            :class="{ 'is-busy': couponLoading }" :aria-busy="couponLoading ? 'true' : null"
                                             class="px-3 py-1.5 text-xs bg-[var(--color-primary)] text-[var(--color-btn-text)] rounded-md hover:opacity-90 transition-opacity disabled:opacity-40">
-                                        <span x-show="!couponLoading">Apply</span>
-                                        <span x-show="couponLoading">...</span>
+                                        Apply
                                     </button>
                                 </div>
                                 <div x-show="couponError" class="text-xs text-[var(--color-danger-accent)] mt-1" x-text="couponError"></div>
@@ -592,7 +592,7 @@
                                 <template x-if="couponFreeShipping">
                                     <div class="text-xs text-emerald-500 mt-0.5">+ Free shipping</div>
                                 </template>
-                                <button @click="removeCoupon()" class="text-[10px] text-[var(--color-text-muted)] hover:text-[var(--color-danger-accent)] mt-1 transition-colors">Remove coupon</button>
+                                <button type="button" @click="removeCoupon()" :class="{ 'is-busy': couponRemoving }" :aria-busy="couponRemoving ? 'true' : null" class="text-[10px] text-[var(--color-text-muted)] hover:text-[var(--color-danger-accent)] mt-1 transition-colors">Remove coupon</button>
                             </div>
                         </template>
                     </div>
@@ -610,7 +610,7 @@
                     {{-- Total --}}
                     <div class="flex justify-between">
                         <span class="text-[var(--color-text-heading)] font-heading-wide">Total</span>
-                        <span class="text-xl text-[var(--color-text-heading)] font-heading"><span x-text="money(payableTotal)"></span></span>
+                        <span class="checkout-figure text-xl text-[var(--color-text-heading)] font-heading"><span x-text="money(payableTotal)"></span></span>
                     </div>
 
                     @if ($activeCurrency && !$activeCurrency->is_default)
@@ -623,7 +623,7 @@
                     <div class="checkout-summary-actions" x-show="step === 2 || !showNewAddressForm">
                         <div class="checkout-sticky-total" aria-hidden="true">
                             <span>Total</span>
-                            <span x-text="money(payableTotal)"></span>
+                            <span class="checkout-figure" x-text="money(payableTotal)"></span>
                         </div>
                         <div class="checkout-actions-row" x-show="step === 1">
                             <a href="{{ route('cart.index') }}" class="account-btn-secondary">Cancel</a>
@@ -638,8 +638,8 @@
                             <button @click="goToStep(1)" class="account-btn-secondary">Back</button>
                             <button @click="submitOrder()"
                                     class="btn-checkout checkout-action-main"
-                                    :disabled="!selectedPayment || !selectedShipping || placing"
-                                    :class="{ 'opacity-50 cursor-not-allowed': !selectedPayment || !selectedShipping || placing }">
+                                    :disabled="!selectedPayment || !selectedShipping || placing || qtySaving > 0"
+                                    :class="{ 'opacity-50 cursor-not-allowed': !selectedPayment || !selectedShipping || placing || qtySaving > 0 }">
                                 <span x-show="!placing">Place order</span>
                                 <span x-show="placing">Processing…</span>
                             </button>

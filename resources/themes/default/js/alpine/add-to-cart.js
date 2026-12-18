@@ -117,13 +117,18 @@ export default function register(Alpine) {
             const opener = this.$el;
             const name = [config.name || '', this.activeVariant?.label || ''].filter(Boolean).join(', ');
             this.message = '';
+            // The button shows it is working while any add is on its way.
             this.pending += 1;
-            const result = await add({
-                productId: this.productId,
-                quantity: this.quantity,
-                variantId: this.activeVariant?.variant_id || null,
-            });
-            this.pending -= 1;
+            let result;
+            try {
+                result = await add({
+                    productId: this.productId,
+                    quantity: this.quantity,
+                    variantId: this.activeVariant?.variant_id || null,
+                });
+            } finally {
+                this.pending -= 1;
+            }
 
             if (result.ok) added(result.data, opener);
             else notify(result.message, name, opener);

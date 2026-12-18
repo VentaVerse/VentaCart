@@ -1,4 +1,5 @@
 import { $, $$, reduceMotion } from './util.js';
+import { busy, isBusy } from './busy.js';
 
 /** Product page: the gallery, the details tabs and the buy bar on phones. */
 export function initProduct() {
@@ -59,7 +60,9 @@ export function initProduct() {
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const stars = (n) => [1, 2, 3, 4, 5].map((i) => `<svg class="i${i > n ? ' off' : ''}" aria-hidden="true"><use href="#i-star"/></svg>`).join('');
     more.addEventListener('click', async () => {
-      more.disabled = true;
+      // Busy rather than disabled, so the pressed button keeps focus.
+      if (isBusy(more)) return;
+      busy(more, true);
       try {
         const res = await fetch(more.dataset.moreReviews, { headers: { Accept: 'application/json' } });
         const json = await res.json();
@@ -73,9 +76,11 @@ export function initProduct() {
           list.append(li);
         });
         const next = json.data?.next_page_url;
-        if (next) { more.dataset.moreReviews = next; more.disabled = false; } else { more.hidden = true; }
+        if (next) more.dataset.moreReviews = next; else more.hidden = true;
       } catch {
-        more.disabled = false;
+        // Left as it was, to be pressed again.
+      } finally {
+        busy(more, false);
       }
     });
   }

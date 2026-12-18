@@ -52,7 +52,7 @@
         <div class="cart-panel-foot" x-show="lines.length" x-cloak>
             <dl class="cart-panel-sum"><dt>Subtotal</dt><dd x-text="money(subtotal)"></dd></dl>
             <div class="cart-panel-btns">
-                <a class="btn btn-ghost" href="{{ route('cart.index') }}">View cart</a>
+                <a class="btn btn-ghost" href="{{ route('cart.index') }}" data-busy-link>View cart</a>
                 <a class="btn btn-primary" href="{{ $vPanelCheckout }}" data-fk="checkout" :aria-disabled="canCheckout ? 'false' : 'true'" @click="checkout($event)" x-text="count ? 'Checkout (' + count + ')' : 'Checkout'">Checkout</a>
             </div>
         </div>

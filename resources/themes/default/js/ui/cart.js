@@ -1,5 +1,6 @@
 import { $, $$ } from './util.js';
 import { add, added, notify, refresh } from '../cart/store.js';
+import { busy } from './busy.js';
 
 const MESSAGE_MS = 5000;
 
@@ -74,15 +75,6 @@ function initMessage() {
   addEventListener('cart-added', hide);
 }
 
-/** A button that is waiting for one or more answers. */
-function busy(btn, on) {
-  const n = Math.max(0, (Number(btn.dataset.pending) || 0) + (on ? 1 : -1));
-  btn.dataset.pending = String(n);
-  btn.classList.toggle('is-busy', n > 0);
-  if (n > 0) btn.setAttribute('aria-busy', 'true');
-  else btn.removeAttribute('aria-busy');
-}
-
 /** Header counts follow every change, wherever it was made. */
 export function initCart() {
   addEventListener('cart-updated', (e) => {
@@ -109,8 +101,12 @@ export function initCart() {
     const btn = e.target.closest('button[data-add]');
     if (!btn || btn.disabled) return;
     busy(btn, true);
-    const result = await add({ productId: btn.dataset.add, quantity: 1 });
-    busy(btn, false);
+    let result;
+    try {
+      result = await add({ productId: btn.dataset.add, quantity: 1 });
+    } finally {
+      busy(btn, false);
+    }
     if (result.ok) {
       btn.classList.add('is-added');
       clearTimeout(Number(btn.dataset.addedTimer));

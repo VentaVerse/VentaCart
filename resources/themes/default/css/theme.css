@@ -17,4 +17,5 @@
 @import './parts/content.css';
 @import 'tailwindcss/components';
 @import './parts/forms.css';
+@import './parts/busy.css';
 @import 'tailwindcss/utilities';

@@ -87,7 +87,7 @@
                             <div class="cart-sum-total"><dt>Total</dt><dd x-text="money(subtotal)">{{ money($subtotal) }}</dd></div>
                         </dl>
                         <div class="cart-sum-btn">
-                            <button class="btn btn-primary btn-block" type="button" data-fk="checkout" :disabled="!canCheckout" @click="checkout()">
+                            <button class="btn btn-primary btn-block" type="button" data-fk="checkout" :disabled="!canCheckout" @click="checkout($event)">
                                 <span x-text="count ? 'Checkout (' + count + ')' : 'Checkout'">Checkout</span> <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>
                             </button>
                         </div>
@@ -105,7 +105,7 @@
                             <span>All</span>
                         </label>
                         <p class="cart-bar-total"><span>Total</span> <b x-text="money(subtotal)">{{ money($subtotal) }}</b></p>
-                        <button class="btn btn-primary" type="button" data-fk="checkout-bar" :disabled="!canCheckout" @click="checkout()">
+                        <button class="btn btn-primary" type="button" data-fk="checkout-bar" :disabled="!canCheckout" @click="checkout($event)">
                             <span x-text="count ? 'Checkout (' + count + ')' : 'Checkout'">Checkout</span> <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>
                         </button>
                     </div>

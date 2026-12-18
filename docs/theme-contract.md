@@ -410,6 +410,7 @@ Menus are core data, edited at Content > Menus (`nav_menus`, nested `nav_menu_it
 - Add-to-cart, variant selection, quantity, ticking and a line's variation post to core's `cart.add`, `cart.update`, `cart.remove`, `cart.selection` and `cart.variation`; a theme never changes a cart any other way.
 - A cart page or drawer draws each line's state and note from core (section 5.5) and draws the server's answer after every change.
 - Checkout from a cart page or drawer waits until every cart write still being saved is answered, then goes on only if a line is still ticked, so the checkout page never shows a line the order will not contain.
+- A button that makes the page wait on the server (a request or a navigation) shows at once that it is working, and a second press does nothing unless repeats are meant (add to cart adds one more each time). The default theme does this with one class, `is-busy` (`css/parts/busy.css`: a spinner in place of the label, same size, still under reduced motion), always paired with `aria-busy="true"`, set from Alpine bindings or by `busy(el, on)` in `js/ui/busy.js`; that file also marks the pressed button of every plain POST form and ignores a second submit (opt out with `data-no-busy`), and clears every busy button when a page comes back from the browser's history.
 - A cart page or drawer draws the groups `CartGroups::for()` returns when they are not null (section 9.2), each line once, under its group.
 - The reviews block renders only when `\App\Support\Reviews::enabled()`.
 - SKU and model are internal and never shown.

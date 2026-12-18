@@ -1,5 +1,5 @@
 {{-- One line of the cart panel, inside an x-for that names it `line` (as the server presents it). --}}
-<li class="cart-panel-line" :class="{ 'is-off': isOff(line), 'is-short': line.state === 'short', 'is-new': line.id === newId, 'is-unticked': !isOff(line) && !line.selected }" :data-line="line.id">
+<li class="cart-panel-line" :class="{ 'is-off': isOff(line), 'is-short': line.state === 'short', 'is-new': line.id === newId, 'is-unticked': !isOff(line) && !line.selected, 'is-removing': isRemoving(line) }" :data-line="line.id">
     <label class="cart-check">
         <input type="checkbox" :data-fk="'tick-' + line.id" :disabled="!line.selectable" x-effect="$el.checked = line.selected" @change="tick(line, $event.target.checked)">
         <span class="sr" x-text="'Select ' + line.name"></span>
@@ -20,7 +20,7 @@
         <div class="cart-panel-top">
             <template x-if="line.url"><a class="cart-panel-name" :href="line.url" x-text="line.name"></a></template>
             <template x-if="!line.url"><p class="cart-panel-name" x-text="line.name"></p></template>
-            <button class="cart-remove" type="button" :data-fk="'remove-' + line.id" @click="remove(line)" :aria-label="'Remove ' + line.name + (line.variant_label ? ', ' + line.variant_label : '')"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
+            <button class="cart-remove" type="button" :data-fk="'remove-' + line.id" @click="remove(line)" :class="{ 'is-busy': isRemoving(line) }" :aria-busy="isRemoving(line) ? 'true' : null" :aria-label="'Remove ' + line.name + (line.variant_label ? ', ' + line.variant_label : '')"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
         </div>
         <p class="cart-panel-meta" x-show="line.variant_label" x-text="line.variant_label"></p>
         <template x-if="line.state === 'ok' || line.state === 'short'">

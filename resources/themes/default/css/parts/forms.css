@@ -231,6 +231,13 @@
  filter: brightness(1.1);
  }
 
+ .account-btn-primary:disabled {
+ opacity: .5;
+ cursor: not-allowed;
+ box-shadow: none;
+ filter: none;
+ }
+
  .account-btn-secondary {
  @apply border border-[var(--color-input-border)] px-4 py-2 rounded-md text-sm transition-colors; color: var(--color-text-muted);
  }
@@ -973,7 +980,6 @@
 /* Checkout actions: under the summary on a desktop, a bar at the foot of the screen below it. */
 .btn-checkout { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; transition: background .2s; }
 .btn-checkout:hover { background: color-mix(in oklab, var(--accent), #000 12%); }
-.btn-checkout-loading { opacity: .7; pointer-events: none; }
 .checkout-currency-note { color: var(--muted); font-size: 12.5px; margin-top: 8px; text-align: right; }
 .checkout-summary-actions { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
 .checkout-sticky-total { display: none; }
