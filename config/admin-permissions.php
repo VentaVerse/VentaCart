@@ -16,7 +16,7 @@
 //
 // Bundled extensions are mapped here so a fresh install is complete; a
 // third-party extension or theme declares its own routes (a "permissions"
-// block in extension.json or theme.json, see docs/extensions.md).
+// block in extension.json or theme.json, see docs/admin-permissions.md).
 
 $any = '@admin';
 

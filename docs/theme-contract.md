@@ -223,6 +223,11 @@ Optional: `product.quick-view` (the quick view fragment; core answers 404 withou
 
 Optional, for extensions (section 9): `extension-page`, a page of an extension's page type. It receives `pageType` (the type), `title` (string or null), `subject` (the model the page is about, or null), `breadcrumbs` (a list of `{label, url}`, labels as plain text and links already through `SafeInput::link`, `url` null when there is none) and `page` (every value the extension passed, for the page's sections to read).
 
+
+### 2.6 Who may use its admin screens
+
+A theme declares its admin screens' roots the way an extension does, with a `permissions` block in `theme.json`; the keys start with the theme's folder name (`demo/panel`). A theme that declares none gets one root of its own, `{folder}/all`, labeled with the theme's name, covering every admin route its own controllers serve. `docs/admin-permissions.md` has the block's shape and rules.
+
 ### 4.1 The layout
 
 `layouts/store.blade.php` is rendered through the core component `x-store-layout` (`App\View\Components\StoreLayout`), which hands it `siteName`, `navTree` (the composed main menu), `currencies`, `defaultCurrency`, `activeCurrency`, `cartCount`, `cartSubtotal`, `customerLoggedIn`, `customerUser`, `wishlistIds`, `wishlistCount` and the page title. The same bundle is shared with every view the page draws.

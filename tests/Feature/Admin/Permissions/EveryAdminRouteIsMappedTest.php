@@ -89,6 +89,13 @@ class EveryAdminRouteIsMappedTest extends TestCase
         $this->assertSame([], $unknown, 'A map entry names a permission the catalog does not define.');
     }
 
+    public function test_bundled_packages_add_no_roots_of_their_own(): void
+    {
+        // Core maps every bundled extension's screens, so none of them needs the root a package
+        // without a "permissions" block would get; the user group screen lists core's roots only.
+        $this->assertSame(array_keys(AdminPermissions::ROOTS), array_keys(app(AdminPermissions::class)->catalog()));
+    }
+
     public function test_the_walk_saw_core_and_extension_routes(): void
     {
         $names = array_map(fn (Route $route) => $route->getName(), $this->adminRoutes());

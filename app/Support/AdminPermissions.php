@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\User;
-use App\Services\ExtensionManager;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -22,7 +21,9 @@ use Illuminate\Support\Str;
  *   1. config/admin-permissions.php 'super_admin_only': writes no group may make;
  *   2. the route's own default 'permission_key' (->defaults('permission_key', 'own-password'));
  *   3. config/admin-permissions.php 'routes', core's own map;
- *   4. what enabled extensions and themes declare for their own route names.
+ *   4. what enabled extensions and themes declare for their own route names and controllers
+ *      (App\Support\PackagePermissions), and what providers register with map();
+ *   5. the own root of a package that declares nothing, for its own controllers.
  *
  * A route nothing maps is super admin only, so a new screen is closed until someone decides who
  * may use it.
@@ -38,11 +39,10 @@ use Illuminate\Support\Str;
  * Patterns use Str::is() wildcards. The most specific pattern wins: an exact name first, then
  * the longest pattern.
  *
- * Extensions and themes declare their own entries in one of two ways:
- *
- *   - extension.json: "admin_permissions": {"admin.my-module.*": "coupons"}
- *     (read while the extension is enabled);
- *   - from a service provider: AdminPermissions::map(['admin.my-theme.*' => 'themes.edit']).
+ * Extensions and themes declare their own roots and routes with a "permissions" block in
+ * extension.json or theme.json (App\Support\PackagePermissions explains it). Still read: the
+ * earlier "admin_permissions" map in a manifest, and AdminPermissions::map() from a provider:
+ * AdminPermissions::map(['admin.my-theme.*' => 'themes.edit']).
  *
  * Core's own entries always win a collision, and the 'super_admin_only' list can never be
  * relaxed by a declaration: a module can say who may use its screens, not loosen core's. A
@@ -183,6 +183,9 @@ class AdminPermissions
     /** @var array<string, string>|null */
     private ?array $declared = null;
 
+    /** @var array<string, true>|null package own roots some admin route belongs to */
+    private ?array $ownInUse = null;
+
     /**
      * Declare permissions for an extension's or theme's own route names.
      * Call it from a service provider's register() or boot().
@@ -207,6 +210,10 @@ class AdminPermissions
     {
         $this->resolved = [];
         $this->declared = null;
+        $this->ownInUse = null;
+        if (app()->resolved(PackagePermissions::class)) {
+            app(PackagePermissions::class)->forget();
+        }
     }
 
     /**
@@ -227,20 +234,63 @@ class AdminPermissions
     }
 
     /**
-     * Every root: core's.
+     * Every root a check may ask for: core's and those enabled packages declare, each block-less
+     * package's own root included.
      *
-     * @return array<string, array{label: string, section: string, levels: list<string>, group?: string}>
+     * @return array<string, array{label: string, section: string, levels: list<string>, group?: ?string}>
      */
     public static function roots(): array
     {
-        return self::ROOTS;
+        return self::ROOTS + app(PackagePermissions::class)->roots();
+    }
+
+    /**
+     * The roots the user group screen lists, in order: core's, then each package's. A package's
+     * own root is listed only while some admin route belongs to it.
+     *
+     * @return array<string, array{label: string, section: string, levels: list<string>, group?: ?string}>
+     */
+    public function catalog(): array
+    {
+        $packages = app(PackagePermissions::class);
+        $used = $this->ownRootsInUse();
+
+        return self::ROOTS + array_filter(
+            $packages->roots(),
+            fn (array $root, string $key) => ! $root['own'] || isset($used[$key]),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * The sections in the order the user group screen shows them: core's, a package's at its
+     * priority (500 when it names none), Settings last.
+     *
+     * @return array<string, string>  id => label
+     */
+    public static function sections(): array
+    {
+        $sections = [];
+        $priority = 10;
+        foreach (self::SECTIONS as $id => $label) {
+            $sections[$id] = ['label' => $label, 'priority' => $id === 'settings' ? 1000 : $priority];
+            $priority += 10;
+        }
+        foreach (app(PackagePermissions::class)->sections() as $id => $section) {
+            $sections[$id] ??= $section;
+        }
+
+        $order = array_flip(array_keys($sections));
+        uksort($sections, fn ($a, $b) => [$sections[$a]['priority'], $order[$a]] <=> [$sections[$b]['priority'], $order[$b]]);
+
+        return array_map(fn (array $section) => $section['label'], $sections);
     }
 
     /** Every permission slug the catalog defines. @return list<string> */
     public static function slugs(): array
     {
         $slugs = [];
-        foreach (static::roots() as $root => $definition) {
+        foreach (app(static::class)->catalog() as $root => $definition) {
             foreach ($definition['levels'] as $level) {
                 $slugs[] = "{$root}.{$level}";
             }
@@ -331,12 +381,10 @@ class AdminPermissions
         return $this->resolved[$key] = $this->resolve($routeName, $method);
     }
 
-    /** True when some map entry covers this route name. */
+    /** True when something maps this route: a map entry, its controller's package, its own key. */
     public function isMapped(string $routeName): bool
     {
-        return $this->routeKey($routeName) !== null
-            || $this->match($this->coreMap(), $routeName) !== null
-            || $this->match($this->declaredMap(), $routeName) !== null;
+        return $this->valueFor($routeName) !== null;
     }
 
     /** True when the route's writes are reserved for super admins. */
@@ -355,6 +403,22 @@ class AdminPermissions
         return false;
     }
 
+    /**
+     * Whether the permission check applies to a route: its name starts with "admin.", it carries
+     * the admin session middleware, or it names its own root with permission_key.
+     */
+    public static function isAdminRoute(RoutingRoute $route): bool
+    {
+        if (str_starts_with((string) $route->getName(), 'admin.') || static::routeDeclaresKey($route)) {
+            return true;
+        }
+
+        $middleware = $route->gatherMiddleware();
+
+        return in_array('admin.session.cap', $middleware, true)
+            || in_array(\App\Http\Middleware\EnforceAdminSessionCap::class, $middleware, true);
+    }
+
     /** True when the route carries a permission_key of its own, so it is an admin route. */
     public static function routeDeclaresKey(RoutingRoute $route): bool
     {
@@ -367,11 +431,50 @@ class AdminPermissions
             return self::SUPER_ADMIN;
         }
 
-        $value = $this->routeKey($routeName)
-            ?? $this->match($this->coreMap(), $routeName)
-            ?? $this->match($this->declaredMap(), $routeName);
+        $value = $this->valueFor($routeName);
 
         return $value === null ? null : $this->requirementOf($value, $method);
+    }
+
+    /** The map value that covers a route, from the first source that has one. */
+    private function valueFor(string $routeName): ?string
+    {
+        return $this->routeKey($routeName)
+            ?? $this->match($this->coreMap(), $routeName)
+            ?? $this->match($this->declaredMap(), $routeName)
+            ?? app(PackagePermissions::class)->rootForController($this->routeNamed($routeName)?->getControllerClass());
+    }
+
+    /**
+     * The block-less packages' own roots that some admin route belongs to.
+     *
+     * @return array<string, true>
+     */
+    private function ownRootsInUse(): array
+    {
+        if ($this->ownInUse !== null) {
+            return $this->ownInUse;
+        }
+
+        $packages = app(PackagePermissions::class);
+        $own = array_filter($packages->roots(), fn (array $root) => $root['own']);
+        $used = [];
+        if ($own !== []) {
+            foreach (Route::getRoutes()->getRoutes() as $route) {
+                $name = $route->getName();
+                $owner = $packages->rootForController($route->getControllerClass());
+                // Only a route a package's own controller serves can fall to its own root.
+                if (! is_string($name) || $name === '' || $owner === null || ! isset($own[$owner]) || isset($used[$owner])
+                    || ! static::isAdminRoute($route)) {
+                    continue;
+                }
+                if ($this->valueFor($name) === $owner) {
+                    $used[$owner] = true;
+                }
+            }
+        }
+
+        return $this->ownInUse = $used;
     }
 
     /** A map value turned into what a request with this method needs. */
@@ -383,6 +486,13 @@ class AdminPermissions
 
         if (isset(self::REPLACED[$value])) {
             return self::REPLACED[$value];
+        }
+
+        $aliases = app(PackagePermissions::class)->aliases();
+        $value = $aliases[$value] ?? $value;
+        [$aliasRoot, $aliasLevel] = static::split($value);
+        if (isset($aliases[$aliasRoot])) {
+            $value = $aliases[$aliasRoot] . '.' . $aliasLevel;
         }
 
         $roots = static::roots();
@@ -420,15 +530,22 @@ class AdminPermissions
     /** The permission_key the named route carries, if any. */
     private function routeKey(string $routeName): ?string
     {
+        $route = $this->routeNamed($routeName);
+
+        return $route !== null && static::routeDeclaresKey($route)
+            ? (string) $route->defaults[self::ROUTE_KEY]
+            : null;
+    }
+
+    private function routeNamed(string $routeName): ?RoutingRoute
+    {
         try {
             $route = Route::getRoutes()->getByName($routeName);
         } catch (\Throwable) {
             return null;
         }
 
-        return $route instanceof RoutingRoute && static::routeDeclaresKey($route)
-            ? (string) $route->defaults[self::ROUTE_KEY]
-            : null;
+        return $route instanceof RoutingRoute ? $route : null;
     }
 
     /** The best entry for a name: exact first, then the longest pattern. */
@@ -461,35 +578,13 @@ class AdminPermissions
     }
 
     /**
-     * Entries from enabled extensions' manifests and from providers.
+     * Route name patterns enabled packages declare (a "permissions" block, or the earlier
+     * "admin_permissions" map) and those providers register with map().
      *
      * @return array<string, string>
      */
     private function declaredMap(): array
     {
-        if ($this->declared !== null) {
-            return $this->declared;
-        }
-
-        $map = [];
-
-        try {
-            $manager = app(ExtensionManager::class);
-            foreach ($manager->discovered() as $name => $manifest) {
-                if (! is_array($manifest['admin_permissions'] ?? null) || $manager->state((string) $name) !== 'enabled') {
-                    continue;
-                }
-                foreach ($manifest['admin_permissions'] as $pattern => $value) {
-                    if (static::acceptsDeclaration($pattern, $value)) {
-                        $map[$pattern] = $value;
-                    }
-                }
-            }
-        } catch (\Throwable) {
-            // No registry yet (a fresh install mid-migration): nothing is
-            // declared, and an unmapped route stays super admin only.
-        }
-
-        return $this->declared = $map + static::$registered;
+        return $this->declared ??= app(PackagePermissions::class)->routes() + static::$registered;
     }
 }

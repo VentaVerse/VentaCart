@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Support\AdminPermissions;
+use App\Support\PackagePermissionRows;
 use App\Support\PermissionRefusal;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,7 +36,7 @@ class EnforceAdminPermission
     {
         $route = $request->route();
 
-        if (! $route instanceof Route || ! $this->isAdminRoute($route)) {
+        if (! $route instanceof Route || ! AdminPermissions::isAdminRoute($route)) {
             return $next($request);
         }
 
@@ -45,20 +46,14 @@ class EnforceAdminPermission
             return $next($request);
         }
 
+        // The permission rows of what packages declare, made once per change. Here rather than
+        // at boot: only the admin needs them, and the registry is read once per routed request.
+        PackagePermissionRows::syncIfChanged();
+
         if (app(AdminPermissions::class)->allows($user, $route->getName(), $request->getMethod())) {
             return $next($request);
         }
 
         return PermissionRefusal::respond($request);
-    }
-
-    private function isAdminRoute(Route $route): bool
-    {
-        if (str_starts_with((string) $route->getName(), 'admin.') || AdminPermissions::routeDeclaresKey($route)) {
-            return true;
-        }
-
-        return in_array('admin.session.cap', $route->gatherMiddleware(), true)
-            || in_array(EnforceAdminSessionCap::class, $route->gatherMiddleware(), true);
     }
 }

@@ -112,6 +112,10 @@ class ExtensionManager
                     'default_enabled' => $slug === ThemeService::bundled(),
                     // Admin menu entries, the same shape as an extension's.
                     'admin_nav' => is_array($meta['admin_nav'] ?? null) ? $meta['admin_nav'] : null,
+                    // Who may use its admin screens (App\Support\PackagePermissions), and the
+                    // earlier form of the same, still read.
+                    'permissions' => is_array($meta['permissions'] ?? null) ? $meta['permissions'] : null,
+                    'admin_permissions' => is_array($meta['admin_permissions'] ?? null) ? $meta['admin_permissions'] : null,
                 ];
             })
             ->filter();
@@ -388,6 +392,34 @@ class ExtensionManager
     }
 
     /**
+     * Make the permission rows the enabled packages' roots need. A failure is reported, never
+     * thrown: the boot sync tries again on the next request.
+     */
+    protected function syncPermissionRows(): void
+    {
+        try {
+            \App\Support\PackagePermissionRows::sync();
+        } catch (\Throwable $e) {
+            report($e);
+        } finally {
+            // The sync read the registry; what it cached must not outlive this change, since
+            // code that writes the table directly relies on the next read being fresh.
+            $this->invalidateRegistryCache();
+        }
+    }
+
+    /**
+     * Whether a package's permission declarations apply: the same rule as its
+     * menu entries (contributesNav()).
+     */
+    public function permissionsApply(string $name): bool
+    {
+        $manifest = $this->discovered()->get($name);
+
+        return is_array($manifest) && $this->contributesNav($manifest);
+    }
+
+    /**
      * Whether a package's menu entries count: an extension while enabled; a
      * theme while installed, live or not, including while it awaits an
      * update (its provider, and so its editor, still boots then).
@@ -478,6 +510,7 @@ class ExtensionManager
 
         $this->invalidateRegistryCache();
         $this->clearRouteCacheIfNeeded('install', $name);
+        $this->syncPermissionRows();
     }
 
     public function enable(string $name): void
@@ -489,6 +522,7 @@ class ExtensionManager
 
         $this->invalidateRegistryCache();
         $this->clearRouteCacheIfNeeded('enable', $name);
+        $this->syncPermissionRows();
     }
 
     public function disable(string $name): void
@@ -535,6 +569,10 @@ class ExtensionManager
 
         Extension::where('name', $name)->delete();
         \App\Support\PackageAssets::remove($name);
+        // Its permission rows leave with it, and every group's grant of them.
+        if ($manifest) {
+            \App\Support\PackagePermissionRows::remove(\App\Support\PackagePermissions::idOf($manifest));
+        }
         // An extension's scheduled jobs leave with it: their commands are
         // gone, and a row the heartbeat can no longer run is not a setting
         // worth keeping.
@@ -592,6 +630,14 @@ class ExtensionManager
     {
         \App\Support\RequestCache::forget(self::REGISTRY_CACHE_KEY);
         $this->bootRead = null;
+
+        // What packages declare about their admin screens follows the registry.
+        if (app()->resolved(\App\Support\AdminPermissions::class)) {
+            app(\App\Support\AdminPermissions::class)->forget();
+        } elseif (app()->resolved(\App\Support\PackagePermissions::class)) {
+            app(\App\Support\PackagePermissions::class)->forget();
+        }
+        \App\Support\PackagePermissionRows::stale();
 
         try {
             Cache::forget(self::REGISTRY_CACHE_KEY);

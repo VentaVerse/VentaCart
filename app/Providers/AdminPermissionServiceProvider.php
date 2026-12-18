@@ -19,6 +19,14 @@ use Illuminate\Support\ServiceProvider;
  */
 class AdminPermissionServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // One catalog per request: the route walk that finds which packages' own roots are in
+        // use is done once, and forget() drops it when a package changes.
+        $this->app->scoped(AdminPermissions::class);
+        $this->app->scoped(\App\Support\PackagePermissions::class);
+    }
+
     public function boot(): void
     {
         Gate::before(function ($user) {

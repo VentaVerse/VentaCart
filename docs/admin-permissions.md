@@ -162,45 +162,86 @@ apart with `resources/js/ui/permission-denied.js`.
 
 ## Declaring permissions in an extension or theme
 
-Name your admin routes `admin.{your-slug}.*` and declare what they need.
-
-In an extension's `extension.json`, read while the extension is enabled:
+Name your admin routes `admin.{your-slug}.*` and declare their roots with a
+`permissions` block in `extension.json` (or a theme's `theme.json`). It is
+read while the extension is enabled, or while the theme is installed and on
+(`App\Support\PackagePermissions`):
 
 ```json
-"admin_permissions": {
-    "admin.my-module.*": "marketing",
-    "admin.my-module.settings": "extensions"
+"permissions": {
+  "sections": { "loyalty": { "label": "Loyalty", "priority": 100 } },
+  "roots": [
+    { "key": "points", "label": "Points", "section": "loyalty",
+      "route": "admin.loyalty.points.index", "controllers": ["PointsController"] },
+    { "key": "report", "label": "Points report", "section": "loyalty", "levels": ["view"],
+      "route": "admin.loyalty.report", "routes": ["admin.loyalty.report", "admin.loyalty.report.*"] },
+    { "key": "extensions", "routes": ["admin.loyalty.settings"] }
+  ],
+  "aliases": { "points_ledger": "points" }
 }
 ```
 
-From any service provider (a theme's or a package's):
+- A short key becomes `{package}/{key}` (`loyalty/points`, stored as
+  `loyalty/points.view` and `loyalty/points.edit`); a key with `/` is used
+  as written. Keys hold letters, digits, `-`, `_` and `/`.
+- `label` names the row on the user group screen. A root with no `label`
+  joins an existing root instead: a core root by its own key (`extensions`
+  above), or a package's by its full or short key.
+- `section` names a section core has (`marketing`, `settings`...) or one the
+  block declares; it defaults to a section named after the package. A
+  section's `priority` places it among core's (core's run 10 to 80, Settings
+  1000; 500 when left out). `group` is an optional subheading in the section.
+- `levels` is `["view"]` for a root that only reads (its writes stay with
+  the Administrator); it defaults to `["view", "edit"]`.
+- `route` is the root's main page; `routes` are route name patterns. Both
+  must start `admin.` and a literal segment (`admin.loyalty`), as below.
+- `controllers` are controller classes inside the package's own namespace
+  (its provider's): a short name is any class of that name there, a full
+  name is used as written, and a name ending in `\` is a whole namespace.
+  Core's controllers can never be claimed.
+- `aliases` map a key the package used before to the one it uses now: a
+  route default that names the old key keeps working, and the next sync
+  hands the old key's grants to the new one.
+
+One route can join any root with the route default `permission_key`:
+
+```php
+Route::get('/ledger', ...)->name('admin.loyalty.ledger')->defaults('permission_key', 'loyalty/points');
+```
+
+**No block.** A package that declares no `permissions` block gets one root
+of its own, `{package}/all`, labeled with its name, covering every admin
+route its own controllers serve that nothing else maps. It is never left to
+the Administrator alone. The row is listed only while it covers a route, so
+a bundled extension whose screens core maps (`config/admin-permissions.php`)
+adds no empty row.
+
+**Rows.** The permission rows of package roots are made when the package is
+installed or enabled, and checked on every signed-in admin request against a fingerprint of the
+declarations (`App\Support\PackagePermissionRows`); they are granted to the
+Administrator. Uninstalling a package removes its `{package}/...` rows with
+every group's grant of them.
+
+**Still read, deprecated.** The earlier `admin_permissions` map in a
+manifest (route name pattern => root or slug) is still read, for one release
+cycle; a root it names that no longer exists falls to the package's own
+root. `AdminPermissions::map()` from a service provider keeps working:
 
 ```php
 use App\Support\AdminPermissions;
 
-public function boot(): void
-{
-    AdminPermissions::map([
-        'admin.my-theme.*' => 'themes.edit',
-    ]);
-}
+AdminPermissions::map(['admin.my-theme.*' => 'themes.edit']);
 ```
 
-Use an existing group where one fits. A new group name works too (its
-create, view, edit and delete slugs are checked), but only a super admin
-passes until those permissions exist in the `permissions` table, so add them
-in your migration with a `group` set and they appear under Extensions in
-User Groups.
-
 Core's own entries win any collision, and a declaration can never relax the
-super-admin-only list. A declared pattern must start with `admin.` and a
-literal segment of its own (`admin.my-theme`, `admin.my-theme.*`); a broader
-one such as `admin.*` is ignored. Core maps no theme's or extension's routes,
-so an editor whose package declares nothing stays super admin only.
+super-admin-only list. A declared route pattern must start with `admin.` and
+a literal segment of its own (`admin.my-theme`, `admin.my-theme.*`); a
+broader one such as `admin.*` is ignored.
 
 ## Checking permissions in code
 
-Every permission slug is a gate ability, and the Administrator passes every gate:
+Every permission slug is a gate ability (Read/Write includes Read:
+`hasPermission('x.view')` is true for a group that holds `x.edit`), and the Administrator passes every gate:
 
 ```php
 Gate::allows('orders.edit');
