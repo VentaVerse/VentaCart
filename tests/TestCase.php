@@ -28,6 +28,8 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        self::defineRefusalAssertion();
+
         // Hooks extensions register live in static lists; none may carry
         // over from an earlier test.
         self::forgetStorefrontHooks();
@@ -46,6 +48,38 @@ abstract class TestCase extends BaseTestCase
             // The sample's stylesheet is never built.
             $this->withoutVite();
         }
+    }
+
+    /**
+     * $response->assertRefused(): the request was refused for want of permission, in whichever
+     * of the three ways the admin answers (App\Support\PermissionRefusal): a 403 page, a 403
+     * JSON permission_denied, or back to the form with the refusal as the session's error.
+     */
+    private static function defineRefusalAssertion(): void
+    {
+        if (\Illuminate\Testing\TestResponse::hasMacro('assertRefused')) {
+            return;
+        }
+
+        \Illuminate\Testing\TestResponse::macro('assertRefused', function () {
+            /** @var \Illuminate\Testing\TestResponse $this */
+            if ($this->isRedirect()) {
+                \PHPUnit\Framework\Assert::assertSame(
+                    \App\Support\PermissionRefusal::MESSAGE,
+                    session('error'),
+                    'The redirect is not a permission refusal.'
+                );
+
+                return $this;
+            }
+
+            $this->assertForbidden();
+            if (str_contains((string) $this->headers->get('Content-Type'), 'json')) {
+                $this->assertJsonPath('error', \App\Support\PermissionRefusal::ERROR);
+            }
+
+            return $this;
+        });
     }
 
     /**

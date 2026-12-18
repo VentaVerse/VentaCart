@@ -31,7 +31,7 @@ class CustomerGroups
 
     public const DESCRIPTION_MAX = 500;
 
-    public const REFUSED = 'You do not have permission to do this.';
+    public const REFUSED = "You don't have permission to change this.";
 
     protected ?Authenticatable $user = null;
 

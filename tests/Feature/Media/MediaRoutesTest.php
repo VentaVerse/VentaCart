@@ -213,7 +213,7 @@ class MediaRoutesTest extends TestCase
         $this->post($this->mediaUrl('upload'), [
             'folder' => 'catalog/demo',
             'files' => [Images::upload('front.png', Images::png(8, 8))],
-        ], ['Accept' => 'application/json'])->assertForbidden();
+        ], ['Accept' => 'application/json'])->assertRefused();
 
         $this->assertFalse(Storage::disk('public')->directoryExists('catalog/x'));
         Storage::disk('public')->assertExists('catalog/demo/a.png');

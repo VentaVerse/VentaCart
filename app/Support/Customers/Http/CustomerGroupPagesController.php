@@ -93,11 +93,11 @@ class CustomerGroupPagesController extends Controller
         return Customers::model('customer_group')::query()->withoutGlobalScopes();
     }
 
-    /** The signed-in admin's gate, after a 403 for one without the ability. */
+    /** The signed-in admin's gate, refusing one without the ability (an authorization error, a 403 by default). */
     protected function gate(Request $request, string $ability): \Illuminate\Contracts\Auth\Access\Gate
     {
         $gate = Gate::forUser($this->actor($request));
-        abort_unless($gate->allows($ability), 403);
+        $gate->authorize($ability);
 
         return $gate;
     }

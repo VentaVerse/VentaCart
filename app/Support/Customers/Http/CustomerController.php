@@ -63,7 +63,7 @@ class CustomerController extends Controller
 
     protected function authorize(Request $request): void
     {
-        abort_unless(Gate::forUser($request->user(config('customers.guard')))->allows('customers.edit'), 403);
+        Gate::forUser($request->user(config('customers.guard')))->authorize('customers.edit');
     }
 
     protected function find(string $id): Customer

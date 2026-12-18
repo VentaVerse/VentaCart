@@ -205,9 +205,9 @@ class LbcErpAndAccessTest extends TestCase
         $this->signIn($this->adminWith('orders.view'));
 
         $this->get($this->queueUrl())->assertOk();
-        $this->post($this->queueUrl('/' . $order->id . '/book'), $this->bookingForm())->assertForbidden();
-        $this->post($this->queueUrl('/' . $order->id . '/cancel'))->assertForbidden();
-        $this->post($this->queueUrl('/' . $order->id . '/estimate'), ['courier' => 'lbc'])->assertForbidden();
+        $this->post($this->queueUrl('/' . $order->id . '/book'), $this->bookingForm())->assertRefused();
+        $this->post($this->queueUrl('/' . $order->id . '/cancel'))->assertRefused();
+        $this->post($this->queueUrl('/' . $order->id . '/estimate'), ['courier' => 'lbc'])->assertRefused();
         Http::assertNothingSent();
     }
 
@@ -219,7 +219,7 @@ class LbcErpAndAccessTest extends TestCase
         $this->get($this->queueUrl())->assertForbidden();
         $this->get($this->queueUrl('/' . $order->id . '/serviceability'))->assertForbidden();
         $this->get($this->queueUrl('/lbc'))->assertForbidden();
-        $this->post($this->queueUrl('/lbc'), ['settings' => ['lbc_client_code' => 'X']])->assertForbidden();
+        $this->post($this->queueUrl('/lbc'), ['settings' => ['lbc_client_code' => 'X']])->assertRefused();
         $this->assertSame('DEMO', \App\Models\Setting::where('group', 'courier')->where('key', 'lbc_client_code')->value('value'));
     }
 

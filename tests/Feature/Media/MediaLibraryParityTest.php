@@ -291,7 +291,7 @@ class MediaLibraryParityTest extends TestCase
     {
         $this->signIn(['media.view', 'media.edit', 'media.delete']);
         $this->post($this->mediaUrl('upload'), ['folder' => 'catalog/demo', 'files' => [Images::upload('a.png', Images::png(2, 2))]], ['Accept' => 'application/json'])
-            ->assertForbidden();
+            ->assertRefused();
 
         $this->signIn(['media.view', 'media.upload']);
         $this->postJson($this->mediaUrl('upload'), ['folder' => 'catalog/demo'])->assertStatus(422)->assertJsonValidationErrors('file');

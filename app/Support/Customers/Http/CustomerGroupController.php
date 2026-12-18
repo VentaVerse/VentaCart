@@ -69,11 +69,11 @@ class CustomerGroupController extends Controller
         return $data;
     }
 
-    /** The writer acting as the signed-in admin, after a 403 for one without the ability. */
+    /** The writer acting as the signed-in admin, refusing one without the ability (an authorization error, a 403 by default). */
     protected function writer(Request $request): CustomerGroups
     {
         $user = $request->user(config('customers.guard'));
-        abort_unless(Gate::forUser($user)->allows(CustomerGroups::ABILITY), 403);
+        Gate::forUser($user)->authorize(CustomerGroups::ABILITY);
 
         return $this->groups->actingAs($user);
     }

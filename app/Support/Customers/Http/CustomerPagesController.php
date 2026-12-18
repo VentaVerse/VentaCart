@@ -145,11 +145,11 @@ class CustomerPagesController extends Controller
         }
     }
 
-    /** The signed-in admin's gate, after a 403 for one without the ability. */
+    /** The signed-in admin's gate, refusing one without the ability (an authorization error, a 403 by default). */
     protected function gate(Request $request, string $ability): GateContract
     {
         $gate = Gate::forUser($this->actor($request));
-        abort_unless($gate->allows($ability), 403);
+        $gate->authorize($ability);
 
         return $gate;
     }

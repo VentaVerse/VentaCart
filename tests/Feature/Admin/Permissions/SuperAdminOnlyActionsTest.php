@@ -40,11 +40,11 @@ class SuperAdminOnlyActionsTest extends TestCase
     {
         $this->actingAs($this->everythingButSuperAdmin());
 
-        $this->post(route('admin.users.store'), [])->assertForbidden();
-        $this->post(route('admin.user-groups.store'), ['name' => 'Demo'])->assertForbidden();
-        $this->post(route('admin.extensions.install', 'seo'))->assertForbidden();
-        $this->post(route('admin.extensions.uninstall', 'blog'))->assertForbidden();
-        $this->post(route('admin.settings.reveal-secret'), [])->assertForbidden();
+        $this->post(route('admin.users.store'), [])->assertRefused();
+        $this->post(route('admin.user-groups.store'), ['name' => 'Demo'])->assertRefused();
+        $this->post(route('admin.extensions.install', 'seo'))->assertRefused();
+        $this->post(route('admin.extensions.uninstall', 'blog'))->assertRefused();
+        $this->post(route('admin.settings.reveal-secret'), [])->assertRefused();
         $this->assertSame('not_installed', app(\App\Services\ExtensionManager::class)->state('seo'));
 
         // Reading still follows the role.

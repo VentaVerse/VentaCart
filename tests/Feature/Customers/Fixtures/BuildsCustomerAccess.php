@@ -14,8 +14,9 @@ use Illuminate\Testing\TestResponse;
  *   The app grants them its own way (here, a role with the matching admin permissions).
  *
  * assertRefused(TestResponse $response): void
- *   A change the admin may not make was refused the way this app refuses it: the admin
- *   permission check answers 403 with its message.
+ *   A change the admin may not make was refused the way this app refuses it
+ *   (App\Support\PermissionRefusal): a form write goes back with the refusal as the page's
+ *   error, a script gets a 403 JSON permission_denied, a page a 403.
  */
 trait BuildsCustomerAccess
 {
@@ -27,6 +28,6 @@ trait BuildsCustomerAccess
 
     protected function assertRefused(TestResponse $response): void
     {
-        $response->assertForbidden();
+        $response->assertRefused();
     }
 }

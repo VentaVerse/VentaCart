@@ -132,10 +132,10 @@ class BulkCatalogActionsTest extends TestCase
         $a = $this->product('Demo A');
         $brand = $this->brand('Demo Brand');
 
-        $this->post(route('admin.products.bulk-delete'), ['ids' => [$a->id]])->assertForbidden();
-        $this->post(route('admin.products.bulk-status'), ['ids' => [$a->id], 'active' => 0])->assertForbidden();
-        $this->post(route('admin.brands.bulk-delete'), ['ids' => [$brand->id]])->assertForbidden();
-        $this->post(route('admin.brands.bulk-status'), ['ids' => [$brand->id], 'active' => 0])->assertForbidden();
+        $this->post(route('admin.products.bulk-delete'), ['ids' => [$a->id]])->assertRefused();
+        $this->post(route('admin.products.bulk-status'), ['ids' => [$a->id], 'active' => 0])->assertRefused();
+        $this->post(route('admin.brands.bulk-delete'), ['ids' => [$brand->id]])->assertRefused();
+        $this->post(route('admin.brands.bulk-status'), ['ids' => [$brand->id], 'active' => 0])->assertRefused();
 
         $this->assertTrue($a->fresh()->is_active);
         $this->assertDatabaseHas('brands', ['id' => $brand->id]);

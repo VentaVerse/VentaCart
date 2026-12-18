@@ -35,7 +35,7 @@ final class PricingForm
 
     public const KINDS = ['specials', 'discounts'];
 
-    public const REFUSED = 'You do not have permission to change specials and discounts.';
+    public const REFUSED = "You don't have permission to change this.";
 
     public const STALE = 'Specials or discounts were changed elsewhere. Reload the page.';
 

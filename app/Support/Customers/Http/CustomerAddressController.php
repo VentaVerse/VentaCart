@@ -97,7 +97,7 @@ class CustomerAddressController extends Controller
 
     protected function authorize(Request $request, string $ability = 'customers.edit'): void
     {
-        abort_unless(Gate::forUser($request->user(config('customers.guard')))->allows($ability), 403);
+        Gate::forUser($request->user(config('customers.guard')))->authorize($ability);
     }
 
     protected function customer(string $id): Customer

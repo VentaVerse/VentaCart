@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 class PricingWriter
 {
     /** The refusal when the user may not write the product. It says nothing of the stored rows. */
-    public const REFUSED = 'You do not have permission to change specials and discounts.';
+    public const REFUSED = "You don't have permission to change this.";
 
     /** A write the system makes with no user on purpose, set only by asSystem(), never from input. */
     protected bool $system = false;

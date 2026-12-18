@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Support\AdminPermissions;
+use App\Support\PermissionRefusal;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -18,6 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  * that group; every one of them must be checked, and one nobody mapped is
  * super admin only. A route counts as an admin route when its name starts
  * with "admin." or it carries the admin session middleware.
+ *
+ * A refusal answers as every admin refusal does (App\Support\PermissionRefusal): JSON
+ * for a script, back to the form for a form write, 403 for a page.
  *
  * A guest is passed on untouched: the route's own 'auth' middleware sends
  * them to sign in. The priority list (bootstrap/app.php) runs this after
@@ -44,17 +48,7 @@ class EnforceAdminPermission
             return $next($request);
         }
 
-        $message = 'You do not have permission to do this. Ask a super admin for access.';
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => false,
-                'message' => $message,
-                'data' => null,
-            ], 403);
-        }
-
-        abort(403, $message);
+        return PermissionRefusal::respond($request);
     }
 
     private function isAdminRoute(Route $route): bool

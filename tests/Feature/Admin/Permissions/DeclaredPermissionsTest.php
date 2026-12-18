@@ -94,7 +94,7 @@ class DeclaredPermissionsTest extends TestCase
 
         $this->actingAs(User::factory()->role('staff')->create());
         $this->get(route('admin.settings.index'))->assertForbidden();
-        $this->post(route('admin.users.store'), [])->assertForbidden();
+        $this->post(route('admin.users.store'), [])->assertRefused();
     }
 
     public function test_a_theme_editor_is_closed_until_its_theme_maps_it(): void

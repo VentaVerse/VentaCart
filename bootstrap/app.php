@@ -86,6 +86,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A check inside the admin that refuses (a policy, a Form Request's authorize(), a
+        // Gate::authorize()) answers as the route check does: JSON for a script, back to the
+        // form for a form write. Opening a page keeps the plain 403. The framework has turned
+        // the authorization error into a 403 by the time this runs; the original rides along.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e, \Illuminate\Http\Request $request) {
+            $prefix = trim((string) config('admin.prefix', 'admin'), '/');
+            if (! $e->getPrevious() instanceof \Illuminate\Auth\Access\AuthorizationException
+                || ! $request->is($prefix, $prefix . '/*')
+                || ($request->isMethodSafe() && ! \App\Support\PermissionRefusal::wantsJson($request))) {
+                return null;
+            }
+
+            return \App\Support\PermissionRefusal::respond($request);
+        });
+
+
         // A storefront page that is not there is drawn by the live theme,
         // inside the store's header and footer, when the theme has a
         // not-found view. The admin, JSON callers and a store without a

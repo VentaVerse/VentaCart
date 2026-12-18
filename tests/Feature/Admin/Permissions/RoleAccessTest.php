@@ -57,13 +57,13 @@ class RoleAccessTest extends TestCase
 
         $this->get(route('admin.settings.index'))->assertForbidden();
         $this->get(route('admin.settings.section', 'general'))->assertForbidden();
-        $this->post(route('admin.settings.update'), [])->assertForbidden();
+        $this->post(route('admin.settings.update'), [])->assertRefused();
         $this->get(route('admin.theme.index'))->assertForbidden();
         $this->get(route('admin.users.index'))->assertForbidden();
         $this->get(route('admin.user-groups.index'))->assertForbidden();
         $this->get(route('admin.extensions.index'))->assertForbidden();
         $this->get(route('admin.categories.index'))->assertForbidden();
-        $this->post(route('admin.categories.store'), ['name' => 'Demo'])->assertForbidden();
+        $this->post(route('admin.categories.store'), ['name' => 'Demo'])->assertRefused();
         $this->assertSame(0, Category::count());
     }
 
@@ -141,8 +141,8 @@ class RoleAccessTest extends TestCase
         $this->post(route('admin.users.store'), [
             'name' => 'Maria Santos', 'username' => 'maria', 'email' => 'maria@example.com',
             'password' => 'password123', 'role_id' => Role::where('slug', Role::SUPER_ADMIN)->value('id'),
-        ])->assertForbidden();
-        $this->post(route('admin.user-groups.store'), ['name' => 'Everything'])->assertForbidden();
+        ])->assertRefused();
+        $this->post(route('admin.user-groups.store'), ['name' => 'Everything'])->assertRefused();
         $this->assertDatabaseMissing('users', ['email' => 'maria@example.com']);
     }
 
@@ -154,7 +154,8 @@ class RoleAccessTest extends TestCase
             ->assertForbidden()
             ->assertExactJson([
                 'success' => false,
-                'message' => 'You do not have permission to do this. Ask a super admin for access.',
+                'error' => 'permission_denied',
+                'message' => "You don't have permission to change this.",
                 'data' => null,
             ]);
     }

@@ -154,7 +154,7 @@ class CategoryTreeTest extends TestCase
         $this->actingAs(User::factory()->role('catalog-editor')->create());
 
         $this->post(route('admin.categories.bulk-status'), ['active' => '0', 'ids' => [$guitars->id]])->assertRedirect();
-        $this->post(route('admin.categories.bulk-delete'), ['ids' => [$guitars->id]])->assertForbidden();
+        $this->post(route('admin.categories.bulk-delete'), ['ids' => [$guitars->id]])->assertRefused();
         $this->assertNotNull($guitars->fresh());
     }
 
@@ -247,7 +247,7 @@ class CategoryTreeTest extends TestCase
         $this->actingAs(User::factory()->role('catalog-viewer')->create());
 
         $this->post(route('admin.categories.arrange'), ['order' => json_encode([[$electric->id, 0], [$guitars->id, 0]])])
-            ->assertForbidden();
+            ->assertRefused();
         $this->assertSame($guitars->id, $electric->fresh()->parent_id);
     }
 
