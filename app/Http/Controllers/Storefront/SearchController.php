@@ -57,18 +57,28 @@ class SearchController extends Controller
             ->with(['images', 'specials', 'discounts'])
             ->limit(6)
             ->get()
-            ->map(function ($product) {
-                $image = $product->images->sortBy('sort_order')->first();
-                return [
-                    'name' => $product->name,
-                    'slug' => $product->slug,
-                    'price' => \App\Support\Pricing::display($product)->price,
-                    'image' => $image ? \App\Support\Images\ImageCache::url($image->path, 'product_thumb') : null,
-                    'url' => route('product.show', $product->slug),
-                ];
-            });
+            ->map(fn (Product $product) => [
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'price' => \App\Support\Pricing::display($product)->price,
+                'image' => $this->thumbnail($product),
+                'url' => route('product.show', $product->slug),
+            ]);
 
         return response()->json($products);
+    }
+
+    /**
+     * The product's main picture as a small sized copy, as its card shows it, else its
+     * first gallery picture, else null. Many products have only a main picture and no
+     * gallery, so reading the gallery alone would leave their suggestion bare.
+     */
+    private function thumbnail(Product $product): ?string
+    {
+        $gallery = $product->images->sortBy('sort_order')->first()?->path;
+
+        return \App\Support\Images\ImageCache::url($product->image, 'product_thumb')
+            ?? \App\Support\Images\ImageCache::url($gallery, 'product_thumb');
     }
 
     /**
