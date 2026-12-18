@@ -20,7 +20,7 @@ class ExtensionLifecycleTest extends TestCase
     {
         config(['extensions.path' => base_path('tests/fixtures/extensions')]);
 
-        return new ExtensionManager();
+        return new ExtensionManager;
     }
 
     public function test_discovery_reads_manifest(): void
@@ -61,6 +61,32 @@ class ExtensionLifecycleTest extends TestCase
         ]);
 
         $this->assertSame('needs_migration', $this->fixtureManager()->state('demo'));
+    }
+
+    public function test_migrating_brings_a_package_with_newer_files_up_to_date(): void
+    {
+        Extension::create(['name' => 'demo', 'version' => '0.9.0', 'enabled' => true, 'installed_at' => now()]);
+        $manager = $this->fixtureManager();
+        $this->app->instance(ExtensionManager::class, $manager);
+        $this->assertSame('needs_migration', $manager->state('demo'));
+
+        // Nothing of core's is left to run, and the update is still finished.
+        Artisan::call('migrate', ['--force' => true]);
+
+        $this->assertSame('enabled', $manager->state('demo'));
+        $this->assertSame('1.0.0', Extension::where('name', 'demo')->value('version'));
+    }
+
+    public function test_an_update_applied_by_migrating_keeps_a_switched_off_package_off(): void
+    {
+        Extension::create(['name' => 'demo', 'version' => '0.9.0', 'enabled' => false, 'installed_at' => now()]);
+        $manager = $this->fixtureManager();
+
+        $this->assertSame(['demo'], $manager->applyWaitingUpdates());
+
+        $this->assertSame('disabled', $manager->state('demo'));
+        $this->assertSame('1.0.0', Extension::where('name', 'demo')->value('version'));
+        $this->assertSame([], $manager->applyWaitingUpdates());
     }
 
     public function test_state_reports_enabled_and_disabled(): void
@@ -145,7 +171,7 @@ class ExtensionLifecycleTest extends TestCase
         // Real courier-fulfillment extension.json (not a fixture) — proves the
         // manifest the kernel adoption task authored is well-formed and
         // discoverable.
-        $manifest = (new ExtensionManager())->discovered()->get('courier-fulfillment');
+        $manifest = (new ExtensionManager)->discovered()->get('courier-fulfillment');
 
         $this->assertNotNull($manifest);
         $this->assertSame('courier-fulfillment', $manifest['name']);
@@ -165,7 +191,7 @@ class ExtensionLifecycleTest extends TestCase
         // so the provider itself is never booted here — this test only
         // proves the migration side of the lifecycle, matching the scope of
         // the analogous 'demo' fixture test above.
-        $manager = new ExtensionManager();
+        $manager = new ExtensionManager;
 
         $columns = [
             'courier_provider',
@@ -211,7 +237,7 @@ class ExtensionLifecycleTest extends TestCase
             'installed_at' => now(),
         ]);
 
-        (new ExtensionManager())->bootEnabled();
+        (new ExtensionManager)->bootEnabled();
 
         $this->assertFalse(Route::has('admin.fulfillment.index'));
 
@@ -242,7 +268,7 @@ class ExtensionLifecycleTest extends TestCase
     public function test_modules_page_configure_link_uses_manifests_configure_route_for_courier_fulfillment(): void
     {
         $admin = User::factory()->create();
-        (new ExtensionManager())->install('courier-fulfillment');
+        (new ExtensionManager)->install('courier-fulfillment');
 
         $response = $this->actingAs($admin)->get(route('admin.extensions.index'));
 

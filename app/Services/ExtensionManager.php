@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class ExtensionManager
 {
+    /** How many package migrate runs are under way (see runMigrations()). */
+    private int $migratingPackage = 0;
+
     /**
      * Cache key for the DB registry snapshot (see registry()). Cross-request
      * (backed by the real cache store — config('cache.default') — not
@@ -697,10 +700,56 @@ class ExtensionManager
             return;
         }
 
-        Artisan::call($command, [
-            '--path' => $this->relativePath($migrationsPath),
-            '--force' => true,
-        ]);
+        // A package's own migrate run must not set off applyWaitingUpdates().
+        $this->migratingPackage++;
+
+        try {
+            Artisan::call($command, [
+                '--path' => $this->relativePath($migrationsPath),
+                '--force' => true,
+            ]);
+        } finally {
+            $this->migratingPackage--;
+        }
+    }
+
+    /**
+     * Brings every installed package whose files are newer than the version
+     * the store recorded up to date: its migrations run and the new version
+     * is recorded, as the Update button does. Called when `php artisan
+     * migrate` ends, so putting new files in place and migrating is the
+     * whole update. A package that fails is reported and stays waiting.
+     *
+     * @return list<string> the packages brought up to date
+     */
+    public function applyWaitingUpdates(): array
+    {
+        if ($this->migratingPackage > 0) {
+            return [];
+        }
+
+        $updated = [];
+
+        try {
+            $names = $this->registry()->keys()->all();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        foreach ($names as $name) {
+            try {
+                if ($this->state($name) !== 'needs_migration') {
+                    continue;
+                }
+
+                $this->install($name);
+                $updated[] = $name;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $updated;
     }
 
     protected function relativePath(string $absolute): string
