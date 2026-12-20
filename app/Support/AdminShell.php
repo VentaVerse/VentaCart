@@ -204,10 +204,14 @@ class AdminShell
         $route = (string) $item['route'];
         $count = (int) ($badges[$route] ?? 0);
 
+        if (isset($item['children'])) {
+            return self::dropdown($item, $key, $active, $routeName, $badges);
+        }
+
         return [
             'key' => $key,
             'label' => (string) $item['label'],
-            'url' => $item['url'] ?? route($route),
+            'url' => $item['url'] ?? route($route, $item['params'] ?? []),
             'icon' => self::ICONS[$item['icon'] ?? ''] ?? null,
             'route' => $active ? $routeName : null,
             'params' => [],
@@ -217,5 +221,101 @@ class AdminShell
             'badgeLabel' => self::BADGE_LABELS[$route] ?? null,
             'children' => [],
         ];
+    }
+
+    /**
+     * A top-level entry that opens its children (and a label inside it that
+     * opens its own). It is not a link itself, so the list it opens holds its
+     * children only. While its page is the current one, the child whose route
+     * and parameters match the page lights (the one naming the most
+     * parameters wins); with none, the dropdown itself opens.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, int>  $badges
+     * @return array<string, mixed>
+     */
+    private static function dropdown(array $item, string $key, bool $active, ?string $routeName, array $badges): array
+    {
+        // With no matching child, the dropdown itself is the current entry.
+        $lit = $active ? (self::matchingChild($item['children'], $key, $routeName) ?? $key) : null;
+
+        $build = function (array $children, string $prefix) use (&$build, $lit, $routeName, $badges): array {
+            $out = [];
+            foreach ($children as $child) {
+                $childKey = $prefix . '.' . $child['key'];
+                $out[] = isset($child['children'])
+                    ? [
+                        'key' => $childKey, 'label' => (string) $child['label'], 'url' => null, 'icon' => null,
+                        'route' => null, 'params' => [], 'families' => [], 'active' => false,
+                        'children' => $build($child['children'], $childKey),
+                    ]
+                    : self::entry($child, $childKey, $lit === $childKey, $routeName, $badges);
+            }
+
+            return $out;
+        };
+        $children = $build($item['children'], $key);
+
+        return [
+            'key' => $key,
+            'label' => (string) $item['label'],
+            'url' => null,
+            'icon' => self::ICONS[$item['icon'] ?? ''] ?? null,
+            'route' => $lit === $key ? $routeName : null,
+            'params' => [],
+            'families' => [],
+            'active' => $lit === $key,
+            'children' => $children,
+        ];
+    }
+
+    /**
+     * The nav key of the child whose
+     * route is the current one and whose declared parameters all equal the
+     * page's own; the child naming the most parameters wins. Null when none.
+     *
+     * @param  list<array<string, mixed>>  $children
+     */
+    private static function matchingChild(array $children, string $key, ?string $routeName): ?string
+    {
+        if ($routeName === null || $routeName === '') {
+            return null;
+        }
+
+        try {
+            $given = request()->route()?->originalParameters() ?? [];
+        } catch (\LogicException) {
+            $given = [];
+        }
+
+        $best = null;
+        $bestScore = -1;
+        $walk = function (array $nodes, string $prefix) use (&$walk, &$best, &$bestScore, $routeName, $given): void {
+            foreach ($nodes as $node) {
+                $path = $prefix . '.' . $node['key'];
+                if (isset($node['children'])) {
+                    $walk($node['children'], $path);
+
+                    continue;
+                }
+                if (($node['route'] ?? null) !== $routeName) {
+                    continue;
+                }
+                $params = $node['params'] ?? [];
+                foreach ($params as $name => $value) {
+                    $current = $given[$name] ?? null;
+                    if (! is_scalar($current) || (string) $current !== (string) $value) {
+                        continue 2;
+                    }
+                }
+                if (count($params) > $bestScore) {
+                    $best = $path;
+                    $bestScore = count($params);
+                }
+            }
+        };
+        $walk($children, $key);
+
+        return $best;
     }
 }

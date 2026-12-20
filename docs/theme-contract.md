@@ -153,30 +153,46 @@ An extension (in `extension.json`) and a theme (in `theme.json`) may add entries
     "route": "admin.demo.panel.index",
     "icon": "layers",
     "permission": null,
-    "keywords": ["demo", "theme editor"],
-    "optional": true
+    "keywords": ["demo", "theme editor"]
   }
 ]
 ```
 
-- `group` names a group the menu already has (Sales, Catalog, Storefront, Marketing and so on); a package never creates a group, and an entry for a group that does not exist is dropped. With no `group`, `after` may name a group's segment (`sales`) to stand on its own directly below that group.
+- `group` names a group the menu already has (Sales, Catalog, Storefront, Marketing and so on); a package never creates a group, and an entry for a group that does not exist is dropped. With no `group`, `after` may name a group's segment (`sales`) to stand on its own directly below that group, or a top-level entry (`dashboard`) to stand directly after it (see below).
 - `after` is the `key` of the entry to sit behind; otherwise the entry goes last in its group.
 - `key`, `label` and `route` are required. Core's own entries win a key collision, so pick a key of your own (the package's slug). An entry whose route is not registered is left out.
 - `icon` is one of the menu's icon names (`layers`, `monitor`, `modules` and so on; `modules` when left out). `permission`, when set, is a permission the admin must also hold; the route's own permission (see `docs/admin-permissions.md`) is always checked.
 - `keywords` are extra words the command palette finds the entry by.
+- `enabled_setting` (`{"group": ..., "key": ...}`) hides the entry while that row of core's `settings` table is `'0'`.
 
 An extension's entries count while it is enabled. A theme's count while it is installed, live or not, so a theme's editor can be reached before the theme goes live. Pages under the entry's own address (its route and the pages below it) light the entry in the menu and the breadcrumbs.
 
-**Optional entries.** An entry marked `"optional": true` is a second way into a page that is already reachable elsewhere (a theme's editor, which the Themes page opens). The admin otherwise avoids two ways into one page, so an optional entry is off by default, and only the store owner's own "Show in menu" switch turns it on. The package draws that switch on its own settings page and reads and saves it through core:
+**A top-level dropdown.** An entry with no `group` whose `after` names a top-level entry stands at the top level of the menu, directly after it. It may carry `children`, which makes it a dropdown that opens them in the given order:
 
-```php
-use App\Support\AdminMenuSwitch;
-
-AdminMenuSwitch::shown('demo');       // false until switched on
-AdminMenuSwitch::set('demo', true);   // show the entry
+```json
+"admin_nav": [
+  {
+    "after": "dashboard",
+    "key": "demo",
+    "label": "Demo Theme",
+    "route": "admin.demo.panel.index",
+    "icon": "layers",
+    "children": [
+      { "key": "colors", "label": "Colors", "route": "admin.demo.panel.show", "params": { "section": "colors" } },
+      { "key": "blog", "label": "Blog", "children": [
+        { "key": "categories", "label": "Categories", "route": "admin.blog-categories.index" },
+        { "key": "posts", "label": "Posts", "route": "admin.blog.index" }
+      ] }
+    ]
+  }
+]
 ```
 
-Core keeps the switch in its `settings` table, group `admin_menu`, keyed by the entry's `key` (`'1'` shown), because core owns the menu: the value is not part of the theme's own settings, and a theme's export, import or reset must leave it alone. `set()` refuses a key that no installed package declares as an optional entry. A package that may run on an older core without the class checks `class_exists(AdminMenuSwitch::class)` first and leaves the switch out when it is missing. Core never draws a screen for these switches.
+- A child is a link (`key`, `label`, `route`, and `params` for the route when it takes any) or, at the first level only, a `label` with `children` of its own, which are links. Deeper levels and malformed children are left out.
+- Each child is checked like an entry: its route must be registered (a link into an extension that is switched off is left out), the admin must be allowed to open it, and its own `permission` and `enabled_setting` apply. A label whose children are all hidden is left out, and so is a dropdown with nothing left to open.
+- The dropdown is not a link itself; its `route` is still required: it is checked like any entry's, and the pages under its address light the dropdown. On those pages the child whose route is the page's and whose `params` all match the page's own lights (the one naming the most parameters wins); with none, the dropdown opens.
+- The command palette finds each link, under the dropdown's label.
+- A theme's top-level entry counts only while the theme is live. Its editor stays reachable from the Themes page either way.
 
 ## 3. Page types
 

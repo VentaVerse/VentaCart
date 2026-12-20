@@ -17,8 +17,12 @@ class AdminNav
      * create groups, the menu-discipline rule) and optionally 'after'
      * (the item key to sit behind). Core wins key collisions; entries
      * for unknown groups are dropped. Installed themes may declare entries
-     * the same way (theme.json "admin_nav"). An entry marked 'optional' is
-     * left out until the store owner switches it on (AdminMenuSwitch).
+     * the same way (theme.json "admin_nav").
+     *
+     * An entry with no group whose 'after' names a top-level entry
+     * (dashboard) stands at the top level directly after it. Such an entry
+     * may carry 'children' (see children()), which makes it a dropdown; a
+     * theme's top-level entry counts only while that theme is live.
      * Deliberately NOT memoized: the
      * manager's own caches make this cheap, and a memo would go stale
      * across test cases and lifecycle flips.
@@ -42,15 +46,19 @@ class AdminNav
                 continue;
             }
 
-            if (($entry['optional'] ?? false) === true && ! AdminMenuSwitch::shown((string) $entry['key'])) {
-                continue;
-            }
-
             $entry += ['icon' => 'modules', 'permission' => null, 'keywords' => []];
 
-            // An ungrouped entry whose 'after' names a group (its segment)
-            // stands on its own directly below that whole group.
+            if (array_key_exists('children', $entry)) {
+                $entry['children'] = static::children($entry['children'], 1);
+            }
+
             if ($groupLabel === null && $after !== null) {
+                if (isset($entry['theme']) && ! static::isLiveTheme((string) $entry['theme'])) {
+                    continue;
+                }
+
+                // An ungrouped entry whose 'after' names a group (its segment)
+                // stands on its own directly below that whole group.
                 $segments = array_map(fn (array $group) => $group['segment'] ?? null, $registry);
                 $gi = array_search($after, $segments, true);
 
@@ -58,6 +66,32 @@ class AdminNav
                     array_splice($registry, $gi + 1, 0, [['label' => null, 'items' => [$entry]]]);
 
                     continue;
+                }
+
+                // One whose 'after' names a top-level entry stands directly after it.
+                $topKeys = [];
+                foreach ($registry as $group) {
+                    if (($group['label'] ?? null) === null) {
+                        array_push($topKeys, ...array_column($group['items'], 'key'));
+                    }
+                }
+
+                foreach ($registry as $gi => $group) {
+                    if (($group['label'] ?? null) !== null) {
+                        continue;
+                    }
+
+                    $pos = array_search($after, array_column($group['items'], 'key'), true);
+
+                    if ($pos === false) {
+                        continue;
+                    }
+
+                    if (! in_array($entry['key'], $topKeys, true)) {
+                        array_splice($registry[$gi]['items'], $pos + 1, 0, [$entry]);
+                    }
+
+                    continue 2;
                 }
             }
 
@@ -81,6 +115,98 @@ class AdminNav
         }
 
         return $registry;
+    }
+
+    /**
+     * A dropdown entry's children, as declared: each is a link (key, label,
+     * route, optional 'params' for the route) or, at the first level only, a
+     * label with children of its own (links). Either may carry 'permission'
+     * and 'enabled_setting' like any entry. Malformed children and repeated
+     * keys are left out.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected static function children(mixed $declared, int $depth): array
+    {
+        if (! is_array($declared)) {
+            return [];
+        }
+
+        $out = [];
+        $seen = [];
+
+        foreach ($declared as $child) {
+            if (! is_array($child) || ! is_string($child['key'] ?? null) || ! is_string($child['label'] ?? null)
+                || in_array($child['key'], $seen, true)) {
+                continue;
+            }
+
+            $child += ['permission' => null, 'keywords' => []];
+
+            if (array_key_exists('children', $child)) {
+                if ($depth > 1) {
+                    continue;
+                }
+                unset($child['route'], $child['params']);
+                $child['children'] = static::children($child['children'], $depth + 1);
+            } elseif (! is_string($child['route'] ?? null)) {
+                continue;
+            } else {
+                $params = $child['params'] ?? [];
+                $child['params'] = is_array($params) ? array_filter($params, 'is_scalar') : [];
+            }
+
+            $seen[] = $child['key'];
+            $out[] = $child;
+        }
+
+        return $out;
+    }
+
+    /** Whether the theme with this slug is the store's live theme. */
+    protected static function isLiveTheme(string $slug): bool
+    {
+        try {
+            return app(\App\Services\ThemeService::class)->getActiveTheme() === $slug;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * The children of a dropdown this user may open, by the same rules as
+     * the entries themselves. A label whose children are all hidden is
+     * left out.
+     *
+     * @param  list<array<string, mixed>>  $children
+     * @param  array<string, string|null>  $settings
+     * @return list<array<string, mixed>>
+     */
+    protected static function visibleChildren(array $children, ?User $user, array $settings, AdminPermissions $permissions): array
+    {
+        $out = [];
+
+        foreach ($children as $child) {
+            if (! static::settingAllows($child, $settings)
+                || (($child['permission'] ?? null) !== null && $user !== null && ! $user->hasPermission($child['permission']))) {
+                continue;
+            }
+
+            if (array_key_exists('children', $child)) {
+                $child['children'] = static::visibleChildren($child['children'], $user, $settings, $permissions);
+                if ($child['children'] !== []) {
+                    $out[] = $child;
+                }
+
+                continue;
+            }
+
+            if (Route::has($child['route']) && static::userMayOpen($user, $child, $permissions)) {
+                $out[] = $child;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -111,12 +237,23 @@ class AdminNav
 
         return collect($registry)
             ->map(function (array $group) use ($user, $settings, $permissions) {
-                $group['items'] = array_values(array_filter(
-                    $group['items'],
-                    fn (array $item) => static::userMayOpen($user, $item, $permissions)
-                        && Route::has($item['route'])
-                        && static::settingAllows($item, $settings)
-                ));
+                $items = [];
+                foreach ($group['items'] as $item) {
+                    if (! static::userMayOpen($user, $item, $permissions)
+                        || ! Route::has($item['route'])
+                        || ! static::settingAllows($item, $settings)) {
+                        continue;
+                    }
+                    // A dropdown with nothing this user may open is left out.
+                    if (array_key_exists('children', $item)) {
+                        $item['children'] = static::visibleChildren($item['children'], $user, $settings, $permissions);
+                        if ($item['children'] === []) {
+                            continue;
+                        }
+                    }
+                    $items[] = $item;
+                }
+                $group['items'] = $items;
 
                 return $group;
             })
@@ -212,13 +349,17 @@ class AdminNav
     protected static function settingValues(array $registry): array
     {
         $declared = [];
-        foreach ($registry as $group) {
-            foreach ($group['items'] as $item) {
+        $collect = function (array $items) use (&$collect, &$declared): void {
+            foreach ($items as $item) {
                 $setting = $item['enabled_setting'] ?? null;
                 if (is_array($setting) && isset($setting['group'], $setting['key'])) {
                     $declared[$setting['group'].'.'.$setting['key']] = $setting;
                 }
+                $collect($item['children'] ?? []);
             }
+        };
+        foreach ($registry as $group) {
+            $collect($group['items']);
         }
 
         if ($declared === []) {
@@ -393,10 +534,12 @@ class AdminNav
                 if ($ofTheme && $length === 0) {
                     continue;
                 }
-                // An entry core itself puts outside every group (Themes)
-                // claims the pages under its own address; an extension's
-                // ungrouped shortcut leaves them to the Extensions group.
-                if ($group['label'] === null && ($length === 0 || ! in_array($item['key'] ?? null, self::ungroupedCoreKeys(), true))) {
+                // An entry core itself puts outside every group (Themes), or a
+                // package's top-level dropdown, claims the pages under its own
+                // address; an extension's ungrouped shortcut leaves them to
+                // the Extensions group.
+                if ($group['label'] === null && ($length === 0
+                    || (! in_array($item['key'] ?? null, self::ungroupedCoreKeys(), true) && ! isset($item['children'])))) {
                     continue;
                 }
                 if ($length > $bestLength) {
@@ -452,6 +595,17 @@ class AdminNav
                     'group' => $group['label'] ?? 'General',
                     'keywords' => $item['keywords'],
                 ];
+                // A dropdown's links are found under its label.
+                foreach ($item['children'] ?? [] as $child) {
+                    foreach ($child['children'] ?? [$child] as $link) {
+                        $entries[] = [
+                            'label' => isset($child['children']) ? $child['label'].' '.$link['label'] : $link['label'],
+                            'url' => route($link['route'], $link['params'] ?? []),
+                            'group' => $item['label'],
+                            'keywords' => $link['keywords'] ?? [],
+                        ];
+                    }
+                }
             }
         }
 
