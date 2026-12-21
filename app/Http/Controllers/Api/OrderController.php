@@ -18,6 +18,7 @@ class OrderController extends Controller
         $perPage = min((int) $request->input('per_page', 20), 100);
 
         $query = Order::query()
+            ->with('shippingCourier')
             ->withCount('products as item_count');
 
         if ($request->filled('status_id')) {
@@ -64,6 +65,8 @@ class OrderController extends Controller
                 'customer_email' => $order->email,
                 'total' => $order->total,
                 'item_count' => $order->item_count,
+                'tracking_number' => $order->tracking_number,
+                'tracking_link' => $order->tracking_link,
                 'courier' => $this->courierPayload($order),
                 'created_at' => $order->created_at?->toIso8601String(),
                 'updated_at' => $order->updated_at?->toIso8601String(),
@@ -184,6 +187,10 @@ class OrderController extends Controller
             'payment_reference' => $order->payment_reference,
             'shipping_method' => $order->shipping_method,
             'tracking_number' => $order->tracking_number,
+            // The store's own page for this parcel: the link saved with the
+            // order, else the order's courier's link for the number. null when
+            // the store has none; a general tracking site is never offered.
+            'tracking_link' => $order->tracking_link,
             'courier' => $this->courierPayload($order),
             'comment' => $order->comment,
             'courier_comment' => $order->courier_comment,

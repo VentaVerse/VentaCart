@@ -90,8 +90,8 @@ class WebhookSettingsTest extends TestCase
         $response->assertSessionHas('new_webhook_secret', $secret);
 
         $this->get($this->page(['tab' => 'webhooks']))
-            ->assertSee('Webhook added.')
-            ->assertSee('It cannot be shown again.')
+            ->assertSee('Webhook added')->assertSee('data-new-webhook-secret', false)
+            ->assertSee('It is shown only once.')
             ->assertSee($secret)
             ->assertSee('Orders placed, deleted');
 
@@ -149,7 +149,7 @@ class WebhookSettingsTest extends TestCase
         $new = $webhook->fresh()->secret;
         $this->assertNotSame($old, $new);
         $this->assertStringStartsWith('whsec_', $new);
-        $this->get($this->page(['tab' => 'webhooks']))->assertSee($new)->assertSee('New secret made.');
+        $this->get($this->page(['tab' => 'webhooks']))->assertSee($new)->assertSee('New secret made');
     }
 
     public function test_send_a_test_sends_a_ping_and_says_so(): void

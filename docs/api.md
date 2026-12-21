@@ -113,6 +113,10 @@ A `PUT` replaces the whole list. A sync that manages a store's promotions theref
 
 Each entry of `images` holds `id` (`null` for the main picture, which is stored on the product itself), `path` (the stored path), `url` (the full address to fetch it from), `sort_order` and `main` (`true` for the main picture). Before these keys, `images` on a single product held only the gallery pictures, with a path and no address, and the list held no pictures. The keys `id`, `path` and `sort_order` keep their meaning.
 
+## Order tracking
+
+`GET /api/v1/orders/{id}` and every row of `GET /api/v1/orders` carry `tracking_number` and `tracking_link`. `tracking_link` is the store's own page for the parcel: the link saved with the order, else the order's courier's tracking page for that number. It is `null` when the store has no page for it; a general tracking site is never offered.
+
 ## Webhooks
 
 A webhook tells another app the moment something happens to an order, so it does not have to ask the API over and over. Webhooks are added in Settings > API (Webhooks tab) by a super admin: the other app gives an address, the store gives back a signing secret (it starts with `whsec_` and is shown once). Every message, and how its tries went, is listed in Settings > API (Log tab).
