@@ -125,6 +125,25 @@ class WebhookDeliveryTest extends TestCase
         $this->assertSame('on', $webhook->fresh()->state());
     }
 
+    public function test_a_redirect_is_not_followed_and_is_a_failed_try(): void
+    {
+        Queue::fake();
+        Http::fake([
+            'sync.example.com/*' => Http::response('', 302, ['Location' => 'https://elsewhere.example.com/catch']),
+            'elsewhere.example.com/*' => Http::response('', 200),
+        ]);
+        $this->webhook();
+
+        WebhookSender::queue('order.placed', 13);
+        (new SendWebhook(WebhookDelivery::sole()->id))->handle();
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'elsewhere.example.com'));
+        $delivery = WebhookDelivery::sole();
+        $this->assertSame(WebhookDelivery::RETRYING, $delivery->status);
+        $this->assertSame(302, $delivery->response_code);
+    }
+
     public function test_no_answer_in_time_is_a_failed_try(): void
     {
         Queue::fake();

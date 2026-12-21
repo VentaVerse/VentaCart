@@ -178,14 +178,17 @@
                         </thead>
                         <tbody>
                             @foreach ($webhooks as $webhook)
-                                @php [$stateLabel, $stateTone] = $hookState[$webhook->state()]; @endphp
+                                @php
+                                    [$stateLabel, $stateTone] = $hookState[$webhook->state()];
+                                    $address = $webhook->addressFor(auth()->user());
+                                @endphp
                                 <tr data-webhook="{{ $webhook->id }}">
-                                    <td><span class="mono webhook-url">{{ $webhook->url }}</span></td>
+                                    <td><span class="mono webhook-url">{{ $address }}</span></td>
                                     <td class="hide-phone">{{ $webhook->eventsLabel() }}</td>
                                     <td class="col-status"><x-ui.badge :state="$stateTone">{{ $stateLabel }}</x-ui.badge></td>
                                     <td class="col-date hide-phone">@if ($webhook->last_sent_at){{ $webhook->last_sent_at->diffForHumans() }}@else<span class="note">Never</span>@endif</td>
                                     <td class="col-menu">
-                                        <x-ui.row-menu :label="'Actions for '.$webhook->url" :id="'webhook-menu-'.$webhook->id">
+                                        <x-ui.row-menu :label="'Actions for '.$address" :id="'webhook-menu-'.$webhook->id">
                                             @if ($webhook->is_active)
                                                 <form method="POST" action="{{ route('admin.settings.webhooks.test', $webhook) }}">
                                                     @csrf
@@ -338,7 +341,7 @@
                                                 <x-ui.badge state="neutral">Webhook</x-ui.badge>
                                                 <span>{{ $deliveryWords($log) }}</span>
                                             </span>
-                                            <span class="rowsub mono api-log__endpoint">{{ parse_url((string) $log->url, PHP_URL_HOST) ?: $log->url }}</span>
+                                            <span class="rowsub mono api-log__endpoint">{{ parse_url((string) $log->url, PHP_URL_HOST) ?: '…' }}</span>
                                         </td>
                                         <td class="hide-phone"></td>
                                         <td class="num hide-phone">@if ($log->response_time_ms !== null)<span class="mono">{{ $log->response_time_ms }} ms</span>@endif</td>

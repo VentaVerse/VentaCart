@@ -76,6 +76,26 @@ class Webhook extends Model
         return 'Orders ' . implode(', ', $words);
     }
 
+    /**
+     * The address as this person may see it. A receiver sometimes puts a
+     * token in the path, so anyone but a super admin (who manages webhooks)
+     * sees only the scheme and host.
+     */
+    public function addressFor(?User $user): string
+    {
+        if ($user?->isSuperAdmin()) {
+            return (string) $this->url;
+        }
+
+        $scheme = parse_url((string) $this->url, PHP_URL_SCHEME);
+        $host = parse_url((string) $this->url, PHP_URL_HOST);
+        $port = parse_url((string) $this->url, PHP_URL_PORT);
+
+        return $scheme && $host
+            ? $scheme . '://' . $host . ($port ? ':' . $port : '') . '/…'
+            : '…';
+    }
+
     /** off, failing or on */
     public function state(): string
     {

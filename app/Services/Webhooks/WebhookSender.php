@@ -87,7 +87,12 @@ class WebhookSender
         try {
             $response = Http::timeout(self::TIMEOUT_SECONDS)
                 ->connectTimeout(self::TIMEOUT_SECONDS)
-                // A redirect is not an answer: the receiver is told at the address it gave.
+                // A redirect is never followed: a 3xx is a failed try, recorded
+                // with its code, so a receiver cannot bounce the store's
+                // request on to another address. Private and local addresses
+                // are allowed on purpose: a receiving app may run on the same
+                // server or network, only a super admin sets the address, and
+                // the store never shows a response body, only its code and time.
                 ->withoutRedirecting()
                 ->withHeaders([
                     'User-Agent' => self::USER_AGENT,

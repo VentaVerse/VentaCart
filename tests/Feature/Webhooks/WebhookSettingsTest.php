@@ -208,6 +208,29 @@ class WebhookSettingsTest extends TestCase
         $this->assertDatabaseCount('webhook_deliveries', 0);
     }
 
+    /** A receiver may put a token in the path, so only a super admin sees the whole address. */
+    public function test_only_a_super_admin_sees_the_full_address(): void
+    {
+        $this->webhook(['url' => 'https://sync.example.com:8443/hooks/tok_demo_secret_path']);
+        $this->delivery(['url' => 'https://sync.example.com:8443/hooks/tok_demo_secret_path']);
+
+        $this->get($this->page(['tab' => 'webhooks']))
+            ->assertOk()
+            ->assertSee('https://sync.example.com:8443/hooks/tok_demo_secret_path');
+
+        $this->seed(RolePermissionSeeder::class);
+        $role = Role::create(['name' => 'Readers', 'slug' => 'readers']);
+        $role->permissions()->sync(Permission::pluck('id'));
+        $this->actingAs(User::factory()->role('readers')->create());
+
+        foreach (['webhooks', 'log'] as $tab) {
+            $html = $this->get($this->page(['tab' => $tab]))->assertOk()->getContent();
+            $this->assertStringNotContainsString('tok_demo_secret_path', $html);
+        }
+        $this->get($this->page(['tab' => 'webhooks']))->assertSee('https://sync.example.com:8443/…');
+        $this->get($this->page(['tab' => 'log']))->assertSee('sync.example.com');
+    }
+
     public function test_the_log_lists_calls_and_deliveries_together_with_a_type_filter(): void
     {
         ApiSyncLog::create(['method' => 'GET', 'endpoint' => '/api/v1/orders/1048', 'status_code' => 200, 'response_time_ms' => 84]);
