@@ -39,7 +39,6 @@ class ErpVariantContractTest extends TestCase
         parent::setUp();
 
         Store::create(['name' => 'Test Store', 'code' => 'test']);
-        app(\App\Services\ExtensionManager::class)->install('erp-sync');
         app(\App\Services\ExtensionManager::class)->bootEnabled();
         Storage::fake('public');
 

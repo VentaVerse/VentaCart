@@ -1,6 +1,6 @@
 <?php
 
-namespace Extensions\ErpSync\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
@@ -9,9 +9,9 @@ use App\Support\NotifyChoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-class ErpOrderController extends Controller
+class OrderController extends Controller
 {
-    use \App\Http\Controllers\Api\LogsApiCalls;
+    use LogsApiCalls;
 
     public function index(Request $request): JsonResponse
     {

@@ -178,7 +178,10 @@ adminLegacyRedirect('pages/{page}/edit', 'admin.pages.edit');
 // so it needs no redirect entry)
 adminLegacyRedirect('settings/section/{section}', 'admin.settings.section');
 adminLegacyRedirect('automations', 'admin.scheduled-tasks.index');
-adminLegacyRedirect('api-sync-logs', 'admin.api-sync-logs.index');
+// The API log and the API keys page both live on Settings > API now: the
+// log as its Log tab, the keys as its Keys tab.
+Route::get('api-sync-logs', fn () => redirect(route('admin.settings.section', ['section' => 'api', 'tab' => 'log', ...request()->query()]), 301));
+Route::get('extensions/erp-sync', fn () => redirect(route('admin.settings.section', 'api'), 301));
 adminLegacyRedirect('modules', 'admin.extensions.index');
 
 // Sales — Abandoned Carts (operational) + Settings > Modules > Abandoned

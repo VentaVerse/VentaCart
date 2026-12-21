@@ -1,6 +1,6 @@
 <?php
 
-namespace Extensions\ErpSync\Http\Requests;
+namespace App\Http\Requests\Api;
 
 use App\Http\Controllers\Api\LogsApiCalls;
 use Illuminate\Contracts\Validation\Validator;

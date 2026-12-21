@@ -1,6 +1,6 @@
 <?php
 
-namespace Extensions\ErpSync\Http;
+namespace App\Support\Api;
 
 use App\Models\Product;
 use App\Models\ProductDiscount;

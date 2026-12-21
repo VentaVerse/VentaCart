@@ -4,7 +4,6 @@ namespace Tests\Feature\Marketing;
 
 use App\Models\Customer;
 use App\Models\Product;
-use App\Models\Setting;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\ExtensionManager;
@@ -14,10 +13,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The stock alerts page, the store credit settings and ledger, and the ERP sync page, drawn with
- * the admin UI kit. Stock alerts: figures, tabs, the waitlist with the kit's bulk bar, and the
- * template form. Store credit: one settings sheet and a kit list. ERP sync: the keys as a kit
- * list, the new key and logging forms, and the logging switch read from what is saved.
+ * The stock alerts page and the store credit settings and ledger, drawn with the admin UI kit.
+ * Stock alerts: figures, tabs, the waitlist with the kit's bulk bar, and the template form. Store
+ * credit: one settings sheet and a kit list.
  */
 class ExtensionSettingsPagesTest extends TestCase
 {
@@ -28,7 +26,7 @@ class ExtensionSettingsPagesTest extends TestCase
         parent::setUp();
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Demo Store']);
         $manager = app(ExtensionManager::class);
-        foreach (['stock-alerts', 'store-credit', 'erp-sync'] as $name) {
+        foreach (['stock-alerts', 'store-credit'] as $name) {
             $manager->install($name);
         }
         $manager->bootEnabled();
@@ -80,19 +78,5 @@ class ExtensionSettingsPagesTest extends TestCase
         $this->assertStringContainsString('class="pager"', $html);
 
         $this->get(route('admin.store-credit.ledger', ['search' => 'nobody-like-this']))->assertOk()->assertSee('No entries match');
-    }
-
-    public function test_erp_sync_lists_keys_and_reads_the_saved_logging_switch(): void
-    {
-        $html = $this->get(route('admin.erp-sync.settings'))->assertOk()->getContent();
-        $this->assertStringContainsString('<h1 class="phead__title">ERP sync</h1>', $html);
-        $this->assertStringContainsString('id="api-key-form"', $html);
-        $this->assertStringContainsString('No keys yet', $html);
-        $this->assertMatchesRegularExpression('/name="groups\[api\]\[api_sync_log_enabled\]" value="1"\s+checked/', $html);
-        $this->assertStringNotContainsString('v-head', $html);
-
-        Setting::updateOrCreate(['group' => 'api', 'key' => 'api_sync_log_enabled'], ['value' => '0']);
-        $html = $this->get(route('admin.erp-sync.settings'))->assertOk()->getContent();
-        $this->assertDoesNotMatchRegularExpression('/name="groups\[api\]\[api_sync_log_enabled\]" value="1"\s+checked/', $html);
     }
 }

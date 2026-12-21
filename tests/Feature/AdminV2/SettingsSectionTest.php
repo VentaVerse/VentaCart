@@ -87,18 +87,17 @@ class SettingsSectionTest extends TestCase
     }
 
     /**
-     * The API section moved to the extension's own page, and the single
-     * shared token it used to mint was replaced by named keys with
-     * permissions. What is asserted here is only that the old address still
-     * leads somewhere: the keys themselves are covered by
-     * ApiKeyPermissionTest and ErpApiKeyScreenTest.
+     * The API section is the API page itself, with its Keys and Log tabs.
+     * The page is covered in full by ApiSettingsPageTest.
      */
-    public function test_the_api_section_redirects_to_the_extension_page(): void
+    public function test_the_api_section_is_the_api_page(): void
     {
-        app(\App\Services\ExtensionManager::class)->install('erp-sync');
         $this->actingAs(User::factory()->create());
 
-        $this->get(route('admin.settings.section', 'api'))->assertStatus(301);
+        $this->get(route('admin.settings.section', 'api'))
+            ->assertOk()
+            ->assertSee('id="api-tab-keys"', false)
+            ->assertSee('id="api-tab-log"', false);
     }
 
     public function test_mail_section_driver_options_match_supported_set(): void

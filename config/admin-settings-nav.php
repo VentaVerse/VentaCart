@@ -40,6 +40,7 @@ return [
         'items' => [
             ['key' => 'users', 'label' => 'Users', 'icon' => 'users', 'route' => 'admin.users.index', 'section' => null, 'keywords' => ['admins', 'accounts', 'password', 'staff', 'login']],
             ['key' => 'user-groups', 'label' => 'User groups', 'icon' => 'shield', 'route' => 'admin.user-groups.index', 'section' => null, 'keywords' => ['roles', 'access', 'permissions', 'rights']],
+            ['key' => 'api', 'label' => 'API', 'icon' => 'key', 'route' => 'admin.settings.section', 'section' => 'api', 'keywords' => ['api', 'keys', 'api key', 'token', 'log', 'api log', 'erp', 'sync', 'integration']],
             ['key' => 'security', 'label' => 'Security', 'icon' => 'lock', 'route' => 'admin.settings.section', 'section' => 'security', 'keywords' => ['turnstile', 'captcha', 'admin prefix', 'admin path', 'login', 'bot']],
         ],
     ],
@@ -48,7 +49,7 @@ return [
         'items' => [
             ['key' => 'scheduled-tasks', 'label' => 'Scheduled tasks', 'icon' => 'clock', 'route' => 'admin.settings.section', 'section' => 'scheduled-tasks', 'keywords' => ['cron', 'schedule', 'jobs', 'run now', 'sitemap', 'currency update', 'queue']],
             ['key' => 'maintenance', 'label' => 'Maintenance', 'icon' => 'wrench', 'route' => 'admin.settings.section', 'section' => 'maintenance', 'keywords' => ['maintenance mode', 'closed', 'offline', 'down', 'coming soon', 'store closed']],
-            ['key' => 'logs', 'label' => 'Logs', 'icon' => 'history', 'route' => 'admin.settings.section', 'section' => 'logs', 'keywords' => ['log', 'erp', 'erp sync', 'api', 'output', 'errors', 'history']],
+            ['key' => 'logs', 'label' => 'Logs', 'icon' => 'history', 'route' => 'admin.settings.section', 'section' => 'logs', 'keywords' => ['log', 'output', 'errors', 'history', 'scheduled task output']],
         ],
     ],
 ];

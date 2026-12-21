@@ -22,7 +22,6 @@ class ErpOrderTotalsTest extends TestCase
     {
         parent::setUp();
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Test Store']);
-        app(\App\Services\ExtensionManager::class)->install('erp-sync');
         app(\App\Services\ExtensionManager::class)->bootEnabled();
         $this->apiKey('erp-test-token');
     }

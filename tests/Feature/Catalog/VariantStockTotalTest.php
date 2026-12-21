@@ -82,7 +82,6 @@ class VariantStockTotalTest extends TestCase
     public function test_the_erp_switching_a_variant_off_drops_the_total(): void
     {
         $this->apiKey('erp-test-token');
-        app(\App\Services\ExtensionManager::class)->install('erp-sync');
         app(\App\Services\ExtensionManager::class)->bootEnabled();
 
         $this->withToken('erp-test-token')

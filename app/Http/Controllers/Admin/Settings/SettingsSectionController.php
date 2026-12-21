@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Admin\Settings;
 
 use App\Http\Controllers\Controller;
-use App\Models\ApiSyncLog;
+use App\Models\ApiKey;
 use App\Models\Currency;
 use App\Models\ScheduledTask;
 use App\Models\Setting;
+use App\Support\ApiAbility;
 use App\Support\SettingsNav;
 use Illuminate\Support\Facades\Crypt;
 
@@ -20,14 +21,12 @@ class SettingsSectionController extends Controller
         'catalog' => ['category_page', 'filters', 'badges'],
         'checkout' => ['checkout', 'stock'],
         'currencies' => [],
+        'api' => ['api'],
         'security' => ['security'],
         'scheduled-tasks' => [],
         'logs' => [],
         'maintenance' => ['maintenance'],
     ];
-
-    /** How many of the latest ERP sync calls the Logs page lists. */
-    private const LOG_PREVIEW = 10;
 
     public function show(string $section)
     {
@@ -57,9 +56,13 @@ class SettingsSectionController extends Controller
             $data['scheduledTasks'] = ScheduledTask::orderBy('id')->get();
         }
         if ($section === 'logs') {
-            $data['syncLogs'] = ApiSyncLog::query()->latest('created_at')->latest('id')->limit(self::LOG_PREVIEW)->get();
-            $data['syncLogCount'] = ApiSyncLog::count();
             $data['scheduledTasks'] = ScheduledTask::orderBy('name')->get();
+        }
+        if ($section === 'api') {
+            $data['keys'] = ApiKey::orderBy('label')->get();
+            $data['areas'] = ApiAbility::AREAS;
+            $data['modes'] = ApiAbility::MODES;
+            $data['logs'] = ApiSyncLogController::list(request());
         }
         return view("admin.settings.sections.{$section}", $data);
     }

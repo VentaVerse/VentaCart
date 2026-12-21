@@ -106,7 +106,7 @@ class ScheduledTasksAndLogsTest extends TestCase
         $this->assertSame(storage_path('logs/scheduled-tasks/env.log'), $task->outputLogPath());
     }
 
-    public function test_the_logs_page_lists_erp_calls_and_each_tasks_last_output(): void
+    public function test_the_logs_page_lists_each_tasks_last_output_and_no_api_calls(): void
     {
         $this->actingAs(User::factory()->create());
         $task = $this->task(['last_run_at' => now(), 'last_run_status' => 'success']);
@@ -120,31 +120,12 @@ class ScheduledTasksAndLogsTest extends TestCase
         $this->get(route('admin.settings.section', 'logs'))
             ->assertOk()
             ->assertSee('<h1 class="phead__title">Logs</h1>', false)
-            ->assertSee('ERP sync')
-            ->assertSee('/api/v1/products/stock')
-            ->assertSee('DEMO-001')
-            ->assertSee('href="' . route('admin.api-sync-logs.index') . '"', false)
             ->assertSee('Demo task')
             // The output is escaped, never drawn as markup.
-            ->assertSee('Generated the sitemap &lt;b&gt;now&lt;/b&gt;.', false);
-    }
-
-    public function test_the_full_erp_log_keeps_its_filters_and_belongs_to_logs(): void
-    {
-        $this->actingAs(User::factory()->create());
-        ApiSyncLog::create(['method' => 'PUT', 'endpoint' => '/api/v1/products/stock', 'sku' => 'DEMO-001', 'status_code' => 200, 'response_time_ms' => 12]);
-        ApiSyncLog::create(['method' => 'POST', 'endpoint' => '/api/v1/orders', 'sku' => null, 'status_code' => 422, 'response_time_ms' => 9]);
-
-        $this->get(route('admin.api-sync-logs.index', ['status' => 422]))
-            ->assertOk()
-            ->assertSee('ERP sync log')
-            ->assertSee('/api/v1/orders')
+            ->assertSee('Generated the sitemap &lt;b&gt;now&lt;/b&gt;.', false)
+            // API calls are listed on the API page's Log tab only.
+            ->assertDontSee('ERP sync')
+            ->assertDontSee('/api/v1/products/stock')
             ->assertDontSee('DEMO-001');
-
-        $html = $this->get(route('admin.api-sync-logs.index'))->getContent();
-        $this->assertMatchesRegularExpression(
-            '#href="' . preg_quote(route('admin.settings.section', 'logs'), '#') . '"\s+class="set-row is-active"#',
-            $html
-        );
     }
 }

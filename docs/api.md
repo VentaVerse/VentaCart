@@ -1,6 +1,10 @@
-# ERP sync API: special prices and discounts
+# Store API: special prices, discounts and pictures
 
-These endpoints read and replace a product's special prices and discounts. They live under `/api/v1` and belong to the `catalogue` area: a key needs the **catalogue read** ability for `GET` and **catalogue write** for `PUT`. Every call is recorded in the API sync log.
+The store's API answers under `/api/v1`. Every call needs an API key, made in Settings > API (Keys tab); each key is given Read and Write per area (Catalog, Orders, Fulfillment, Reviews). Calls are recorded in Settings > API (Log tab) while Log API calls is on. The routes are in `routes/api.php`, and `App\Support\ApiAbility` maps each one to the area and mode it needs. In the stored abilities and in this document the Catalog area is named `catalogue`.
+
+## Pricing endpoints
+
+These endpoints read and replace a product's special prices and discounts. They live under `/api/v1` and belong to the `catalogue` area: a key needs the **catalogue read** ability for `GET` and **catalogue write** for `PUT`. Every call is recorded in the API log.
 
 | Method and path | Ability | What it does |
 |---|---|---|

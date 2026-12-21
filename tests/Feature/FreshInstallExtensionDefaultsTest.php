@@ -56,7 +56,6 @@ class FreshInstallExtensionDefaultsTest extends TestCase
         'shipping-weight-based',
         'abandoned-carts',
         'courier-fulfillment',
-        'erp-sync',
         'shipping-dhl',
         'stock-alerts',
         'store-credit',

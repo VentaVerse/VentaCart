@@ -1,6 +1,6 @@
 <?php
 
-namespace Extensions\ErpSync\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
 use App\Exceptions\RemoteImageFetchException;
 use App\Http\Controllers\Controller;
@@ -9,7 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Support\CatalogAdapters\StoredVariations;
-use Extensions\ErpSync\Http\CostField;
+use App\Support\Api\CostField;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-class ErpProductController extends Controller
+class ProductController extends Controller
 {
-    use \App\Http\Controllers\Api\FetchesRemoteImages;
-    use \App\Http\Controllers\Api\LogsApiCalls;
+    use FetchesRemoteImages;
+    use LogsApiCalls;
 
     public function index(Request $request): JsonResponse
     {
@@ -123,8 +123,8 @@ class ErpProductController extends Controller
                     return ['id' => $val->id, 'value' => $val->value];
                 }),
             ]),
-            'specials' => \Extensions\ErpSync\Http\PriceRows::specials($product),
-            'discounts' => \Extensions\ErpSync\Http\PriceRows::discounts($product),
+            'specials' => \App\Support\Api\PriceRows::specials($product),
+            'discounts' => \App\Support\Api\PriceRows::discounts($product),
             'status' => $product->is_active,
             'has_variants' => $product->has_variants,
             'meta_title' => $product->meta_title,

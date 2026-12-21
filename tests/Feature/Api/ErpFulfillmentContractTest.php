@@ -31,7 +31,6 @@ class ErpFulfillmentContractTest extends TestCase
         parent::setUp();
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Test Store']);
         $manager = app(ExtensionManager::class);
-        $manager->install('erp-sync');
         $manager->install('courier-fulfillment');
         $manager->bootEnabled();
 

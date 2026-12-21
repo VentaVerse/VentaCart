@@ -1,6 +1,6 @@
 <?php
 
-namespace Extensions\ErpSync\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
@@ -8,14 +8,14 @@ use App\Models\ProductVariant;
 use App\Models\VariantType;
 use App\Support\CatalogAdapters\StoredVariations;
 use App\Support\Costs\ProductCost;
-use Extensions\ErpSync\Http\CostField;
+use App\Support\Api\CostField;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class ErpVariantController extends Controller
+class VariantController extends Controller
 {
-    use \App\Http\Controllers\Api\LogsApiCalls;
+    use LogsApiCalls;
 
     /**
      * GET /api/v1/products/{sku}/variants

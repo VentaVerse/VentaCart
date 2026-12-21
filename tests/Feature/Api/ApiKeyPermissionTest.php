@@ -22,7 +22,6 @@ class ApiKeyPermissionTest extends TestCase
     {
         parent::setUp();
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Test Store']);
-        app(\App\Services\ExtensionManager::class)->install('erp-sync');
         // The fulfillment routes only exist once its extension is installed,
         // and a route that does not exist answers 405, not 403.
         app(\App\Services\ExtensionManager::class)->install('courier-fulfillment');

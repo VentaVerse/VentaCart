@@ -4,13 +4,21 @@ namespace App\Http\Controllers\Admin\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\ApiSyncLog;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Settings > API, Log tab: every call made to the store's API while Log API
+ * calls is on. The page itself is the `api` settings section, which lists
+ * the calls through list().
+ */
 class ApiSyncLogController extends Controller
 {
-    public function index(Request $request)
+    /** The calls the Log tab shows, after its search and its method and status filters. */
+    public static function list(Request $request): LengthAwarePaginator
     {
-        $query = ApiSyncLog::query()->orderBy('created_at', 'desc');
+        $query = ApiSyncLog::query()->orderBy('created_at', 'desc')->orderBy('id', 'desc');
 
         if ($request->filled('method')) {
             $query->where('method', $request->input('method'));
@@ -34,17 +42,15 @@ class ApiSyncLogController extends Controller
             $perPage = 50;
         }
 
-        $logs = $query->paginate($perPage)->withQueryString();
-
-        return view('admin.settings.api-sync-logs.index', compact('logs'));
+        return $query->paginate($perPage)->withQueryString();
     }
 
-    public function destroyAll()
+    public function destroyAll(): RedirectResponse
     {
         $count = ApiSyncLog::count();
         ApiSyncLog::truncate();
 
-        return redirect()->route('admin.api-sync-logs.index')
+        return redirect()->route('admin.settings.section', ['section' => 'api', 'tab' => 'log'])
             ->with('success', "{$count} log(s) deleted.");
     }
 }

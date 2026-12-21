@@ -1,13 +1,13 @@
 <?php
 
-namespace Extensions\ErpSync\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use Extensions\ErpSync\Http\PriceRows;
-use Extensions\ErpSync\Http\Requests\PutDiscountsRequest;
-use Extensions\ErpSync\Http\Requests\PutSpecialsRequest;
+use App\Support\Api\PriceRows;
+use App\Http\Requests\Api\PutDiscountsRequest;
+use App\Http\Requests\Api\PutSpecialsRequest;
 use Illuminate\Http\JsonResponse;
 use App\Support\Pricing\PriceListScope;
 use App\Support\Pricing\PricingWriter;
@@ -29,9 +29,9 @@ use Illuminate\Validation\ValidationException;
  * the product, never to one variant: a variant SKU is answered with the
  * product SKU to send instead.
  */
-class ErpPricingController extends Controller
+class PricingController extends Controller
 {
-    use \App\Http\Controllers\Api\LogsApiCalls;
+    use LogsApiCalls;
 
     public function specials(Request $request, string $sku): JsonResponse
     {

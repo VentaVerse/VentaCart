@@ -1,6 +1,6 @@
 <?php
 
-namespace Extensions\ErpSync\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
@@ -11,9 +11,9 @@ use App\Models\ShippingCourier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-class ErpCatalogController extends Controller
+class CatalogController extends Controller
 {
-    use \App\Http\Controllers\Api\LogsApiCalls;
+    use LogsApiCalls;
 
     public function categories(Request $request): JsonResponse
     {

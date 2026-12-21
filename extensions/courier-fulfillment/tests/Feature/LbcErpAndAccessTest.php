@@ -32,7 +32,6 @@ class LbcErpAndAccessTest extends TestCase
     {
         parent::setUp();
         $this->setUpLbcBooking();
-        app(ExtensionManager::class)->install('erp-sync');
         app(ExtensionManager::class)->bootEnabled();
         $this->apiKey('erp-test-token');
         Storage::fake('local');

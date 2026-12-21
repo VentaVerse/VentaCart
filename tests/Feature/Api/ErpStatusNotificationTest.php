@@ -35,7 +35,6 @@ class ErpStatusNotificationTest extends TestCase
         // whether or not the email path actually fired.
         $this->seed(EmailTemplateSeeder::class);
         Store::firstOrCreate(['code' => 'test'], ['name' => 'Test Store']);
-        app(ExtensionManager::class)->install('erp-sync');
         app(ExtensionManager::class)->bootEnabled();
         $this->apiKey('erp-test-token');
         $this->packing = OrderStatus::create(['store_id' => 1, 'name' => 'Packing', 'sort_order' => 1]);

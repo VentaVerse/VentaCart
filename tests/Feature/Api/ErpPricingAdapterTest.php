@@ -36,7 +36,6 @@ class ErpPricingAdapterTest extends TestCase
         date_default_timezone_set('Asia/Manila');
 
         $store = Store::create(['name' => 'Demo Store', 'code' => 'demo']);
-        app(\App\Services\ExtensionManager::class)->install('erp-sync');
         app(\App\Services\ExtensionManager::class)->bootEnabled();
         $this->apiKey('erp-test-token');
 

@@ -690,7 +690,7 @@ class UrlGrammarTest extends TestCase
             ->flip();
 
         // Route parameter names and dead unrouted Breeze scaffolding views.
-        $ignore = ['coupon', 'pattern', 'type', 'token', 'register', 'verification.send'];
+        $ignore = ['coupon', 'pattern', 'type', 'token', 'sku', 'register', 'verification.send'];
 
         $stale = [];
 

@@ -24,7 +24,6 @@ class ErpVariationMatchTest extends TestCase
     {
         parent::setUp();
         Store::create(['name' => 'Demo Store', 'code' => 'test']);
-        app(ExtensionManager::class)->install('erp-sync');
         app(ExtensionManager::class)->bootEnabled();
         $this->apiKey('erp-test-token');
     }

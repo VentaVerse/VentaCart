@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ScheduledTaskController;
+use App\Http\Controllers\Admin\Settings\ApiKeyController;
 use App\Http\Controllers\Admin\Settings\ApiSyncLogController;
 use App\Http\Controllers\Admin\Settings\CurrencyController;
 use App\Http\Controllers\Admin\Settings\EmailTemplateController;
@@ -50,9 +51,17 @@ Route::prefix('settings')->group(function () {
     Route::get('/automations', fn () => redirect(route('admin.scheduled-tasks.index'), 301));
     Route::get('/automations/index', fn () => redirect(route('admin.scheduled-tasks.index'), 301));
 
-    // API Sync Logs
-    Route::get('/api-logs', [ApiSyncLogController::class, 'index'])->name('api-sync-logs.index');
-    Route::delete('/api-logs', [ApiSyncLogController::class, 'destroyAll'])->name('api-sync-logs.destroy-all');
+    // API: the page is the api settings section (Keys and Log tabs); these
+    // are its writes. Making or deleting a key is super admin only
+    // (config/admin-permissions.php).
+    Route::post('/api/keys', [ApiKeyController::class, 'store'])->name('settings.api-keys.store');
+    Route::delete('/api/keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('settings.api-keys.destroy');
+    Route::delete('/api/log', [ApiSyncLogController::class, 'destroyAll'])->name('settings.api-log.destroy-all');
+    // The log's earlier address, a page of its own until it became the
+    // API page's Log tab. Its filters come along.
+    Route::get('/api-logs', function () {
+        return redirect(route('admin.settings.section', ['section' => 'api', 'tab' => 'log', ...request()->query()]), 301);
+    });
 
     // Order Statuses
     Route::get('/order-statuses', [OrderStatusController::class, 'index'])->name('order-statuses.index');
@@ -129,7 +138,6 @@ Route::prefix('settings')->group(function () {
     Route::get('/modules', fn () => redirect(route('admin.extensions.index'), 301));
     Route::get('/stock-alerts', fn () => redirect(route('admin.stock-notifications.index'), 301));
     Route::get('/theme', fn () => redirect(route('admin.theme.index'), 301));
-    Route::get('/api', fn () => redirect(route('admin.erp-sync.settings'), 301));
 
     // single-segment wildcard that would otherwise swallow every literal
     // settings/* route registered above it (payments, shipping, etc).

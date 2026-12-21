@@ -1,43 +1,9 @@
-{{-- Logs: the latest calls the ERP made to the store's API, with a link to the full, filterable
-     log, and the output each scheduled task wrote on its last run, read from the file the
-     scheduler writes it to. --}}
+{{-- Logs: the output each scheduled task wrote on its last run, read from the file the scheduler
+     writes it to. Calls to the store's API are logged on the API page's Log tab. --}}
 @php
     $tz = config('app.timezone', 'UTC');
-    $resultTone = fn (int $code) => $code >= 500 ? 'bad' : ($code >= 400 ? 'warn' : 'good');
 @endphp
 <x-admin.settings-shell active="logs">
-    <x-ui.settings-sheet title="ERP sync" :line="$syncLogCount === 0 ? 'No calls from the ERP yet.' : null">
-        @if ($syncLogCount > 0)
-            <x-slot:tools>
-                <x-ui.button size="row" variant="ghost" :href="route('admin.api-sync-logs.index')">See all {{ number_format($syncLogCount) }}</x-ui.button>
-            </x-slot:tools>
-        @endif
-        @if ($syncLogs->isNotEmpty())
-            <div class="tscroll">
-                <table class="table table--phone-columns">
-                    <thead>
-                        <tr>
-                            <th class="set-when">When</th>
-                            <th>Call</th>
-                            <th class="hide-phone">SKU</th>
-                            <th class="col-status">Result</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($syncLogs as $log)
-                            <tr>
-                                <td class="set-when"><span class="mono">{{ $log->created_at?->timezone($tz)->format('M j, H:i') }}</span></td>
-                                <td><span class="mono">{{ $log->method }}</span> {{ $log->endpoint }}</td>
-                                <td class="hide-phone"><span class="mono">{{ $log->sku ?: '' }}</span></td>
-                                <td class="col-status"><span class="badge badge--{{ $resultTone((int) $log->status_code) }}">{{ $log->status_code }}</span></td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </x-ui.settings-sheet>
-
     <x-ui.settings-sheet title="Scheduled task output">
         @forelse ($scheduledTasks as $task)
             @php $output = $task->lastOutput(); @endphp

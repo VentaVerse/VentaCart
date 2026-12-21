@@ -202,10 +202,15 @@
 .ship-tester__result .note { margin-bottom: var(--space-3); }
 .ship-tester__line { margin: -6px 0 var(--space-4); font-size: var(--text-small); }
 
-/* The ERP sync log: the method and the endpoint read as one call. */
-.sync-log .table td { vertical-align: top; }
-.sync-log__call { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
-.sync-log__endpoint { font-size: var(--text-mono); overflow-wrap: anywhere; }
+/* API: the new key's box in its banner, each area's permissions side by side, and the log,
+   where the method and the endpoint read as one call. */
+.api-key { margin-top: var(--space-3); max-width: 560px; }
+.api-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3); }
+.api-area { margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.api-area legend { float: left; width: 100%; margin-bottom: var(--space-1); }
+.api-log td { vertical-align: top; }
+.api-log__call { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.api-log__endpoint { font-size: var(--text-mono); overflow-wrap: anywhere; }
 
 /* Weight Based: each method a sheet that opens in place, and its weight tiers as rows. */
 .wb-list { display: flex; flex-direction: column; gap: var(--space-3); }

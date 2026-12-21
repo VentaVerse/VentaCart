@@ -123,7 +123,6 @@ return [
         'admin.flat-rates.*' => 'extensions',
         'admin.free-shipping-rules.*' => 'extensions',
         'admin.weight-based-methods.*' => 'extensions',
-        'admin.erp-sync.*' => 'extensions',
 
         // Settings
         'admin.settings.*' => 'settings',
@@ -131,7 +130,6 @@ return [
         'admin.order-statuses.*' => 'settings',
         'admin.email-templates.*' => 'settings',
         'admin.scheduled-tasks.*' => 'settings',
-        'admin.api-sync-logs.*' => 'settings',
 
         // Users and user groups. Reading needs users.view; every write is
         // super admin only (see below), so Users offers Read alone.
@@ -149,6 +147,6 @@ return [
         'admin.extensions.uninstall',
         'admin.theme.package.*',
         'admin.settings.reveal-secret',
-        'admin.erp-sync.keys.*',
+        'admin.settings.api-keys.*',
     ],
 ];
