@@ -37,7 +37,6 @@ class ApiKeyController extends Controller
         [$key, $secret] = ApiKey::issue($data['label'], $abilities);
 
         return $this->keysTab()
-            ->with('success', 'API key created. Copy it now, it will not be shown again.')
             ->with('new_api_key', $secret)
             ->with('new_api_key_label', $key->label);
     }

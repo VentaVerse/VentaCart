@@ -2,12 +2,12 @@
      order events, and the log of both, in three tabs (the open one is in the address, ?tab=).
 
      Keys: the keys with what each may reach, Delete in each row's menu behind the kit's confirm,
-     then the New key form. A key just made shows once, in a banner with Copy, since only a
+     then the New key form. A key just made shows once, in a window with Copy, since only a
      fingerprint is stored. The areas read Catalog, Orders, Fulfillment and Reviews on screen;
      the stored ability for Catalog stays `catalogue`, as API keys already carry it.
 
      Webhooks: each address with its events and state, its menu (Send a test, New secret, Turn
-     off or on, Delete), then the New webhook form. A signing secret shows once, in a banner with
+     off or on, Delete), then the New webhook form. A signing secret shows once, in a window with
      Copy, when a webhook is added or given a new one.
 
      Log: the Log API calls switch, then every logged call and every webhook delivery in one list,
@@ -55,30 +55,38 @@
         : 'Order #'.$row->order_id.' '.(\App\Models\Webhook::EVENTS[$row->event] ?? $row->event);
 @endphp
 <x-admin.settings-shell active="api" line="The keys other programs call this store with, and what each call did.">
-    @if (is_string($newKey) || is_string($newSecret) || (is_string($error) && $error !== ''))
+    @if (is_string($error) && $error !== '')
         <x-slot:banners>
-            @if (is_string($error) && $error !== '')
-                <x-ui.banner state="bad" data-refusal><strong>{{ $error }}</strong></x-ui.banner>
-            @endif
-            @if (is_string($newKey) && $newKey !== '')
-                <x-ui.banner state="good" data-new-key>
-                    <strong>Key created: {{ session('new_api_key_label') }}.</strong> Copy it now. Only a fingerprint is kept, so it cannot be shown again.
-                    <div class="set-test__line api-key" x-data="{ copied: false, async copy() { if (! await window.vCopy($refs.key.value)) return; this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
-                        <input class="input mono" type="text" x-ref="key" readonly value="{{ $newKey }}" aria-label="New API key" onclick="this.select()">
-                        <x-ui.button size="row" x-on:click="copy()"><span x-text="copied ? 'Copied' : 'Copy'">Copy</span></x-ui.button>
-                    </div>
-                </x-ui.banner>
-            @endif
-            @if (is_string($newSecret) && $newSecret !== '')
-                <x-ui.banner state="good" data-new-webhook-secret>
-                    <strong>{{ session('new_webhook_line', 'Webhook added.') }}</strong> Copy its signing secret now. It cannot be shown again.
-                    <div class="set-test__line api-key" x-data="{ copied: false, async copy() { if (! await window.vCopy($refs.secret.value)) return; this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
-                        <input class="input mono" type="text" x-ref="secret" readonly value="{{ $newSecret }}" aria-label="Signing secret" onclick="this.select()">
-                        <x-ui.button size="row" x-on:click="copy()"><span x-text="copied ? 'Copied' : 'Copy'">Copy</span></x-ui.button>
-                    </div>
-                </x-ui.banner>
-            @endif
+            <x-ui.banner state="bad" data-refusal><strong>{{ $error }}</strong></x-ui.banner>
         </x-slot:banners>
+    @endif
+
+    {{-- A secret just made opens in a window over the page: it is shown only this once, so it
+         must not sit where it can be scrolled past. The wrapper keeps the window clear of the
+         pane's width limit on its direct children. --}}
+    @php
+        $shown = null;
+        if (is_string($newKey) && $newKey !== '') {
+            $shown = ['Key created: '.session('new_api_key_label'), 'Copy this key into the app that will use it. It is shown only once.', $newKey, 'New API key', 'data-new-key'];
+        } elseif (is_string($newSecret) && $newSecret !== '') {
+            $shown = [rtrim((string) session('new_webhook_line', 'Webhook added.'), '.'), 'Copy this signing secret into the receiving app. It is shown only once.', $newSecret, 'Signing secret', 'data-new-webhook-secret'];
+        }
+    @endphp
+    @if ($shown !== null)
+        <div class="api-secret-window">
+            <x-ui.modal id="api-secret" :title="$shown[0]" :open="true" :data-new-key="$shown[4] === 'data-new-key' ? '' : null" :data-new-webhook-secret="$shown[4] === 'data-new-webhook-secret' ? '' : null">
+                <div class="stack" x-data="{ copied: false, async copy() { if (! await window.vCopy($refs.secret.value)) return; this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
+                    <p>{{ $shown[1] }}</p>
+                    <div class="set-test__line">
+                        <input class="input mono" type="text" x-ref="secret" readonly value="{{ $shown[2] }}" aria-label="{{ $shown[3] }}" onclick="this.select()">
+                        <x-ui.button size="row" x-on:click="copy()"><span x-text="copied ? 'Copied' : 'Copy'">Copy</span></x-ui.button>
+                    </div>
+                </div>
+                <x-slot:foot>
+                    <x-ui.button variant="primary" data-close>Done</x-ui.button>
+                </x-slot:foot>
+            </x-ui.modal>
+        </div>
     @endif
 
     <div class="tabs" role="tablist" aria-label="API sections" data-tabs="tab">
