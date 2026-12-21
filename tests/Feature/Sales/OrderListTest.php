@@ -103,8 +103,8 @@ class OrderListTest extends TestCase
             array_map(fn ($cell) => trim(strip_tags($cell)), explode('</th>', $head[1])),
             fn ($text) => $text !== '' && $text !== 'Actions',
         )));
-        $this->assertMatchesRegularExpression('/<tr data-order="' . $order->id . '">\s*<td>\s*<a class="rowlink mono" href="'
-            . preg_quote(route('admin.orders.show', $order), '/') . '">#' . $order->id . '<\/a>\s*<span class="orow__sub">Storefront<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/<tr data-order="' . $order->id . '">\s*<td class="col-check">.*?<\/td>\s*<td>\s*<a class="rowlink mono" href="'
+            . preg_quote(route('admin.orders.show', $order), '/') . '">#' . $order->id . '<\/a>\s*<span class="orow__sub">Storefront<\/span>/s', $html);
         $this->assertMatchesRegularExpression('/<tr data-order="' . $staff->id . '">.*?<span class="orow__sub">Manual<\/span>/s', $html);
         $this->assertStringContainsString('<td class="orow__who">Juan Dela Cruz</td>', $html);
         $this->assertStringContainsString('<td class="hide-phone"><span class="mono">' . $order->created_at->format('Y-m-d H:i') . '</span></td>', $html);

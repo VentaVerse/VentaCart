@@ -22,6 +22,8 @@ Route::prefix('sales')->group(function () {
     Route::post('/orders/line-prices', [OrderController::class, 'linePrices'])->name('orders.line-prices');
     Route::post('/orders/available-shipping', [OrderController::class, 'availableShipping'])->name('orders.available-shipping');
     Route::post('/orders/available-payments', [OrderController::class, 'availablePayments'])->name('orders.available-payments');
+    Route::post('/orders/bulk-status', [OrderController::class, 'bulkStatus'])->name('orders.bulk-status');
+    Route::post('/orders/bulk-delete', [OrderController::class, 'bulkDelete'])->name('orders.bulk-delete');
     Route::post('/orders/{order}/history', [OrderController::class, 'addHistory'])->name('orders.history.store');
     Route::delete('/orders/{order}/history/{history}', [OrderController::class, 'deleteHistory'])->name('orders.history.destroy');
     Route::post('/orders/{order}/tracking', [OrderController::class, 'updateTracking'])->name('orders.update-tracking');

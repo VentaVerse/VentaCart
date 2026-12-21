@@ -2,7 +2,8 @@
      Shows no email or telephone. Under each order number sits where the order came from: the
      storefront, or Manual for an order staff added here. New order, Edit and Delete show to every
      reader (a change without Read/Write is refused), and Delete asks first through the kit's
-     confirm. --}}
+     confirm. Ticked rows get the kit's bulk bar: Change status opens a window whose fields ride
+     on the bulk form with the ticks, and Delete asks first. --}}
 @php
     $list = route('admin.orders.index');
     $status = (string) request('order_status_id', '');
@@ -11,6 +12,7 @@
     $firstUse = $total === 0 && ! $filtered;
     $line = $filtered || $total === 0 ? null : ($total === 1 ? '1 order.' : number_format($total).' orders.');
     $tones = \App\Support\OrderStatusTone::class;
+    $bulkForm = 'orders-bulk';
 @endphp
 <x-admin.page title="Orders" :line="$line" :styles="['resources/css/pages/orders.css']">
     <x-slot:actions>
@@ -59,9 +61,20 @@
             </x-ui.empty>
         </section>
     @else
+        <form id="{{ $bulkForm }}" method="POST" action="{{ route('admin.orders.bulk-status') }}">@csrf</form>
         <x-ui.table caption="Orders" class="table-orders">
+            <x-slot:bulk>
+                <x-ui.bulk-bar>
+                    <x-ui.button size="row" data-open="orders-bulk-status">Change status</x-ui.button>
+                    <x-ui.button size="row" variant="danger" type="submit" :form="$bulkForm" :formaction="route('admin.orders.bulk-delete')" formnovalidate
+                        data-confirm="Delete the selected orders?"
+                        data-confirm-text="Their history goes with them. Stock and store credit come back as when you delete one order. This cannot be undone."
+                        data-confirm-label="Delete">Delete</x-ui.button>
+                </x-ui.bulk-bar>
+            </x-slot:bulk>
             <x-slot:head>
                 <tr>
+                    <th class="col-check"><label class="checkcell"><x-ui.checkbox bare label="Select every order on this page" data-all-check /></label></th>
                     <th>Order</th>
                     <th>Customer</th>
                     <th class="hide-phone">Placed</th>
@@ -78,6 +91,7 @@
                     $customer = trim($order->first_name.' '.$order->last_name) ?: 'Guest';
                 @endphp
                 <tr data-order="{{ $id }}">
+                    <td class="col-check"><label class="checkcell"><x-ui.checkbox bare name="ids[]" :value="$id" :label="'Select order #'.$id" :form="$bulkForm" data-row-check /></label></td>
                     <td>
                         <a class="rowlink mono" href="{{ $view }}">#{{ $id }}</a>
                         <span class="orow__sub">{{ $order->created_by !== null || $order->created_by_name !== null ? 'Manual' : 'Storefront' }}</span>
@@ -107,5 +121,31 @@
             @endforeach
         </x-ui.table>
         <x-ui.pager :paginator="$orders" :default="20" param="per" />
+
+        <x-ui.modal id="orders-bulk-status" title="Change status">
+            <div class="stack">
+                <x-ui.field for="orders-bulk-status-select" label="Status" required>
+                    <select class="select" id="orders-bulk-status-select" name="order_status_id" form="{{ $bulkForm }}" required>
+                        <option value="">Choose</option>
+                        @foreach ($statuses as $option)
+                            <option value="{{ $option->id }}">{{ $option->name }}</option>
+                        @endforeach
+                    </select>
+                </x-ui.field>
+                <x-ui.field for="orders-bulk-status-note" label="Note">
+                    <textarea class="input textarea" id="orders-bulk-status-note" name="comment" form="{{ $bulkForm }}" rows="2" maxlength="5000"></textarea>
+                </x-ui.field>
+                <div class="checks">
+                    <label class="checkline">
+                        <input class="check" type="checkbox" name="notify_customer" value="1" form="{{ $bulkForm }}">
+                        <span>Email the customer</span>
+                    </label>
+                </div>
+            </div>
+            <x-slot:foot>
+                <x-ui.button data-close>Cancel</x-ui.button>
+                <x-ui.button variant="primary" type="submit" :form="$bulkForm" :formaction="route('admin.orders.bulk-status')">Change status</x-ui.button>
+            </x-slot:foot>
+        </x-ui.modal>
     @endif
 </x-admin.page>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Support\Customers\CustomerWriter;
 use App\Support\Pricing\PriceResolver;
 use App\Models\CustomerGroup;
@@ -430,6 +431,113 @@ class OrderController extends Controller
 
         return redirect()->route('admin.orders.index')
             ->with('success', 'Order deleted successfully.');
+    }
+
+    /**
+     * Delete the ticked orders, each the same way as destroy(): an unpaid
+     * order gives back its store credit, stock returns, and an extension may
+     * keep an order. One order at a time, not all or none, because closing an
+     * unpaid order's payment with its gateway cannot be rolled back; the
+     * orders that stay are named with their reason.
+     */
+    public function bulkDelete(BulkSelectionRequest $request)
+    {
+        $deleted = 0;
+        $kept = [];
+
+        foreach (Order::whereIn('id', $request->ids())->orderBy('id')->get() as $order) {
+            \App\Services\UnpaidOrderAbandonment::abandon($order);
+
+            try {
+                $done = StockService::deleteOrder($order);
+                $reason = 'not deleted';
+            } catch (\DomainException $e) {
+                $done = false;
+                $reason = $e->getMessage();
+            } catch (\Throwable $e) {
+                report($e);
+                $done = false;
+                $reason = 'not deleted';
+            }
+
+            if ($done) {
+                $deleted++;
+            } else {
+                $kept[] = '#' . $order->id . ': ' . rtrim($reason, '.');
+            }
+        }
+
+        return $this->afterBulk(
+            $deleted > 0 ? sprintf('%d %s deleted.', $deleted, Str::plural('order', $deleted)) : null,
+            $kept === [] ? null : 'Kept ' . implode('; ', $kept) . '.',
+        );
+    }
+
+    /**
+     * Move the ticked orders to one status, each through the same change as
+     * the order page (history entry, stock, and the email only when ticked).
+     * An order already on that status is left alone, so it gets no second
+     * history entry or email. Courier and tracking stay per order.
+     */
+    public function bulkStatus(BulkSelectionRequest $request)
+    {
+        $validated = $request->validate([
+            'order_status_id' => ['required', 'integer', 'exists:order_statuses,id'],
+            'comment' => ['nullable', 'string', 'max:5000'],
+            'notify_customer' => ['sometimes', 'boolean'],
+        ], [
+            'order_status_id.required' => 'Pick a status first.',
+        ]);
+
+        $statusId = (int) $validated['order_status_id'];
+        $statusName = OrderStatus::whereKey($statusId)->value('name');
+        $comment = filled($validated['comment'] ?? null) ? $validated['comment'] : null;
+        $notify = NotifyChoice::explicit($request->boolean('notify_customer'), []);
+        $changed = 0;
+        $already = 0;
+        $failed = [];
+
+        foreach (Order::whereIn('id', $request->ids())->orderBy('id')->get() as $order) {
+            if ((int) $order->order_status_id === $statusId) {
+                $already++;
+                continue;
+            }
+
+            try {
+                OrderStatusChanger::apply($order, $statusId, $comment, $notify, Auth::id());
+                $changed++;
+            } catch (\Throwable $e) {
+                report($e);
+                $failed[] = '#' . $order->id;
+            }
+        }
+
+        $done = [];
+        if ($changed > 0) {
+            $done[] = sprintf('%d %s changed to %s.', $changed, Str::plural('order', $changed), $statusName);
+        }
+        if ($already > 0) {
+            $done[] = sprintf('%d already %s.', $already, $statusName);
+        }
+
+        return $this->afterBulk(
+            $done === [] ? null : implode(' ', $done),
+            $failed === [] ? null : 'Not changed: ' . implode(', ', $failed) . '.',
+        );
+    }
+
+    /** Back to the list the ticks came from, with what was done and what was not. */
+    private function afterBulk(?string $done, ?string $refused)
+    {
+        $redirect = redirect()->back();
+        if ($done !== null) {
+            $redirect->with('success', $done);
+        }
+        if ($refused !== null) {
+            $redirect->with('error', $refused);
+        }
+
+        return $redirect;
     }
 
     /**
