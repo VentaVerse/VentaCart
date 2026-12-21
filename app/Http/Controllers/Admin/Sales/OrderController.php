@@ -20,6 +20,7 @@ use App\Services\Address\DeepAddressRules;
 use Illuminate\Http\Request;
 use App\Services\OrderStatusChanger;
 use App\Services\StockService;
+use App\Services\Webhooks\OrderWebhooks;
 use App\Support\NotifyChoice;
 use App\Support\Media\MediaCache;
 use Illuminate\Support\Arr;
@@ -363,6 +364,9 @@ class OrderController extends Controller
             // list that was about to be replaced.
             if ($productsChanged) {
                 StockService::reconcileLines($order, $oldLines);
+                // Lines can change while the order row does not (the same
+                // total), so the edit is told here, not left to the model.
+                OrderWebhooks::changed($order);
             }
 
             if ($statusChanged) {

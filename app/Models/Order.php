@@ -69,6 +69,11 @@ class Order extends Model
 
             $order->stampCustomerGroup();
         });
+
+        // Webhooks are told when an order is placed, changed or deleted.
+        static::created(fn (self $order) => \App\Services\Webhooks\OrderWebhookEvents::created($order));
+        static::updated(fn (self $order) => \App\Services\Webhooks\OrderWebhookEvents::updated($order));
+        static::deleted(fn (self $order) => \App\Services\Webhooks\OrderWebhookEvents::deleted($order));
     }
 
     /**

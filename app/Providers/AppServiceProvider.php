@@ -35,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(AddressProviderRegistry::class);
+        $this->app->singleton(\App\Services\Webhooks\OrderWebhooks::class);
 
         // Vite that also serves the builds uploaded packages bring with them.
         $this->app->singleton(\Illuminate\Foundation\Vite::class, \App\Support\PackageVite::class);
@@ -54,6 +55,14 @@ class AppServiceProvider extends ServiceProvider
         // queue worker runs for days, so each job starts from what is true now.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\MigrationsEnded::class, fn () => \App\Support\SchemaState::forget());
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessing::class, fn () => \App\Support\SchemaState::forgetInProcess());
+
+        // Order webhooks are collected while a piece of work runs and sent
+        // once it ends, so an order saved several times is told once.
+        $flushWebhooks = fn () => $this->app->make(\App\Services\Webhooks\OrderWebhooks::class)->flush();
+        $this->app->terminating($flushWebhooks);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessed::class, $flushWebhooks);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobFailed::class, $flushWebhooks);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobExceptionOccurred::class, $flushWebhooks);
 
         // Package uploads install code; a few a minute is plenty for a person.
         \Illuminate\Support\Facades\RateLimiter::for('package-uploads', fn (\Illuminate\Http\Request $request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(max(1, (int) config('extensions.upload.per_minute', 5)))
