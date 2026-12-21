@@ -27,10 +27,10 @@ class ErpProductController extends Controller
         $perPage = min((int) $request->input('per_page', 50), 200);
 
         $query = Product::query()
-            ->with('brand:id,name,slug')
+            ->with(['brand:id,name,slug', 'images'])
             ->select([
                 'id', 'sku', 'name', 'slug', 'price', 'unit_cost', 'quantity',
-                'weight', 'brand_id', 'is_active', 'has_variants',
+                'weight', 'brand_id', 'is_active', 'has_variants', 'image',
                 'created_at', 'updated_at',
             ]);
 
@@ -69,6 +69,9 @@ class ErpProductController extends Controller
                 'has_variants' => $product->has_variants,
                 'created_at' => $product->created_at?->toIso8601String(),
                 'updated_at' => $product->updated_at?->toIso8601String(),
+                'image' => $this->imageUrl($product->image),
+                'image_path' => $product->image,
+                'images' => $this->imagesPayload($product),
             ];
         });
 
@@ -103,9 +106,9 @@ class ErpProductController extends Controller
             'categories' => $product->categories->map(function ($cat) {
                 return ['id' => $cat->id, 'name' => $cat->name, 'slug' => $cat->slug];
             }),
-            'images' => $product->images->map(function ($img) {
-                return ['id' => $img->id, 'path' => $img->path, 'sort_order' => $img->sort_order];
-            }),
+            'image' => $this->imageUrl($product->image),
+            'image_path' => $product->image,
+            'images' => $this->imagesPayload($product),
             'variant_types' => $product->variantTypes->map(function ($type) {
                 return [
                     'id' => $type->id,
@@ -811,6 +814,38 @@ class ErpProductController extends Controller
      * confirm it. One shape now, used by all three, and it carries the two
      * fields this round added.
      */
+    /**
+     * Every picture of a product, the main picture first, each with the address it is served
+     * at. A product's main picture lives on the product row and the rest in its gallery, so a
+     * client that only read the gallery saw no picture for most products. A path alone is
+     * not an address the client can fetch, so each entry carries both.
+     *
+     * @return array<int, array{id: int|null, path: string, url: string, sort_order: int, main: bool}>
+     */
+    private function imagesPayload(Product $product): array
+    {
+        $images = [];
+
+        if (filled($product->image)) {
+            $images[] = ['id' => null, 'path' => $product->image, 'url' => $this->imageUrl($product->image), 'sort_order' => 0, 'main' => true];
+        }
+
+        foreach ($product->images->sortBy('sort_order') as $img) {
+            if ($img->path === $product->image) {
+                continue;
+            }
+            $images[] = ['id' => $img->id, 'path' => $img->path, 'url' => $this->imageUrl($img->path), 'sort_order' => (int) $img->sort_order, 'main' => false];
+        }
+
+        return $images;
+    }
+
+    /** The full address a stored picture is served at, the same form variants use. */
+    private function imageUrl(?string $path): ?string
+    {
+        return filled($path) ? url(storage_url($path)) : null;
+    }
+
     private function variantPayload(\App\Models\ProductVariant $variant): array
     {
         return [

@@ -95,7 +95,7 @@ class ErpCostAdapterTest extends TestCase
         $list = collect($this->api()->getJson('/api/v1/products')->assertOk()->json('data'))->keyBy('sku');
         $this->assertSame('680.13', $list['DEMO-001']['cost']);
         $this->assertSame(
-            ['id', 'sku', 'name', 'slug', 'price', 'cost', 'quantity', 'weight', 'brand', 'status', 'has_variants', 'created_at', 'updated_at'],
+            ['id', 'sku', 'name', 'slug', 'price', 'cost', 'quantity', 'weight', 'brand', 'status', 'has_variants', 'created_at', 'updated_at', 'image', 'image_path', 'images'],
             array_keys($list['DEMO-001']),
         );
     }

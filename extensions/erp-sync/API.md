@@ -96,3 +96,15 @@ A customer group (or `null`) may appear only once for each `min_quantity`. The r
 ## Ownership
 
 A `PUT` replaces the whole list. A sync that manages a store's promotions therefore replaces specials added by hand in the admin on its next run.
+
+## Product pictures
+
+`GET /api/v1/products` and `GET /api/v1/products/{sku}` both carry the product's pictures:
+
+| Key | Value |
+|---|---|
+| `image` | The full address of the main picture, or `null` |
+| `image_path` | The stored path of the main picture, or `null` |
+| `images` | Every picture, main picture first |
+
+Each entry of `images` holds `id` (`null` for the main picture, which is stored on the product itself), `path` (the stored path), `url` (the full address to fetch it from), `sort_order` and `main` (`true` for the main picture). Before these keys, `images` on a single product held only the gallery pictures, with a path and no address, and the list held no pictures. The keys `id`, `path` and `sort_order` keep their meaning.
