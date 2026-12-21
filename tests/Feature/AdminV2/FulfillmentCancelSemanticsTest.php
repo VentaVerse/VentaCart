@@ -737,7 +737,7 @@ class FulfillmentCancelSemanticsTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('error');
-        $this->assertStringContainsString('Cancelled', session('error'));
+        $this->assertStringContainsString('Canceled', session('error'));
         $this->assertStringContainsString('Set its status to one placed under To Pack before booking.', session('error'));
 
         Http::assertNothingSent();
@@ -762,7 +762,7 @@ class FulfillmentCancelSemanticsTest extends TestCase
 
         $r2 = $this->postJson($this->queueUrl() . '/' . $cancelled->id . '/estimate', ['courier' => 'quadx']);
         $r2->assertOk()->assertJson(['ok' => false]);
-        $this->assertStringContainsString('Cancelled', $r2->json('message'));
+        $this->assertStringContainsString('Canceled', $r2->json('message'));
 
         Http::assertNothingSent();
     }

@@ -869,7 +869,7 @@ class QuadXFulfillment implements CourierFulfillmentInterface, ProvidesPublicTra
             'Failed attempt'     => ['failed_pickup_attempt', 'failed_pickup', 'failed_delivery', 'for_reattempt', 'rejected'],
             'Return to sender'   => ['for_return', 'out_for_return', 'return_in_transit', 'arrived_at_rts_hub',
                                      'arrived_at_rts_area', 'at_sorting_center_rts', 'returned', 'failed_return'],
-            'Cancelled'          => ['canceled'],
+            'Canceled'           => ['canceled'],
         ];
     }
 

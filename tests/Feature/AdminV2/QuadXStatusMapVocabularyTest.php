@@ -49,7 +49,7 @@ class QuadXStatusMapVocabularyTest extends TestCase
     {
         $page = $this->get($this->url())->assertOk();
 
-        foreach (['Before pickup', 'Picked up, moving', 'Delivered', 'Failed attempt', 'Return to sender', 'Cancelled'] as $group) {
+        foreach (['Before pickup', 'Picked up, moving', 'Delivered', 'Failed attempt', 'Return to sender', 'Canceled'] as $group) {
             $page->assertSee($group);
         }
         // The one that stranded a live order, and the one that actually arrives.

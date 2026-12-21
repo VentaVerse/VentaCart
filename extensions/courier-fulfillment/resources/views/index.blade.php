@@ -75,7 +75,7 @@
         'failed' => 'Failed',
         'lost_damaged' => 'Lost & Damaged',
         'delivered' => 'Delivered',
-        'cancelled' => 'Cancelled',
+        'cancelled' => 'Canceled',
     ];
     $subTabs = [
         'to_pack' => 'To Pack',
@@ -553,7 +553,7 @@
                                                             @csrf
                                                             <button type="submit" class="btn btn--danger btn--row" data-action="cancel-order-{{ $id }}"
                                                                 data-confirm="Cancel order #{{ $id }}?"
-                                                                data-confirm-text="This sets the order status to your cancel status, returning any reserved stock, and moves it to the Cancelled tab. No courier is contacted."
+                                                                data-confirm-text="This sets the order status to your cancel status, returning any reserved stock, and moves it to the Canceled tab. No courier is contacted."
                                                                 data-confirm-label="Cancel order">Cancel order</button>
                                                         </form>
                                                     @endif
@@ -676,7 +676,7 @@
                                             </div>
                                         </template>
                                         <template x-if="active.rebookable && active.canBook">
-                                            <p class="fq-well">Previous booking <span class="mono" x-text="active.trackingNumber"></span> was cancelled. Booking again creates a new shipment.</p>
+                                            <p class="fq-well">Previous booking <span class="mono" x-text="active.trackingNumber"></span> was canceled. Booking again creates a new shipment.</p>
                                         </template>
                                         <template x-if="active.canBook">
                                             <div class="btns">
@@ -886,7 +886,7 @@
                                         <div class="stack" x-show="!confirming">
                                             <p class="note">Shipping with <strong x-text="current.name"></strong></p>
                                             <template x-if="active.rebookable">
-                                                <p class="fq-well">Previous booking <span class="mono" x-text="active.trackingNumber"></span> was cancelled. Booking again creates a new shipment.</p>
+                                                <p class="fq-well">Previous booking <span class="mono" x-text="active.trackingNumber"></span> was canceled. Booking again creates a new shipment.</p>
                                             </template>
 
                                             {{-- Where the parcel leaves from comes first: every service and

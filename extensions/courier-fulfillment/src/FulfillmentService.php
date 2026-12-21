@@ -133,7 +133,7 @@ class FulfillmentService
         'failed'       => 'Failed',
         'lost_damaged' => 'Lost and Damaged',
         'delivered'    => 'Delivered',
-        'cancelled'    => 'Cancelled',
+        'cancelled'    => 'Canceled',
     ];
 
     /**

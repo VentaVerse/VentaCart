@@ -57,7 +57,7 @@
             <x-ui.select name="settings[unbooked_order_status_id]" label="Unbooked order status"
                 :placeholder="empty($packStatuses) ? 'No status is placed under To Pack' : 'Not selected'"
                 :options="collect($packStatuses)->mapWithKeys(fn ($name, $id) => [(string) $id => $name])->all()" :value="$unbookedOrderStatusId"
-                help="The fallback when a courier booking is cancelled. The status the order held before it was booked wins whenever it is still placed under To Pack." />
+                help="The fallback when a courier booking is canceled. The status the order held before it was booked wins whenever it is still placed under To Pack." />
         </x-ui.settings-sheet>
 
         {{-- The hidden marker keeps "none checked" a real answer rather than nothing sent. --}}

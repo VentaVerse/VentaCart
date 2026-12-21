@@ -292,7 +292,7 @@ class FulfillmentQueueTest extends TestCase
         $response = $this->get($this->queueUrl());
         $response->assertOk();
 
-        foreach (['All', 'Unpaid', 'To Ship', 'Shipping', 'Failed', 'Lost & Damaged', 'Delivered', 'Cancelled'] as $label) {
+        foreach (['All', 'Unpaid', 'To Ship', 'Shipping', 'Failed', 'Lost & Damaged', 'Delivered', 'Canceled'] as $label) {
             $response->assertSee($label);
         }
         // Top-level Booking tab is dropped entirely (owner directive).
