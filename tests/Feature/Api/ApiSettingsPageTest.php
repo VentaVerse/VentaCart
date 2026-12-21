@@ -54,7 +54,8 @@ class ApiSettingsPageTest extends TestCase
         $html = $this->get($this->page())->assertOk()->getContent();
 
         $this->assertStringContainsString('No keys yet', $html);
-        $this->assertStringContainsString('<span class="badge badge--count">0</span>', $html);
+        // The tabs carry no counts.
+        $this->assertStringNotContainsString('badge--count', $html);
         $this->assertStringContainsString('id="api-key-form"', $html);
         $this->assertStringContainsString('action="'.route('admin.settings.api-keys.store').'"', $html);
         $this->assertStringNotContainsString('Read has no endpoint yet', $html);
@@ -81,7 +82,7 @@ class ApiSettingsPageTest extends TestCase
             ->assertSee('Reporting')
             ->assertSee($key->prefix)
             ->assertSee('Catalog read and write, Orders read')
-            ->assertSee('<span class="badge badge--count">1</span>', false)
+            ->assertDontSee('badge--count', false)
             ->assertSee('action="'.route('admin.settings.api-keys.destroy', $key).'"', false)
             ->assertDontSee(substr($secret, 20), false);
     }
@@ -187,14 +188,14 @@ class ApiSettingsPageTest extends TestCase
 
         $this->get($this->page(['tab' => 'log', 'method' => 'DELETE']))
             ->assertOk()
-            ->assertSee('No calls match these filters');
+            ->assertSee('Nothing matches these filters');
     }
 
     public function test_with_no_calls_the_log_tab_says_so(): void
     {
         $this->get($this->page(['tab' => 'log']))
             ->assertOk()
-            ->assertSee('No calls logged yet')
+            ->assertSee('Nothing logged yet')
             ->assertDontSee('Delete all logs');
     }
 

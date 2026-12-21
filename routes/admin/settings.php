@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\Settings\SettingsSectionController;
 use App\Http\Controllers\Admin\Settings\StoreIdentityController;
 use App\Http\Controllers\Admin\Settings\UserController;
 use App\Http\Controllers\Admin\Settings\UserGroupController;
+use App\Http\Controllers\Admin\Settings\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('settings')->group(function () {
@@ -51,11 +52,16 @@ Route::prefix('settings')->group(function () {
     Route::get('/automations', fn () => redirect(route('admin.scheduled-tasks.index'), 301));
     Route::get('/automations/index', fn () => redirect(route('admin.scheduled-tasks.index'), 301));
 
-    // API: the page is the api settings section (Keys and Log tabs); these
-    // are its writes. Making or deleting a key is super admin only
-    // (config/admin-permissions.php).
+    // API: the page is the api settings section (Keys, Webhooks and Log
+    // tabs); these are its writes. Every key and webhook write is super
+    // admin only (config/admin-permissions.php).
     Route::post('/api/keys', [ApiKeyController::class, 'store'])->name('settings.api-keys.store');
     Route::delete('/api/keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('settings.api-keys.destroy');
+    Route::post('/api/webhooks', [WebhookController::class, 'store'])->name('settings.webhooks.store');
+    Route::post('/api/webhooks/{webhook}/test', [WebhookController::class, 'test'])->name('settings.webhooks.test');
+    Route::post('/api/webhooks/{webhook}/secret', [WebhookController::class, 'rotate'])->name('settings.webhooks.rotate');
+    Route::post('/api/webhooks/{webhook}/toggle', [WebhookController::class, 'toggle'])->name('settings.webhooks.toggle');
+    Route::delete('/api/webhooks/{webhook}', [WebhookController::class, 'destroy'])->name('settings.webhooks.destroy');
     Route::delete('/api/log', [ApiSyncLogController::class, 'destroyAll'])->name('settings.api-log.destroy-all');
     // The log's earlier address, a page of its own until it became the
     // API page's Log tab. Its filters come along.

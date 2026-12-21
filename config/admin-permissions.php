@@ -148,5 +148,6 @@ return [
         'admin.theme.package.*',
         'admin.settings.reveal-secret',
         'admin.settings.api-keys.*',
+        'admin.settings.webhooks.*',
     ],
 ];

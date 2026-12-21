@@ -60,6 +60,7 @@ class SettingsSectionController extends Controller
         }
         if ($section === 'api') {
             $data['keys'] = ApiKey::orderBy('label')->get();
+            $data['webhooks'] = \App\Models\Webhook::orderBy('id')->get();
             $data['areas'] = ApiAbility::AREAS;
             $data['modes'] = ApiAbility::MODES;
             $data['logs'] = ApiSyncLogController::list(request());
