@@ -800,7 +800,7 @@ class FulfillmentQueueTest extends TestCase
      * moved the CORE status to a cancelled-placed one, the row moves to
      * Cancelled and offers no workflow action at all. Tracking still renders
      * (owner ruling, 2026-08-09: every tab but Unpaid), the waybill does not
-     * (the booking is cancelled, and the courier refuses to print one). The
+     * (the booking is canceled, and the courier refuses to print one). The
      * row-level "book again" hint (co-actions__hint) was removed on owner
      * directive (2026-08-09); this asserts it never renders here.
      */

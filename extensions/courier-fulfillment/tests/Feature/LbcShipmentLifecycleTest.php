@@ -255,7 +255,7 @@ class LbcShipmentLifecycleTest extends TestCase
         $before = Http::recorded()->count();
 
         $this->post($this->queueUrl('/' . $order->id . '/cancel'))
-            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'Cancelled booking ' . self::SERIES_FIRST)
+            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'Canceled booking ' . self::SERIES_FIRST)
                 && str_contains($m, 'LBC has no cancel API. Call LBC to void this booking.'));
 
         $this->assertSame($before, Http::recorded()->count(), 'Nothing is sent to LBC on cancel.');

@@ -198,7 +198,7 @@ class QuadXFulfillment implements CourierFulfillmentInterface, ProvidesPublicTra
 
             $status === 401 || $status === 403 => 'QuadX rejected our credentials. Check the API key and secret under Fulfillment settings.',
 
-            $status === 404 => 'QuadX does not recognise this tracking number. It may already have been cancelled or removed on their side.',
+            $status === 404 => 'QuadX does not recognize this tracking number. It may already have been canceled or removed on their side.',
 
             str_contains($lower, 'already') && str_contains($lower, 'cancel') => 'It is already cancelled at QuadX. Refresh from couriers to bring this order back in line.',
 

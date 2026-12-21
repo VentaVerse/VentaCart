@@ -635,7 +635,7 @@ class FulfillmentService
                 'success' => true,
                 'tracking' => $tracking,
                 'order_status' => $target->name,
-                'message' => "Cancelled booking {$tracking} for order #{$order->id}. The order is back in To Ship, To Pack as {$target->name}." . $localNotice,
+                'message' => "Canceled booking {$tracking} for order #{$order->id}. The order is back in To Ship, To Pack as {$target->name}." . $localNotice,
             ];
         }
 
@@ -652,8 +652,8 @@ class FulfillmentService
             'tracking' => $tracking,
             'order_status' => $order->status?->name,
             'message' => ($target
-                ? "Cancelled booking {$tracking} for order #{$order->id}. The order stays on {$currentName}, in To Ship, To Pack."
-                : "Cancelled booking {$tracking} for order #{$order->id}. No order status is placed under To Pack, so the order stays on {$currentName}. Place one under Extensions, Fulfillment, Status Mapping.") . $localNotice,
+                ? "Canceled booking {$tracking} for order #{$order->id}. The order stays on {$currentName}, in To Ship, To Pack."
+                : "Canceled booking {$tracking} for order #{$order->id}. No order status is placed under To Pack, so the order stays on {$currentName}. Place one under Extensions, Fulfillment, Status Mapping.") . $localNotice,
         ];
     }
 

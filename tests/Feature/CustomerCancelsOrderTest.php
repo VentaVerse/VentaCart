@@ -106,7 +106,7 @@ class CustomerCancelsOrderTest extends TestCase
         $this->assertSame($this->canceled->id, $order->order_status_id);
         $this->assertSame('Canceled', $order->order_status_name);
         $this->assertSame(3, $product->fresh()->quantity, 'Cancelling onto a non-deducting status must hand the units back.');
-        $this->assertDatabaseHas('order_histories', ['order_id' => $order->id, 'order_status_id' => $this->canceled->id, 'comment' => 'Cancelled by customer: changed my mind.']);
+        $this->assertDatabaseHas('order_histories', ['order_id' => $order->id, 'order_status_id' => $this->canceled->id, 'comment' => 'Canceled by customer: changed my mind.']);
 
         // The customer hears it moved; the store hears who moved it.
         Mail::assertSent(TemplateMail::class, fn (TemplateMail $m) => str_contains($m->renderedBody, 'Canceled') && str_contains($m->renderedBody, 'changed my mind'));
@@ -243,7 +243,7 @@ class CustomerCancelsOrderTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.settings.section', 'checkout'))
             ->assertOk()
-            ->assertDontSee('Cancelled by customer lands on');
+            ->assertDontSee('Canceled by customer lands on');
     }
 
     public function test_updating_a_store_copies_the_old_store_wide_choice_onto_each_cancellable_status(): void

@@ -993,7 +993,7 @@ class FulfillmentCancelSemanticsTest extends TestCase
             ->assertSee('QX-COURIER-CXL1')
             ->assertDontSee('co-actions__hint', false)
             // Courier state is still on the order, so Tracking comes with
-            // it; the booking is cancelled, so the waybill does not, and no
+            // it; the booking is canceled, so the waybill does not, and no
             // workflow action does either.
             ->assertSee('openDrawer(JSON.parse(', false)
             ->assertDontSee('/extensions/courier-fulfillment/' . $order->id . '/label', false)

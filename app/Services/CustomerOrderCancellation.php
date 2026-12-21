@@ -87,7 +87,7 @@ class CustomerOrderCancellation
     public static function cancel(Order $order, Customer $customer, ?string $reason = null): OrderStatus
     {
         $reason = trim((string) $reason);
-        $comment = 'Cancelled by customer' . ($reason !== '' ? ': ' . $reason : '') . '.';
+        $comment = 'Canceled by customer' . ($reason !== '' ? ': ' . $reason : '') . '.';
 
         [$oldName, $target] = DB::transaction(function () use ($order, $customer, $comment) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();

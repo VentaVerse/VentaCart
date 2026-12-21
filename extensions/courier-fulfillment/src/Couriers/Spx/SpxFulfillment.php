@@ -1230,7 +1230,7 @@ class SpxFulfillment implements CourierFulfillmentInterface, ProvidesPublicTrack
 
         // A cancelled order's waybill is void, cached or not.
         if (($this->statusPhase($order->courier_status)['phase'] ?? null) === 'cancelled') {
-            return ['success' => false, 'error' => 'This SPX booking is cancelled. Cancelled shipments have no printable waybill. Rebook the order to get a fresh label.'];
+            return ['success' => false, 'error' => 'This SPX booking is canceled. Canceled shipments have no printable waybill. Rebook the order to get a fresh label.'];
         }
 
         $path = self::labelStoragePath($trackingNumber);
