@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(AddressProviderRegistry::class);
         $this->app->singleton(\App\Services\Webhooks\OrderWebhooks::class);
+        $this->app->singleton(\App\Support\Queue\SendRightAway::class);
 
         // Vite that also serves the builds uploaded packages bring with them.
         $this->app->singleton(\Illuminate\Foundation\Vite::class, \App\Support\PackageVite::class);
@@ -56,13 +57,25 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\MigrationsEnded::class, fn () => \App\Support\SchemaState::forget());
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessing::class, fn () => \App\Support\SchemaState::forgetInProcess());
 
-        // Order webhooks are collected while a piece of work runs and sent
-        // once it ends, so an order saved several times is told once.
-        $flushWebhooks = fn () => $this->app->make(\App\Services\Webhooks\OrderWebhooks::class)->flush();
-        $this->app->terminating($flushWebhooks);
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessed::class, $flushWebhooks);
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobFailed::class, $flushWebhooks);
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobExceptionOccurred::class, $flushWebhooks);
+        // When a piece of work ends: order webhooks collected while it ran
+        // are queued (so an order saved several times is told once), then
+        // the messages it queued get their first try right away. A request
+        // ends after its response has been sent (Kernel::terminate runs
+        // after Response::send(), which calls fastcgi_finish_request), a
+        // command when Artisan terminates the app, a queued job when the
+        // worker reports it done. A job run on the sync connection is part
+        // of the request or command around it, which sends at its own end.
+        $atTheEnd = function (?object $event = null): void {
+            $this->app->make(\App\Services\Webhooks\OrderWebhooks::class)->flush();
+
+            if (($event->connectionName ?? null) !== 'sync') {
+                $this->app->make(\App\Support\Queue\SendRightAway::class)->run();
+            }
+        };
+        $this->app->terminating(fn () => $atTheEnd());
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobProcessed::class, $atTheEnd);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobFailed::class, $atTheEnd);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Queue\Events\JobExceptionOccurred::class, $atTheEnd);
 
         // Package uploads install code; a few a minute is plenty for a person.
         \Illuminate\Support\Facades\RateLimiter::for('package-uploads', fn (\Illuminate\Http\Request $request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(max(1, (int) config('extensions.upload.per_minute', 5)))

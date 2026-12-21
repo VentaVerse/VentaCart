@@ -6,7 +6,7 @@ use App\Models\Order;
 use App\Models\OrderHistory;
 use App\Services\OrderNotificationService;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * One message, sent away from the request that caused it.
+ * One message, sent after the request that caused it has been answered.
  *
  * A courier's webhook expects an answer in about three seconds and the ERP
  * waits on its API call: neither can afford to sit through a gateway's
@@ -42,15 +42,19 @@ use Illuminate\Support\Facades\Log;
  * an attempt, the job retries until a deadline (retryUntil) rather than for
  * a count, or a long burst would run out of tries while merely waiting.
  *
- * Implements ShouldQueueAfterCommit rather than the plain ShouldQueue: a
- * caller may dispatch this from inside a DB transaction (the HitPay paths
- * now claim the order under a row lock before calling apply()), and this
- * job's handle() reads the history row by id to record its result against.
- * Without deferring to the commit, the sync queue driver would run this
- * job, and its lookup of $this->historyId, before that row's insert had
- * committed. When no transaction is open, dispatch is immediate as before.
+ * Dispatched through SendRightAway, which makes the first try as soon as
+ * the work that caused it ends and leaves only retries to the queue. On
+ * that first try the job sees a FirstTry as its queue job, so the rate
+ * limiter and the release below behave as they do on a real queue, and a
+ * release puts the message on the queue with the delay it asked for.
+ *
+ * SendRightAway also waits for the database transaction to commit: a
+ * caller may announce from inside one (the HitPay paths claim the order
+ * under a row lock before calling apply()), and handle() reads the history
+ * row by id to record its result against, so it must not run before that
+ * row's insert has committed. A rolled-back change sends nothing.
  */
-class SendOrderStatusNotification implements ShouldQueueAfterCommit
+class SendOrderStatusNotification implements ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -86,7 +90,7 @@ class SendOrderStatusNotification implements ShouldQueueAfterCommit
      * A limiter per target, defined (or not) by whoever owns that target.
      *
      * Not under the sync queue: there is no queue to wait on, and a
-     * throttled sync job would simply be dropped. A store without a worker
+     * throttled sync job would simply be dropped. A store on the sync queue
      * sends immediately, as it always did, and a refusal is recorded.
      *
      * @return list<object>

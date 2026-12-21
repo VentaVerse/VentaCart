@@ -6,6 +6,7 @@ use App\Jobs\SendOrderStatusNotification;
 use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Support\NotifyChoice;
+use App\Support\Queue\SendRightAway;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -123,10 +124,12 @@ class OrderNotificationService
      * bound OrderEmailPolicy (no automatic email when none is bound), each
      * channel from its own settings, and an explicit choice from a person
      * with the order open, or an API caller that says, beats both. Nothing is sent
-     * here: a job per message is queued, so a slow gateway never holds open
-     * a courier's webhook or the ERP's API call.
+     * here: each message is sent once the request, command or job that caused
+     * it has finished (after the response has gone out), so a slow gateway
+     * never holds open a courier's webhook or the ERP's API call. Only a try
+     * that fails or is told to wait goes to the queue to be retried.
      *
-     * @return array{email: bool, channels: list<string>} what was queued
+     * @return array{email: bool, channels: list<string>} what will be sent
      */
     public static function announce(
         Order $order,
@@ -140,11 +143,11 @@ class OrderNotificationService
         $plan ??= self::plan($newStatus, $choice);
 
         foreach ($plan['email'] ? ['email'] : [] as $target) {
-            SendOrderStatusNotification::dispatch($order->id, $target, $oldStatusName, $newStatus?->name, $comment, $historyId, $newStatus?->id);
+            SendRightAway::dispatch(new SendOrderStatusNotification($order->id, $target, $oldStatusName, $newStatus?->name, $comment, $historyId, $newStatus?->id));
         }
 
         foreach ($plan['channels'] as $key) {
-            SendOrderStatusNotification::dispatch($order->id, $key, $oldStatusName, $newStatus?->name, $comment, $historyId, $newStatus?->id);
+            SendRightAway::dispatch(new SendOrderStatusNotification($order->id, $key, $oldStatusName, $newStatus?->name, $comment, $historyId, $newStatus?->id));
         }
 
         return $plan;
@@ -169,7 +172,7 @@ class OrderNotificationService
      *
      * Split from announce() so the doorway can write the history row with
      * the answer already in hand (notify_customer is true when anything at
-     * all is queued), then queue exactly what it wrote down.
+     * all will be sent), then send exactly what it wrote down.
      *
      * @return array{email: bool, channels: list<string>}
      */

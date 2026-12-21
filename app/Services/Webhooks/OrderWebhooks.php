@@ -61,7 +61,10 @@ class OrderWebhooks
         });
     }
 
-    /** Queue a message for every event collected so far, then forget them. */
+    /**
+     * Start a message for every event collected so far, then forget them.
+     * Each message's first try follows straight after (SendRightAway).
+     */
     public function flush(): void
     {
         if ($this->pending === []) {

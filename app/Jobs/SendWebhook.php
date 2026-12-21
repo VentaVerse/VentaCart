@@ -13,7 +13,9 @@ use Illuminate\Queue\InteractsWithQueue;
  * One try at one webhook delivery.
  *
  * Five tries in all: now, then 1, 5, 15 and 40 minutes after the try before,
- * about an hour in total. Each failed try queues the next one itself rather
+ * about an hour in total. The first try is made as soon as the work that
+ * caused the event ends, without waiting for a queue worker (SendRightAway);
+ * the later ones wait on the queue. Each failed try queues the next one itself rather
  * than throwing, so a receiver that is down is an expected answer and not a
  * failed job. After the fifth failure the delivery is Failed and its webhook
  * shows Failing until a message gets through again.

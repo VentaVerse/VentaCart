@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Mail\TemplateMail;
 use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Models\Product;
@@ -10,7 +11,7 @@ use App\Services\ExtensionManager;
 use Database\Seeders\EmailTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\ResetsNotificationChannels;
 use Tests\Support\SmsRecordingChannel;
 use Tests\TestCase;
@@ -42,6 +43,7 @@ class ErpStatusNotificationTest extends TestCase
             'store_id' => 1, 'name' => 'Shipped', 'sort_order' => 2, 'deducts_stock' => true]);
         $this->emailAutomaticallyOn($this->shipped->id);
         Mail::fake();
+        SmsRecordingChannel::reset();
     }
 
     private function order(): Order
@@ -100,7 +102,7 @@ class ErpStatusNotificationTest extends TestCase
      */
     public function test_the_fallback_wording_stays_on_the_record(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         $order = $this->order();
 
         $this->withToken('erp-test-token')
@@ -110,12 +112,14 @@ class ErpStatusNotificationTest extends TestCase
         $history = $order->histories()->latest('id')->first();
         $this->assertSame('Status updated via ERP API', $history->comment);
         $this->assertSame('', $history->customerFacingComment());
-        Queue::assertPushed(\App\Jobs\SendOrderStatusNotification::class, fn ($job) => $job->target === 'email' && $job->comment === '');
+        Mail::assertSent(TemplateMail::class, fn (TemplateMail $mail) => $mail->hasTo('buyer@example.test')
+            && ! str_contains($mail->renderedBody, 'Status updated via ERP API'));
+        $this->assertSame(0, DB::table('jobs')->count(), 'Sent right after the request, not left on the queue.');
     }
 
     public function test_a_comment_from_the_erp_reaches_the_customer(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         $order = $this->order();
 
         $this->withToken('erp-test-token')
@@ -125,7 +129,15 @@ class ErpStatusNotificationTest extends TestCase
         $history = $order->histories()->latest('id')->first();
         $this->assertSame('Packed with care', $history->comment);
         $this->assertSame('Packed with care', $history->customerFacingComment());
-        Queue::assertPushed(\App\Jobs\SendOrderStatusNotification::class, fn ($job) => $job->target === 'email' && $job->comment === 'Packed with care');
+        Mail::assertSent(TemplateMail::class, fn (TemplateMail $mail) => $mail->hasTo('buyer@example.test')
+            && str_contains($mail->renderedBody, 'Packed with care'));
+        $this->assertSame(0, DB::table('jobs')->count(), 'Sent right after the request, not left on the queue.');
+    }
+
+    /** The queue the stores use, so a message is sent the way it is there. */
+    private function onTheDatabaseQueue(): void
+    {
+        config(['queue.default' => 'database']);
     }
 
     protected function tearDown(): void
@@ -134,11 +146,15 @@ class ErpStatusNotificationTest extends TestCase
         parent::tearDown();
     }
 
-    /** @return list<string> the targets queued for this request, email and channels alike */
-    private function queuedTargets(): array
+    /** @return list<string> who was told after this request, email and channels alike */
+    private function toldTargets(): array
     {
-        return Queue::pushed(\App\Jobs\SendOrderStatusNotification::class)
-            ->map(fn ($job) => $job->target)->sort()->values()->all();
+        $this->assertSame(0, DB::table('jobs')->count(), 'Sent right after the request, not left on the queue.');
+
+        return array_merge(
+            Mail::sent(TemplateMail::class)->isNotEmpty() ? ['email'] : [],
+            SmsRecordingChannel::$sends > 0 ? ['sms'] : [],
+        );
     }
 
     private function moveToShipped(Order $order, array $body): void
@@ -151,67 +167,67 @@ class ErpStatusNotificationTest extends TestCase
     /** The caller may ask for the email on a status the store does not email about. */
     public function test_notify_true_emails_on_a_status_off_the_automatic_list(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         $this->emailAutomaticallyOn();
 
         $this->moveToShipped($this->order(), ['notify' => true]);
 
-        $this->assertSame(['email'], $this->queuedTargets());
+        $this->assertSame(['email'], $this->toldTargets());
     }
 
     public function test_notify_false_keeps_a_listed_status_quiet(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
 
         $this->moveToShipped($this->order(), ['notify' => false]);
 
-        $this->assertSame([], $this->queuedTargets());
+        $this->assertSame([], $this->toldTargets());
     }
 
     /** Asking is deliberate: it speaks even when the status did not move. */
     public function test_notify_true_emails_even_on_the_status_it_already_has(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         $order = $this->order();
         $order->update(['order_status_id' => $this->shipped->id]);
 
         $this->moveToShipped($order, ['notify' => true]);
 
-        $this->assertSame(['email'], $this->queuedTargets());
+        $this->assertSame(['email'], $this->toldTargets());
     }
 
     public function test_notify_sms_true_texts_and_email_follows_the_list(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         SmsRecordingChannel::reset();
         SmsRecordingChannel::$wants = false;
         \App\Services\OrderNotificationService::registerChannel(SmsRecordingChannel::class);
 
         $this->moveToShipped($this->order(), ['notify_sms' => true]);
 
-        $this->assertSame(['email', 'sms'], $this->queuedTargets());
+        $this->assertSame(['email', 'sms'], $this->toldTargets());
     }
 
     public function test_notify_sms_false_stops_the_text_and_leaves_the_email(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         SmsRecordingChannel::reset();
         \App\Services\OrderNotificationService::registerChannel(SmsRecordingChannel::class);
 
         $this->moveToShipped($this->order(), ['notify_sms' => false]);
 
-        $this->assertSame(['email'], $this->queuedTargets());
+        $this->assertSame(['email'], $this->toldTargets());
     }
 
     public function test_saying_neither_follows_the_store_for_both(): void
     {
-        Queue::fake();
+        $this->onTheDatabaseQueue();
         SmsRecordingChannel::reset();
         \App\Services\OrderNotificationService::registerChannel(SmsRecordingChannel::class);
 
         $this->moveToShipped($this->order(), []);
 
-        $this->assertSame(['email', 'sms'], $this->queuedTargets());
+        $this->assertSame(['email', 'sms'], $this->toldTargets());
     }
 
     public function test_notify_must_be_a_yes_or_no(): void

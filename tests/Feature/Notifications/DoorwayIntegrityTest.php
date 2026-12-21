@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Notifications;
 
-use App\Jobs\SendOrderStatusNotification;
+use App\Mail\TemplateMail;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderHistory;
@@ -11,10 +11,10 @@ use App\Models\Store;
 use App\Services\OrderNotificationService;
 use App\Services\OrderStatusChanger;
 use App\Support\NotifyChoice;
+use App\Support\Queue\SendRightAway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Queue;
 use Tests\Support\RecordingChannel;
 use Tests\Support\ResetsNotificationChannels;
 use Tests\TestCase;
@@ -143,7 +143,8 @@ class DoorwayIntegrityTest extends TestCase
      */
     public function test_the_customer_reads_the_customer_comment_not_the_record_line(): void
     {
-        Queue::fake();
+        config(['queue.default' => 'database']);
+        $this->seed(\Database\Seeders\EmailTemplateSeeder::class);
         $customer = Customer::create([
             'store_id' => 1, 'first_name' => 'A', 'last_name' => 'Buyer',
             'email' => 'buyer@example.test', 'password' => bcrypt('secret'),
@@ -154,7 +155,11 @@ class DoorwayIntegrityTest extends TestCase
 
         $history = OrderHistory::latest('id')->first();
         $this->assertSame('Status updated via ERP API', $history->comment, 'The record keeps its line.');
-        Queue::assertPushed(SendOrderStatusNotification::class, fn ($job) => $job->target === 'email' && $job->comment === '');
+        Mail::assertNothingSent();
+        app(SendRightAway::class)->run(); // the end of the work that changed it
+        Mail::assertSent(TemplateMail::class, fn (TemplateMail $mail) => $mail->hasTo('buyer@example.test')
+            && ! str_contains($mail->renderedBody, 'Status updated via ERP API'));
+        $this->assertSame(0, DB::table('jobs')->count());
 
         $this->actingAs($customer, 'customer')
             ->get(route('account.orders.show', $order))

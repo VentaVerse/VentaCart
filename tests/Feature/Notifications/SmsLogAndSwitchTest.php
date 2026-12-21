@@ -214,7 +214,11 @@ class SmsLogAndSwitchTest extends TestCase
         $this->assertSame('* * * * *', $row->cron_expression);
     }
 
-    /** The whole path on a host with no worker: queued by a status change, sent by the cron's run. */
+    /**
+     * The whole path on a host with no worker. The text is sent as soon as
+     * the status change's work ends; if that work never gets to it (the
+     * process was killed), the copy left on the queue is sent by the cron's run.
+     */
     public function test_the_cron_run_sends_a_waiting_text(): void
     {
         $this->readyToSend();
@@ -228,8 +232,9 @@ class SmsLogAndSwitchTest extends TestCase
         \App\Services\OrderStatusChanger::apply($order, $this->shipped->id, 'Handed to courier');
 
         Http::assertNothingSent();
-        $this->assertSame(1, \DB::table('jobs')->count(), 'Queued, not sent, until something works the queue.');
+        $this->assertSame(1, \DB::table('jobs')->count(), 'Queued before it is tried, so nothing is lost if the try never happens.');
 
+        $this->travel(\App\Support\Queue\SendRightAway::SAFETY_DELAY_SECONDS)->seconds();
         $this->artisan('queue:drain', ['--max-time' => 50])->assertSuccessful();
 
         $this->assertSame(0, \DB::table('jobs')->count());

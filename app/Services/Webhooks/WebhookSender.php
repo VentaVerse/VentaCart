@@ -5,13 +5,15 @@ namespace App\Services\Webhooks;
 use App\Jobs\SendWebhook;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Support\Queue\SendRightAway;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
  * Writes a delivery for each webhook that should hear about an event, and
- * makes one try at sending it.
+ * makes one try at sending it. The first try is made as soon as the work
+ * that caused the event ends (SendRightAway); later tries ride the queue.
  *
  * The message is a JSON POST carrying only the event and the order's id,
  * signed with the webhook's secret over "{timestamp}.{body}". A 2xx answer
@@ -23,7 +25,7 @@ class WebhookSender
     public const TIMEOUT_SECONDS = 10;
     public const USER_AGENT = 'Store-Webhooks/1.0';
 
-    /** Queue the event for every webhook switched on and listening for it. */
+    /** Send the event to every webhook switched on and listening for it. */
     public static function queue(string $event, int $orderId): void
     {
         foreach (Webhook::listeningFor($event) as $webhook) {
@@ -49,7 +51,7 @@ class WebhookSender
             'status' => WebhookDelivery::WAITING,
         ]);
 
-        SendWebhook::dispatch($delivery->id);
+        SendRightAway::dispatch(new SendWebhook($delivery->id));
 
         return $delivery;
     }
