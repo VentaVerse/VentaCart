@@ -209,6 +209,11 @@
 .api-area { margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--sunken); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .api-area legend { float: left; width: 100%; margin-bottom: var(--space-1); }
 .api-log td { vertical-align: top; }
+/* A failed delivery's result is a few words; on a phone it wraps inside its cell instead of running past the table's edge. */
+@media (max-width: 719px) {
+  .api-log .col-status .badge { white-space: normal; align-items: flex-start; }
+  .api-log .col-status .badge::before { margin-top: .35em; }
+}
 .api-log__call { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .api-log__endpoint { font-size: var(--text-mono); overflow-wrap: anywhere; }
 .webhook-url { overflow-wrap: anywhere; }
