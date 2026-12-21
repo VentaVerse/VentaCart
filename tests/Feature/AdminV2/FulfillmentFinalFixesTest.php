@@ -212,7 +212,7 @@ class FulfillmentFinalFixesTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('error');
-        $this->assertStringContainsString('cancelled', session('error'));
+        $this->assertStringContainsString('canceled', session('error'));
         Http::assertNothingSent();
     }
 

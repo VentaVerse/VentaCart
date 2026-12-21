@@ -1062,7 +1062,7 @@ class SpxFulfillmentTest extends TestCase
         $result = $this->courier()->printLabel('SPEPH000000000042', 'zebra');
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('cancelled', $result['error']);
+        $this->assertStringContainsString('canceled', $result['error']);
         Http::assertNothingSent();
     }
 
@@ -1081,7 +1081,7 @@ class SpxFulfillmentTest extends TestCase
         $result = $this->courier()->printLabel('SPEPH000000000043', 'zebra');
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('cancelled', $result['error']);
+        $this->assertStringContainsString('canceled', $result['error']);
         Http::assertNothingSent();
     }
 
