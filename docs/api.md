@@ -178,7 +178,7 @@ New secret, in the webhook's menu, replaces the secret at once: messages from th
 
 ### Answers and retries
 
-Any 2xx answer within 10 seconds means the message was delivered. Anything else, a redirect included, or no answer in time, is a failed try. A message is tried 5 times in all: at once, then 1, 5, 15 and 40 minutes after the try before, about an hour in total. After the fifth failure it is given up and the webhook shows Failing in the Webhooks tab until a later message gets through.
+Any 2xx answer within 10 seconds means the message was delivered. Anything else, a redirect included, or no answer in time, is a failed try. A message is tried 5 times in all: at once, then 1, 5, 15 and 40 minutes after the try before, about an hour in total. The first try goes out as soon as the change that caused it is saved, without waiting for the store's queue; only the later tries wait on it. After the fifth failure it is given up and the webhook shows Failing in the Webhooks tab until a later message gets through.
 
 A retry carries the same `id`, so a receiver that already handled it can skip it. Messages can arrive out of order, and an order can change again before you read it; reading the order fresh with the API is what makes both harmless.
 
