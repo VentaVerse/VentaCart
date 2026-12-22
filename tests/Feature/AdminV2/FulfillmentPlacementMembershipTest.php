@@ -67,13 +67,13 @@ class FulfillmentPlacementMembershipTest extends TestCase
     }
 
     /**
-     * The order-number anchor exactly as the queue's band renders it. Bare
-     * '#12' would also match '#123', which silently turns an assertDontSee()
-     * into a lie the moment ids share a prefix.
+     * The order number exactly as the queue's band renders it, inside the
+     * order link. Bare '#12' would also match '#123', which silently turns an
+     * assertDontSee() into a lie the moment ids share a prefix.
      */
     private function rowMarker(int $id): string
     {
-        return '>#' . $id . '</a>';
+        return '<span class="mono">#' . $id . '</span>';
     }
 
     private function enableQuadxStaging(): void
