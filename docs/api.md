@@ -117,6 +117,10 @@ Each entry of `images` holds `id` (`null` for the main picture, which is stored 
 
 `GET /api/v1/orders/{id}` and every row of `GET /api/v1/orders` carry `tracking_number` and `tracking_link`. `tracking_link` is the store's own page for the parcel: the link saved with the order, else the order's courier's tracking page for that number. It is `null` when the store has no page for it; a general tracking site is never offered.
 
+## Order currency
+
+`GET /api/v1/orders/{id}` and every row of `GET /api/v1/orders` carry `currency`, the code of the currency the order's amounts are in (for example `PHP`). It is the currency the order was charged in, kept with the order, so changing the store's default currency later does not change it. Amounts are never converted. It is `null` only on a store with no currencies set up.
+
 ## Webhooks
 
 A webhook tells another app the moment something happens to an order, so it does not have to ask the API over and over. Webhooks are added in Settings > API (Webhooks tab) by a super admin: the other app gives an address, the store gives back a signing secret (it starts with `whsec_` and is shown once). Every message, and how its tries went, is listed in Settings > API (Log tab).

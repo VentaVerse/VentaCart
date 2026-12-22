@@ -3,7 +3,7 @@
 <section class="sheet" aria-labelledby="order-facts-title" data-panel="order">
     <div class="sheet__head"><h2 class="sheet__title" id="order-facts-title">Order</h2></div>
     <dl class="figs ofacts">
-        <div class="ofacts__total"><dt>Total</dt><dd class="mono">{{ store_money($order->total) }}</dd></div>
+        <div class="ofacts__total"><dt>Total</dt><dd class="mono">{{ $order->money($order->total) }}</dd></div>
         @if ($order->payment_method_label !== '' || $order->payment_reference)
             <div data-part="payment">
                 <dt>Payment method</dt>

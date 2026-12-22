@@ -98,7 +98,7 @@
                     </td>
                     <td class="orow__who">{{ $customer }}</td>
                     <td class="hide-phone"><span class="mono">{{ $order->created_at?->format('Y-m-d H:i') }}</span></td>
-                    <td class="num"><span class="mono">{{ store_money($order->total) }}</span></td>
+                    <td class="num"><span class="mono">{{ $order->money($order->total) }}</span></td>
                     <td class="col-status">
                         <x-ui.badge :state="$tones::state($statusName)">{{ $statusName ?? 'No status' }}</x-ui.badge>
                     </td>

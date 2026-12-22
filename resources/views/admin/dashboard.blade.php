@@ -107,7 +107,7 @@
                                                 <span class="dbought__more">No line items</span>
                                             @endif
                                         </td>
-                                        <td class="num"><span @class(['mono', 'ink-3' => (float) $entry->total == 0.0])>{{ $money((float) $entry->total) }}</span></td>
+                                        <td class="num"><span @class(['mono', 'ink-3' => (float) $entry->total == 0.0])>{{ $entry->money($entry->total) }}</span></td>
                                         <td class="col-status hide-phone"><x-ui.badge :state="$statusTones[$entry->order_status_name] ?? 'neutral'">{{ $entry->order_status_name }}</x-ui.badge></td>
                                     </tr>
                                 @endforeach

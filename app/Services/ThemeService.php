@@ -149,6 +149,7 @@ class ThemeService
         \App\Support\ThemeOptions::forget();
         Cache::forget('theme_currencies');
         \App\Support\RequestCache::forget('theme_currencies');
+        \App\Support\RequestCache::forget(Currency::BY_CODE_KEY);
         Cache::forget('nav_subcategories');
 
         $this->settings = [];

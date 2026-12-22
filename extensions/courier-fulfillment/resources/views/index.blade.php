@@ -475,7 +475,7 @@
                                         </td>
                                         @if ($loop->first)
                                             <td class="fq-num fq-col-total fq-span" rowspan="{{ $span }}" data-label="Total">
-                                                <span class="mono">{{ store_money($order->total) }}</span>
+                                                <span class="mono">{{ $order->money($order->total) }}</span>
                                                 <span class="fq-quiet fq-block">{{ $row['isCod'] ? 'COD' : ucwords(str_replace('_', ' ', (string) $order->payment_method)) }}</span>
                                             </td>
                                             <td class="fq-col-courier fq-span" rowspan="{{ $span }}" data-label="Courier">

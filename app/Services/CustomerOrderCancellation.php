@@ -127,7 +127,7 @@ class CustomerOrderCancellation
             'order_id'       => $order->id,
             'customer_name'  => trim($order->first_name . ' ' . $order->last_name),
             'customer_email' => $order->email,
-            'order_total'    => store_money($order->total),
+            'order_total'    => $order->money($order->total),
             'old_status'     => $oldName ?: 'Unknown',
             'new_status'     => $newName,
             'comment'        => e($comment),

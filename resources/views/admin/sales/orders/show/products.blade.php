@@ -49,32 +49,32 @@
                                 </span>
                             </div>
                         </td>
-                        <td class="num" data-label="Price"><span class="mono">{{ store_money($item->price) }}</span></td>
+                        <td class="num" data-label="Price"><span class="mono">{{ $order->money($item->price) }}</span></td>
                         <td class="num" data-label="Quantity"><span class="mono">{{ $item->quantity }}</span></td>
-                        <td class="num" data-label="Total"><span class="mono">{{ store_money($item->price * $item->quantity) }}</span></td>
+                        <td class="num" data-label="Total"><span class="mono">{{ $order->money($item->price * $item->quantity) }}</span></td>
                     </tr>
                 @endforeach
             </tbody>
             <tfoot class="otot" data-panel="totals">
                 <tr data-total="sub_total">
                     <th scope="row" colspan="3">Sub-total</th>
-                    <td class="num"><span class="mono">{{ store_money($order->subtotal) }}</span></td>
+                    <td class="num"><span class="mono">{{ $order->money($order->subtotal) }}</span></td>
                 </tr>
                 <tr data-total="shipping">
                     <th scope="row" colspan="3">Shipping @if ($courierLabel)({{ $courierLabel }})@endif</th>
-                    <td class="num"><span class="mono">{{ $order->shipping_cost > 0 ? store_money($order->shipping_cost) : 'Free' }}</span></td>
+                    <td class="num"><span class="mono">{{ $order->shipping_cost > 0 ? $order->money($order->shipping_cost) : 'Free' }}</span></td>
                 </tr>
                 {{-- The coupon from its own columns, then whatever else the totals saved at checkout
                      (store credit, and any total an extension adds). --}}
                 @foreach ($order->adjustmentLines() as $line)
                     <tr data-total="{{ $line['code'] }}">
                         <th scope="row" colspan="3">{{ $line['label'] }}</th>
-                        <td class="num"><span class="mono">{{ $line['amount'] < 0 ? '-' : '' }}{{ store_money(abs($line['amount'])) }}</span></td>
+                        <td class="num"><span class="mono">{{ $line['amount'] < 0 ? '-' : '' }}{{ $order->money(abs($line['amount'])) }}</span></td>
                     </tr>
                 @endforeach
                 <tr data-total="total">
                     <th scope="row" colspan="3">Total</th>
-                    <td class="num"><span class="mono">{{ store_money($order->total) }}</span></td>
+                    <td class="num"><span class="mono">{{ $order->money($order->total) }}</span></td>
                 </tr>
             </tfoot>
         </table>
@@ -94,16 +94,16 @@
         <dl class="ofigs" aria-label="Fees and charges" data-fees>
             <div>
                 <dt>Payment fee</dt>
-                <dd class="mono">@if ($order->payment_fee !== null)-{{ store_money($order->payment_fee) }}@else<span class="note">awaiting settlement</span>@endif</dd>
+                <dd class="mono">@if ($order->payment_fee !== null)-{{ $order->money($order->payment_fee) }}@else<span class="note">awaiting settlement</span>@endif</dd>
             </div>
             <div>
                 <dt>Shipping cost @if ($order->shipping_courier_name)({{ $order->shipping_courier_name }})@endif</dt>
-                <dd class="mono">@if ($order->shipping_cost_actual !== null)-{{ store_money($order->shipping_cost_actual) }}@else<span class="note">awaiting booking</span>@endif</dd>
+                <dd class="mono">@if ($order->shipping_cost_actual !== null)-{{ $order->money($order->shipping_cost_actual) }}@else<span class="note">awaiting booking</span>@endif</dd>
             </div>
             {{-- "Net so far" while a figure is still missing: "after fees" would claim a number nobody has yet. --}}
             <div>
                 <dt>{{ $allFeesIn ? 'Net after fees' : 'Net so far' }}</dt>
-                <dd class="mono">{{ store_money($order->total - $knownFees) }}</dd>
+                <dd class="mono">{{ $order->money($order->total - $knownFees) }}</dd>
             </div>
         </dl>
     @endif

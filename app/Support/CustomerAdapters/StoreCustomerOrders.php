@@ -44,7 +44,7 @@ class StoreCustomerOrders implements CustomerOrders
                     placedAt: $order->created_at,
                     status: $status,
                     tone: OrderStatusTone::state($status),
-                    total: store_money($order->total),
+                    total: $order->money($order->total),
                     url: $links ? route('admin.orders.show', $order) : null,
                 );
             });

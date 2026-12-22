@@ -56,7 +56,7 @@
         <div data-total="shipping"><dt>Shipping</dt><dd class="mono" x-text="money(shippingCost || 0)"></dd></div>
         <div data-total="coupon" x-show="couponDiscount > 0"><dt>Coupon <span x-text="couponCode ? '(' + couponCode + ')' : ''"></span></dt><dd class="mono" x-text="'-' + money(couponDiscount)"></dd></div>
         @foreach ($keptLines as $line)
-            <div data-total-kept><dt>{{ $line['label'] }}</dt><dd class="mono">{{ $line['amount'] < 0 ? '-' : '' }}{{ store_money(abs($line['amount'])) }}</dd></div>
+            <div data-total-kept><dt>{{ $line['label'] }}</dt><dd class="mono">{{ $line['amount'] < 0 ? '-' : '' }}{{ $order->money(abs($line['amount'])) }}</dd></div>
         @endforeach
         <div data-total="total"><dt>Total</dt><dd class="mono" x-text="money(orderTotal)"></dd></div>
     </dl>

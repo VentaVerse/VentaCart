@@ -33,17 +33,17 @@ final class OrderEmail
     {
         $shipping = (float) $order->shipping_cost;
         $lines = [
-            ['label' => 'Subtotal', 'amount' => store_money($order->subtotal), 'total' => false],
+            ['label' => 'Subtotal', 'amount' => $order->money($order->subtotal), 'total' => false],
         ];
         foreach ($order->adjustmentLines() as $line) {
-            $lines[] = ['label' => $line['label'], 'amount' => ($line['amount'] < 0 ? '-' : '') . store_money(abs($line['amount'])), 'total' => false];
+            $lines[] = ['label' => $line['label'], 'amount' => ($line['amount'] < 0 ? '-' : '') . $order->money(abs($line['amount'])), 'total' => false];
         }
         $lines[] = [
             'label' => filled($order->courier_label) ? 'Shipping (' . $order->courier_label . ')' : 'Shipping',
-            'amount' => $shipping > 0 ? store_money($shipping) : 'Free',
+            'amount' => $shipping > 0 ? $order->money($shipping) : 'Free',
             'total' => false,
         ];
-        $lines[] = ['label' => 'Total', 'amount' => store_money($order->total), 'total' => true];
+        $lines[] = ['label' => 'Total', 'amount' => $order->money($order->total), 'total' => true];
 
         return $lines;
     }
@@ -81,12 +81,12 @@ final class OrderEmail
             ], fn (array $row) => $row[1] !== ''))),
             'order_url' => e($url),
             'order_link' => view('emails.order.link', ['url' => $url, 'text' => $linkText])->render(),
-            'order_items' => view('emails.order.items', ['items' => $order->products])->render(),
+            'order_items' => view('emails.order.items', ['items' => $order->products, 'order' => $order])->render(),
             'totals' => self::totalsBlock(self::totals($order)),
-            'subtotal' => store_money($order->subtotal),
+            'subtotal' => $order->money($order->subtotal),
             'shipping_method' => e((string) $order->courier_label),
-            'shipping_cost' => (float) $order->shipping_cost > 0 ? store_money($order->shipping_cost) : 'Free',
-            'order_total' => store_money($order->total),
+            'shipping_cost' => (float) $order->shipping_cost > 0 ? $order->money($order->shipping_cost) : 'Free',
+            'order_total' => $order->money($order->total),
             'shipping_address' => self::address($order, 'shipping'),
             'billing_address' => $billing,
             'billing_details' => $billing === '' ? '' : view('emails.order.address', ['title' => 'Billing Address', 'address' => $billing])->render(),

@@ -30,7 +30,7 @@
                                 <div class="text-xs text-[var(--color-text)]">Qty: {{ $item->quantity }}</div>
                             </div>
                             <div class="text-sm text-[var(--color-text-heading)] flex-shrink-0 font-heading">
-                                {{ store_money($item->price * $item->quantity) }}
+                                {{ $order->money($item->price * $item->quantity) }}
                             </div>
                         </div>
                     @endforeach
@@ -41,13 +41,13 @@
                 <div class="space-y-2 text-sm">
                     <div class="flex justify-between">
                         <span class="text-[var(--color-text-muted)]">Subtotal</span>
-                        <span class="text-[var(--color-text-heading)] font-heading">{{ store_money($order->subtotal) }}</span>
+                        <span class="text-[var(--color-text-heading)] font-heading">{{ $order->money($order->subtotal) }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span class="text-[var(--color-text-muted)]">Shipping @if ($order->courier_label)({{ $order->courier_label }})@endif</span>
                         <span class="font-heading">
                             @if ($order->shipping_cost > 0)
-                                <span class="text-[var(--color-text-heading)]">{{ store_money($order->shipping_cost) }}</span>
+                                <span class="text-[var(--color-text-heading)]">{{ $order->money($order->shipping_cost) }}</span>
                             @else
                                 <span class="text-emerald-400">FREE</span>
                             @endif
@@ -57,7 +57,7 @@
                         @if (($line['amount'] ?? 0) != 0)
                             <div class="flex justify-between">
                                 <span class="text-[var(--color-text-muted)]">{{ $line['label'] }}</span>
-                                <span class="font-heading {{ $line['amount'] < 0 ? 'text-emerald-400' : 'text-[var(--color-text-heading)]' }}">{{ $line['amount'] < 0 ? '-' : '' }}{{ store_money(abs($line['amount'])) }}</span>
+                                <span class="font-heading {{ $line['amount'] < 0 ? 'text-emerald-400' : 'text-[var(--color-text-heading)]' }}">{{ $line['amount'] < 0 ? '-' : '' }}{{ $order->money(abs($line['amount'])) }}</span>
                             </div>
                         @endif
                     @endforeach
@@ -67,7 +67,7 @@
 
                 <div class="flex justify-between">
                     <span class="text-[var(--color-text-heading)]" class="font-heading-wide">TOTAL</span>
-                    <span class="text-xl text-[var(--color-text-heading)] font-heading">{{ store_money($order->total) }}</span>
+                    <span class="text-xl text-[var(--color-text-heading)] font-heading">{{ $order->money($order->total) }}</span>
                 </div>
             </div>
 

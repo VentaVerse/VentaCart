@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    /** @var array{0: string, 1: ?Currency}|null */
+    protected ?array $chargedCurrencyFor = null;
+
     protected $fillable = [
         'store_id', 'customer_id', 'order_status_id', 'created_by',
         'first_name', 'last_name', 'email', 'phone',
@@ -68,6 +71,16 @@ class Order extends Model
             $order->snapshot('customer_id', 'customer_group_name', fn ($id) => Customer::find($id)?->customerGroup?->name);
 
             $order->stampCustomerGroup();
+        });
+
+        // The order is charged in the store's default currency, so that is the
+        // currency it keeps. Set once, when the order is created, and never
+        // from a request payload: changing the default later must not relabel
+        // what was already charged.
+        static::creating(function (self $order): void {
+            if ($order->currency_code === null) {
+                $order->currency_code = app(\App\Services\ThemeService::class)->getDefaultCurrency()?->code;
+            }
         });
 
         // Webhooks are told when an order is placed, changed or deleted.
@@ -245,6 +258,76 @@ class Order extends Model
         return $query->where(function (Builder $q): void {
             $q->whereNotNull('order_status_name')->orWhereNotNull('order_status_id');
         });
+    }
+
+    /**
+     * The currency this order was charged in, or null when the order has no
+     * currency recorded or its currency has since been deleted.
+     */
+    public function chargedCurrency(): ?Currency
+    {
+        if ($this->currency_code === null || $this->currency_code === '') {
+            return null;
+        }
+
+        // Kept on the order for its own code, so an email or a job outside a
+        // request reads the currency once, not once per amount.
+        if ($this->chargedCurrencyFor === null || $this->chargedCurrencyFor[0] !== $this->currency_code) {
+            $this->chargedCurrencyFor = [$this->currency_code, Currency::byCode((string) $this->currency_code)];
+        }
+
+        return $this->chargedCurrencyFor[1];
+    }
+
+    /**
+     * An amount of this order, written in the currency it was charged in.
+     * Order amounts are stored as charged, so no exchange rate is applied.
+     * An order with no currency recorded reads in the store's default; one
+     * whose currency was deleted since shows its code, never another
+     * currency's symbol.
+     */
+    public function money(mixed $amount): string
+    {
+        $currency = $this->chargedCurrency();
+
+        if ($currency !== null) {
+            return $currency->symbol . number_format((float) $amount, 2);
+        }
+
+        if ($this->currency_code !== null && $this->currency_code !== '') {
+            return $this->currency_code . ' ' . number_format((float) $amount, 2);
+        }
+
+        return store_money($amount);
+    }
+
+    /** The symbol the order's amounts are written with, for forms that add it themselves. */
+    public function currencySymbol(): string
+    {
+        $currency = $this->chargedCurrency();
+
+        if ($currency !== null) {
+            return (string) $currency->symbol;
+        }
+
+        if ($this->currency_code !== null && $this->currency_code !== '') {
+            return $this->currency_code . ' ';
+        }
+
+        return (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
+    }
+
+    /**
+     * The code of the currency the order's amounts are in: its own, or the
+     * store's default for an order that has none recorded.
+     */
+    public function currencyCode(): ?string
+    {
+        if ($this->currency_code !== null && $this->currency_code !== '') {
+            return (string) $this->currency_code;
+        }
+
+        return app(\App\Services\ThemeService::class)->getDefaultCurrency()?->code;
     }
 
     public function getFullNameAttribute(): string

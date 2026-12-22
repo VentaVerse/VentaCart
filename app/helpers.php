@@ -42,6 +42,18 @@ if (!function_exists('store_money')) {
     }
 }
 
+if (!function_exists('order_money')) {
+    /**
+     * Format an amount of a placed order in the currency the order was charged
+     * in, unconverted. The store's default currency can change after an order
+     * is placed; the order's amounts must keep their own currency.
+     */
+    function order_money(mixed $amount, ?\App\Models\Order $order): string
+    {
+        return $order ? $order->money($amount) : store_money($amount);
+    }
+}
+
 if (!function_exists('storage_url')) {
     /**
      * Generate a URL for a file in the public storage disk.

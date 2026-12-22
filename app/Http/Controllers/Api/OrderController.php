@@ -64,6 +64,10 @@ class OrderController extends Controller
                 'courier_comment' => $order->courier_comment,
                 'customer_email' => $order->email,
                 'total' => $order->total,
+                // The currency code the order's amounts are in: the one it
+                // was charged in, which a later change of the store's
+                // default currency does not touch.
+                'currency' => $order->currencyCode(),
                 'item_count' => $order->item_count,
                 'tracking_number' => $order->tracking_number,
                 'tracking_link' => $order->tracking_link,
@@ -93,6 +97,8 @@ class OrderController extends Controller
             'order_number' => $order->id,
             'status' => $order->order_status_name,
             'status_id' => $order->order_status_id,
+            // The currency code every amount of this order is in.
+            'currency' => $order->currencyCode(),
             // Null on the 24,237 migrated orders that never captured it, and
             // deliberately not backfilled from the customer: not one of them
             // has a customer attached, so there is nothing to fall back to

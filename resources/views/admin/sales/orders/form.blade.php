@@ -30,7 +30,9 @@
     if (isset($errors) && $errors->has('shipping_cost')) {
         array_push($loose, ...$errors->get('shipping_cost'));
     }
-    $storeSymbol = (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol;
+    // An order already placed keeps the currency it was charged in; a new one is charged in the
+    // store's default.
+    $storeSymbol = $creating ? (string) app(\App\Services\ThemeService::class)->getDefaultCurrency()?->symbol : $order->currencySymbol();
     $hasCoupons = \Illuminate\Support\Facades\Route::has('admin.orders.validate-coupon');
 
     // The lines as last submitted when the save was refused, else the order's own. One lookup per
