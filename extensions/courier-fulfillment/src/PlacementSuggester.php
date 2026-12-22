@@ -30,8 +30,8 @@ class PlacementSuggester
         ],
         'delivered'   => ['Delivered', 'Complete'],
         'shipping'    => ['Shipped', 'In Transit to Manila'],
-        'to_handover' => ['Order Being Shipped', 'Done Pickup', 'Start Pickup'],
-        'to_pack'     => ['Processing', 'Processed', 'Payment Received'],
+        'to_handover' => ['Order Being Shipped', 'Processed', 'Done Pickup', 'Start Pickup'],
+        'to_pack'     => ['Processing', 'Payment Received'],
     ];
 
     /** The suggested placement for a status name, or null when unrecognised. */
