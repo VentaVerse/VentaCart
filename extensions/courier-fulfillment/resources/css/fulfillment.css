@@ -85,6 +85,10 @@
 .fq-tierrow__notetext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); }
 .fq-rowlink { color: var(--ink); font-weight: 600; }
 .fq-rowlink:hover { color: var(--brand-text); }
+/* The order's label, number and item count open the order together, a wider target than the
+   number alone. */
+.fq-orderlink { display: inline-flex; align-items: baseline; gap: 8px; }
+.fq-orderlink:hover .fq-tierlabel, .fq-orderlink:hover .fq-quiet { color: var(--brand-text); }
 
 /* Figures and codes in the queue sit a step under the text around them, as numbers in a
    dense list should. */

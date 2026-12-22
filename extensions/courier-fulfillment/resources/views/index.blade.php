@@ -399,9 +399,11 @@
                                                 @else
                                                     <span>{{ $row['customerName'] }}</span>
                                                 @endif
-                                                <span class="fq-tierlabel">Order</span>
-                                                <a class="fq-rowlink mono" href="{{ route('admin.orders.show', $order) }}">#{{ $id }}</a>
-                                                <span class="fq-quiet">({{ $itemCount }} {{ $itemCount === 1 ? 'item' : 'items' }})</span>
+                                                <a class="fq-rowlink fq-orderlink" href="{{ route('admin.orders.show', $order) }}">
+                                                    <span class="fq-tierlabel">Order</span>
+                                                    <span class="mono">#{{ $id }}</span>
+                                                    <span class="fq-quiet">({{ $itemCount }} {{ $itemCount === 1 ? 'item' : 'items' }})</span>
+                                                </a>
                                             </span>
                                             <span class="fq-tierrow__side">
                                                 <span class="fq-tierlabel">Created</span>

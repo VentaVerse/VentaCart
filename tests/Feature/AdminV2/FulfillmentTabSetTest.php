@@ -114,10 +114,10 @@ class FulfillmentTabSetTest extends TestCase
         return $order;
     }
 
-    /** The order-number anchor exactly as the queue's band renders it. */
+    /** The order number exactly as the queue's band renders it, inside the order link. */
     private function rowMarker(int $id): string
     {
-        return '>#' . $id . '</a>';
+        return '<span class="mono">#' . $id . '</span>';
     }
 
     // ------------------------------------------------------------------

@@ -483,7 +483,7 @@ class FulfillmentQueueTest extends TestCase
         // The band: the customer, then the order number linking to the order with its item
         // count, then the created date.
         $this->assertMatchesRegularExpression(
-            '/<tbody class="fq-order" data-order="' . $twoItems->id . '">\s*<tr class="fq-tier">\s*<td colspan="6">\s*<div class="fq-tierrow">\s*<span class="fq-tierrow__side">\s*<span class="fq-tierlabel">Customer<\/span>\s*<span>Jane Doe<\/span>\s*<span class="fq-tierlabel">Order<\/span>\s*<a class="fq-rowlink mono" href="' . preg_quote(route('admin.orders.show', $twoItems), '/') . '">#' . $twoItems->id . '<\/a>\s*<span class="fq-quiet">\(2 items\)<\/span>.*?<span class="fq-tierlabel">Created<\/span>/s',
+            '/<tbody class="fq-order" data-order="' . $twoItems->id . '">\s*<tr class="fq-tier">\s*<td colspan="6">\s*<div class="fq-tierrow">\s*<span class="fq-tierrow__side">\s*<span class="fq-tierlabel">Customer<\/span>\s*<span>Jane Doe<\/span>\s*<a class="fq-rowlink fq-orderlink" href="' . preg_quote(route('admin.orders.show', $twoItems), '/') . '">\s*<span class="fq-tierlabel">Order<\/span>\s*<span class="mono">#' . $twoItems->id . '<\/span>\s*<span class="fq-quiet">\(2 items\)<\/span>\s*<\/a>.*?<span class="fq-tierlabel">Created<\/span>/s',
             $html
         );
 
